@@ -1,0 +1,36 @@
+name: Addon docs problem
+description: Something on an addon's page on kubevela.io is wrong, out of date or hard to follow.
+title: "Docs: "
+labels: ["type/docs"]
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The addon pages on kubevela.io are generated from this repository: each addon's `metadata.yaml`, `parameter.cue`, definitions and `docs/` folder. The "Report a problem with this page" link at the foot of each page fills most of this in for you.
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The URL of the addon's page.
+      placeholder: https://kubevela.io/addons/catalog/...
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Problem
+      options:
+        - Out of date
+        - Inaccurate
+        - Unclear
+        - Example doesn't work
+        - Broken link or image
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: note
+    attributes:
+      label: Details
+      description: Which part of the page, what you expected, and what you saw. A suggested fix is very welcome.

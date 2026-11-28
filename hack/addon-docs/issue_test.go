@@ -58,3 +58,34 @@ func TestIssueLinksUseTheirForms(t *testing.T) {
 		}
 	}
 }
+
+// The docs site's "Report a problem with this page" opens addon-docs.yml on a generated addon page, filling in the
+// page, the problem and the details; the form must keep those fields, its label and its type.
+func TestAddonDocsForm(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", ".github", "ISSUE_TEMPLATE", "addon-docs.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Labels []string `json:"labels"`
+		Type   string   `json:"type"`
+		Body   []struct {
+			ID string `json:"id"`
+		} `json:"body"`
+	}
+	if err := yaml.Unmarshal(data, &f); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Labels) != 1 || f.Labels[0] != "type/docs" || f.Type != "Bug" {
+		t.Errorf("labels %v type %q, want [type/docs] Bug", f.Labels, f.Type)
+	}
+	ids := map[string]bool{}
+	for _, b := range f.Body {
+		ids[b.ID] = true
+	}
+	for _, id := range []string{"page", "category", "note"} {
+		if !ids[id] {
+			t.Errorf("no %q field, which the docs site fills in", id)
+		}
+	}
+}
