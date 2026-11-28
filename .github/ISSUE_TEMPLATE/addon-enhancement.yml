@@ -1,6 +1,7 @@
 name: Addon enhancement
 description: Something an addon should do that it doesn't.
 labels: ["type/feature"]
+type: Feature
 body:
   - type: input
     id: addon

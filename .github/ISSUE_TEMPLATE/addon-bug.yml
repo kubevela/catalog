@@ -1,6 +1,7 @@
 name: Addon bug
 description: An addon doesn't work as its docs say.
 labels: ["type/bug"]
+type: Bug
 body:
   - type: input
     id: addon

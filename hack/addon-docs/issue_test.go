@@ -10,10 +10,12 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
-// Each feedback link names an issue form that exists, applies its label, and has the fields the link fills in.
+// Each feedback link names an issue form that exists, applies its label and issue type, and has the fields the
+// link fills in.
 func TestIssueLinksUseTheirForms(t *testing.T) {
 	p := Page{Name: "sample", Release: &Release{Version: "1.2.3"}}
-	for form, label := range map[string]string{"addon-bug.yml": "type/bug", "addon-enhancement.yml": "type/feature"} {
+	for form, want := range map[string][2]string{"addon-bug.yml": {"type/bug", "Bug"}, "addon-enhancement.yml": {"type/feature", "Feature"}} {
+		label, kind := want[0], want[1]
 		link := issueLink("x", p, form)
 		raw := regexp.MustCompile(`\((https://[^)]+)\)`).FindStringSubmatch(link)[1]
 		u, err := url.Parse(raw)
@@ -31,6 +33,7 @@ func TestIssueLinksUseTheirForms(t *testing.T) {
 		}
 		var f struct {
 			Labels []string `json:"labels"`
+			Type   string   `json:"type"`
 			Body   []struct {
 				ID string `json:"id"`
 			} `json:"body"`
@@ -40,6 +43,9 @@ func TestIssueLinksUseTheirForms(t *testing.T) {
 		}
 		if len(f.Labels) != 1 || f.Labels[0] != label {
 			t.Errorf("%s: labels %v, want [%s]", form, f.Labels, label)
+		}
+		if f.Type != kind {
+			t.Errorf("%s: type %q, want %q", form, f.Type, kind)
 		}
 		ids := map[string]bool{}
 		for _, b := range f.Body {
