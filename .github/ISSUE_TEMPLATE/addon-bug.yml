@@ -1,0 +1,29 @@
+name: Addon bug
+description: An addon doesn't work as its docs say.
+labels: ["type/bug"]
+body:
+  - type: input
+    id: addon
+    attributes:
+      label: Addon
+      description: The addon's name, as in `vela addon enable <name>`.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Addon version
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Include any error output.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      value: |
+        - KubeVela version:
+        - Kubernetes version:

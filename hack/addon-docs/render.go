@@ -154,17 +154,21 @@ func overview(a *Addon, p Page) string {
 	b.add(fmt.Sprintf("- [Versions](/addons/catalog/%s/versions): %d release%s of the addon and what each needs.",
 		p.Name, n, map[bool]string{true: "", false: "s"}[n == 1]))
 	b.add("", "## Feedback\n", "Found something wrong, or missing something you need? Tell us in kubevela/catalog:\n",
-		"- "+issueLink("Report an issue", a, p, "type/bug", "Describe the issue", "What happened, and what you expected"),
-		"- "+issueLink("Request an enhancement", a, p, "type/feature", "What would help",
-			"What you'd like the addon to do, and what it would let you do"))
+		"- "+issueLink("Report an issue", p, "addon-bug.yml"),
+		"- "+issueLink("Request an enhancement", p, "addon-enhancement.yml"))
 	return b.String()
 }
 
-// issueLink opens a new kubevela/catalog issue, its title and body filled in with the addon and its version.
-func issueLink(text string, a *Addon, p Page, label, ask, prompt string) string {
-	body := fmt.Sprintf("**Addon:** %s %s\n\n### %s\n\n<!-- %s -->\n\n### Environment\n\n"+
-		"- KubeVela version:\n- Kubernetes version:\n", p.Name, p.Release.Version, ask, prompt)
-	q := url.Values{"title": {"[" + p.Name + " " + p.Release.Version + "] "}, "body": {body}, "labels": {label}}
+// issueLink opens a new kubevela/catalog issue from one of its issue forms (.github/ISSUE_TEMPLATE), with the
+// addon and its version filled in. The form applies its labels, which GitHub only takes from a link's query for
+// people who can triage the repository.
+func issueLink(text string, p Page, form string) string {
+	q := url.Values{
+		"template": {form},
+		"title":    {"[" + p.Name + " " + p.Release.Version + "] "},
+		"addon":    {p.Name},
+		"version":  {p.Release.Version},
+	}
 	return fmt.Sprintf("[%s](https://github.com/kubevela/catalog/issues/new?%s)", text, q.Encode())
 }
 

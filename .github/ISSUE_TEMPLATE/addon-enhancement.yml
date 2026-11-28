@@ -1,0 +1,29 @@
+name: Addon enhancement
+description: Something an addon should do that it doesn't.
+labels: ["type/feature"]
+body:
+  - type: input
+    id: addon
+    attributes:
+      label: Addon
+      description: The addon's name, as in `vela addon enable <name>`.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Addon version
+  - type: textarea
+    id: what
+    attributes:
+      label: What would help
+      description: What you'd like the addon to do, and what it would let you do.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      value: |
+        - KubeVela version:
+        - Kubernetes version:
