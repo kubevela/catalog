@@ -4,7 +4,8 @@
 	annotations: {}
 	labels: {}
 	attributes: {
-		appliesToWorkloads: ["providers.pkg.crossplane.io", "functions.pkg.crossplane.io"]
+		// The type crossplane-provider and crossplane-function declare (see there); the template refuses any other workload.
+		appliesToWorkloads: ["autodetects.core.oam.dev"]
 		podDisruptive: true
 		// A trait's status sees only its own outputs, not the package it patches, so the package's health is on its component.
 		status: {
@@ -23,6 +24,9 @@ template: {
 	_pods: parameter.replicas != _|_ || parameter.resources != _|_ || parameter.args != _|_ || parameter.nodeSelector != _|_
 
 	errs: [
+		if context.output.apiVersion != "pkg.crossplane.io/v1" || (context.output.kind != "Provider" && context.output.kind != "Function") {
+			"crossplane-runtime-config runs a crossplane-provider or crossplane-function component, and this one renders a \(context.output.kind)"
+		},
 		if context.output.spec.runtimeConfigRef != _|_ {
 			"runtimeConfig names \(context.output.spec.runtimeConfigRef.name) already: drop it, or this trait"
 		},
