@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Syncs the shared chart install into every addon that uses it.
 #
-# An addon uses it when it has resources/install.cue. That file is replaced with
-# hack/addon-install/install.cue, and the block in its parameter.cue between the
-# markers below is replaced with hack/addon-install/parameter.cue.
+# An addon, or a test fixture in hack/addon-test/testdata/, uses it when it has
+# resources/install.cue. That file is replaced with hack/addon-install/install.cue,
+# and the block in its parameter.cue between the markers below is replaced with
+# hack/addon-install/parameter.cue.
 #
 #   hack/addon-install/sync.sh            sync every addon that uses it
 #   hack/addon-install/sync.sh --check    change nothing; exit 1 if any addon is out of step
@@ -22,7 +23,7 @@ for arg in "$@"; do
 	--check) check=1 ;;
 	-v) verbose=1 ;;
 	-h | --help)
-		sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -52,7 +53,7 @@ render_params() {
 	' "$1"
 }
 
-for dir in "$root"/addons/*/ "$root"/experimental/addons/*/; do
+for dir in "$root"/addons/*/ "$root"/experimental/addons/*/ "$root"/hack/addon-test/testdata/*/; do
 	[ -f "$dir/resources/install.cue" ] || continue
 	name=${dir%/}
 	name=${name#"$root"/}

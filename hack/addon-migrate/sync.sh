@@ -13,7 +13,7 @@
 # A migration's template takes no parameter (parameter: {} or none): its only setting is its switch. Delete
 # migrations/ to opt out: the generated files go with it.
 #
-#   hack/addon-migrate/sync.sh            generate for every addon
+#   hack/addon-migrate/sync.sh            generate for every addon, and the fixtures in hack/addon-test/testdata/
 #   hack/addon-migrate/sync.sh --check    change nothing; exit 1 if any addon is out of step
 #   hack/addon-migrate/sync.sh -v         also name the addons already in step
 #
@@ -155,7 +155,7 @@ put() {
 	cp "$1" "$2"
 }
 
-for dir in "$root"/addons/*/ "$root"/experimental/addons/*/; do
+for dir in "$root"/addons/*/ "$root"/experimental/addons/*/ "$root"/hack/addon-test/testdata/*/; do
 	dir=${dir%/}
 	name=${dir#"$root"/}
 	changed=""

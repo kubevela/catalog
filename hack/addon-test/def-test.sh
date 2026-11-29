@@ -5,12 +5,13 @@
 # line on stdin. A path under addons/<name>/ or experimental/addons/<name>/ selects
 # that addon, unless it is documentation: docs/, Markdown or an image (png, jpg,
 # jpeg, gif, svg, webp, avif, ico). A change to the shared addon tooling
-# (hack/addon-*/) or this workflow selects every addon. Each selected addon with
-# tests/*_test.cue is tested; one without tests is skipped.
+# (hack/addon-*/) or this workflow selects every addon, and the test fixtures in
+# hack/addon-test/testdata/. Each selected addon with tests/*_test.cue is tested;
+# one without tests is skipped.
 #
 #   hack/addon-test/def-test.sh [-v] [--all] [path...]
 #
-#   --all   test every addon that has tests, whatever changed
+#   --all   test every addon and fixture that has tests, whatever changed
 #   -v      print each addon's full output, and the addons skipped
 #
 # VELA names the vela binary (default: vela on PATH), 1.12.0 or later.
@@ -28,7 +29,7 @@ while [ $# -gt 0 ]; do
 	-v) verbose=1 ;;
 	--all) all=1 ;;
 	-h | --help)
-		sed -n '2,17p' "$self" | sed 's/^# \{0,1\}//'
+		sed -n '2,18p' "$self" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	-*)
@@ -89,7 +90,7 @@ EOF
 fi
 if [ "$all" = 1 ]; then
 	selected=""
-	for d in addons/*/ experimental/addons/*/; do
+	for d in addons/*/ experimental/addons/*/ hack/addon-test/testdata/*/; do
 		add "${d%/}"
 	done
 fi
