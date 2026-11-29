@@ -74,8 +74,14 @@ type Definition struct {
 	// Label names the condition for readers ("Crossplane 2"), from the file's "// +if-label=<text>" line.
 	Label string
 	// Text states the condition for readers ("version >= 2.0.0, < 3.0.0"), from the file's "// +if-text=<text>" line.
-	Text        string
-	Kind        string // component, trait, policy or workflow-step
+	Text string
+	Kind string // component, trait, policy or workflow-step
+	// Deprecated and Hidden are the definition's deprecated and ui-hidden labels, which VelaUX honours too.
+	Deprecated bool
+	Hidden     bool
+	// Alias and ExampleURL are its definition.oam.dev/alias and definition.oam.dev/example-url annotations.
+	Alias       string
+	ExampleURL  string
 	Description string
 	Fields      []*Field
 	Err         error // why it doesn't load; its page says so
@@ -143,6 +149,9 @@ func LoadAddon(dir string) (*Addon, error) {
 		if src, err := os.ReadFile(f); err == nil { // #nosec G304
 			rel, _ := filepath.Rel(dir, f)
 			if err := conditionLines(filepath.ToSlash(rel), src); err != nil {
+				return nil, err
+			}
+			if err := metadataLines(filepath.ToSlash(rel), src); err != nil {
 				return nil, err
 			}
 			if tag := ifTag(src); tag != "" {
@@ -218,6 +227,32 @@ func ifTag(src []byte) string {
 		return string(m[1])
 	}
 	return ""
+}
+
+// meta is a definition label or annotation, written either way a definition's CUE may: as the key itself, or under
+// KubeVela's custom.definition.oam.dev/ prefix.
+func meta(m map[string]string, key string) string {
+	if v, ok := m[key]; ok {
+		return v
+	}
+	return m["custom.definition.oam.dev/"+key]
+}
+
+var metaLine = regexp.MustCompile(`(?m)^\s*"(?:custom\.definition\.oam\.dev/)?(deprecated|ui-hidden|definition\.oam\.dev/example-url)"\s*:\s*"([^"]*)"`)
+
+// metadataLines checks the definition metadata the docs show: deprecated and ui-hidden are "true" or "false", and an
+// example-url is https, since the page links to it.
+func metadataLines(rel string, src []byte) error {
+	for _, m := range metaLine.FindAllSubmatch(src, -1) {
+		key, val := string(m[1]), string(m[2])
+		switch {
+		case key == "definition.oam.dev/example-url" && !strings.HasPrefix(val, "https://"):
+			return fmt.Errorf("%s: %s %q isn't an https URL", rel, key, val)
+		case key != "definition.oam.dev/example-url" && val != "true" && val != "false":
+			return fmt.Errorf("%s: %s is %q; it takes \"true\" or \"false\"", rel, key, val)
+		}
+	}
+	return nil
 }
 
 // conditionLines checks a definition file's condition lines are set together: a file in conditional/ has +if,
@@ -330,6 +365,12 @@ func loadDefinition(path string) (Definition, error) {
 		Name:        def.GetName(),
 		Kind:        defKinds[def.GetKind()],
 		Description: def.GetAnnotations()["definition.oam.dev/description"],
+		Deprecated:  meta(def.GetLabels(), "deprecated") == "true",
+		Hidden:      meta(def.GetLabels(), "ui-hidden") == "true",
+		Alias:       meta(def.GetAnnotations(), "definition.oam.dev/alias"),
+	}
+	if u := meta(def.GetAnnotations(), "definition.oam.dev/example-url"); strings.HasPrefix(u, "https://") {
+		d.ExampleURL = u
 	}
 	tmpl, _, _ := unstructured.NestedString(def.Object, "spec", "schematic", "cue", "template")
 	if tmpl == "" {

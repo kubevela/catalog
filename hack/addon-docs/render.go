@@ -153,6 +153,9 @@ func overview(a *Addon, p Page) string {
 			if d.Err != nil {
 				kind, desc = "", "Doesn't load: see its page."
 			}
+			if b := statusBadges(d); b != "" {
+				desc += " " + b
+			}
 			row := fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Name, d.File, kind, desc)
 			if conditional {
 				row += " " + groupWhen(g) + " |"
@@ -313,13 +316,45 @@ func installedFor(d Definition) string {
 		"`; otherwise it isn't on the cluster.\n"
 }
 
+// statusBadges marks a deprecated definition, and one VelaUX doesn't offer, in the addon's definitions table.
+func statusBadges(d Definition) string {
+	var b []string
+	if d.Deprecated {
+		b = append(b, `<span className="badge badge--warning">Deprecated</span>`)
+	}
+	if d.Hidden {
+		b = append(b, `<span className="badge badge--secondary">Hidden in VelaUX</span>`)
+	}
+	return strings.Join(b, " ")
+}
+
+// about is what a definition's metadata says about it, ahead of its parameters.
+func about(d Definition) []string {
+	var out []string
+	if d.Deprecated {
+		out = append(out, ":::warning Deprecated\nThis definition is deprecated, and may be removed in a later version of the "+
+			"addon.\n:::\n")
+	}
+	if d.Hidden {
+		out = append(out, "VelaUX doesn't offer this definition: use it from an Application's YAML or the CLI.\n")
+	}
+	if d.Alias != "" {
+		out = append(out, "Also called `"+d.Alias+"`.\n")
+	}
+	if d.ExampleURL != "" {
+		out = append(out, "[See an example]("+d.ExampleURL+").\n")
+	}
+	return out
+}
+
 // definitionBody is a definition's parameters, or why it doesn't load, under headings at the given level.
 func definitionBody(p Page, d Definition, level string) []string {
 	if d.Err != nil {
 		return []string{fmt.Sprintf(":::danger Doesn't load\nKubeVela can't read this definition at addon version %s, so "+
 			"enabling the addon fails on it:\n\n```\n%s\n```\n:::\n", p.Release.Version, d.Err)}
 	}
-	out := []string{level + " Parameters\n"}
+	out := about(d)
+	out = append(out, level+" Parameters\n")
 	if len(d.Fields) == 0 {
 		return append(out, "This definition takes no parameters.")
 	}

@@ -8,7 +8,7 @@ import (
 )
 
 // checkConditions checks every addon in repo's addons/ and experimental/addons/ working tree for definition files
-// whose condition lines aren't set together. It returns one line per problem, naming the file from the repo root, and
+// whose condition lines aren't set together, or whose metadata the docs show isn't valid. It returns one line per problem, naming the file from the repo root, and
 // how many addons it checked.
 func checkConditions(repo string) (problems []string, checked int) {
 	var addons []string
@@ -40,8 +40,10 @@ func checkConditions(repo string) (problems []string, checked int) {
 				continue
 			}
 			rel, _ := filepath.Rel(dir, f)
-			if err := conditionLines(filepath.ToSlash(rel), src); err != nil {
-				problems = append(problems, filepath.ToSlash(addon)+"/"+err.Error())
+			for _, check := range []func(string, []byte) error{conditionLines, metadataLines} {
+				if err := check(filepath.ToSlash(rel), src); err != nil {
+					problems = append(problems, filepath.ToSlash(addon)+"/"+err.Error())
+				}
 			}
 		}
 	}

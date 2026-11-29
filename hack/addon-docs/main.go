@@ -6,7 +6,8 @@
 //	go run . -check [-repo <catalog>]
 //
 // -check generates nothing: it checks every addon's definition files have their condition lines (+if, +if-label,
-// +if-text) set together, and exits 1 if any doesn't. CI runs it on every pull request that touches an addon.
+// +if-text) set together and valid deprecated, ui-hidden and example-url metadata, and exits 1 if any doesn't. CI
+// runs it on every pull request that touches an addon.
 //
 // With no addons named it writes every addon with release tags. It prints one line per failure and a summary.
 package main
@@ -37,7 +38,7 @@ func main() {
 	logos := flag.Bool("logos", true, "download each addon's logo")
 	strict := flag.Bool("strict", false, "exit non-zero when any addon fails, rather than leaving it out")
 	jobs := flag.Int("jobs", 6, "addons rendered at once")
-	check := flag.Bool("check", false, "only check every addon's condition lines, then exit")
+	check := flag.Bool("check", false, "only check every addon's definition markers, then exit")
 	flag.Parse()
 	if *check {
 		problems, checked := checkConditions(*repo)

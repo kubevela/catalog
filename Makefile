@@ -22,8 +22,9 @@ standard-autoscaler-test:
 check-addon-semver:
 	bash ./test/e2e-test/hack/check-semver.sh
 
-# Every addon's definition files have their condition lines (+if, +if-label, +if-text) set together.
-check-addon-conditions:
+# Every addon's definition files have valid docs markers: +if, +if-label and +if-text set together, and deprecated,
+# ui-hidden and example-url values the docs can show.
+check-addon-markers:
 	cd hack/addon-docs && go run . -check -repo ../..
 
 

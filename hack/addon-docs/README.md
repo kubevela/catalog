@@ -38,7 +38,12 @@ it names the condition for the pill, and `// +if-text=version >= 2.0.0, < 3.0.0`
 the expression. The three go together: a `conditional/` file needs all three (a `variants/` one, whose folder is its
 condition, a label and text or neither), and a `definitions/` file, which the addon always installs, none; anything
 else fails the addon. Pull requests that touch an addon run the same rule first, without generating anything:
-`make check-addon-conditions` (`go run . -check`). Its pages show the label (or, without one, the condition, `major=2`) as a pill
+`make check-addon-markers` (`go run . -check`).
+
+A definition's own metadata shows too, the same labels and annotations VelaUX reads: `labels: {"deprecated": "true"}`
+marks it deprecated, `labels: {"ui-hidden": "true"}` notes VelaUX doesn't offer it, `definition.oam.dev/alias` gives
+another name and `definition.oam.dev/example-url` (https only) links an example. The check refuses a `deprecated` or
+`ui-hidden` that isn't `"true"` or `"false"`, and an `example-url` that isn't https. Its pages show the label (or, without one, the condition, `major=2`) as a pill
 and state the condition as written; a name under more than one condition gets one page with a section each.
 
 An addon's `docs/_intro.md` joins its overview; `docs/index.md` is its guide; any other `docs/*.md` is a page of its

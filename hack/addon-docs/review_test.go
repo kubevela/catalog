@@ -316,3 +316,54 @@ func TestConditionLinesSetTogether(t *testing.T) {
 		})
 	}
 }
+
+// KubeVela's own definition metadata reaches the docs: deprecated and ui-hidden labels, alias and example-url.
+func TestDefinitionMetadata(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "x.cue")
+	src := `"x": {
+	type:        "trait"
+	description: "X."
+	annotations: {
+		"definition.oam.dev/alias":       "ex"
+		"definition.oam.dev/example-url": "https://example.com/x.yaml"
+	}
+	labels: {
+		"deprecated": "true"
+		"ui-hidden":  "true"
+	}
+	attributes: appliesToWorkloads: ["*"]
+}
+template: parameter: {}
+`
+	if err := os.WriteFile(f, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d, err := loadDefinition(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.Deprecated || !d.Hidden || d.Alias != "ex" || d.ExampleURL != "https://example.com/x.yaml" {
+		t.Fatalf("metadata not read: deprecated=%v hidden=%v alias=%q example=%q", d.Deprecated, d.Hidden, d.Alias, d.ExampleURL)
+	}
+}
+
+// Metadata the docs can't show safely or unambiguously fails the check.
+func TestMetadataChecked(t *testing.T) {
+	for name, c := range map[string]struct{ src, want string }{
+		"http example":     {`"definition.oam.dev/example-url": "http://example.com/x.yaml"`, "example-url"},
+		"deprecated yes":   {`"custom.definition.oam.dev/deprecated": "yes"`, "deprecated"},
+		"ui-hidden in CUE": {`"ui-hidden": "1"`, "ui-hidden"},
+		"fine":             {`"ui-hidden": "false"`, ""},
+	} {
+		err := metadataLines("definitions/x.cue", []byte("labels: {\n\t"+c.src+"\n}\n"))
+		if c.want == "" {
+			if err != nil {
+				t.Errorf("%s: want no error, got %v", name, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "definitions/x.cue") {
+			t.Errorf("%s: want an error naming the file and %s, got %v", name, c.want, err)
+		}
+	}
+}

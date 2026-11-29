@@ -1,11 +1,11 @@
-name: Addon condition lines
+name: Addon definition markers
 on:
   pull_request:
     paths:
       - addons/**
       - experimental/addons/**
       - hack/addon-docs/**
-      - .github/workflows/addon-conditions.yaml
+      - .github/workflows/addon-markers.yaml
   push:
     branches:
       - master
@@ -29,7 +29,7 @@ jobs:
           go-version: 1.27.1
           cache-dependency-path: hack/addon-docs/go.sum
 
-      # A definition installed only for some parameters carries +if, +if-label and +if-text together; the docs
-      # generator relies on it, so a pull request that breaks it is stopped here rather than at publish.
-      - name: Check condition lines
-        run: make check-addon-conditions
+      # The markers the docs generator reads (+if, +if-label and +if-text set together; deprecated, ui-hidden and
+      # example-url valid) are checked here, so a pull request that breaks one is stopped rather than at publish.
+      - name: Check definition markers
+        run: make check-addon-markers
