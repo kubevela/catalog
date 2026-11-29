@@ -96,15 +96,17 @@ spec:
       properties:
         version: "1.0.0"
         properties:
-          namespace: "sample"
+          major: 2
 ```
 
 ## Definitions
 
-| Definition | Type | What it does |
-| --- | --- | --- |
-| [`sample-app`](./definitions/sample-app) | Component | Runs the sample app as a Deployment. |
-| [`sample-tag`](./definitions/sample-tag) | Trait | Adds a tag label to the component's workload. |
+| Definition | Type | What it does | Installed with |
+| --- | --- | --- | --- |
+| [`sample-app`](./definitions/sample-app) | Component | Runs the sample app as a Deployment. | Always |
+| [`sample-tag`](./definitions/sample-tag) | Trait | Adds a tag label to the component's workload. <span className="badge badge--warning">Deprecated</span> <span className="badge badge--secondary">Hidden in VelaUX</span> | Always |
+| [`sample-policy`](./definitions/sample-policy) | Component | Activates only the APIs you list. | <span className="badge badge--info">Sample 2</span> |
+| [`sample-xrd`](./definitions/sample-xrd) | Component | Defines a composite API for major 2. | <span className="badge badge--info">Sample 1</span> <span className="badge badge--info">Sample 2</span> |
 ## More
 
 - [Parameters](./parameters): everything `vela addon enable` takes.

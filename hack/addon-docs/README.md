@@ -27,9 +27,25 @@ To see the result on the site, build kubevela.github.io with `ADDON_CATALOG_DIR=
 | To change | Edit |
 | --- | --- |
 | An addon's pages | The addon's own files: `metadata.yaml`, `+usage` comments in `parameter.cue` and its definitions, `docs/*.md` |
+| One definition's page | `docs/definitions/<definition>.md`, added after its parameters (`placement: before` in its front matter puts it above them) |
 | An addon's category or logo | `overrides.yaml`, until `metadata.yaml` carries them |
 | The KubeVela releases covered, or when the newest stops being "Next" | `config.yaml`, on each KubeVela minor release |
 | What the pages look like | `render.go`; then `UPDATE_GOLDEN=1 go test ./...` and review the goldens' diff |
+
+A definition installed only for some parameters lives in `conditional/` and says when on a line of its own,
+`// +if parameter.major == 2`. A `// +if-label=Crossplane 2` line beside it names the condition for the pill, and
+`// +if-text=version >= 2.0.0, < 3.0.0` states it on the page in place of the expression. One name in several files
+(`crossplane-xrd-v1.cue`, `crossplane-xrd-v2.cue`) gets one page, named for the definition, with a section each. The
+three lines go together: a `conditional/` file needs all three, and a `definitions/` file, which the addon always
+installs, none; anything else fails the addon, as does a file left in the old `variants/`. Pull requests that touch an
+addon run the same rule first, without generating anything:
+`make check-addon-markers` (`go run . -check`).
+
+A definition's own metadata shows too, the same labels and annotations VelaUX reads: `labels: {"deprecated": "true"}`
+marks it deprecated, `labels: {"ui-hidden": "true"}` notes VelaUX doesn't offer it, `definition.oam.dev/alias` gives
+another name and `definition.oam.dev/example-url` (https only) links an example. The check refuses a `deprecated` or
+`ui-hidden` that isn't `"true"` or `"false"`, and an `example-url` that isn't https. Its pages show the label (or, without one, the condition, `major=2`) as a pill
+and state the condition as written; a name under more than one condition gets one page with a section each.
 
 An addon's `docs/_intro.md` joins its overview; `docs/index.md` is its guide; any other `docs/*.md` is a page of its
 own; a docs page can't share a name with a generated one (`parameters.md`, `versions.md`). Links in `docs/` should be

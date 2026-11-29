@@ -9,9 +9,9 @@ import versions from '@site/addons/catalog/sample/versions.json';
 
 <!-- Generated from the definition. -->
 
-Runs the sample app as a Deployment.
-
 **Type:** component. **From:** the [sample](/addons/catalog/sample/) addon.
+
+Runs the sample app as a Deployment.
 
 ## Parameters
 
@@ -27,4 +27,9 @@ Runs the sample app as a Deployment.
 <div className="addon-param"><div className="addon-param-head"><code>protocol</code> <span className="addon-param-type">TCP or UDP</span> <span className="addon-param-default">default <code>TCP</code></span></div><div className="addon-param-desc">Protocol</div></div>
 
 </details>
+
+
+## Upgrading from 0.x
+
+The `storageClass` is fixed once the app is deployed. To move to another class, see [the guide](/docs/end-user/components/references).
 

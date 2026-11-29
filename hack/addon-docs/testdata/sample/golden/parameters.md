@@ -12,6 +12,7 @@ import versions from '@site/addons/catalog/sample/versions.json';
 
 Set them when you enable the addon, `vela addon enable sample <name>=<value>`, or in VelaUX's addon form.
 
+<div className="addon-param"><div className="addon-param-head"><code>major</code> <span className="addon-param-type">int</span> <span className="addon-param-default">default <code>2</code></span></div><div className="addon-param-desc">Which major of the tool to install</div></div>
 <div className="addon-param"><div className="addon-param-head"><code>namespace</code> <span className="addon-param-type">string</span> <span className="addon-param-default">default <code>sample</code></span></div><div className="addon-param-desc">Namespace to install into</div></div>
 <div className="addon-param"><div className="addon-param-head"><code>replicas</code> <span className="addon-param-type">int</span> <span className="addon-param-default">default <code>1</code></span></div><div className="addon-param-desc">How many replicas to run</div></div>
 <div className="addon-param"><div className="addon-param-head"><code>installWith</code> <span className="addon-param-type">vela or flux or argo</span> <span className="addon-param-default">default <code>vela</code></span></div><div className="addon-param-desc">What installs it.</div></div>

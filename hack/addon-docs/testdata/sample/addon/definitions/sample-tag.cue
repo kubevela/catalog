@@ -1,8 +1,14 @@
 "sample-tag": {
 	type:        "trait"
 	description: "Adds a tag label to the component's workload."
-	annotations: {}
-	labels: {}
+	annotations: {
+		"definition.oam.dev/alias":       "tag"
+		"definition.oam.dev/example-url": "https://example.com/sample-tag.yaml"
+	}
+	labels: {
+		"deprecated": "true"
+		"ui-hidden":  "true"
+	}
 	attributes: appliesToWorkloads: ["*"]
 }
 

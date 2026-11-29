@@ -1,4 +1,6 @@
 parameter: {
+	// +usage=Which major of the tool to install
+	major: *2 | 1
 	// +usage=Namespace to install into
 	namespace: *"sample" | string
 	// +usage=How many replicas to run

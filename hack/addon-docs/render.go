@@ -7,6 +7,9 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
 )
 
 // Page is what one version of an addon is rendered with, besides its files.
@@ -43,13 +46,22 @@ func capitalise(s string) string {
 
 // Render writes one version of an addon's pages, keyed by path under the addon's directory on the site.
 func Render(a *Addon, p Page) (map[string]string, error) {
+	// A single definition's page is named for its file, a name with several for the name, so the two can meet.
+	written := map[string]string{}
+	for _, g := range a.DefinitionGroups() {
+		page := "definitions/" + pageName(g) + ".md"
+		if other, ok := written[page]; ok {
+			return nil, fmt.Errorf("%s and %s would both be written to %s: rename one's file", other, g[0].Name, page)
+		}
+		written[page] = g[0].Name
+	}
 	out := map[string]string{}
 	out["index.md"] = overview(a, p)
 	if a.HasParams {
 		out["parameters.md"] = parametersPage(a, p)
 	}
-	for _, d := range a.Definitions {
-		out["definitions/"+d.File+".md"] = definitionPage(a, p, d)
+	for _, g := range a.DefinitionGroups() {
+		out["definitions/"+pageName(g)+".md"] = definitionPage(a, p, g)
 	}
 	if p.Latest {
 		out["versions.md"] = versionsPage(p)
@@ -134,13 +146,30 @@ func overview(a *Addon, p Page) string {
 		"uninstalls it. Needs the `EnableAddonComponent` feature gate (alpha, off by default): install or upgrade "+
 		"vela-core with `--set featureGates.enableAddonComponent=true`.\n", componentExample(a, p))
 	if len(a.Definitions) > 0 {
-		b.add("## Definitions\n", "| Definition | Type | What it does |", "| --- | --- | --- |")
+		groups := a.DefinitionGroups()
+		conditional := false
 		for _, d := range a.Definitions {
+			conditional = conditional || d.When != ""
+		}
+		if conditional {
+			b.add("## Definitions\n", "| Definition | Type | What it does | Installed with |", "| --- | --- | --- | --- |")
+		} else {
+			b.add("## Definitions\n", "| Definition | Type | What it does |", "| --- | --- | --- |")
+		}
+		for _, g := range groups {
+			d := a.defaultVariant(g)
 			kind, desc := capitalise(d.Kind), esc(d.Description)
 			if d.Err != nil {
 				kind, desc = "", "Doesn't load: see its page."
 			}
-			b.add(fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Name, d.File, kind, desc))
+			if b := statusBadges(d); b != "" {
+				desc += " " + b
+			}
+			row := fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Name, pageName(g), kind, desc)
+			if conditional {
+				row += " " + groupWhen(g) + " |"
+			}
+			b.add(row)
 		}
 	}
 	b.add("", "## More\n")
@@ -212,23 +241,158 @@ func parametersPage(a *Addon, p Page) string {
 	return b.String()
 }
 
-func definitionPage(a *Addon, p Page, d Definition) string {
-	b := lines{"---\ntitle: " + d.Name + "\n---\n", "<!-- Generated from the definition. -->\n"}
-	if d.Description != "" {
-		b.add(esc(d.Description) + "\n")
+// defaultVariant is the definition in a group that enabling the addon with no arguments installs: the one whose
+// condition holds for parameter.cue's defaults, or the first when none can be shown to.
+func (a *Addon) defaultVariant(g []Definition) Definition {
+	for _, d := range g {
+		if d.When == "" || a.holdsByDefault(d.When) {
+			return d
+		}
 	}
-	if d.Err != nil {
-		b.add(fmt.Sprintf(":::danger Doesn't load\nKubeVela can't read this definition at addon version %s, so enabling the addon fails "+
-			"on it:\n\n```\n%s\n```\n:::\n", p.Release.Version, d.Err))
+	return g[0]
+}
+
+// holdsByDefault evaluates a condition against parameter.cue with every parameter at its default.
+func (a *Addon) holdsByDefault(expr string) bool {
+	if a.paramSrc == nil {
+		return false
+	}
+	v := cuecontext.New().CompileString(string(a.paramSrc) + "\n_addonDocsCondition: " + expr + "\n")
+	held, _ := v.LookupPath(cue.MakePath(cue.Hid("_addonDocsCondition", "_"))).Default()
+	b, err := held.Bool()
+	return err == nil && b
+}
+
+// groupWhen is when a group of same-named definitions is installed, as pills: always, or under any of its conditions.
+// pageName is the file a definition's page is written to: its file's name, or for a name under several conditions,
+// each in its own file (crossplane-xrd-v1.cue, crossplane-xrd-v2.cue), the definition's name.
+func pageName(g []Definition) string {
+	if len(g) > 1 {
+		return g[0].Name
+	}
+	return g[0].File
+}
+
+func groupWhen(g []Definition) string {
+	var conds []string
+	for _, d := range g {
+		if d.When == "" {
+			return "Always"
+		}
+		conds = append(conds, d.pillHTML())
+	}
+	return strings.Join(conds, " ")
+}
+
+// definitionPage documents one definition name: its description and parameters, once per variant when it differs
+// between them, with the addon's docs/definitions/<name>.md before the parameters or after them.
+func definitionPage(a *Addon, p Page, g []Definition) string {
+	d := g[0]
+	b := lines{"---\ntitle: " + d.Name + "\n---\n", "<!-- Generated from the definition. -->\n"}
+	before, after := extraDocs(a.DefinitionDocs[d.Name], p)
+	// Every page reads in one order: what it is and where it's from, when it's installed, then its description; a page
+	// with a section per condition gives the last two in each section.
+	if len(g) == 1 {
+		if d.Err == nil {
+			b.add(fmt.Sprintf("**Type:** %s. **From:** the [%s](/addons/catalog/%s/) addon.\n", d.Kind, a.Meta.Name, p.Name))
+		}
+		if d.When != "" {
+			b.add(installedFor(d))
+		}
+		if d.Description != "" {
+			b.add(esc(d.Description) + "\n")
+		}
+		b.add(before...)
+		b.add(definitionBody(p, d, "##")...)
+		b.add(after...)
 		return b.String()
 	}
-	b.add(fmt.Sprintf("**Type:** %s. **From:** the [%s](/addons/catalog/%s/) addon.\n", d.Kind, a.Meta.Name, p.Name), "## Parameters\n")
-	if len(d.Fields) == 0 {
-		b.add("This definition takes no parameters.")
-	} else {
-		b.add(fieldList(visible(d.Fields), true)...)
+	b.add(fmt.Sprintf("**Type:** %s. **From:** the [%s](/addons/catalog/%s/) addon. The addon installs one of these, "+
+		"depending on how it is enabled.\n", d.Kind, a.Meta.Name, p.Name))
+	b.add(before...)
+	for _, v := range g {
+		heading := "With " + strings.Join(pills(v.When), ", ")
+		if v.Label != "" {
+			heading = v.Label
+		}
+		b.add("\n## "+esc(heading)+"\n", installedFor(v))
+		if v.Description != "" {
+			b.add(esc(v.Description) + "\n")
+		}
+		b.add(definitionBody(p, v, "###")...)
 	}
+	b.add(after...)
 	return b.String()
+}
+
+// installedFor says when a conditional definition is installed: its pills, then the condition, in its +if-text or as
+// written.
+func installedFor(d Definition) string {
+	cond := d.Text
+	if cond == "" {
+		cond = d.When
+	}
+	return "**Installed for** " + d.pillHTML() + ": the addon installs this definition only when `" + cond +
+		"`; otherwise it isn't on the cluster.\n"
+}
+
+// statusBadges marks a deprecated definition, and one VelaUX doesn't offer, in the addon's definitions table.
+func statusBadges(d Definition) string {
+	var b []string
+	if d.Deprecated {
+		b = append(b, `<span className="badge badge--warning">Deprecated</span>`)
+	}
+	if d.Hidden {
+		b = append(b, `<span className="badge badge--secondary">Hidden in VelaUX</span>`)
+	}
+	return strings.Join(b, " ")
+}
+
+// about is what a definition's metadata says about it, ahead of its parameters.
+func about(d Definition) []string {
+	var out []string
+	if d.Deprecated {
+		out = append(out, ":::warning Deprecated\nThis definition is deprecated, and may be removed in a later version of the "+
+			"addon.\n:::\n")
+	}
+	if d.Hidden {
+		out = append(out, "VelaUX doesn't offer this definition: use it from an Application's YAML or the CLI.\n")
+	}
+	if d.Alias != "" {
+		out = append(out, "Also called "+codeSpan(d.Alias)+".\n")
+	}
+	if d.ExampleURL != "" {
+		out = append(out, "[See an example]("+d.ExampleURL+").\n")
+	}
+	return out
+}
+
+// definitionBody is a definition's parameters, or why it doesn't load, under headings at the given level.
+func definitionBody(p Page, d Definition, level string) []string {
+	if d.Err != nil {
+		return []string{fmt.Sprintf(":::danger Doesn't load\nKubeVela can't read this definition at addon version %s, so "+
+			"enabling the addon fails on it:\n\n```\n%s\n```\n:::\n", p.Release.Version, d.Err)}
+	}
+	out := about(d)
+	out = append(out, level+" Parameters\n")
+	if len(d.Fields) == 0 {
+		return append(out, "This definition takes no parameters.")
+	}
+	return append(out, fieldList(visible(d.Fields), true)...)
+}
+
+// extraDocs splits an addon's docs/definitions/<name>.md into what goes before the generated parameters
+// (front matter "placement: before") and what goes after them, the default.
+func extraDocs(md string, p Page) (before, after []string) {
+	if strings.TrimSpace(md) == "" {
+		return nil, nil
+	}
+	fm, body := splitFrontMatter(md)
+	body = "\n" + strings.TrimSpace(mdxSafe(absolute(body, p))) + "\n"
+	if frontMatterValue(fm, "placement", "after") == "before" {
+		return []string{body}, nil
+	}
+	return nil, []string{body}
 }
 
 func visible(fs []*Field) []*Field {
@@ -571,4 +735,17 @@ func pageKey(path string) string {
 		return ""
 	}
 	return key
+}
+
+// codeSpan puts s in a Markdown code span on one line, fenced with more backticks than s holds.
+func codeSpan(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	fence := "`"
+	for strings.Contains(s, fence) {
+		fence += "`"
+	}
+	if strings.HasPrefix(s, "`") || strings.HasSuffix(s, "`") {
+		s = " " + s + " "
+	}
+	return fence + s + fence
 }

@@ -9,9 +9,19 @@ import versions from '@site/addons/catalog/sample/versions.json';
 
 <!-- Generated from the definition. -->
 
+**Type:** trait. **From:** the [sample](/addons/catalog/sample/) addon.
+
 Adds a tag label to the component's workload.
 
-**Type:** trait. **From:** the [sample](/addons/catalog/sample/) addon.
+:::warning Deprecated
+This definition is deprecated, and may be removed in a later version of the addon.
+:::
+
+VelaUX doesn't offer this definition: use it from an Application's YAML or the CLI.
+
+Also called `tag`.
+
+[See an example](https://example.com/sample-tag.yaml).
 
 ## Parameters
 

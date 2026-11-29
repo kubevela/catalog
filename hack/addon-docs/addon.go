@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -63,11 +64,24 @@ type Field struct {
 	Children  []*Field
 }
 
-// Definition is one file in an addon's definitions/.
+// Definition is one file in an addon's definitions/ or conditional/.
 type Definition struct {
-	File        string // its name without .cue
-	Name        string
-	Kind        string // component, trait, policy or workflow-step
+	File string // its name without .cue
+	Name string
+	// When is the CUE expression over the addon's parameters it is installed under, from the file's "// +if <expr>"
+	// line; "" when it always is.
+	When string
+	// Label names the condition for readers ("Crossplane 2"), from the file's "// +if-label=<text>" line.
+	Label string
+	// Text states the condition for readers ("version >= 2.0.0, < 3.0.0"), from the file's "// +if-text=<text>" line.
+	Text string
+	Kind string // component, trait, policy or workflow-step
+	// Deprecated and Hidden are the definition's deprecated and ui-hidden labels, which VelaUX honours too.
+	Deprecated bool
+	Hidden     bool
+	// Alias and ExampleURL are its definition.oam.dev/alias and definition.oam.dev/example-url annotations.
+	Alias       string
+	ExampleURL  string
 	Description string
 	Fields      []*Field
 	Err         error // why it doesn't load; its page says so
@@ -78,15 +92,18 @@ type Addon struct {
 	Meta        Metadata
 	Params      []*Field // nil without parameter.cue
 	HasParams   bool
+	paramSrc    []byte // parameter.cue as written, to evaluate definitions' conditions against
 	Definitions []Definition
 	Readme      string
 	Docs        map[string]string // docs/*.md by file name
+	// DefinitionDocs is docs/definitions/<name>.md, by definition name: extra prose for that definition's page.
+	DefinitionDocs map[string]string
 }
 
 // LoadAddon reads the addon in dir. A parameter.cue that doesn't compile is an error; a definition that doesn't
 // load is kept, with the reason.
 func LoadAddon(dir string) (*Addon, error) {
-	a := &Addon{Docs: map[string]string{}}
+	a := &Addon{Docs: map[string]string{}, DefinitionDocs: map[string]string{}}
 	meta, err := os.ReadFile(filepath.Join(dir, "metadata.yaml")) // #nosec G304
 	if err != nil {
 		return nil, err
@@ -102,12 +119,20 @@ func LoadAddon(dir string) (*Addon, error) {
 			return nil, fmt.Errorf("parameter.cue: %w", v.Err())
 		}
 		a.HasParams = true
+		a.paramSrc = src
 		a.Params = fields(v.LookupPath(cue.ParsePath("parameter")))
 	}
 
 	defs, _ := filepath.Glob(filepath.Join(dir, "definitions", "*.cue"))
 	sort.Strings(defs)
-	for _, f := range defs {
+	// conditional/ holds definitions installed only for some parameters (hack/addon-optional renders them into
+	// resources/, each guarded by its "// +if" line). variants/ isn't read any more: a file there fails the addon.
+	conditional, _ := filepath.Glob(filepath.Join(dir, "conditional", "*.cue"))
+	sort.Strings(conditional)
+	if err := noVariants(dir); err != nil {
+		return nil, err
+	}
+	for _, f := range append(defs, conditional...) {
 		if strings.HasSuffix(f, "_test.cue") {
 			continue
 		}
@@ -117,7 +142,31 @@ func LoadAddon(dir string) (*Addon, error) {
 			file := strings.TrimSuffix(filepath.Base(f), ".cue")
 			d = Definition{File: file, Name: file, Err: err}
 		}
+		if src, err := os.ReadFile(f); err == nil { // #nosec G304
+			rel, _ := filepath.Rel(dir, f)
+			if err := conditionLines(filepath.ToSlash(rel), src); err != nil {
+				return nil, err
+			}
+			if err := metadataLines(filepath.ToSlash(rel), src); err != nil {
+				return nil, err
+			}
+			if tag := ifTag(src); tag != "" {
+				d.When = tag
+			}
+			d.Label = ifLabel(src)
+			d.Text = ifText(src)
+		}
 		a.Definitions = append(a.Definitions, d)
+	}
+
+	extra, _ := filepath.Glob(filepath.Join(dir, "docs", "definitions", "*.md"))
+	for _, f := range extra {
+		name := strings.TrimSuffix(filepath.Base(f), ".md")
+		if !a.hasDefinition(name) {
+			return nil, fmt.Errorf("docs/definitions/%s.md: the addon has no definition %q", name, name)
+		}
+		b, _ := os.ReadFile(f) // #nosec G304
+		a.DefinitionDocs[name] = string(b)
 	}
 
 	entries, _ := os.ReadDir(dir)
@@ -133,6 +182,178 @@ func LoadAddon(dir string) (*Addon, error) {
 		a.Docs[filepath.Base(f)] = string(b)
 	}
 	return a, nil
+}
+
+func (a *Addon) hasDefinition(name string) bool {
+	for _, d := range a.Definitions {
+		if d.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// DefinitionGroups is the addon's definitions by name, in the order each name first appears: a name in more than one
+// variant is one group, documented on one page.
+func (a *Addon) DefinitionGroups() [][]Definition {
+	var out [][]Definition
+	at := map[string]int{}
+	for _, d := range a.Definitions {
+		if i, ok := at[d.Name]; ok {
+			out[i] = append(out[i], d)
+			continue
+		}
+		at[d.Name] = len(out)
+		out = append(out, []Definition{d})
+	}
+	return out
+}
+
+var (
+	textLine  = regexp.MustCompile(`(?m)^\s*//\s*\+if-text=(.+?)\s*$`)
+	labelLine = regexp.MustCompile(`(?m)^\s*//\s*\+if-label=(.+?)\s*$`)
+	ifLine    = regexp.MustCompile(`(?m)^\s*//\s*\+if\s+(.+?)\s*$`)
+	equality  = regexp.MustCompile(`^parameter\.([A-Za-z_][\w.]*)\s*==\s*"?([^"]*?)"?$`)
+	boolParam = regexp.MustCompile(`^parameter\.([A-Za-z_][\w.]*)$`)
+)
+
+// ifTag is the expression on a definition file's "// +if <expr>" line, or "".
+func ifTag(src []byte) string {
+	if m := ifLine.FindSubmatch(src); m != nil {
+		return string(m[1])
+	}
+	return ""
+}
+
+// meta is a definition label or annotation, written either way a definition's CUE may: as the key itself, or under
+// KubeVela's custom.definition.oam.dev/ prefix.
+func meta(m map[string]string, key string) string {
+	if v, ok := m[key]; ok {
+		return v
+	}
+	return m["custom.definition.oam.dev/"+key]
+}
+
+var metaLine = regexp.MustCompile(`"(?:custom\.definition\.oam\.dev/)?(deprecated|ui-hidden|definition\.oam\.dev/example-url)"\s*:\s*"([^"]*)"`)
+
+// metadataLines checks the definition metadata the docs show: deprecated and ui-hidden are "true" or "false", and an
+// example-url is https, since the page links to it.
+func metadataLines(rel string, src []byte) error {
+	for _, m := range metaLine.FindAllSubmatch(src, -1) {
+		key, val := string(m[1]), string(m[2])
+		switch {
+		case key == "definition.oam.dev/example-url" && !strings.HasPrefix(val, "https://"):
+			return fmt.Errorf("%s: %s %q isn't an https URL", rel, key, val)
+		case key != "definition.oam.dev/example-url" && val != "true" && val != "false":
+			return fmt.Errorf("%s: %s is %q; it takes \"true\" or \"false\"", rel, key, val)
+		}
+	}
+	return nil
+}
+
+// noVariants fails an addon with a file anywhere under variants/, naming the first.
+func noVariants(dir string) error {
+	var found string
+	_ = filepath.WalkDir(filepath.Join(dir, "variants"), func(p string, e os.DirEntry, err error) error {
+		if err == nil && !e.IsDir() {
+			r, _ := filepath.Rel(dir, p)
+			found = filepath.ToSlash(r)
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	if found == "" {
+		return nil
+	}
+	return conditionLines(found, nil)
+}
+
+// conditionLines checks a definition file's condition lines are set together: a file in conditional/ has +if,
+// +if-label and +if-text, and one in definitions/, which the addon always installs, none. A file under variants/, which
+// nothing reads, is an error.
+func conditionLines(rel string, src []byte) error {
+	has := map[string]bool{"+if": ifTag(src) != "", "+if-label": ifLabel(src) != "", "+if-text": ifText(src) != ""}
+	var need []string
+	switch {
+	case strings.HasPrefix(rel, "conditional/"):
+		need = []string{"+if", "+if-label", "+if-text"}
+	case strings.HasPrefix(rel, "variants/"):
+		return fmt.Errorf("%s: variants/ isn't read any more: move it to conditional/", rel)
+	default:
+		for _, k := range []string{"+if", "+if-label", "+if-text"} {
+			if has[k] {
+				return fmt.Errorf("%s: %s in definitions/, which the addon always installs: move it to conditional/", rel, k)
+			}
+		}
+	}
+	var missing []string
+	for _, k := range need {
+		if !has[k] {
+			missing = append(missing, k)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("%s: %s go together; missing %s", rel, strings.Join(need, ", "), strings.Join(missing, ", "))
+	}
+	return nil
+}
+
+// ifText is the text on a definition file's "// +if-text=<text>" line, or "".
+func ifText(src []byte) string {
+	if m := textLine.FindSubmatch(src); m != nil {
+		return string(m[1])
+	}
+	return ""
+}
+
+// ifLabel is the text on a definition file's "// +if-label=<text>" line, or "".
+func ifLabel(src []byte) string {
+	if m := labelLine.FindSubmatch(src); m != nil {
+		return string(m[1])
+	}
+	return ""
+}
+
+// pillNames is what a definition's condition shows as: its label, or the condition itself.
+func (d Definition) pillNames() []string {
+	if d.Label != "" {
+		return []string{d.Label}
+	}
+	return pills(d.When)
+}
+
+// pills shows a condition the way a reader sets it: parameter.major == 2 as major=2, parameter.x as x, one per part
+// of an && chain. Anything else is shown as written, without the parameter. prefix.
+func pills(expr string) []string {
+	if strings.TrimSpace(expr) == "" {
+		return nil
+	}
+	if strings.ContainsAny(expr, "()|") {
+		return []string{strings.ReplaceAll(expr, "parameter.", "")}
+	}
+	var out []string
+	for _, p := range strings.Split(expr, "&&") {
+		p = strings.TrimSpace(p)
+		switch {
+		case equality.MatchString(p):
+			m := equality.FindStringSubmatch(p)
+			out = append(out, m[1]+"="+m[2])
+		case boolParam.MatchString(p):
+			out = append(out, boolParam.FindStringSubmatch(p)[1])
+		default:
+			out = append(out, strings.ReplaceAll(p, "parameter.", ""))
+		}
+	}
+	return out
+}
+
+// pillHTML is a definition's condition as Infima badges.
+func (d Definition) pillHTML() string {
+	var b []string
+	for _, p := range d.pillNames() {
+		b = append(b, `<span className="badge badge--info">`+esc(p)+`</span>`)
+	}
+	return strings.Join(b, " ")
 }
 
 var defKinds = map[string]string{
@@ -158,6 +379,12 @@ func loadDefinition(path string) (Definition, error) {
 		Name:        def.GetName(),
 		Kind:        defKinds[def.GetKind()],
 		Description: def.GetAnnotations()["definition.oam.dev/description"],
+		Deprecated:  meta(def.GetLabels(), "deprecated") == "true",
+		Hidden:      meta(def.GetLabels(), "ui-hidden") == "true",
+		Alias:       meta(def.GetAnnotations(), "definition.oam.dev/alias"),
+	}
+	if u := meta(def.GetAnnotations(), "definition.oam.dev/example-url"); strings.HasPrefix(u, "https://") {
+		d.ExampleURL = u
 	}
 	tmpl, _, _ := unstructured.NestedString(def.Object, "spec", "schematic", "cue", "template")
 	if tmpl == "" {

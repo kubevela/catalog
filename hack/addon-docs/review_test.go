@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -173,5 +174,224 @@ func TestPageKey(t *testing.T) {
 		if got := pageKey(path); got != want {
 			t.Errorf("pageKey(%q) = %q, want %q", path, got, want)
 		}
+	}
+}
+
+// Docs for a definition the addon doesn't have would be dropped without a word, so they fail the addon instead.
+func TestDefinitionDocsNameADefinition(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"metadata.yaml":            "name: x\nversion: 1.0.0\n",
+		"definitions/x-app.cue":    "\"x-app\": {type: \"component\", attributes: {}, description: \"\"}\ntemplate: parameter: {}\n",
+		"docs/definitions/x-ap.md": "A typo in the name.\n",
+	} {
+		f := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(f), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := LoadAddon(dir)
+	if err == nil || !strings.Contains(err.Error(), "docs/definitions/x-ap.md") {
+		t.Fatalf("want an error naming docs/definitions/x-ap.md, got %v", err)
+	}
+	if err := os.Rename(filepath.Join(dir, "docs/definitions/x-ap.md"), filepath.Join(dir, "docs/definitions/x-app.md")); err != nil {
+		t.Fatal(err)
+	}
+	a, err := LoadAddon(dir)
+	if err != nil || a.DefinitionDocs["x-app"] == "" {
+		t.Fatalf("docs for x-app load: %v", err)
+	}
+}
+
+func TestConditionPills(t *testing.T) {
+	for expr, want := range map[string][]string{
+		`parameter.major == 2`:                         {"major=2"},
+		`parameter.major == "2"`:                       {"major=2"},
+		`parameter.activation`:                         {"activation"},
+		`parameter.major == 2 && parameter.activation`: {"major=2", "activation"},
+		`parameter.major >= 2`:                         {"major >= 2"},
+		`parameter.a == 1 || parameter.b == 2`:         {"a == 1 || b == 2"},
+	} {
+		if got := pills(expr); !reflect.DeepEqual(got, want) {
+			t.Errorf("pills(%q) = %q, want %q", expr, got, want)
+		}
+	}
+}
+
+func TestIfTag(t *testing.T) {
+	src := "// Some comment\n// +if parameter.major == 1\n\"x\": {}\n"
+	if got := ifTag([]byte(src)); got != "parameter.major == 1" {
+		t.Fatalf("ifTag = %q", got)
+	}
+	if got := ifTag([]byte("\"x\": {}\n")); got != "" {
+		t.Fatalf("no tag: %q", got)
+	}
+}
+
+func TestIfLabel(t *testing.T) {
+	src := "// +if parameter.major == 2\n// +if-label=Crossplane 2\n\"x\": {}\n"
+	if got := ifLabel([]byte(src)); got != "Crossplane 2" {
+		t.Fatalf("ifLabel = %q", got)
+	}
+	d := Definition{When: "parameter.major == 2", Label: "Crossplane 2"}
+	if got := d.pillNames(); !reflect.DeepEqual(got, []string{"Crossplane 2"}) {
+		t.Fatalf("a label replaces the generated pills: %q", got)
+	}
+	d.Label = ""
+	if got := d.pillNames(); !reflect.DeepEqual(got, []string{"major=2"}) {
+		t.Fatalf("without a label the condition is shown: %q", got)
+	}
+}
+
+// The default variant is the one whose condition holds for parameter.cue's defaults, whatever the expression.
+func TestDefaultVariantEvaluatesCondition(t *testing.T) {
+	a := &Addon{paramSrc: []byte(`parameter: version: *"2" | =~"^v?[12](\\.\\d+\\.\\d+)?$"`)}
+	g := []Definition{
+		{Name: "x", Description: "one", When: `parameter.version =~ "^v?1(\\.|$)"`},
+		{Name: "x", Description: "two", When: `parameter.version =~ "^v?2(\\.|$)"`},
+	}
+	if got := a.defaultVariant(g).Description; got != "two" {
+		t.Fatalf("default variant = %q, want two", got)
+	}
+}
+
+// A definition's +if-text is how its page states the condition; without one the expression is shown as written.
+func TestIfText(t *testing.T) {
+	src := "// +if parameter.version =~ \"^v?2(\\\\.|$)\"\n// +if-label=Crossplane 2\n// +if-text=version >= 2.0.0, < 3.0.0\n\"x\": {}\n"
+	if got := ifText([]byte(src)); got != "version >= 2.0.0, < 3.0.0" {
+		t.Fatalf("ifText = %q", got)
+	}
+	d := Definition{When: `parameter.version =~ "^v?2(\\.|$)"`, Label: "Crossplane 2", Text: "version >= 2.0.0, < 3.0.0"}
+	if got := installedFor(d); !strings.Contains(got, "`version >= 2.0.0, < 3.0.0`") || strings.Contains(got, "=~") {
+		t.Fatalf("installedFor shows the text, not the expression: %s", got)
+	}
+	d.Text = ""
+	if got := installedFor(d); !strings.Contains(got, "=~") {
+		t.Fatalf("without a text the expression is shown: %s", got)
+	}
+}
+
+// A condition's lines are set together, so no page shows a condition half described, and definitions/, which is
+// always installed, carries none.
+func TestConditionLinesSetTogether(t *testing.T) {
+	def := "\"x-app\": {type: \"component\", attributes: {}, description: \"\"}\ntemplate: parameter: {}\n"
+	const all = "// +if parameter.major == 2\n// +if-label=Two\n// +if-text=major is 2\n"
+	for name, c := range map[string]struct {
+		file, head, wantErr string
+	}{
+		"conditional with all three":     {"conditional/x-app.cue", all, ""},
+		"conditional without +if":        {"conditional/x-app.cue", "// +if-label=Two\n// +if-text=major is 2\n", "missing +if"},
+		"conditional without +if-text":   {"conditional/x-app.cue", "// +if parameter.major == 2\n// +if-label=Two\n", "missing +if-text"},
+		"conditional without +if-label":  {"conditional/x-app.cue", "// +if parameter.major == 2\n// +if-text=major is 2\n", "missing +if-label"},
+		"a file under variants/":         {"variants/major/2/x-app.cue", all, "move it to conditional/"},
+		"variants/ at another depth":     {"variants/x-app.cue", all, "move it to conditional/"},
+		"definitions/ with a condition":  {"definitions/x-app.cue", all, "move it to conditional/"},
+		"definitions/ with only a label": {"definitions/x-app.cue", "// +if-label=Two\n", "move it to conditional/"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			for f, body := range map[string]string{"metadata.yaml": "name: x\nversion: 1.0.0\n", c.file: c.head + def} {
+				p := filepath.Join(dir, f)
+				if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err := LoadAddon(dir)
+			if c.wantErr == "" {
+				if err != nil {
+					t.Fatalf("want no error, got %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.file) || !strings.HasSuffix(err.Error(), c.wantErr) {
+				t.Fatalf("want an error naming %s and %s, got %v", c.file, c.wantErr, err)
+			}
+		})
+	}
+}
+
+// KubeVela's own definition metadata reaches the docs: deprecated and ui-hidden labels, alias and example-url.
+func TestDefinitionMetadata(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "x.cue")
+	src := `"x": {
+	type:        "trait"
+	description: "X."
+	annotations: {
+		"definition.oam.dev/alias":       "ex"
+		"definition.oam.dev/example-url": "https://example.com/x.yaml"
+	}
+	labels: {
+		"deprecated": "true"
+		"ui-hidden":  "true"
+	}
+	attributes: appliesToWorkloads: ["*"]
+}
+template: parameter: {}
+`
+	if err := os.WriteFile(f, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d, err := loadDefinition(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.Deprecated || !d.Hidden || d.Alias != "ex" || d.ExampleURL != "https://example.com/x.yaml" {
+		t.Fatalf("metadata not read: deprecated=%v hidden=%v alias=%q example=%q", d.Deprecated, d.Hidden, d.Alias, d.ExampleURL)
+	}
+}
+
+// Metadata the docs can't show safely or unambiguously fails the check.
+func TestMetadataChecked(t *testing.T) {
+	for name, c := range map[string]struct{ src, want string }{
+		"http example":     {`"definition.oam.dev/example-url": "http://example.com/x.yaml"`, "example-url"},
+		"deprecated yes":   {`"custom.definition.oam.dev/deprecated": "yes"`, "deprecated"},
+		"ui-hidden in CUE": {`"ui-hidden": "1"`, "ui-hidden"},
+		"fine":             {`"ui-hidden": "false"`, ""},
+	} {
+		err := metadataLines("definitions/x.cue", []byte("labels: {\n\t"+c.src+"\n}\n"))
+		if c.want == "" {
+			if err != nil {
+				t.Errorf("%s: want no error, got %v", name, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "definitions/x.cue") {
+			t.Errorf("%s: want an error naming the file and %s, got %v", name, c.want, err)
+		}
+	}
+}
+
+// An empty condition draws no pill, and an alias stays one code span whatever it holds.
+func TestPillsAndCodeSpan(t *testing.T) {
+	if got := pills(""); got != nil {
+		t.Errorf("pills(\"\") = %q, want none", got)
+	}
+	for in, want := range map[string]string{
+		"helm":       "`helm`",
+		"a`b":        "``a`b``",
+		"`x`":        "`` `x` ``",
+		"two\nlines": "`two lines`",
+	} {
+		if got := codeSpan(in); got != want {
+			t.Errorf("codeSpan(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Two definitions whose pages would share a file fail the addon, rather than one page replacing the other.
+func TestRenderRefusesSharedPage(t *testing.T) {
+	a := &Addon{Docs: map[string]string{}, DefinitionDocs: map[string]string{}, Definitions: []Definition{
+		{File: "crossplane-xrd", Name: "xrd-legacy"},
+		{File: "xrd-v1", Name: "crossplane-xrd", When: "parameter.v == 1"},
+		{File: "xrd-v2", Name: "crossplane-xrd", When: "parameter.v == 2"},
+	}}
+	if _, err := Render(a, Page{}); err == nil || !strings.Contains(err.Error(), "definitions/crossplane-xrd.md") {
+		t.Fatalf("want an error naming the shared page, got %v", err)
 	}
 }
