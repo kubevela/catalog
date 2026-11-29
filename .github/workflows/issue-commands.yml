@@ -1,30 +1,208 @@
-name: Run commands when issues are labeled or comments added
+name: Run commands for issues
 on:
   issues:
     types: [labeled, opened]
   issue_comment:
     types: [created]
 
+permissions:
+  contents: read
+  issues: write
+
 jobs:
   bot:
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
     steps:
       - name: Checkout Actions
-        uses: actions/checkout@v4
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
-          repository: "oam-dev/kubevela-github-actions"
+          repository: "kubevela/kubevela-github-actions"
           path: ./actions
-          ref: v0.4.2
+          ref: 3f99556f8e3246acd8efb92da5dd3a81271647d8 # v0.4.2
+      # VELA_BOT_TOKEN is a valid PAT that GitHub refuses for this repository: reading
+      # the config got 403 on every run in 2026-11, although GET /user would succeed.
+      # Use it only when it can read the config and write issues here, otherwise use
+      # the workflow GITHUB_TOKEN which already has issues/PR write.
+      - name: Resolve bot token
+        id: token
+        env:
+          OVERRIDE_TOKEN: ${{ secrets.VELA_BOT_TOKEN }}
+          FALLBACK_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          token="${OVERRIDE_TOKEN:-}"
+          if [ -n "${token}" ]; then
+            code=$(curl -sS -o /dev/null -w "%{http_code}" \
+              -H "Authorization: Bearer ${token}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/.github/issue-commands.json" || true)
+            # An installation token has no .permissions here; the config read decides for it.
+            can_write=$(curl -sS \
+              -H "Authorization: Bearer ${token}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}" \
+              | jq -r 'if .permissions == null then "unknown" else (.permissions.admin or .permissions.maintain or .permissions.push or .permissions.triage) end' \
+              || echo false)
+            if [ "${code}" != "200" ] || [ "${can_write}" = "false" ]; then
+              echo "Override token rejected (config HTTP ${code}, can write issues: ${can_write}); falling back to github.token" >&2
+              token="${FALLBACK_TOKEN}"
+            fi
+          else
+            echo "Override token unset; using github.token" >&2
+            token="${FALLBACK_TOKEN}"
+          fi
+          echo "::add-mask::${token}"
+          echo "token=${token}" >> "${GITHUB_OUTPUT}"
+      # Action constructor always calls users.getAuthenticated(); GITHUB_TOKEN is not a
+      # user PAT so that call 401/403s. Patch to a static actor name for error reporting.
+      - name: Patch commands action for github.token
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          path = Path("actions/common/Action.js")
+          text = path.read_text()
+          pattern = re.compile(
+              r"this\.username\s*=\s*new github_1\.GitHub\(this\.token\)\.users\.getAuthenticated\(\)\.then\(\(v\)\s*=>\s*v\.data\.name\);"
+          )
+          new = "this.username = Promise.resolve(process.env.GITHUB_ACTOR || 'github-actions[bot]');"
+          updated, n = pattern.subn(new, text, count=1)
+          if n != 1:
+              raise SystemExit(f"expected getAuthenticated() assignment not found in {path}")
+          path.write_text(updated)
+          print(f"patched {path}")
+
+          # The compiled commands action also admits any login that is a substring of
+          # comment.userlist. Match whole lines instead, as the assign-policy job does.
+          path = Path("actions/commands/Commands.js")
+          text = path.read_text()
+          old = "userStr.toString().includes(this.action.user.name) ||"
+          new = "userStr.toString().split(/\\r?\\n/).map((l) => l.trim().toLowerCase()).includes(this.action.user.name.toLowerCase()) ||"
+          if text.count(old) != 1:
+              raise SystemExit(f"expected userlist substring check not found in {path}")
+          path.write_text(text.replace(old, new))
+          print(f"patched {path}")
+          PY
+      # Node 14 matches the vintage package-lock in kubevela-github-actions@v0.4.2.
+      # Newer npm (Node 20+) rejects npm ci because that lockfile is out of sync.
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
         with:
           node-version: "14"
-          cache: "npm"
-          cache-dependency-path: ./actions/package-lock.json
       - name: Install Dependencies
         run: npm ci --production --prefix ./actions
       - name: Run Commands
         uses: ./actions/commands
         with:
-          token: ${{secrets.VELA_BOT_TOKEN}}
+          token: ${{ steps.token.outputs.token }}
           configPath: issue-commands
+
+  assign-policy:
+    runs-on: ubuntu-22.04
+    if: >-
+      github.event_name == 'issue_comment' &&
+      !github.event.issue.pull_request &&
+      github.event.comment.user.type != 'Bot' &&
+      (contains(github.event.comment.body, '/assign') || contains(github.event.comment.body, '\assign'))
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # /assign is handled here, not in issue-commands.json: the commands action
+      # also allows anyone whose login is a substring of .github/comment.userlist.
+      - name: Handle /assign (maintainers and triagers assign, others get the assignment rule)
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            // /assign or \assign at the start of the comment or after whitespace, not inside a URL.
+            const body = context.payload.comment.body || ""
+            if (!/(^|\s)(\/|\\)assign(\s|$)/i.test(body)) return
+
+            const user = context.payload.comment.user.login
+            const { owner, repo } = context.repo
+            const issue_number = context.issue.number
+
+            // Maintainers (write/admin) and triagers listed in .github/comment.userlist can assign.
+            let allowed = false
+            try {
+              const { data: perm } = await github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username: user })
+              allowed = perm.permission === "admin" || perm.permission === "write"
+            } catch (err) {
+              console.log("could not read collaborator permission for " + user + ": " + err.message)
+            }
+            if (!allowed) {
+              try {
+                const { data: file } = await github.rest.repos.getContent({ owner, repo, path: ".github/comment.userlist" })
+                const triagers = Buffer.from(file.content, "base64").toString("utf-8")
+                  .split(/\r?\n/).map((l) => l.trim().toLowerCase()).filter(Boolean)
+                allowed = triagers.includes(user.toLowerCase())
+              } catch (err) {
+                console.log("could not read .github/comment.userlist: " + err.message)
+              }
+            }
+
+            if (allowed) {
+              // "/assign" assigns the commenter; "/assign @a b -c" adds a and b, removes c.
+              const args = ((body.match(/(?:^|\s)(?:\\|\/)assign(.*)(?:\r)?(?:\n|$)/i) || [])[1] || "")
+                .trim().split(/\s+/).filter(Boolean)
+              const add = [], remove = []
+              for (const arg of args) {
+                const login = arg.replace(/^-/, "").replace(/^@/, "")
+                if (login) (arg.startsWith("-") ? remove : add).push(login)
+              }
+              if (args.length === 0) add.push(user)
+              if (add.length) await github.rest.issues.addAssignees({ owner, repo, issue_number, assignees: add })
+              if (remove.length) await github.rest.issues.removeAssignees({ owner, repo, issue_number, assignees: remove })
+              console.log(user + " assigned [" + add.join(", ") + "] unassigned [" + remove.join(", ") + "] on #" + issue_number)
+              return
+            }
+
+            // Reply once per user per issue. Only trust the marker in this workflow's own comments.
+            const marker = `<!-- assign-policy:${user} -->`
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 })
+            if (comments.some((c) => c.user && c.user.login === "github-actions[bot]" && (c.body || "").includes(marker))) {
+              console.log("already replied to " + user + " on #" + issue_number)
+              return
+            }
+
+            const assignees = (context.payload.issue.assignees || []).map((a) => "@" + a.login)
+            const taken = assignees.length
+              ? `\n> [!NOTE]\n> This issue is already assigned to ${assignees.join(", ")}. Please pick another issue, or talk with the assignee here before you do any work.\n`
+              : ""
+
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number,
+              body: `${marker}
+            Hi @${user}, thanks for offering to work on this! :wave:
+
+            The \`/assign\` command no longer assigns issues to contributors. In KubeVela, **a maintainer must assign an issue to you before you open a pull request.** This prevents duplicate work, and it makes sure that maintainers agree with the approach before you start.
+            ${taken}
+            **What to do next**
+            1. Your request here is noted. If you have not done so already, add a short comment that explains how you plan to fix this.
+            2. **Wait until a maintainer assigns this issue to you.** Do not start the work or open a pull request before that.
+            3. Do the work and open your pull request. Link this issue in the description with \`Fixes #${issue_number}\`, or with \`Related to #${issue_number}\` if the pull request completes only part of it.
+
+            > [!IMPORTANT]
+            > Maintainers will not review a pull request that does not have an assigned issue, and they can close it.
+
+            More information:
+            - [CONTRIBUTING.md](https://github.com/kubevela/kubevela/blob/master/CONTRIBUTING.md)
+            - [Code contribution guide](https://kubevela.io/docs/contributor/code-contribute)
+            - [Announcement in the CNCF Slack](https://cloud-native.slack.com/archives/C01BLQ3HTJA/p1793980491783859) (join at https://slack.cncf.io)
+            `,
+            })
+
+            await github.rest.reactions.createForIssueComment({
+              owner,
+              repo,
+              comment_id: context.payload.comment.id,
+              content: "eyes",
+            })

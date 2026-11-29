@@ -1,0 +1,47 @@
+name: New addon
+description: Propose an addon that the catalog does not have yet.
+title: "[Addon] "
+labels: ["type/feature", "area/new-addon"]
+type: Feature
+body:
+  - type: checkboxes
+    id: existing-search
+    attributes:
+      label: Is there an existing issue or addon for this?
+      description: Please search the existing issues and the addons in `addons/` and `experimental/addons/` first.
+      options:
+        - label: I have searched the existing issues and addons
+          required: true
+  - type: input
+    id: project
+    attributes:
+      label: Project
+      description: The project the addon would install, with a link.
+      placeholder: e.g. Argo Rollouts, https://argoproj.github.io/rollouts/
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would the addon let you do?
+      description: A clear and concise description of the problem it solves for KubeVela users.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What should the addon provide?
+      description: For example the components, traits or workflow steps it should add, and how it should be installed.
+    validations:
+      required: true
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to build this addon. I will wait until a maintainer assigns this issue to me before I open a pull request.
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Add any other context here.
