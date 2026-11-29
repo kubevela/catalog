@@ -5,7 +5,8 @@
 #   metadata.yaml   name, version, description, url, a system.vela floor, tags from
 #                   hack/addon-check/tags.txt (a CNCF maturity and a landscape subcategory),
 #                   and an icon URL that serves an image; url is the chart's home, read from
-#                   the chart repository in template.cue (both fetched unless --offline)
+#                   the chart repository in template.cue (both fetched unless --offline), or for
+#                   a chart with no home, the addon's entry in hack/addon-check/homes.yaml
 #   README.md       for the catalog
 #   docs/index.md   the reference page copied to the documentation site, with a title; every
 #                   page under docs/ links the site by absolute URL (/docs/..., /addons/...,
@@ -21,7 +22,8 @@
 #                   upgrades among it) finds no error; its warnings are printed
 #
 #   hack/addon-check/check.sh             check every such addon
-#   hack/addon-check/check.sh --offline   skip fetching icons
+#   hack/addon-check/check.sh --offline   skip fetching icons and the chart repository
+#   hack/addon-check/check.sh --no-icons  skip fetching icons only
 #   hack/addon-check/check.sh -v          also name the addons that pass
 #
 # VELA names the vela binary (default: vela on PATH), 1.12.0 or later.
@@ -30,13 +32,15 @@
 set -euo pipefail
 
 offline=0
+icons=1
 verbose=0
 for arg in "$@"; do
 	case "$arg" in
 	--offline) offline=1 ;;
+	--no-icons) icons=0 ;;
 	-v) verbose=1 ;;
 	-h | --help)
-		sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -88,11 +92,14 @@ for dir in "$root"/addons/*/ "$root"/experimental/addons/*/; do
 		lintfailed=1
 	fi
 	echo "$lint" | grep '^warning: ' | sed "s|^warning: |WARN $name: vela lint: |" || true
-	problems=$(python3 - "$addon" "$offline" "$root/hack/addon-check/tags.txt" <<'EOF'
+	problems=$(python3 - "$addon" "$offline" "$root/hack/addon-check/tags.txt" "$root/hack/addon-check/homes.yaml" "$icons" <<'EOF'
 import glob, os, re, subprocess, sys, yaml
 
-addon, offline, vocab_file = sys.argv[1], sys.argv[2] == "1", sys.argv[3]
+addon, offline, vocab_file, homes_file, icons = sys.argv[1], sys.argv[2] == "1", sys.argv[3], sys.argv[4], sys.argv[5] == "1"
 vocab = {l.strip() for l in open(vocab_file) if l.strip() and not l.startswith("#")}
+# homes.yaml names the home of a chart that has none, by addon name.
+homes = (yaml.safe_load(open(homes_file)) or {}) if os.path.isfile(homes_file) else {}
+own_home = homes.get(os.path.basename(addon))
 out = []
 
 try:
@@ -144,15 +151,20 @@ if not offline and meta.get("url") and template is not None and not (repo and re
         pinned = set(re.findall(r'\bversion:\s*"([^"]+)"', template))
         entry = next((e for e in entries if e.get("version") in pinned), entries[0] if entries else {})
         home = entry.get("home") or ""
-        if not home:
-            out.append("chart %s has no home to compare url with" % source.group(1))
-        elif home.rstrip("/") != meta["url"].rstrip("/"):
+        name = os.path.basename(addon)
+        if home and own_home:
+            out.append("chart %s has its own home, %s: remove %s from hack/addon-check/homes.yaml" % (source.group(1), home, name))
+        elif home and home.rstrip("/") != meta["url"].rstrip("/"):
             out.append("metadata.yaml: url %s is not the chart's home, %s" % (meta["url"], home))
+        elif not home and not own_home:
+            out.append("chart %s has no home to compare url with: name one for %s in hack/addon-check/homes.yaml" % (source.group(1), name))
+        elif not home and own_home.rstrip("/") != meta["url"].rstrip("/"):
+            out.append("metadata.yaml: url %s is not the chart's home, %s (hack/addon-check/homes.yaml)" % (meta["url"], own_home))
 
 icon = meta.get("icon") or ""
 if not icon.startswith("https://"):
     out.append("metadata.yaml: icon is not an https URL")
-elif not offline:
+elif not offline and icons:
     r = subprocess.run(["curl", "-sSL", "-o", "/dev/null", "--max-time", "20", "-w", "%{http_code} %{content_type}", icon],
                        capture_output=True, text=True)
     status = r.stdout.strip()

@@ -43,6 +43,7 @@ jobs:
           hack/addon-install/sync.sh --check
           hack/addon-migrate/sync.sh --check
           hack/addon-check/check.sh
+          hack/addon-check/test.sh
 
       - name: Test the changed addons
         env:
