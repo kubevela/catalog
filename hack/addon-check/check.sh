@@ -11,6 +11,7 @@
 #                   page under docs/ links the site by absolute URL (/docs/..., /addons/...,
 #                   never to a .md file), and its own pages and images relatively, inside docs/
 #   tests/          at least one *_test.cue, run with vela def test
+#   +usage          no text in angle brackets, which VelaUX renders as an HTML tag
 #
 #   hack/addon-check/check.sh             check every such addon
 #   hack/addon-check/check.sh --offline   skip fetching icons
@@ -27,7 +28,7 @@ for arg in "$@"; do
 	--offline) offline=1 ;;
 	-v) verbose=1 ;;
 	-h | --help)
-		sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -161,6 +162,14 @@ for page in sorted(glob.glob(os.path.join(docs, "**", "*.md"), recursive=True)):
             out.append("%s: %s leaves docs/; link the site by absolute URL (/docs/..., /addons/...)" % (rel, target))
         elif not os.path.exists(resolved):
             out.append("%s: %s does not exist" % (rel, target))
+# VelaUX renders +usage as HTML, so text in angle brackets reads as a tag and vanishes.
+for cue in sorted(glob.glob(os.path.join(addon, "**", "*.cue"), recursive=True)):
+    if os.sep + "tests" + os.sep in cue:
+        continue
+    for n, line in enumerate(open(cue), 1):
+        usage = re.search(r"//\s*\+usage=(.*)", line)
+        if usage and re.search(r"</?[A-Za-z][^>]*>", usage.group(1)):
+            out.append("%s:%d: +usage has text in angle brackets, which VelaUX drops as an HTML tag" % (os.path.relpath(cue, addon), n))
 if not glob.glob(os.path.join(addon, "tests", "*_test.cue")):
     out.append("no tests/*_test.cue")
 
