@@ -91,7 +91,7 @@ import "vela/test"
 	expect: error:          =~#"releaseName names one release, and this addon installs 2 charts \(demo-crds, demo\): leave it unset"#
 }
 
-"installs with Flux as one repository and a HelmRelease per chart, each waiting for the one before": test.#AddonRender & {
+"installs with Flux as one repository and a HelmRelease per chart, each waiting for the one before and keeping its CRDs": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "flux"
 	expect: components: demo: {
@@ -122,19 +122,25 @@ import "vela/test"
 				chart: spec: {chart: "demo", sourceRef: name: "demo"}
 				dependsOn: [{name: "demo-crds", namespace: "vela-system"}]
 				values: replicaCount: 1
-				postRenderers?: _|_
+				postRenderers: [{kustomize: patches: [{
+					target: kind: "CustomResourceDefinition"
+					patch: =~"helm.sh/resource-policy: keep"
+				}]}]
 			}
 		}]
 	}
 }
 
-"keepCRDs false leaves the Flux CRDs chart without the keep post-renderer": test.#AddonRender & {
+"keepCRDs false leaves every Flux chart without the keep post-renderer": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "flux", keepCRDs: false}
 	expect: components: demo: properties: objects: [_, {
 		metadata: name:       "demo-crds"
 		spec: postRenderers?: _|_
-	}, _]
+	}, {
+		metadata: name:       "demo"
+		spec: postRenderers?: _|_
+	}]
 }
 
 "installs with Argo CD as an Application per chart, the CRDs one without the finalizer, the next retrying until they exist": test.#AddonRender & {

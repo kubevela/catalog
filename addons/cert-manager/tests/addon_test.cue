@@ -101,9 +101,24 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 				install: crds: "CreateReplace"
 				upgrade: crds: "CreateReplace"
 				values: {replicaCount: 2, crds: {enabled: true, keep: true}}
+				postRenderers: [{kustomize: patches: [{
+					target: kind: "CustomResourceDefinition"
+					patch: =~"helm.sh/resource-policy: keep"
+				}]}]
 			}
 		}]
 	}
+}
+
+"keepCRDs false installs with Flux without the keep post-renderer": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "flux", keepCRDs: false}
+	expect: components: "cert-manager": properties: objects: [_, {
+		spec: {
+			values: crds: keep: false
+			postRenderers?: _|_
+		}
+	}]
 }
 
 "installWith flux reads an OCI mirror as an OCI repository": test.#AddonRender & {

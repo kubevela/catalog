@@ -44,7 +44,7 @@ _install: {
 		values: {...}
 		// after names the earlier charts this one waits for.
 		after: *[] | [...string]
-		// crds marks a chart of CRDs alone, which keepCRDs keeps on Flux and Argo CD as well.
+		// crds marks a chart of CRDs alone, whose Argo CD Application keepCRDs leaves without the deleting finalizer.
 		crds: *false | bool
 		// health is the vela installer's helmchart healthStatus, so a chart waiting for this one waits for it.
 		health?: [...{...}]
@@ -53,7 +53,7 @@ _install: {
 	// releaseFrom names a component output holding the release, for the vela installer to read when the user named
 	// none: the migrations' record sets it.
 	releaseFrom?: string
-	// keepCRDs leaves the chart's CRDs, and every custom resource in them, when the vela installer uninstalls.
+	// keepCRDs leaves the chart's CRDs, and every custom resource in them, when the vela installer or Flux uninstalls.
 	keepCRDs: *true | bool
 
 	// Aliases: inside a component, name and namespace are the component's own fields.
@@ -235,8 +235,9 @@ _install: {
 					install: {createNamespace: true, crds: "CreateReplace"}
 					upgrade: crds: "CreateReplace"
 					values: c.values
-					// Helm leaves a resource carrying this policy at uninstall, and the CRDs chart sets none.
-					if c.crds && keepCRDs {
+					// Helm leaves a resource carrying this policy at uninstall, and deletes a chart's templates/ CRDs
+					// otherwise (it never deletes crds/). The patch touches CustomResourceDefinitions alone.
+					if keepCRDs {
 						postRenderers: [{kustomize: patches: [{
 							target: kind: "CustomResourceDefinition"
 							patch: """

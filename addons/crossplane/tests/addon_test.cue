@@ -342,10 +342,15 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 	}
 }
 
-"Flux gets no replace policy": test.#AddonRender & {
+"Flux gets no replace policy, and the keep post-renderer, which matches nothing in a chart with no CRDs": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "flux"
-	expect: application: spec: {
-		policies: [{name: "crossplane-replace-crds"}] @contains() @not()
+	expect: {
+		application: spec: {
+			policies: [{name: "crossplane-replace-crds"}] @contains() @not()
+		}
+		components: crossplane: properties: objects: [_, {
+			spec: postRenderers: [{kustomize: patches: [{target: kind: "CustomResourceDefinition"}]}]
+		}]
 	}
 }
