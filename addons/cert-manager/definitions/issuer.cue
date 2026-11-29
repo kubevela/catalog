@@ -107,7 +107,7 @@ template: {
 			// +usage=Email for the ACME account, which the server uses for expiry notices
 			// +ui:label=Email
 			email: string
-			// +usage=Secret the ACME account's private key is stored in. Defaults to <name>-account-key
+			// +usage=Secret the ACME account's private key is stored in. Default: the issuer's name followed by -account-key
 			// +ui:label=Private Key Secret Name
 			privateKeySecretName?: string
 			// +usage=Solve HTTP-01 challenges through an ingress class or a Gateway
