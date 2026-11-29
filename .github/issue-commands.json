@@ -1,9 +1,239 @@
 [
-    {
-        "type": "comment",
-        "name": "assign",
-        "allowUsers": [
-            "*"
-        ]
-    }
+  {
+    "type": "comment",
+    "name": "needsMoreInfo",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "needs-info"
+  },
+  {
+    "type": "comment",
+    "name": "needsInvestigation",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "needs-investigation"
+  },
+  {
+    "type": "comment",
+    "name": "type/bug",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "type/bug"
+  },
+  {
+    "type": "comment",
+    "name": "type/chore",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "type/chore"
+  },
+  {
+    "type": "comment",
+    "name": "type/ci",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "type/ci"
+  },
+  {
+    "type": "comment",
+    "name": "type/docs",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "type/docs"
+  },
+  {
+    "type": "comment",
+    "name": "type/feature",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "type/feature"
+  },
+  {
+    "type": "comment",
+    "name": "type/question",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "type/question"
+  },
+  {
+    "type": "comment",
+    "name": "priority/awaiting-more-evidence",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "priority/awaiting-more-evidence"
+  },
+  {
+    "type": "comment",
+    "name": "priority/critical",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "priority/critical"
+  },
+  {
+    "type": "comment",
+    "name": "priority/important-longterm",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "priority/important-longterm"
+  },
+  {
+    "type": "comment",
+    "name": "priority/important-soon",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "priority/important-soon"
+  },
+  {
+    "type": "comment",
+    "name": "priority/nice-to-have",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "priority/nice-to-have"
+  },
+  {
+    "type": "comment",
+    "name": "area/ci",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/ci"
+  },
+  {
+    "type": "comment",
+    "name": "area/cloudshell",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/cloudshell"
+  },
+  {
+    "type": "comment",
+    "name": "area/crossplane",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/crossplane"
+  },
+  {
+    "type": "comment",
+    "name": "area/dex",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/dex"
+  },
+  {
+    "type": "comment",
+    "name": "area/flink",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/flink"
+  },
+  {
+    "type": "comment",
+    "name": "area/fluxcd",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/fluxcd"
+  },
+  {
+    "type": "comment",
+    "name": "area/keda",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/keda"
+  },
+  {
+    "type": "comment",
+    "name": "area/minio-operator",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/minio-operator"
+  },
+  {
+    "type": "comment",
+    "name": "area/model-serving",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/model-serving"
+  },
+  {
+    "type": "comment",
+    "name": "area/new-addon",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/new-addon"
+  },
+  {
+    "type": "comment",
+    "name": "area/observability",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/observability"
+  },
+  {
+    "type": "comment",
+    "name": "area/ocm",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/ocm"
+  },
+  {
+    "type": "comment",
+    "name": "area/registry",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/registry"
+  },
+  {
+    "type": "comment",
+    "name": "area/terraform",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/terraform"
+  },
+  {
+    "type": "comment",
+    "name": "area/tooling",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/tooling"
+  },
+  {
+    "type": "comment",
+    "name": "area/velaux",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/velaux"
+  },
+  {
+    "type": "comment",
+    "name": "area/workflow",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "area/workflow"
+  },
+  {
+    "type": "comment",
+    "name": "duplicate",
+    "allowUsers": [],
+    "action": "updateLabels",
+    "addLabel": "duplicate"
+  },
+  {
+    "type": "label",
+    "name": "bot/duplicate",
+    "addLabel": "duplicate",
+    "removeLabel": "bot/duplicate",
+    "action": "close",
+    "comment": "Thanks for creating this issue! It looks like this has already been reported by another user. We’ve closed this in favor of the existing one. Please consider adding any details you think is missing to that issue.\n\nTo avoid having your issue closed in the future, please read our [CONTRIBUTING](https://github.com/kubevela/kubevela/blob/master/CONTRIBUTING.md) guidelines."
+  },
+  {
+    "type": "label",
+    "name": "bot/no new info",
+    "action": "close",
+    "comment": "We've closed this issue since it needs more information and hasn't had any activity recently. We can re-open it after you add more information. To avoid having your issue closed in the future, please read our [CONTRIBUTING](https://github.com/kubevela/kubevela/blob/master/CONTRIBUTING.md) guidelines."
+  },
+  {
+    "type": "label",
+    "name": "bot/close feature request",
+    "action": "close",
+    "comment": "This feature request has been open for a long time with few received upvotes or comments, so we are closing it. We're trying to limit open GitHub issues in order to better track planned work and features.  \r\n\r\nThis doesn't mean that we'll never ever implement it or that we will never accept a PR for it. A closed issue can still attract upvotes and act as a ticket to track feature demand/interest. \r\n\r\nThank You to you for taking the time to create this issue!"
+  }
 ]
