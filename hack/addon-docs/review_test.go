@@ -287,6 +287,7 @@ func TestConditionLinesSetTogether(t *testing.T) {
 		"conditional without +if-text":   {"conditional/x-app.cue", "// +if parameter.major == 2\n// +if-label=Two\n", "missing +if-text"},
 		"conditional without +if-label":  {"conditional/x-app.cue", "// +if parameter.major == 2\n// +if-text=major is 2\n", "missing +if-label"},
 		"a file under variants/":         {"variants/major/2/x-app.cue", all, "move it to conditional/"},
+		"variants/ at another depth":     {"variants/x-app.cue", all, "move it to conditional/"},
 		"definitions/ with a condition":  {"definitions/x-app.cue", all, "move it to conditional/"},
 		"definitions/ with only a label": {"definitions/x-app.cue", "// +if-label=Two\n", "move it to conditional/"},
 	} {
@@ -380,5 +381,17 @@ func TestPillsAndCodeSpan(t *testing.T) {
 		if got := codeSpan(in); got != want {
 			t.Errorf("codeSpan(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Two definitions whose pages would share a file fail the addon, rather than one page replacing the other.
+func TestRenderRefusesSharedPage(t *testing.T) {
+	a := &Addon{Docs: map[string]string{}, DefinitionDocs: map[string]string{}, Definitions: []Definition{
+		{File: "crossplane-xrd", Name: "xrd-legacy"},
+		{File: "xrd-v1", Name: "crossplane-xrd", When: "parameter.v == 1"},
+		{File: "xrd-v2", Name: "crossplane-xrd", When: "parameter.v == 2"},
+	}}
+	if _, err := Render(a, Page{}); err == nil || !strings.Contains(err.Error(), "definitions/crossplane-xrd.md") {
+		t.Fatalf("want an error naming the shared page, got %v", err)
 	}
 }

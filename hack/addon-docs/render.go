@@ -46,6 +46,15 @@ func capitalise(s string) string {
 
 // Render writes one version of an addon's pages, keyed by path under the addon's directory on the site.
 func Render(a *Addon, p Page) (map[string]string, error) {
+	// A single definition's page is named for its file, a name with several for the name, so the two can meet.
+	written := map[string]string{}
+	for _, g := range a.DefinitionGroups() {
+		page := "definitions/" + pageName(g) + ".md"
+		if other, ok := written[page]; ok {
+			return nil, fmt.Errorf("%s and %s would both be written to %s: rename one's file", other, g[0].Name, page)
+		}
+		written[page] = g[0].Name
+	}
 	out := map[string]string{}
 	out["index.md"] = overview(a, p)
 	if a.HasParams {

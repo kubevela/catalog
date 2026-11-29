@@ -129,10 +129,8 @@ func LoadAddon(dir string) (*Addon, error) {
 	// resources/, each guarded by its "// +if" line). variants/ isn't read any more: a file there fails the addon.
 	conditional, _ := filepath.Glob(filepath.Join(dir, "conditional", "*.cue"))
 	sort.Strings(conditional)
-	variants, _ := filepath.Glob(filepath.Join(dir, "variants", "*", "*", "*.cue"))
-	for _, f := range variants {
-		rel, _ := filepath.Rel(dir, f)
-		return nil, conditionLines(filepath.ToSlash(rel), nil)
+	if err := noVariants(dir); err != nil {
+		return nil, err
 	}
 	for _, f := range append(defs, conditional...) {
 		if strings.HasSuffix(f, "_test.cue") {
@@ -251,6 +249,23 @@ func metadataLines(rel string, src []byte) error {
 		}
 	}
 	return nil
+}
+
+// noVariants fails an addon with a file anywhere under variants/, naming the first.
+func noVariants(dir string) error {
+	var found string
+	_ = filepath.WalkDir(filepath.Join(dir, "variants"), func(p string, e os.DirEntry, err error) error {
+		if err == nil && !e.IsDir() {
+			r, _ := filepath.Rel(dir, p)
+			found = filepath.ToSlash(r)
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	if found == "" {
+		return nil
+	}
+	return conditionLines(found, nil)
 }
 
 // conditionLines checks a definition file's condition lines are set together: a file in conditional/ has +if,
