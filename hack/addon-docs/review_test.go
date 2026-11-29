@@ -257,3 +257,19 @@ func TestDefaultVariantEvaluatesCondition(t *testing.T) {
 		t.Fatalf("default variant = %q, want two", got)
 	}
 }
+
+// A definition's +if-text is how its page states the condition; without one the expression is shown as written.
+func TestIfText(t *testing.T) {
+	src := "// +if parameter.version =~ \"^v?2(\\\\.|$)\"\n// +if-label=Crossplane 2\n// +if-text=version >= 2.0.0, < 3.0.0\n\"x\": {}\n"
+	if got := ifText([]byte(src)); got != "version >= 2.0.0, < 3.0.0" {
+		t.Fatalf("ifText = %q", got)
+	}
+	d := Definition{When: `parameter.version =~ "^v?2(\\.|$)"`, Label: "Crossplane 2", Text: "version >= 2.0.0, < 3.0.0"}
+	if got := installedFor(d); !strings.Contains(got, "`version >= 2.0.0, < 3.0.0`") || strings.Contains(got, "=~") {
+		t.Fatalf("installedFor shows the text, not the expression: %s", got)
+	}
+	d.Text = ""
+	if got := installedFor(d); !strings.Contains(got, "=~") {
+		t.Fatalf("without a text the expression is shown: %s", got)
+	}
+}

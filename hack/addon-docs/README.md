@@ -34,7 +34,8 @@ To see the result on the site, build kubevela.github.io with `ADDON_CATALOG_DIR=
 
 A definition installed only for some parameters says so on a line of its own, `// +if parameter.major == 2`, in
 `conditional/` (or `variants/<param>/<value>/`, where the folder gives the condition when the file has no `+if`). A `// +if-label=Crossplane 2` line beside
-it names the condition for readers. Its pages show the label (or, without one, the condition, `major=2`) as a pill
+it names the condition for the pill, and `// +if-text=version >= 2.0.0, < 3.0.0` states it on the page in place of
+the expression. Its pages show the label (or, without one, the condition, `major=2`) as a pill
 and state the condition as written; a name under more than one condition gets one page with a section each.
 
 An addon's `docs/_intro.md` joins its overview; `docs/index.md` is its guide; any other `docs/*.md` is a page of its

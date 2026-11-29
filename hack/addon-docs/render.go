@@ -302,9 +302,14 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 	return b.String()
 }
 
-// installedFor says when a conditional definition is installed: its pills, then the condition as written.
+// installedFor says when a conditional definition is installed: its pills, then the condition, in its +if-text or as
+// written.
 func installedFor(d Definition) string {
-	return "**Installed for** " + d.pillHTML() + ": the addon installs this definition only when `" + d.When +
+	cond := d.Text
+	if cond == "" {
+		cond = d.When
+	}
+	return "**Installed for** " + d.pillHTML() + ": the addon installs this definition only when `" + cond +
 		"`; otherwise it isn't on the cluster.\n"
 }
 

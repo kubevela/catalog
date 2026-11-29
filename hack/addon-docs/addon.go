@@ -72,7 +72,9 @@ type Definition struct {
 	// "// +if <expr>" line, or parameter.<param> == <value> for a file under variants/<param>/<value>/.
 	When string
 	// Label names the condition for readers ("Crossplane 2"), from the file's "// +if-label=<text>" line.
-	Label       string
+	Label string
+	// Text states the condition for readers ("version >= 2.0.0, < 3.0.0"), from the file's "// +if-text=<text>" line.
+	Text        string
 	Kind        string // component, trait, policy or workflow-step
 	Description string
 	Fields      []*Field
@@ -143,6 +145,7 @@ func LoadAddon(dir string) (*Addon, error) {
 				d.When = tag
 			}
 			d.Label = ifLabel(src)
+			d.Text = ifText(src)
 		}
 		a.Definitions = append(a.Definitions, d)
 	}
@@ -198,6 +201,7 @@ func (a *Addon) DefinitionGroups() [][]Definition {
 }
 
 var (
+	textLine  = regexp.MustCompile(`(?m)^\s*//\s*\+if-text=(.+?)\s*$`)
 	labelLine = regexp.MustCompile(`(?m)^\s*//\s*\+if-label=(.+?)\s*$`)
 	ifLine    = regexp.MustCompile(`(?m)^\s*//\s*\+if\s+(.+?)\s*$`)
 	equality  = regexp.MustCompile(`^parameter\.([A-Za-z_][\w.]*)\s*==\s*"?([^"]*?)"?$`)
@@ -207,6 +211,14 @@ var (
 // ifTag is the expression on a definition file's "// +if <expr>" line, or "".
 func ifTag(src []byte) string {
 	if m := ifLine.FindSubmatch(src); m != nil {
+		return string(m[1])
+	}
+	return ""
+}
+
+// ifText is the text on a definition file's "// +if-text=<text>" line, or "".
+func ifText(src []byte) string {
+	if m := textLine.FindSubmatch(src); m != nil {
 		return string(m[1])
 	}
 	return ""
