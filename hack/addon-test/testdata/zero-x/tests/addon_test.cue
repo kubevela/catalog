@@ -113,3 +113,9 @@ import "vela/test"
 	parameter: version: "~0.9.0"
 	expect: error:      =~"version ~0\\.9\\.0 starts below 0\\.10\\.0"
 }
+
+"the vela installer gets a single OCI chart as one reference": test.#AddonRender & {
+	addon: ".."
+	parameter: chart: repoURL: "oci://registry.example.com/charts"
+	expect: components: zero: properties: chart: {source: "oci://registry.example.com/charts/zero", version: "0.10.7", repoURL?: _|_}
+}

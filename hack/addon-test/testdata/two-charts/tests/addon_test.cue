@@ -239,3 +239,28 @@ import "vela/test"
 	parameter: fault: "values"
 	expect: error:    =~"set each chart's values on its entry in charts, not in _install.values"
 }
+
+"the vela installer gets each OCI chart as one reference, its own source joined onto the repository": test.#AddonRender & {
+	addon: ".."
+	parameter: chart: repoURL: "oci://registry.example.com/charts/"
+	expect: components: {
+		"demo-crds": properties: chart: {source: "oci://registry.example.com/charts/demo-crds-minimal", version: "1.2.0", repoURL?: _|_}
+		demo: properties: chart: {source: "oci://registry.example.com/charts/demo", version: "1.2.0", repoURL?: _|_}
+	}
+}
+
+"Flux keeps an OCI repository and the chart names apart": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "flux", chart: repoURL: "oci://registry.example.com/charts"}
+	expect: components: demo: properties: objects: [{
+		spec: {url: "oci://registry.example.com/charts", type: "oci"}
+	}, {spec: chart: spec: chart: "demo-crds"}, {spec: chart: spec: chart: "demo"}]
+}
+
+"Argo CD keeps an OCI repository and the chart names apart": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "argo", chart: repoURL: "oci://registry.example.com/charts"}
+	expect: components: demo: properties: objects: [{
+		spec: source: {repoURL: "oci://registry.example.com/charts", chart: "demo-crds"}
+	}, {spec: source: {repoURL: "oci://registry.example.com/charts", chart: "demo"}}]
+}

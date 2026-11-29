@@ -188,7 +188,13 @@ _install: {
 			type: "helmchart"
 			if len(c.after) > 0 {dependsOn: c.after}
 			properties: {
-				chart: {source: c.source, repoURL: _chart.repoURL, version: _chart.version}
+				// helmchart reads an OCI chart as one reference in source, and fetches any repoURL as an index.yaml.
+				if _chart.repoURL =~ "^oci://" {
+					chart: {source: "\(strings.TrimSuffix(_chart.repoURL, "/"))/\(c.source)", version: _chart.version}
+				}
+				if _chart.repoURL !~ "^oci://" {
+					chart: {source: c.source, repoURL: _chart.repoURL, version: _chart.version}
+				}
 				release: {name: c.release, namespace: NS}
 				values: c.values
 				if c.health != _|_ {healthStatus: c.health}
