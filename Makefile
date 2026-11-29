@@ -22,6 +22,10 @@ standard-autoscaler-test:
 check-addon-semver:
 	bash ./test/e2e-test/hack/check-semver.sh
 
+# Every addon's definition files have their condition lines (+if, +if-label, +if-text) set together.
+check-addon-conditions:
+	cd hack/addon-docs && go run . -check -repo ../..
+
 
 terraform-addon-gen:
 	go run hack/addons/terraform/gen.go

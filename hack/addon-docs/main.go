@@ -3,6 +3,10 @@
 // docs cover. The docs site fetches the result from the docs-site branch.
 //
 //	go run . -out <dir> [-repo <catalog>] [addon...]
+//	go run . -check [-repo <catalog>]
+//
+// -check generates nothing: it checks every addon's definition files have their condition lines (+if, +if-label,
+// +if-text) set together, and exits 1 if any doesn't. CI runs it on every pull request that touches an addon.
 //
 // With no addons named it writes every addon with release tags. It prints one line per failure and a summary.
 package main
@@ -33,7 +37,19 @@ func main() {
 	logos := flag.Bool("logos", true, "download each addon's logo")
 	strict := flag.Bool("strict", false, "exit non-zero when any addon fails, rather than leaving it out")
 	jobs := flag.Int("jobs", 6, "addons rendered at once")
+	check := flag.Bool("check", false, "only check every addon's condition lines, then exit")
 	flag.Parse()
+	if *check {
+		problems, checked := checkConditions(*repo)
+		for _, p := range problems {
+			fmt.Fprintln(os.Stderr, p)
+		}
+		fmt.Printf("addon-docs -check: %d addons, %d problems\n", checked, len(problems))
+		if len(problems) > 0 {
+			os.Exit(1)
+		}
+		return
+	}
 	if err := checkJobs(*jobs); err != nil {
 		fmt.Fprintln(os.Stderr, "addon-docs:", err)
 		os.Exit(2)

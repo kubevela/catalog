@@ -37,7 +37,8 @@ A definition installed only for some parameters says so on a line of its own, `/
 it names the condition for the pill, and `// +if-text=version >= 2.0.0, < 3.0.0` states it on the page in place of
 the expression. The three go together: a `conditional/` file needs all three (a `variants/` one, whose folder is its
 condition, a label and text or neither), and a `definitions/` file, which the addon always installs, none; anything
-else fails the addon. Its pages show the label (or, without one, the condition, `major=2`) as a pill
+else fails the addon. Pull requests that touch an addon run the same rule first, without generating anything:
+`make check-addon-conditions` (`go run . -check`). Its pages show the label (or, without one, the condition, `major=2`) as a pill
 and state the condition as written; a name under more than one condition gets one page with a section each.
 
 An addon's `docs/_intro.md` joins its overview; `docs/index.md` is its guide; any other `docs/*.md` is a page of its
