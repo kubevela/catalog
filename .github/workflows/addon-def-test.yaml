@@ -49,6 +49,15 @@ jobs:
           assets="$("$(go env GOPATH)/bin/setup-envtest" use 1.31.0 --bin-dir "$RUNNER_TEMP/envtest" -p path)"
           echo "KUBEBUILDER_ASSETS=$assets" >>"$GITHUB_ENV"
 
+      - name: Check the addons built on the shared install
+        run: |
+          # Each addon's copy of the shared install and its generated resources are in step, and
+          # its metadata, icon, docs and tests are there.
+          hack/addon-install/sync.sh --check
+          hack/addon-optional/sync.sh --check
+          hack/addon-migrate/sync.sh --check
+          hack/addon-check/check.sh
+
       - name: Test the changed addons
         env:
           EVENT: ${{ github.event_name }}
