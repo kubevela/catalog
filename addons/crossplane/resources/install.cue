@@ -103,6 +103,8 @@ _install: {
 		op: m[1]
 		v: [strconv.Atoi(m[2]), for x in m[3:5] {[if x =~ Num {strconv.Atoi(x)}, 0][0]}]
 		exact: m[3] =~ Num && m[4] =~ Num && op =~ "^=?$"
+		// wild is a bound whose x or missing minor reaches every minor of its major, such as ^0, ~0 or 0.x.
+		wild: !(m[3] =~ Num) && op =~ "^(=|\\^|~|<=)?$"
 	}]
 	_parsed: len(_terms) > 0 && len(_bounds) == len(_terms)
 	_exact: [if len(_bounds) == 1 if _bounds[0].exact {true}, false][0]
@@ -113,6 +115,9 @@ _install: {
 	if _parsed {
 		_major: _bounds[0].v[0]
 	}
+
+	// On 0.x each minor can break, as a major can from 1.0.0: a range stays within one 0.x minor, Minor.
+	let Minor = [if _parsed {_bounds[0].v[1]}, 0][0]
 	let Min = [if chart.minVersion != _|_ if chart.minVersion =~ Term {
 		[for x in regexp.FindSubmatch(Term, chart.minVersion)[2:5] {[if x =~ Num {strconv.Atoi(x)}, 0][0]}]
 	}, []][0]
@@ -120,13 +125,19 @@ _install: {
 	_versionProblems: [
 		if !_parsed {"version \(V) is not a chart version or a range such as ^2, ~2.5.0 or >=2.3 <3"},
 		if _parsed if len(_lowers) == 0 {"version \(V) has no lower bound: start it with >=, or use ^ or ~"},
-		if _parsed if len(_uppers) == 0 {"version \(V) has no upper bound, so it would move to the next major: bound it, such as ^\(_major)"},
+		if _parsed if len(_uppers) == 0 if _major > 0 {"version \(V) has no upper bound, so it would move to the next major: bound it, such as ^\(_major)"},
+		if _parsed if len(_uppers) == 0 if _major == 0 {"version \(V) has no upper bound, so it would move to the next 0.x minor: bound it, such as ~0.\(Minor).0"},
 		if _parsed if chart.majors != _|_ if !list.Contains(chart.majors, _major) {
 			"version \(V) is major \(_major): this addon has definitions for major \(strings.Join([for m in chart.majors {"\(m)"}], " and "))"
 		},
 		// A bound below the next major's first release, such as the <3 of >=2.3 <3, stays within this one.
 		for b in _bounds if _parsed if b.v[0] != _major if !(b.op == "<" && b.v[0] == _major+1 && b.v[1] == 0 && b.v[2] == 0) {
 			"version \(V) spans more than one major: keep it within one, such as ^\(_major)"
+		},
+		// Likewise on 0.x a bound below the next minor's first release, such as the <0.11 of >=0.10.2 <0.11.
+		for b in _bounds if _parsed if _major == 0
+		if !(b.v[0] == 0 && b.v[1] == Minor && !b.wild) if !(b.op == "<" && b.v[0] == 0 && b.v[1] == Minor+1 && b.v[2] == 0) {
+			"version \(V) spans more than one 0.x minor: keep it within one, such as ~0.\(Minor).0"
 		},
 		for b in _lowers if parameter.chartInstall if _parsed if len(Min) == 3
 		if b.v[0] < Min[0] || (b.v[0] == Min[0] && (b.v[1] < Min[1] || (b.v[1] == Min[1] && b.v[2] < Min[2]))) {
