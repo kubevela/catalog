@@ -141,6 +141,10 @@ func LoadAddon(dir string) (*Addon, error) {
 			d.When = fmt.Sprintf("parameter.%s == %s", parts[0], parts[1])
 		}
 		if src, err := os.ReadFile(f); err == nil { // #nosec G304
+			rel, _ := filepath.Rel(dir, f)
+			if err := conditionLines(filepath.ToSlash(rel), src); err != nil {
+				return nil, err
+			}
 			if tag := ifTag(src); tag != "" {
 				d.When = tag
 			}
@@ -214,6 +218,38 @@ func ifTag(src []byte) string {
 		return string(m[1])
 	}
 	return ""
+}
+
+// conditionLines checks a definition file's condition lines are set together: a file in conditional/ has +if,
+// +if-label and +if-text, one under variants/ (whose folder is its condition) a label and text or neither, and one in
+// definitions/, which the addon always installs, none.
+func conditionLines(rel string, src []byte) error {
+	has := map[string]bool{"+if": ifTag(src) != "", "+if-label": ifLabel(src) != "", "+if-text": ifText(src) != ""}
+	var need []string
+	switch {
+	case strings.HasPrefix(rel, "conditional/"):
+		need = []string{"+if", "+if-label", "+if-text"}
+	case strings.HasPrefix(rel, "variants/"):
+		if has["+if-label"] || has["+if-text"] {
+			need = []string{"+if-label", "+if-text"}
+		}
+	default:
+		for _, k := range []string{"+if", "+if-label", "+if-text"} {
+			if has[k] {
+				return fmt.Errorf("%s: %s in definitions/, which the addon always installs: move it to conditional/", rel, k)
+			}
+		}
+	}
+	var missing []string
+	for _, k := range need {
+		if !has[k] {
+			missing = append(missing, k)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("%s: %s go together; missing %s", rel, strings.Join(need, ", "), strings.Join(missing, ", "))
+	}
+	return nil
 }
 
 // ifText is the text on a definition file's "// +if-text=<text>" line, or "".

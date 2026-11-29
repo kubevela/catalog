@@ -17,7 +17,7 @@ Pick the variant that matches the `major` you enabled the addon with.
 
 ## Sample 1
 
-**Installed for** <span className="badge badge--info">Sample 1</span>: the addon installs this definition only when `parameter.major == 1`; otherwise it isn't on the cluster.
+**Installed for** <span className="badge badge--info">Sample 1</span>: the addon installs this definition only when `major is 1`; otherwise it isn't on the cluster.
 
 Defines a composite API for major 1.
 
@@ -28,7 +28,7 @@ Defines a composite API for major 1.
 
 ## Sample 2
 
-**Installed for** <span className="badge badge--info">Sample 2</span>: the addon installs this definition only when `parameter.major == 2`; otherwise it isn't on the cluster.
+**Installed for** <span className="badge badge--info">Sample 2</span>: the addon installs this definition only when `major is 2`; otherwise it isn't on the cluster.
 
 Defines a composite API for major 2.
 

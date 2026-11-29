@@ -273,3 +273,46 @@ func TestIfText(t *testing.T) {
 		t.Fatalf("without a text the expression is shown: %s", got)
 	}
 }
+
+// A condition's lines are set together, so no page shows a condition half described, and definitions/, which is
+// always installed, carries none.
+func TestConditionLinesSetTogether(t *testing.T) {
+	def := "\"x-app\": {type: \"component\", attributes: {}, description: \"\"}\ntemplate: parameter: {}\n"
+	const all = "// +if parameter.major == 2\n// +if-label=Two\n// +if-text=major is 2\n"
+	for name, c := range map[string]struct {
+		file, head, wantErr string
+	}{
+		"conditional with all three":     {"conditional/x-app.cue", all, ""},
+		"conditional without +if":        {"conditional/x-app.cue", "// +if-label=Two\n// +if-text=major is 2\n", "+if"},
+		"conditional without +if-text":   {"conditional/x-app.cue", "// +if parameter.major == 2\n// +if-label=Two\n", "+if-text"},
+		"conditional without +if-label":  {"conditional/x-app.cue", "// +if parameter.major == 2\n// +if-text=major is 2\n", "+if-label"},
+		"variant with neither":           {"variants/major/2/x-app.cue", "", ""},
+		"variant with both":              {"variants/major/2/x-app.cue", "// +if-label=Two\n// +if-text=major is 2\n", ""},
+		"variant with only a label":      {"variants/major/2/x-app.cue", "// +if-label=Two\n", "+if-text"},
+		"definitions/ with a condition":  {"definitions/x-app.cue", all, "conditional/"},
+		"definitions/ with only a label": {"definitions/x-app.cue", "// +if-label=Two\n", "conditional/"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			for f, body := range map[string]string{"metadata.yaml": "name: x\nversion: 1.0.0\n", c.file: c.head + def} {
+				p := filepath.Join(dir, f)
+				if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err := LoadAddon(dir)
+			if c.wantErr == "" {
+				if err != nil {
+					t.Fatalf("want no error, got %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.file) || !strings.Contains(err.Error(), c.wantErr) {
+				t.Fatalf("want an error naming %s and %s, got %v", c.file, c.wantErr, err)
+			}
+		})
+	}
+}
