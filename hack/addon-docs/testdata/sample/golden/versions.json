@@ -20,7 +20,9 @@
    "pages": [
     "",
     "definitions/sample-app",
+    "definitions/sample-policy",
     "definitions/sample-tag",
+    "definitions/sample-xrd",
     "parameters",
     "versions"
    ]

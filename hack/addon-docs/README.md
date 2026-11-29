@@ -27,9 +27,13 @@ To see the result on the site, build kubevela.github.io with `ADDON_CATALOG_DIR=
 | To change | Edit |
 | --- | --- |
 | An addon's pages | The addon's own files: `metadata.yaml`, `+usage` comments in `parameter.cue` and its definitions, `docs/*.md` |
+| One definition's page | `docs/definitions/<definition>.md`, added after its parameters (`placement: before` in its front matter puts it above them) |
 | An addon's category or logo | `overrides.yaml`, until `metadata.yaml` carries them |
 | The KubeVela releases covered, or when the newest stops being "Next" | `config.yaml`, on each KubeVela minor release |
 | What the pages look like | `render.go`; then `UPDATE_GOLDEN=1 go test ./...` and review the goldens' diff |
+
+Definitions under `variants/<param>/<value>/` are documented like those in `definitions/`, each marked with the setting
+it is installed for (`major=2`); a name in more than one variant gets one page with a section per variant.
 
 An addon's `docs/_intro.md` joins its overview; `docs/index.md` is its guide; any other `docs/*.md` is a page of its
 own; a docs page can't share a name with a generated one (`parameters.md`, `versions.md`). Links in `docs/` should be

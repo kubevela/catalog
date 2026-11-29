@@ -175,3 +175,32 @@ func TestPageKey(t *testing.T) {
 		}
 	}
 }
+
+// Docs for a definition the addon doesn't have would be dropped without a word, so they fail the addon instead.
+func TestDefinitionDocsNameADefinition(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"metadata.yaml":            "name: x\nversion: 1.0.0\n",
+		"definitions/x-app.cue":    "\"x-app\": {type: \"component\", attributes: {}, description: \"\"}\ntemplate: parameter: {}\n",
+		"docs/definitions/x-ap.md": "A typo in the name.\n",
+	} {
+		f := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(f), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := LoadAddon(dir)
+	if err == nil || !strings.Contains(err.Error(), "docs/definitions/x-ap.md") {
+		t.Fatalf("want an error naming docs/definitions/x-ap.md, got %v", err)
+	}
+	if err := os.Rename(filepath.Join(dir, "docs/definitions/x-ap.md"), filepath.Join(dir, "docs/definitions/x-app.md")); err != nil {
+		t.Fatal(err)
+	}
+	a, err := LoadAddon(dir)
+	if err != nil || a.DefinitionDocs["x-app"] == "" {
+		t.Fatalf("docs for x-app load: %v", err)
+	}
+}

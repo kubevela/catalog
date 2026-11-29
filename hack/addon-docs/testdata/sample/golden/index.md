@@ -96,15 +96,17 @@ spec:
       properties:
         version: "1.0.0"
         properties:
-          namespace: "sample"
+          major: 2
 ```
 
 ## Definitions
 
-| Definition | Type | What it does |
-| --- | --- | --- |
-| [`sample-app`](./definitions/sample-app) | Component | Runs the sample app as a Deployment. |
-| [`sample-tag`](./definitions/sample-tag) | Trait | Adds a tag label to the component's workload. |
+| Definition | Type | What it does | Installed with |
+| --- | --- | --- | --- |
+| [`sample-app`](./definitions/sample-app) | Component | Runs the sample app as a Deployment. | Always |
+| [`sample-tag`](./definitions/sample-tag) | Trait | Adds a tag label to the component's workload. | Always |
+| [`sample-xrd`](./definitions/sample-xrd) | Component | Defines a composite API for major 2. | `major=1` or `major=2` |
+| [`sample-policy`](./definitions/sample-policy) | Component | Activates only the APIs you list. | `major=2` |
 ## More
 
 - [Parameters](./parameters): everything `vela addon enable` takes.

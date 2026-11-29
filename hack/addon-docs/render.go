@@ -48,8 +48,8 @@ func Render(a *Addon, p Page) (map[string]string, error) {
 	if a.HasParams {
 		out["parameters.md"] = parametersPage(a, p)
 	}
-	for _, d := range a.Definitions {
-		out["definitions/"+d.File+".md"] = definitionPage(a, p, d)
+	for _, g := range a.DefinitionGroups() {
+		out["definitions/"+g[0].File+".md"] = definitionPage(a, p, g)
 	}
 	if p.Latest {
 		out["versions.md"] = versionsPage(p)
@@ -134,13 +134,27 @@ func overview(a *Addon, p Page) string {
 		"uninstalls it. Needs the `EnableAddonComponent` feature gate (alpha, off by default): install or upgrade "+
 		"vela-core with `--set featureGates.enableAddonComponent=true`.\n", componentExample(a, p))
 	if len(a.Definitions) > 0 {
-		b.add("## Definitions\n", "| Definition | Type | What it does |", "| --- | --- | --- |")
+		groups := a.DefinitionGroups()
+		conditional := false
 		for _, d := range a.Definitions {
+			conditional = conditional || d.Variant != nil
+		}
+		if conditional {
+			b.add("## Definitions\n", "| Definition | Type | What it does | Installed with |", "| --- | --- | --- | --- |")
+		} else {
+			b.add("## Definitions\n", "| Definition | Type | What it does |", "| --- | --- | --- |")
+		}
+		for _, g := range groups {
+			d := a.defaultVariant(g)
 			kind, desc := capitalise(d.Kind), esc(d.Description)
 			if d.Err != nil {
 				kind, desc = "", "Doesn't load: see its page."
 			}
-			b.add(fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Name, d.File, kind, desc))
+			row := fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Name, d.File, kind, desc)
+			if conditional {
+				row += " " + groupWhen(g) + " |"
+			}
+			b.add(row)
 		}
 	}
 	b.add("", "## More\n")
@@ -212,23 +226,94 @@ func parametersPage(a *Addon, p Page) string {
 	return b.String()
 }
 
-func definitionPage(a *Addon, p Page, d Definition) string {
-	b := lines{"---\ntitle: " + d.Name + "\n---\n", "<!-- Generated from the definition. -->\n"}
-	if d.Description != "" {
-		b.add(esc(d.Description) + "\n")
+// defaultVariant is the definition in a group that enabling the addon with no arguments installs: the variant for
+// its parameter's default, or the first when there is no default to go by.
+func (a *Addon) defaultVariant(g []Definition) Definition {
+	for _, d := range g {
+		if d.Variant == nil {
+			return d
+		}
+		for _, f := range a.Params {
+			if f.Name == d.Variant.Param && strings.Trim(f.Default, `"`) == d.Variant.Value {
+				return d
+			}
+		}
 	}
-	if d.Err != nil {
-		b.add(fmt.Sprintf(":::danger Doesn't load\nKubeVela can't read this definition at addon version %s, so enabling the addon fails "+
-			"on it:\n\n```\n%s\n```\n:::\n", p.Release.Version, d.Err))
+	return g[0]
+}
+
+// groupWhen is when a group of same-named definitions is installed: always, or under any of its variants' conditions.
+func groupWhen(g []Definition) string {
+	var conds []string
+	for _, d := range g {
+		if d.Variant == nil {
+			return "Always"
+		}
+		conds = append(conds, d.when())
+	}
+	return strings.Join(conds, " or ")
+}
+
+// definitionPage documents one definition name: its description and parameters, once per variant when it differs
+// between them, with the addon's docs/definitions/<name>.md before the parameters or after them.
+func definitionPage(a *Addon, p Page, g []Definition) string {
+	d := g[0]
+	b := lines{"---\ntitle: " + d.Name + "\n---\n", "<!-- Generated from the definition. -->\n"}
+	before, after := extraDocs(a.DefinitionDocs[d.Name], p)
+	if len(g) == 1 {
+		if d.Description != "" {
+			b.add(esc(d.Description) + "\n")
+		}
+		if w := d.when(); w != "" {
+			b.add(":::info Installed with " + w + "\nThe addon installs this definition only when it is enabled with " + w + ".\n:::\n")
+		}
+		if d.Err == nil {
+			b.add(fmt.Sprintf("**Type:** %s. **From:** the [%s](/addons/catalog/%s/) addon.\n", d.Kind, a.Meta.Name, p.Name))
+		}
+		b.add(before...)
+		b.add(definitionBody(p, d, "##")...)
+		b.add(after...)
 		return b.String()
 	}
-	b.add(fmt.Sprintf("**Type:** %s. **From:** the [%s](/addons/catalog/%s/) addon.\n", d.Kind, a.Meta.Name, p.Name), "## Parameters\n")
-	if len(d.Fields) == 0 {
-		b.add("This definition takes no parameters.")
-	} else {
-		b.add(fieldList(visible(d.Fields), true)...)
+	b.add(fmt.Sprintf("**Type:** %s. **From:** the [%s](/addons/catalog/%s/) addon. The addon installs one of these, "+
+		"depending on how it is enabled.\n", d.Kind, a.Meta.Name, p.Name))
+	b.add(before...)
+	for _, v := range g {
+		b.add("\n## With " + v.when() + "\n")
+		if v.Description != "" {
+			b.add(esc(v.Description) + "\n")
+		}
+		b.add(definitionBody(p, v, "###")...)
 	}
+	b.add(after...)
 	return b.String()
+}
+
+// definitionBody is a definition's parameters, or why it doesn't load, under headings at the given level.
+func definitionBody(p Page, d Definition, level string) []string {
+	if d.Err != nil {
+		return []string{fmt.Sprintf(":::danger Doesn't load\nKubeVela can't read this definition at addon version %s, so "+
+			"enabling the addon fails on it:\n\n```\n%s\n```\n:::\n", p.Release.Version, d.Err)}
+	}
+	out := []string{level + " Parameters\n"}
+	if len(d.Fields) == 0 {
+		return append(out, "This definition takes no parameters.")
+	}
+	return append(out, fieldList(visible(d.Fields), true)...)
+}
+
+// extraDocs splits an addon's docs/definitions/<name>.md into what goes before the generated parameters
+// (front matter "placement: before") and what goes after them, the default.
+func extraDocs(md string, p Page) (before, after []string) {
+	if strings.TrimSpace(md) == "" {
+		return nil, nil
+	}
+	fm, body := splitFrontMatter(md)
+	body = "\n" + strings.TrimSpace(mdxSafe(absolute(body, p))) + "\n"
+	if frontMatterValue(fm, "placement", "after") == "before" {
+		return []string{body}, nil
+	}
+	return nil, []string{body}
 }
 
 func visible(fs []*Field) []*Field {

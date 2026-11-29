@@ -63,11 +63,18 @@ type Field struct {
 	Children  []*Field
 }
 
-// Definition is one file in an addon's definitions/.
+// Variant is the parameter value a definition under variants/<param>/<value>/ is installed for.
+type Variant struct {
+	Param string
+	Value string
+}
+
+// Definition is one file in an addon's definitions/, or in one of its variants/<param>/<value>/.
 type Definition struct {
 	File        string // its name without .cue
 	Name        string
-	Kind        string // component, trait, policy or workflow-step
+	Variant     *Variant // nil for definitions/, which are always installed
+	Kind        string   // component, trait, policy or workflow-step
 	Description string
 	Fields      []*Field
 	Err         error // why it doesn't load; its page says so
@@ -81,12 +88,14 @@ type Addon struct {
 	Definitions []Definition
 	Readme      string
 	Docs        map[string]string // docs/*.md by file name
+	// DefinitionDocs is docs/definitions/<name>.md, by definition name: extra prose for that definition's page.
+	DefinitionDocs map[string]string
 }
 
 // LoadAddon reads the addon in dir. A parameter.cue that doesn't compile is an error; a definition that doesn't
 // load is kept, with the reason.
 func LoadAddon(dir string) (*Addon, error) {
-	a := &Addon{Docs: map[string]string{}}
+	a := &Addon{Docs: map[string]string{}, DefinitionDocs: map[string]string{}}
 	meta, err := os.ReadFile(filepath.Join(dir, "metadata.yaml")) // #nosec G304
 	if err != nil {
 		return nil, err
@@ -107,7 +116,11 @@ func LoadAddon(dir string) (*Addon, error) {
 
 	defs, _ := filepath.Glob(filepath.Join(dir, "definitions", "*.cue"))
 	sort.Strings(defs)
-	for _, f := range defs {
+	// variants/<param>/<value>/ holds definitions installed only for that parameter value (hack/addon-optional renders
+	// them into resources/), documented with the condition their folder gives.
+	variants, _ := filepath.Glob(filepath.Join(dir, "variants", "*", "*", "*.cue"))
+	sort.Strings(variants)
+	for _, f := range append(defs, variants...) {
 		if strings.HasSuffix(f, "_test.cue") {
 			continue
 		}
@@ -117,7 +130,21 @@ func LoadAddon(dir string) (*Addon, error) {
 			file := strings.TrimSuffix(filepath.Base(f), ".cue")
 			d = Definition{File: file, Name: file, Err: err}
 		}
+		if rel, _ := filepath.Rel(filepath.Join(dir, "variants"), f); !strings.HasPrefix(rel, "..") {
+			parts := strings.Split(filepath.ToSlash(rel), "/")
+			d.Variant = &Variant{Param: parts[0], Value: parts[1]}
+		}
 		a.Definitions = append(a.Definitions, d)
+	}
+
+	extra, _ := filepath.Glob(filepath.Join(dir, "docs", "definitions", "*.md"))
+	for _, f := range extra {
+		name := strings.TrimSuffix(filepath.Base(f), ".md")
+		if !a.hasDefinition(name) {
+			return nil, fmt.Errorf("docs/definitions/%s.md: the addon has no definition %q", name, name)
+		}
+		b, _ := os.ReadFile(f) // #nosec G304
+		a.DefinitionDocs[name] = string(b)
 	}
 
 	entries, _ := os.ReadDir(dir)
@@ -133,6 +160,40 @@ func LoadAddon(dir string) (*Addon, error) {
 		a.Docs[filepath.Base(f)] = string(b)
 	}
 	return a, nil
+}
+
+func (a *Addon) hasDefinition(name string) bool {
+	for _, d := range a.Definitions {
+		if d.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// DefinitionGroups is the addon's definitions by name, in the order each name first appears: a name in more than one
+// variant is one group, documented on one page.
+func (a *Addon) DefinitionGroups() [][]Definition {
+	var out [][]Definition
+	at := map[string]int{}
+	for _, d := range a.Definitions {
+		if i, ok := at[d.Name]; ok {
+			out[i] = append(out[i], d)
+			continue
+		}
+		at[d.Name] = len(out)
+		out = append(out, []Definition{d})
+	}
+	return out
+}
+
+// when is the parameter setting a definition is installed for, as `vela addon enable` takes it, or "" when it is
+// always installed.
+func (d Definition) when() string {
+	if d.Variant == nil {
+		return ""
+	}
+	return fmt.Sprintf("`%s=%s`", d.Variant.Param, d.Variant.Value)
 }
 
 var defKinds = map[string]string{
