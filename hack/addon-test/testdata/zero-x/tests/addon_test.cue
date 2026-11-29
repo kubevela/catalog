@@ -119,3 +119,21 @@ import "vela/test"
 	parameter: chart: repoURL: "oci://registry.example.com/charts"
 	expect: components: zero: properties: chart: {source: "oci://registry.example.com/charts/zero", version: "0.10.7", repoURL?: _|_}
 }
+
+"a single chart's CRDs are replaced too": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: {
+		policies: [{
+			name: "zero-replace-crds"
+			properties: rules: [{selector: componentNames: ["zero"], strategy: op: "replace"}]
+		}] @contains()
+	}
+}
+
+"chartInstall false has no replace policy": test.#AddonRender & {
+	addon: ".."
+	parameter: chartInstall: false
+	expect: application: spec: {
+		policies: [{name: "zero-replace-crds"}] @contains() @not()
+	}
+}

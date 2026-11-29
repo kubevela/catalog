@@ -152,37 +152,37 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 "refuses a range spanning two majors": test.#AddonRender & {
 	addon: ".."
 	parameter: version: ">=1.20 <3"
-	expect: error: =~"version >=1.20 <3 spans more than one major: keep it within one, such as \\^1"
+	expect: error:      =~"version >=1.20 <3 spans more than one major: keep it within one, such as \\^1"
 }
 
 "refuses a range with no lower bound": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "<3"
-	expect: error: =~"version <3 has no lower bound"
+	expect: error:      =~"version <3 has no lower bound"
 }
 
 "refuses a chart older than its major's floor": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "1.19.4"
-	expect: error: =~"version 1.19.4 is older than 1.20.0, the oldest this addon supports"
+	expect: error:      =~"version 1.19.4 is older than 1.20.0, the oldest this addon supports"
 }
 
 "refuses a range starting below its major's floor": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "~1.19.0"
-	expect: error: =~"version ~1.19.0 starts below 1.20.0, the oldest this addon supports"
+	expect: error:      =~"version ~1.19.0 starts below 1.20.0, the oldest this addon supports"
 }
 
 "refuses a major it has no definitions for": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "3.0.0"
-	expect: error: =~"version 3.0.0 is major 3: this addon has definitions for major 1 and 2"
+	expect: error:      =~"version 3.0.0 is major 3: this addon has definitions for major 1 and 2"
 }
 
 "refuses hyphen ranges and alternatives, which it cannot check": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "^1.20 || ^2"
-	expect: error: =~"version \\^1.20 \\|\\| \\^2 is not a chart version or a range"
+	expect: error:      =~"version \\^1.20 \\|\\| \\^2 is not a chart version or a range"
 }
 
 "refuses a range from an OCI repository on the vela installer, which takes the version exactly": test.#AddonRender & {
@@ -296,7 +296,6 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 	}
 }
 
-
 "refuses an affinity operator Kubernetes does not have": test.#AddonRender & {
 	addon: ".."
 	parameter: affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSelectorTerms: [{
@@ -327,4 +326,26 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 	addon: ".."
 	parameter: {chartInstall: false, installWith: "vela"}
 	expect: application: _noChart
+}
+
+"the vela installer replaces the chart's CRDs rather than patching them, since a patch records a last-applied annotation": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: {
+		policies: [{
+			name: "crossplane-replace-crds"
+			type: "resource-update"
+			properties: rules: [{
+				selector: {componentNames: ["crossplane"], resourceTypes: ["CustomResourceDefinition"]}
+				strategy: op: "replace"
+			}]
+		}] @contains()
+	}
+}
+
+"Flux gets no replace policy": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: application: spec: {
+		policies: [{name: "crossplane-replace-crds"}] @contains() @not()
+	}
 }

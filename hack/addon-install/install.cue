@@ -299,5 +299,16 @@ _install: {
 				strategy: "never"
 			}]
 		},
+		// KubeVela patches with a last-applied annotation holding the whole object, which a CRD over the API
+		// server's 256 KiB annotation limit can't carry (kubevela#7782). Replacing writes no annotation; the
+		// helmchart's Helm install has created the CRDs by then, and the ownership annotations it injects stay.
+		if parameter.chartInstall && _with == "vela" {
+			name: "\(N)-replace-crds"
+			type: "resource-update"
+			properties: rules: [{
+				selector: {componentNames: Names, resourceTypes: ["CustomResourceDefinition"]}
+				strategy: op: "replace"
+			}]
+		},
 	]
 }

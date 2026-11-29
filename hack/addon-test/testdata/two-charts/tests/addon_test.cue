@@ -264,3 +264,26 @@ import "vela/test"
 		spec: source: {repoURL: "oci://registry.example.com/charts", chart: "demo-crds"}
 	}, {spec: source: {repoURL: "oci://registry.example.com/charts", chart: "demo"}}]
 }
+
+"the vela installer replaces every chart's CRDs rather than patching them": test.#AddonRender & {
+	addon: ".."
+	parameter: keepCRDs: false
+	expect: application: spec: {
+		policies: [{
+			name: "demo-replace-crds"
+			type: "resource-update"
+			properties: rules: [{
+				selector: {componentNames: ["demo-crds", "demo"], resourceTypes: ["CustomResourceDefinition"]}
+				strategy: op: "replace"
+			}]
+		}] @contains()
+	}
+}
+
+"Flux and Argo CD apply CRDs themselves, so get no replace policy": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: application: spec: {
+		policies: [{name: "demo-replace-crds"}] @contains() @not()
+	}
+}
