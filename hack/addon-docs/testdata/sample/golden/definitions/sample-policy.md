@@ -9,11 +9,11 @@ import versions from '@site/addons/catalog/sample/versions.json';
 
 <!-- Generated from the definition. -->
 
-Activates only the APIs you list.
+**Type:** component. **From:** the [sample](/addons/catalog/sample/) addon.
 
 **Installed for** <span className="badge badge--info">Sample 2</span>: the addon installs this definition only when `major is 2`; otherwise it isn't on the cluster.
 
-**Type:** component. **From:** the [sample](/addons/catalog/sample/) addon.
+Activates only the APIs you list.
 
 ## Parameters
 

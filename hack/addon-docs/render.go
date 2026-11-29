@@ -281,15 +281,17 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 	d := g[0]
 	b := lines{"---\ntitle: " + d.Name + "\n---\n", "<!-- Generated from the definition. -->\n"}
 	before, after := extraDocs(a.DefinitionDocs[d.Name], p)
+	// Every page reads in one order: what it is and where it's from, when it's installed, then its description; a page
+	// with a section per condition gives the last two in each section.
 	if len(g) == 1 {
-		if d.Description != "" {
-			b.add(esc(d.Description) + "\n")
+		if d.Err == nil {
+			b.add(fmt.Sprintf("**Type:** %s. **From:** the [%s](/addons/catalog/%s/) addon.\n", d.Kind, a.Meta.Name, p.Name))
 		}
 		if d.When != "" {
 			b.add(installedFor(d))
 		}
-		if d.Err == nil {
-			b.add(fmt.Sprintf("**Type:** %s. **From:** the [%s](/addons/catalog/%s/) addon.\n", d.Kind, a.Meta.Name, p.Name))
+		if d.Description != "" {
+			b.add(esc(d.Description) + "\n")
 		}
 		b.add(before...)
 		b.add(definitionBody(p, d, "##")...)

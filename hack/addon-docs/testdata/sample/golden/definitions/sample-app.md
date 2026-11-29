@@ -9,9 +9,9 @@ import versions from '@site/addons/catalog/sample/versions.json';
 
 <!-- Generated from the definition. -->
 
-Runs the sample app as a Deployment.
-
 **Type:** component. **From:** the [sample](/addons/catalog/sample/) addon.
+
+Runs the sample app as a Deployment.
 
 ## Parameters
 

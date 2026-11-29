@@ -9,9 +9,9 @@ import versions from '@site/addons/catalog/sample/versions.json';
 
 <!-- Generated from the definition. -->
 
-Adds a tag label to the component's workload.
-
 **Type:** trait. **From:** the [sample](/addons/catalog/sample/) addon.
+
+Adds a tag label to the component's workload.
 
 :::warning Deprecated
 This definition is deprecated, and may be removed in a later version of the addon.
