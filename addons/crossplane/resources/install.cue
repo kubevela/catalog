@@ -270,8 +270,15 @@ _install: {
 				spec: {
 					project: "default"
 					source: {
-						repoURL:        _chart.repoURL
-						chart:          c.source
+						// Argo CD reads an oci:// repoURL as the chart itself, and ignores chart.
+						if _chart.repoURL =~ "^oci://" {
+							repoURL: "\(strings.TrimSuffix(_chart.repoURL, "/"))/\(c.source)"
+							path:    "."
+						}
+						if _chart.repoURL !~ "^oci://" {
+							repoURL: _chart.repoURL
+							chart:   c.source
+						}
 						targetRevision: _chart.version
 						helm: {releaseName: c.release, values: yaml.Marshal(c.values)}
 					}

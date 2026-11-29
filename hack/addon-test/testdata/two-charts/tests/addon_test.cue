@@ -263,12 +263,20 @@ import "vela/test"
 	}, {spec: chart: spec: chart: "demo-crds"}, {spec: chart: spec: chart: "demo"}]
 }
 
-"Argo CD keeps an OCI repository and the chart names apart": test.#AddonRender & {
+"Argo CD reads each OCI chart as one reference, at the chart's root": test.#AddonRender & {
 	addon: ".."
-	parameter: {installWith: "argo", chart: repoURL: "oci://registry.example.com/charts"}
+	parameter: {installWith: "argo", chart: repoURL: "oci://registry.example.com/charts/"}
 	expect: components: demo: properties: objects: [{
-		spec: source: {repoURL: "oci://registry.example.com/charts", chart: "demo-crds"}
-	}, {spec: source: {repoURL: "oci://registry.example.com/charts", chart: "demo"}}]
+		spec: source: {repoURL: "oci://registry.example.com/charts/demo-crds", path: ".", chart?: _|_, targetRevision: "1.2.0"}
+	}, {spec: source: {repoURL: "oci://registry.example.com/charts/demo", path: ".", chart?: _|_, targetRevision: "1.2.0"}}]
+}
+
+"Argo CD keeps an HTTP repository and the chart name apart": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "argo"
+	expect: components: demo: properties: objects: [{
+		spec: source: {repoURL: "https://charts.example.com", chart: "demo-crds", path?: _|_}
+	}, _]
 }
 
 "the vela installer replaces every chart's CRDs rather than patching them": test.#AddonRender & {

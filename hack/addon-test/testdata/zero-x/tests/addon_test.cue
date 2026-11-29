@@ -120,6 +120,14 @@ import "vela/test"
 	expect: components: zero: properties: chart: {source: "oci://registry.example.com/charts/zero", version: "0.10.7", repoURL?: _|_}
 }
 
+"Argo CD gets a single OCI chart as one reference, at the chart's root": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "argo", chart: repoURL: "oci://registry.example.com/charts"}
+	expect: components: zero: properties: objects: [{
+		spec: source: {repoURL: "oci://registry.example.com/charts/zero", path: ".", chart?: _|_, targetRevision: "0.10.7"}
+	}]
+}
+
 "a single chart's CRDs are replaced too": test.#AddonRender & {
 	addon: ".."
 	expect: application: spec: {
