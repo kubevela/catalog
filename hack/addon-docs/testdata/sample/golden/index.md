@@ -105,8 +105,8 @@ spec:
 | --- | --- | --- | --- |
 | [`sample-app`](./definitions/sample-app) | Component | Runs the sample app as a Deployment. | Always |
 | [`sample-tag`](./definitions/sample-tag) | Trait | Adds a tag label to the component's workload. | Always |
-| [`sample-policy`](./definitions/sample-policy) | Component | Activates only the APIs you list. | <span className="badge badge--info">major=2</span> |
-| [`sample-xrd`](./definitions/sample-xrd) | Component | Defines a composite API for major 2. | <span className="badge badge--info">major=1</span> or <span className="badge badge--info">major=2</span> |
+| [`sample-policy`](./definitions/sample-policy) | Component | Activates only the APIs you list. | <span className="badge badge--info">Sample 2</span> |
+| [`sample-xrd`](./definitions/sample-xrd) | Component | Defines a composite API for major 2. | <span className="badge badge--info">Sample 1</span> <span className="badge badge--info">Sample 2</span> |
 ## More
 
 - [Parameters](./parameters): everything `vela addon enable` takes.

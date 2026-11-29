@@ -1,3 +1,4 @@
+// +if-label=Sample 2
 // +if parameter.major == 2
 "sample-policy": {
 	type:        "component"

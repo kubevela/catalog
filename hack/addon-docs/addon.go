@@ -70,7 +70,9 @@ type Definition struct {
 	Name string
 	// When is the CUE expression over the addon's parameters it is installed under, "" when it always is: the file's
 	// "// +if <expr>" line, or parameter.<param> == <value> for a file under variants/<param>/<value>/.
-	When        string
+	When string
+	// Label names the condition for readers ("Crossplane 2"), from the file's "// +if-label=<text>" line.
+	Label       string
 	Kind        string // component, trait, policy or workflow-step
 	Description string
 	Fields      []*Field
@@ -138,6 +140,7 @@ func LoadAddon(dir string) (*Addon, error) {
 			if tag := ifTag(src); tag != "" {
 				d.When = tag
 			}
+			d.Label = ifLabel(src)
 		}
 		a.Definitions = append(a.Definitions, d)
 	}
@@ -193,6 +196,7 @@ func (a *Addon) DefinitionGroups() [][]Definition {
 }
 
 var (
+	labelLine = regexp.MustCompile(`(?m)^\s*//\s*\+if-label=(.+?)\s*$`)
 	ifLine    = regexp.MustCompile(`(?m)^\s*//\s*\+if\s+(.+?)\s*$`)
 	equality  = regexp.MustCompile(`^parameter\.([A-Za-z_][\w.]*)\s*==\s*"?([^"]*?)"?$`)
 	boolParam = regexp.MustCompile(`^parameter\.([A-Za-z_][\w.]*)$`)
@@ -204,6 +208,22 @@ func ifTag(src []byte) string {
 		return string(m[1])
 	}
 	return ""
+}
+
+// ifLabel is the text on a definition file's "// +if-label=<text>" line, or "".
+func ifLabel(src []byte) string {
+	if m := labelLine.FindSubmatch(src); m != nil {
+		return string(m[1])
+	}
+	return ""
+}
+
+// pillNames is what a definition's condition shows as: its label, or the condition itself.
+func (d Definition) pillNames() []string {
+	if d.Label != "" {
+		return []string{d.Label}
+	}
+	return pills(d.When)
 }
 
 // pills shows a condition the way a reader sets it: parameter.major == 2 as major=2, parameter.x as x, one per part
@@ -228,10 +248,10 @@ func pills(expr string) []string {
 	return out
 }
 
-// pillHTML is a condition as Infima badges.
-func pillHTML(expr string) string {
+// pillHTML is a definition's condition as Infima badges.
+func (d Definition) pillHTML() string {
 	var b []string
-	for _, p := range pills(expr) {
+	for _, p := range d.pillNames() {
 		b = append(b, `<span className="badge badge--info">`+esc(p)+`</span>`)
 	}
 	return strings.Join(b, " ")

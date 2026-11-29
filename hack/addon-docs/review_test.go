@@ -230,3 +230,18 @@ func TestIfTag(t *testing.T) {
 		t.Fatalf("no tag: %q", got)
 	}
 }
+
+func TestIfLabel(t *testing.T) {
+	src := "// +if parameter.major == 2\n// +if-label=Crossplane 2\n\"x\": {}\n"
+	if got := ifLabel([]byte(src)); got != "Crossplane 2" {
+		t.Fatalf("ifLabel = %q", got)
+	}
+	d := Definition{When: "parameter.major == 2", Label: "Crossplane 2"}
+	if got := d.pillNames(); !reflect.DeepEqual(got, []string{"Crossplane 2"}) {
+		t.Fatalf("a label replaces the generated pills: %q", got)
+	}
+	d.Label = ""
+	if got := d.pillNames(); !reflect.DeepEqual(got, []string{"major=2"}) {
+		t.Fatalf("without a label the condition is shown: %q", got)
+	}
+}

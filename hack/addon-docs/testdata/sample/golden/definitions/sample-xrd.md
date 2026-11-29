@@ -15,9 +15,9 @@ import versions from '@site/addons/catalog/sample/versions.json';
 Pick the variant that matches the `major` you enabled the addon with.
 
 
-## With major=1
+## Sample 1
 
-**Installed with** <span className="badge badge--info">major=1</span>
+**Installed for** <span className="badge badge--info">Sample 1</span>: the addon installs this definition only when `parameter.major == 1`; otherwise it isn't on the cluster.
 
 Defines a composite API for major 1.
 
@@ -26,9 +26,9 @@ Defines a composite API for major 1.
 <div className="addon-param"><div className="addon-param-head"><code>group</code> <span className="addon-param-type">string</span> <span className="addon-param-req">required</span></div><div className="addon-param-desc">The API group</div></div>
 <div className="addon-param"><div className="addon-param-head"><code>claimNames</code> <span className="addon-param-type">&#91;&#93;string</span></div><div className="addon-param-desc">Claim names (major 1 only)</div></div>
 
-## With major=2
+## Sample 2
 
-**Installed with** <span className="badge badge--info">major=2</span>
+**Installed for** <span className="badge badge--info">Sample 2</span>: the addon installs this definition only when `parameter.major == 2`; otherwise it isn't on the cluster.
 
 Defines a composite API for major 2.
 

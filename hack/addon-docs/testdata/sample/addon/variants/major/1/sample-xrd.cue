@@ -1,3 +1,4 @@
+// +if-label=Sample 1
 "sample-xrd": {
 	type:        "component"
 	description: "Defines a composite API for major 1."

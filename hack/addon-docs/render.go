@@ -254,9 +254,9 @@ func groupWhen(g []Definition) string {
 		if d.When == "" {
 			return "Always"
 		}
-		conds = append(conds, pillHTML(d.When))
+		conds = append(conds, d.pillHTML())
 	}
-	return strings.Join(conds, " or ")
+	return strings.Join(conds, " ")
 }
 
 // definitionPage documents one definition name: its description and parameters, once per variant when it differs
@@ -270,8 +270,7 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 			b.add(esc(d.Description) + "\n")
 		}
 		if d.When != "" {
-			b.add("**Installed with** "+pillHTML(d.When)+"\n", "The addon installs this definition only when it is enabled "+
-				"with these settings; otherwise it isn't on the cluster.\n")
+			b.add(installedFor(d))
 		}
 		if d.Err == nil {
 			b.add(fmt.Sprintf("**Type:** %s. **From:** the [%s](/addons/catalog/%s/) addon.\n", d.Kind, a.Meta.Name, p.Name))
@@ -285,7 +284,11 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 		"depending on how it is enabled.\n", d.Kind, a.Meta.Name, p.Name))
 	b.add(before...)
 	for _, v := range g {
-		b.add("\n## With "+strings.Join(pills(v.When), ", ")+"\n", "**Installed with** "+pillHTML(v.When)+"\n")
+		heading := "With " + strings.Join(pills(v.When), ", ")
+		if v.Label != "" {
+			heading = v.Label
+		}
+		b.add("\n## "+heading+"\n", installedFor(v))
 		if v.Description != "" {
 			b.add(esc(v.Description) + "\n")
 		}
@@ -293,6 +296,12 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 	}
 	b.add(after...)
 	return b.String()
+}
+
+// installedFor says when a conditional definition is installed: its pills, then the condition as written.
+func installedFor(d Definition) string {
+	return "**Installed for** " + d.pillHTML() + ": the addon installs this definition only when `" + d.When +
+		"`; otherwise it isn't on the cluster.\n"
 }
 
 // definitionBody is a definition's parameters, or why it doesn't load, under headings at the given level.
