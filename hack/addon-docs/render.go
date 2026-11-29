@@ -137,7 +137,7 @@ func overview(a *Addon, p Page) string {
 		groups := a.DefinitionGroups()
 		conditional := false
 		for _, d := range a.Definitions {
-			conditional = conditional || d.Variant != nil
+			conditional = conditional || d.When != ""
 		}
 		if conditional {
 			b.add("## Definitions\n", "| Definition | Type | What it does | Installed with |", "| --- | --- | --- | --- |")
@@ -226,15 +226,20 @@ func parametersPage(a *Addon, p Page) string {
 	return b.String()
 }
 
-// defaultVariant is the definition in a group that enabling the addon with no arguments installs: the variant for
-// its parameter's default, or the first when there is no default to go by.
+// defaultVariant is the definition in a group that enabling the addon with no arguments installs: the one whose
+// condition is its parameter's default (parameter.major == 2 with major defaulting to 2), or the first when no
+// condition says.
 func (a *Addon) defaultVariant(g []Definition) Definition {
 	for _, d := range g {
-		if d.Variant == nil {
+		if d.When == "" {
 			return d
 		}
+		m := equality.FindStringSubmatch(d.When)
+		if m == nil {
+			continue
+		}
 		for _, f := range a.Params {
-			if f.Name == d.Variant.Param && strings.Trim(f.Default, `"`) == d.Variant.Value {
+			if f.Name == m[1] && strings.Trim(f.Default, `"`) == m[2] {
 				return d
 			}
 		}
@@ -242,14 +247,14 @@ func (a *Addon) defaultVariant(g []Definition) Definition {
 	return g[0]
 }
 
-// groupWhen is when a group of same-named definitions is installed: always, or under any of its variants' conditions.
+// groupWhen is when a group of same-named definitions is installed, as pills: always, or under any of its conditions.
 func groupWhen(g []Definition) string {
 	var conds []string
 	for _, d := range g {
-		if d.Variant == nil {
+		if d.When == "" {
 			return "Always"
 		}
-		conds = append(conds, d.when())
+		conds = append(conds, pillHTML(d.When))
 	}
 	return strings.Join(conds, " or ")
 }
@@ -264,8 +269,9 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 		if d.Description != "" {
 			b.add(esc(d.Description) + "\n")
 		}
-		if w := d.when(); w != "" {
-			b.add(":::info Installed with " + w + "\nThe addon installs this definition only when it is enabled with " + w + ".\n:::\n")
+		if d.When != "" {
+			b.add("**Installed with** "+pillHTML(d.When)+"\n", "The addon installs this definition only when it is enabled "+
+				"with these settings; otherwise it isn't on the cluster.\n")
 		}
 		if d.Err == nil {
 			b.add(fmt.Sprintf("**Type:** %s. **From:** the [%s](/addons/catalog/%s/) addon.\n", d.Kind, a.Meta.Name, p.Name))
@@ -279,7 +285,7 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 		"depending on how it is enabled.\n", d.Kind, a.Meta.Name, p.Name))
 	b.add(before...)
 	for _, v := range g {
-		b.add("\n## With " + v.when() + "\n")
+		b.add("\n## With "+strings.Join(pills(v.When), ", ")+"\n", "**Installed with** "+pillHTML(v.When)+"\n")
 		if v.Description != "" {
 			b.add(esc(v.Description) + "\n")
 		}

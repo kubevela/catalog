@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -63,18 +64,14 @@ type Field struct {
 	Children  []*Field
 }
 
-// Variant is the parameter value a definition under variants/<param>/<value>/ is installed for.
-type Variant struct {
-	Param string
-	Value string
-}
-
 // Definition is one file in an addon's definitions/, or in one of its variants/<param>/<value>/.
 type Definition struct {
-	File        string // its name without .cue
-	Name        string
-	Variant     *Variant // nil for definitions/, which are always installed
-	Kind        string   // component, trait, policy or workflow-step
+	File string // its name without .cue
+	Name string
+	// When is the CUE expression over the addon's parameters it is installed under, "" when it always is: the file's
+	// "// +if <expr>" line, or parameter.<param> == <value> for a file under variants/<param>/<value>/.
+	When        string
+	Kind        string // component, trait, policy or workflow-step
 	Description string
 	Fields      []*Field
 	Err         error // why it doesn't load; its page says so
@@ -116,11 +113,14 @@ func LoadAddon(dir string) (*Addon, error) {
 
 	defs, _ := filepath.Glob(filepath.Join(dir, "definitions", "*.cue"))
 	sort.Strings(defs)
-	// variants/<param>/<value>/ holds definitions installed only for that parameter value (hack/addon-optional renders
-	// them into resources/), documented with the condition their folder gives.
+	// conditional/ and variants/<param>/<value>/ hold definitions installed only for some parameters (hack/addon-optional
+	// renders them into resources/, guarded): each documented with its "// +if" line, or the condition its variants/
+	// folder gives.
+	conditional, _ := filepath.Glob(filepath.Join(dir, "conditional", "*.cue"))
+	sort.Strings(conditional)
 	variants, _ := filepath.Glob(filepath.Join(dir, "variants", "*", "*", "*.cue"))
 	sort.Strings(variants)
-	for _, f := range append(defs, variants...) {
+	for _, f := range append(append(defs, conditional...), variants...) {
 		if strings.HasSuffix(f, "_test.cue") {
 			continue
 		}
@@ -132,7 +132,12 @@ func LoadAddon(dir string) (*Addon, error) {
 		}
 		if rel, _ := filepath.Rel(filepath.Join(dir, "variants"), f); !strings.HasPrefix(rel, "..") {
 			parts := strings.Split(filepath.ToSlash(rel), "/")
-			d.Variant = &Variant{Param: parts[0], Value: parts[1]}
+			d.When = fmt.Sprintf("parameter.%s == %s", parts[0], parts[1])
+		}
+		if src, err := os.ReadFile(f); err == nil { // #nosec G304
+			if tag := ifTag(src); tag != "" {
+				d.When = tag
+			}
 		}
 		a.Definitions = append(a.Definitions, d)
 	}
@@ -187,13 +192,49 @@ func (a *Addon) DefinitionGroups() [][]Definition {
 	return out
 }
 
-// when is the parameter setting a definition is installed for, as `vela addon enable` takes it, or "" when it is
-// always installed.
-func (d Definition) when() string {
-	if d.Variant == nil {
-		return ""
+var (
+	ifLine    = regexp.MustCompile(`(?m)^\s*//\s*\+if\s+(.+?)\s*$`)
+	equality  = regexp.MustCompile(`^parameter\.([A-Za-z_][\w.]*)\s*==\s*"?([^"]*?)"?$`)
+	boolParam = regexp.MustCompile(`^parameter\.([A-Za-z_][\w.]*)$`)
+)
+
+// ifTag is the expression on a definition file's "// +if <expr>" line, or "".
+func ifTag(src []byte) string {
+	if m := ifLine.FindSubmatch(src); m != nil {
+		return string(m[1])
 	}
-	return fmt.Sprintf("`%s=%s`", d.Variant.Param, d.Variant.Value)
+	return ""
+}
+
+// pills shows a condition the way a reader sets it: parameter.major == 2 as major=2, parameter.x as x, one per part
+// of an && chain. Anything else is shown as written, without the parameter. prefix.
+func pills(expr string) []string {
+	if strings.ContainsAny(expr, "()|") {
+		return []string{strings.ReplaceAll(expr, "parameter.", "")}
+	}
+	var out []string
+	for _, p := range strings.Split(expr, "&&") {
+		p = strings.TrimSpace(p)
+		switch {
+		case equality.MatchString(p):
+			m := equality.FindStringSubmatch(p)
+			out = append(out, m[1]+"="+m[2])
+		case boolParam.MatchString(p):
+			out = append(out, boolParam.FindStringSubmatch(p)[1])
+		default:
+			out = append(out, strings.ReplaceAll(p, "parameter.", ""))
+		}
+	}
+	return out
+}
+
+// pillHTML is a condition as Infima badges.
+func pillHTML(expr string) string {
+	var b []string
+	for _, p := range pills(expr) {
+		b = append(b, `<span className="badge badge--info">`+esc(p)+`</span>`)
+	}
+	return strings.Join(b, " ")
 }
 
 var defKinds = map[string]string{

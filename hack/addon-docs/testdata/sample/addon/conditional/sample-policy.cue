@@ -1,3 +1,4 @@
+// +if parameter.major == 2
 "sample-policy": {
 	type:        "component"
 	description: "Activates only the APIs you list."

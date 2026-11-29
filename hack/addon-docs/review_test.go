@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -202,5 +203,30 @@ func TestDefinitionDocsNameADefinition(t *testing.T) {
 	a, err := LoadAddon(dir)
 	if err != nil || a.DefinitionDocs["x-app"] == "" {
 		t.Fatalf("docs for x-app load: %v", err)
+	}
+}
+
+func TestConditionPills(t *testing.T) {
+	for expr, want := range map[string][]string{
+		`parameter.major == 2`:                         {"major=2"},
+		`parameter.major == "2"`:                       {"major=2"},
+		`parameter.activation`:                         {"activation"},
+		`parameter.major == 2 && parameter.activation`: {"major=2", "activation"},
+		`parameter.major >= 2`:                         {"major >= 2"},
+		`parameter.a == 1 || parameter.b == 2`:         {"a == 1 || b == 2"},
+	} {
+		if got := pills(expr); !reflect.DeepEqual(got, want) {
+			t.Errorf("pills(%q) = %q, want %q", expr, got, want)
+		}
+	}
+}
+
+func TestIfTag(t *testing.T) {
+	src := "// Some comment\n// +if parameter.major == 1\n\"x\": {}\n"
+	if got := ifTag([]byte(src)); got != "parameter.major == 1" {
+		t.Fatalf("ifTag = %q", got)
+	}
+	if got := ifTag([]byte("\"x\": {}\n")); got != "" {
+		t.Fatalf("no tag: %q", got)
 	}
 }

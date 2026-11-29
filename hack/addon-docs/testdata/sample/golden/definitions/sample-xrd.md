@@ -15,7 +15,9 @@ import versions from '@site/addons/catalog/sample/versions.json';
 Pick the variant that matches the `major` you enabled the addon with.
 
 
-## With `major=1`
+## With major=1
+
+**Installed with** <span className="badge badge--info">major=1</span>
 
 Defines a composite API for major 1.
 
@@ -24,7 +26,9 @@ Defines a composite API for major 1.
 <div className="addon-param"><div className="addon-param-head"><code>group</code> <span className="addon-param-type">string</span> <span className="addon-param-req">required</span></div><div className="addon-param-desc">The API group</div></div>
 <div className="addon-param"><div className="addon-param-head"><code>claimNames</code> <span className="addon-param-type">&#91;&#93;string</span></div><div className="addon-param-desc">Claim names (major 1 only)</div></div>
 
-## With `major=2`
+## With major=2
+
+**Installed with** <span className="badge badge--info">major=2</span>
 
 Defines a composite API for major 2.
 
