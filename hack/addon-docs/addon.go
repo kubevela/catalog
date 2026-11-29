@@ -64,12 +64,12 @@ type Field struct {
 	Children  []*Field
 }
 
-// Definition is one file in an addon's definitions/, or in one of its variants/<param>/<value>/.
+// Definition is one file in an addon's definitions/ or conditional/.
 type Definition struct {
 	File string // its name without .cue
 	Name string
-	// When is the CUE expression over the addon's parameters it is installed under, "" when it always is: the file's
-	// "// +if <expr>" line, or parameter.<param> == <value> for a file under variants/<param>/<value>/.
+	// When is the CUE expression over the addon's parameters it is installed under, from the file's "// +if <expr>"
+	// line; "" when it always is.
 	When string
 	// Label names the condition for readers ("Crossplane 2"), from the file's "// +if-label=<text>" line.
 	Label string
@@ -125,14 +125,16 @@ func LoadAddon(dir string) (*Addon, error) {
 
 	defs, _ := filepath.Glob(filepath.Join(dir, "definitions", "*.cue"))
 	sort.Strings(defs)
-	// conditional/ and variants/<param>/<value>/ hold definitions installed only for some parameters (hack/addon-optional
-	// renders them into resources/, guarded): each documented with its "// +if" line, or the condition its variants/
-	// folder gives.
+	// conditional/ holds definitions installed only for some parameters (hack/addon-optional renders them into
+	// resources/, each guarded by its "// +if" line). variants/ isn't read any more: a file there fails the addon.
 	conditional, _ := filepath.Glob(filepath.Join(dir, "conditional", "*.cue"))
 	sort.Strings(conditional)
 	variants, _ := filepath.Glob(filepath.Join(dir, "variants", "*", "*", "*.cue"))
-	sort.Strings(variants)
-	for _, f := range append(append(defs, conditional...), variants...) {
+	for _, f := range variants {
+		rel, _ := filepath.Rel(dir, f)
+		return nil, conditionLines(filepath.ToSlash(rel), nil)
+	}
+	for _, f := range append(defs, conditional...) {
 		if strings.HasSuffix(f, "_test.cue") {
 			continue
 		}
@@ -141,14 +143,6 @@ func LoadAddon(dir string) (*Addon, error) {
 			// The addon keeps its pages; this definition's says it doesn't load.
 			file := strings.TrimSuffix(filepath.Base(f), ".cue")
 			d = Definition{File: file, Name: file, Err: err}
-		}
-		if rel, _ := filepath.Rel(filepath.Join(dir, "variants"), f); !strings.HasPrefix(rel, "..") {
-			parts := strings.Split(filepath.ToSlash(rel), "/")
-			v := parts[1]
-			if _, err := strconv.ParseFloat(v, 64); err != nil && v != "true" && v != "false" {
-				v = strconv.Quote(v)
-			}
-			d.When = fmt.Sprintf("parameter.%s == %s", parts[0], v)
 		}
 		if src, err := os.ReadFile(f); err == nil { // #nosec G304
 			rel, _ := filepath.Rel(dir, f)
@@ -260,8 +254,8 @@ func metadataLines(rel string, src []byte) error {
 }
 
 // conditionLines checks a definition file's condition lines are set together: a file in conditional/ has +if,
-// +if-label and +if-text, one under variants/ (whose folder is its condition) a label and text or neither, and one in
-// definitions/, which the addon always installs, none.
+// +if-label and +if-text, and one in definitions/, which the addon always installs, none. A file under variants/, which
+// nothing reads, is an error.
 func conditionLines(rel string, src []byte) error {
 	has := map[string]bool{"+if": ifTag(src) != "", "+if-label": ifLabel(src) != "", "+if-text": ifText(src) != ""}
 	var need []string
@@ -269,9 +263,7 @@ func conditionLines(rel string, src []byte) error {
 	case strings.HasPrefix(rel, "conditional/"):
 		need = []string{"+if", "+if-label", "+if-text"}
 	case strings.HasPrefix(rel, "variants/"):
-		if has["+if-label"] || has["+if-text"] {
-			need = []string{"+if-label", "+if-text"}
-		}
+		return fmt.Errorf("%s: variants/ isn't read any more: move it to conditional/", rel)
 	default:
 		for _, k := range []string{"+if", "+if-label", "+if-text"} {
 			if has[k] {

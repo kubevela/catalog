@@ -1,3 +1,4 @@
+// +if parameter.major == 1
 // +if-text=major is 1
 // +if-label=Sample 1
 "sample-xrd": {

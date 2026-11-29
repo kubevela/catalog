@@ -32,12 +32,13 @@ To see the result on the site, build kubevela.github.io with `ADDON_CATALOG_DIR=
 | The KubeVela releases covered, or when the newest stops being "Next" | `config.yaml`, on each KubeVela minor release |
 | What the pages look like | `render.go`; then `UPDATE_GOLDEN=1 go test ./...` and review the goldens' diff |
 
-A definition installed only for some parameters says so on a line of its own, `// +if parameter.major == 2`, in
-`conditional/` (or `variants/<param>/<value>/`, where the folder gives the condition when the file has no `+if`). A `// +if-label=Crossplane 2` line beside
-it names the condition for the pill, and `// +if-text=version >= 2.0.0, < 3.0.0` states it on the page in place of
-the expression. The three go together: a `conditional/` file needs all three (a `variants/` one, whose folder is its
-condition, a label and text or neither), and a `definitions/` file, which the addon always installs, none; anything
-else fails the addon. Pull requests that touch an addon run the same rule first, without generating anything:
+A definition installed only for some parameters lives in `conditional/` and says when on a line of its own,
+`// +if parameter.major == 2`. A `// +if-label=Crossplane 2` line beside it names the condition for the pill, and
+`// +if-text=version >= 2.0.0, < 3.0.0` states it on the page in place of the expression. One name in several files
+(`crossplane-xrd-v1.cue`, `crossplane-xrd-v2.cue`) gets one page, named for the definition, with a section each. The
+three lines go together: a `conditional/` file needs all three, and a `definitions/` file, which the addon always
+installs, none; anything else fails the addon, as does a file left in the old `variants/`. Pull requests that touch an
+addon run the same rule first, without generating anything:
 `make check-addon-markers` (`go run . -check`).
 
 A definition's own metadata shows too, the same labels and annotations VelaUX reads: `labels: {"deprecated": "true"}`

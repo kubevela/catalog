@@ -52,7 +52,7 @@ func Render(a *Addon, p Page) (map[string]string, error) {
 		out["parameters.md"] = parametersPage(a, p)
 	}
 	for _, g := range a.DefinitionGroups() {
-		out["definitions/"+g[0].File+".md"] = definitionPage(a, p, g)
+		out["definitions/"+pageName(g)+".md"] = definitionPage(a, p, g)
 	}
 	if p.Latest {
 		out["versions.md"] = versionsPage(p)
@@ -156,7 +156,7 @@ func overview(a *Addon, p Page) string {
 			if b := statusBadges(d); b != "" {
 				desc += " " + b
 			}
-			row := fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Name, g[0].File, kind, desc)
+			row := fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Name, pageName(g), kind, desc)
 			if conditional {
 				row += " " + groupWhen(g) + " |"
 			}
@@ -255,6 +255,15 @@ func (a *Addon) holdsByDefault(expr string) bool {
 }
 
 // groupWhen is when a group of same-named definitions is installed, as pills: always, or under any of its conditions.
+// pageName is the file a definition's page is written to: its file's name, or for a name under several conditions,
+// each in its own file (crossplane-xrd-v1.cue, crossplane-xrd-v2.cue), the definition's name.
+func pageName(g []Definition) string {
+	if len(g) > 1 {
+		return g[0].Name
+	}
+	return g[0].File
+}
+
 func groupWhen(g []Definition) string {
 	var conds []string
 	for _, d := range g {

@@ -286,9 +286,7 @@ func TestConditionLinesSetTogether(t *testing.T) {
 		"conditional without +if":        {"conditional/x-app.cue", "// +if-label=Two\n// +if-text=major is 2\n", "missing +if"},
 		"conditional without +if-text":   {"conditional/x-app.cue", "// +if parameter.major == 2\n// +if-label=Two\n", "missing +if-text"},
 		"conditional without +if-label":  {"conditional/x-app.cue", "// +if parameter.major == 2\n// +if-text=major is 2\n", "missing +if-label"},
-		"variant with neither":           {"variants/major/2/x-app.cue", "", ""},
-		"variant with both":              {"variants/major/2/x-app.cue", "// +if-label=Two\n// +if-text=major is 2\n", ""},
-		"variant with only a label":      {"variants/major/2/x-app.cue", "// +if-label=Two\n", "missing +if-text"},
+		"a file under variants/":         {"variants/major/2/x-app.cue", all, "move it to conditional/"},
 		"definitions/ with a condition":  {"definitions/x-app.cue", all, "move it to conditional/"},
 		"definitions/ with only a label": {"definitions/x-app.cue", "// +if-label=Two\n", "move it to conditional/"},
 	} {
