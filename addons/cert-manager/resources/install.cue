@@ -1,8 +1,8 @@
 // Installs an addon's Helm chart with KubeVela, Flux or Argo CD.
 // Synced into addons/<addon>/resources/install.cue by hack/addon-install/sync.sh: edit hack/addon-install/install.cue.
 //
-// The addon's template sets _install.name, .namespace, .chart and .values, and lists
-// _install.components and _install.policies in its Application's (by comprehension:
+// The addon's template sets _install.name, .namespace, .chart and .values, or .charts in place of .values for more
+// than one chart, and lists _install.components and _install.policies in its Application's (by comprehension:
 // addons compile without the CUE upgrade that allows list +).
 package main
 
@@ -15,10 +15,12 @@ import (
 )
 
 _install: {
-	// name is the component's and the Helm release's.
+	// name is the component's and the Helm release's; with charts, the Flux or Argo CD component's and the
+	// HelmRepository's.
 	name:      string
 	namespace: string
 	chart: {
+		// source is the chart; with charts, the one the migrations resolve a version range against.
 		source:  string
 		repoURL: string
 		// version is the addon's version parameter: an exact chart version, or a range within one major
@@ -29,8 +31,25 @@ _install: {
 		// majors are the ones the addon has definitions for, when it ships a set per major.
 		majors?: [...int]
 	}
-	// values are the addon's own, as defaults the user's values can override.
+	// values are the addon's own, as defaults the user's values can override. Empty with charts.
 	values: {...}
+	// charts, when set, are the charts to install from chart.repoURL at chart.version, in order, in place of
+	// chart.source alone. The user's values are then keyed by chart name, and releaseName is refused for more than one.
+	charts?: [...#Chart]
+	#Chart: {
+		// name is the chart's release, and its component, HelmRelease or Argo CD Application.
+		name: string
+		// source is the chart in the repository.
+		source: *name | string
+		values: {...}
+		// after names the earlier charts this one waits for.
+		after: *[] | [...string]
+		// crds marks a chart of CRDs alone, which keepCRDs keeps on Flux and Argo CD as well.
+		crds: *false | bool
+		// health is the vela installer's helmchart healthStatus, so a chart waiting for this one waits for it.
+		health?: [...{...}]
+	}
+
 	// releaseFrom names a component output holding the release, for the vela installer to read when the user named
 	// none: the migrations' record sets it.
 	releaseFrom?: string
@@ -51,9 +70,27 @@ _install: {
 		version: chart.version
 	}
 	_values: values
-	if parameter.values != _|_ {
+	if parameter.values != _|_ if charts == _|_ {
 		_values: parameter.values
 	}
+
+	// _charts are the charts to install, in order, each with the values and release it gets.
+	_charts: [
+		if charts == _|_ {name: N, source: chart.source, values: _values, after: [], crds: false, release: R},
+		if charts != _|_ for c in charts {
+			name:   c.name
+			source: c.source
+			values: c.values
+			if parameter.values != _|_ if parameter.values[c.name] != _|_ {
+				values: parameter.values[c.name]
+			}
+			after: c.after
+			crds:  c.crds
+			if c.health != _|_ {health: c.health}
+			release: [if len(charts) == 1 if parameter.releaseName != _|_ {parameter.releaseName}, c.name][0]
+		},
+	]
+	let Names = [for c in _charts {c.name}]
 
 	// Each comparator of a version or range, as Helm's semver reads it: an operator, then a version whose missing or
 	// x parts count as 0. A pre-release counts as its release.
@@ -104,6 +141,30 @@ _install: {
 		_refuseVersion: "\(_versionProblems[0])": true & false
 	}
 
+	_chartProblems: [
+		if charts != _|_ for i, c in charts if list.Contains([for x in list.Slice(charts, 0, i) {x.name}], c.name) {
+			"chart \(c.name) is listed twice"
+		},
+		if charts != _|_ for i, c in charts for a in c.after if !list.Contains([for x in list.Slice(charts, 0, i) {x.name}], a) {
+			"chart \(c.name) waits for \(a), which is not an earlier chart"
+		},
+		if charts != _|_ if !list.Contains([for c in charts {c.source}], chart.source) {
+			"chart.source \(chart.source) must be one of the charts' sources, for the migrations to resolve a version range against"
+		},
+		if charts != _|_ if len(values) > 0 {
+			"set each chart's values on its entry in charts, not in _install.values"
+		},
+		if charts != _|_ if len(charts) > 1 if parameter.releaseName != _|_ {
+			"releaseName names one release, and this addon installs \(len(charts)) charts (\(strings.Join(Names, ", "))): leave it unset"
+		},
+		if charts != _|_ if parameter.values != _|_ for k, _ in parameter.values if !list.Contains(Names, k) {
+			"values is keyed by chart on this addon: \(k) is not one of \(strings.Join(Names, ", "))"
+		},
+	]
+	if len(_chartProblems) > 0 {
+		_refuseCharts: "\(_chartProblems[0])": true & false
+	}
+
 	// Addon templates take no errs, so a refusal is a conflict whose path is the message.
 	if !parameter.chartInstall && parameter.installWith != "vela" {
 		_refuse: "installWith has no effect with chartInstall false, which installs no chart: set one": true & false
@@ -111,15 +172,18 @@ _install: {
 
 	// Every installer keeps the release in the target namespace under the same name, so switching installer adopts it.
 	components: [
-		if parameter.chartInstall && _with == "vela" {
-			name: N
+		for c in _charts if parameter.chartInstall && _with == "vela" {
+			name: c.name
 			type: "helmchart"
+			if len(c.after) > 0 {dependsOn: c.after}
 			properties: {
-				chart: _chart
-				release: {name: R, namespace: NS}
-				values: _values
+				chart: {source: c.source, repoURL: _chart.repoURL, version: _chart.version}
+				release: {name: c.release, namespace: NS}
+				values: c.values
+				if c.health != _|_ {healthStatus: c.health}
 			}
-			if releaseFrom != _|_ if parameter.releaseName == _|_ {
+			// The record names one release, so it renames a single chart's alone.
+			if releaseFrom != _|_ if parameter.releaseName == _|_ if len(_charts) == 1 {
 				inputs: [{from: releaseFrom, parameterKey: "release.name"}]
 			}
 		},
@@ -135,51 +199,73 @@ _install: {
 					interval: "1h"
 					if _chart.repoURL =~ "^oci://" {type: "oci"}
 				}
-			}, {
+			}, for c in _charts {
 				apiVersion: "helm.toolkit.fluxcd.io/v2"
 				kind:       "HelmRelease"
-				metadata: {name: N, namespace: "vela-system"}
+				metadata: {name: c.name, namespace: "vela-system"}
 				spec: {
 					interval:         "10m"
-					releaseName:      R
+					releaseName:      c.release
 					targetNamespace:  NS
 					storageNamespace: NS
 					chart: spec: {
-						chart:   _chart.source
+						chart:   c.source
 						version: _chart.version
 						sourceRef: {kind: "HelmRepository", name: N, namespace: "vela-system"}
 					}
+					// Flux installs a release once those it depends on are Ready.
+					if len(c.after) > 0 {dependsOn: [for a in c.after {name: a, namespace: "vela-system"}]}
 					install: {createNamespace: true, crds: "CreateReplace"}
 					upgrade: crds: "CreateReplace"
-					values: _values
+					values: c.values
+					// Helm leaves a resource carrying this policy at uninstall, and the CRDs chart sets none.
+					if c.crds && keepCRDs {
+						postRenderers: [{kustomize: patches: [{
+							target: kind: "CustomResourceDefinition"
+							patch: """
+								apiVersion: apiextensions.k8s.io/v1
+								kind: CustomResourceDefinition
+								metadata:
+								  name: any
+								  annotations:
+								    helm.sh/resource-policy: keep
+								"""
+						}]}]
+					}
 				}
 			}]
 		},
 		if parameter.chartInstall && _with == "argo" {
 			name: N
 			type: "k8s-objects"
-			properties: objects: [{
+			properties: objects: [for c in _charts {
 				apiVersion: "argoproj.io/v1alpha1"
 				kind:       "Application"
 				metadata: {
-					name:      N
+					name:      c.name
 					namespace: "argocd"
 					// Without it, deleting the Application leaves everything it applied running. Argo CD
-					// deletes the chart's CRDs too, unless they carry helm.sh/resource-policy: keep.
-					finalizers: ["resources-finalizer.argocd.argoproj.io"]
+					// deletes the chart's CRDs too, unless they carry helm.sh/resource-policy: keep, so a
+					// CRDs chart kept goes without.
+					finalizers: [if !(c.crds && keepCRDs) {"resources-finalizer.argocd.argoproj.io"}]
 				}
 				spec: {
 					project: "default"
 					source: {
 						repoURL:        _chart.repoURL
-						chart:          _chart.source
+						chart:          c.source
 						targetRevision: _chart.version
-						helm: {releaseName: R, values: yaml.Marshal(_values)}
+						helm: {releaseName: c.release, values: yaml.Marshal(c.values)}
 					}
 					destination: {server: "https://kubernetes.default.svc", namespace: NS}
 					syncPolicy: {
 						automated: {prune: true, selfHeal: true}
 						syncOptions: ["CreateNamespace=true", "ServerSideApply=true"]
+						// Argo CD orders no Applications, and retries a failed sync only when told to: this one
+						// fails until those it waits for have applied.
+						if len(c.after) > 0 {
+							retry: {limit: -1, backoff: {duration: "10s", factor: 2, maxDuration: "3m"}}
+						}
 					}
 				}
 			}]
@@ -192,7 +278,7 @@ _install: {
 			name: "\(N)-keep-crds"
 			type: "garbage-collect"
 			properties: rules: [{
-				selector: {componentNames: [N], resourceTypes: ["CustomResourceDefinition"]}
+				selector: {componentNames: Names, resourceTypes: ["CustomResourceDefinition"]}
 				strategy: "never"
 			}]
 		},

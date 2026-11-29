@@ -1,0 +1,241 @@
+import "vela/test"
+
+"installs each chart as its own helmchart component, in order, sharing the repository and version": test.#AddonRender & {
+	addon: ".."
+	expect: components: {
+		"demo-crds": {
+			type: "helmchart"
+			properties: {
+				chart: {source: "demo-crds-minimal", repoURL: "https://charts.example.com", version: "1.2.0"}
+				release: {name: "demo-crds", namespace: "demo"}
+				values: {}
+			}
+			dependsOn?: _|_
+			inputs?:    _|_
+		}
+		demo: {
+			type: "helmchart"
+			dependsOn: ["demo-crds"]
+			properties: {
+				chart: {source: "demo", repoURL: "https://charts.example.com", version: "1.2.0"}
+				release: {name: "demo", namespace: "demo"}
+				values: replicaCount: 1
+				healthStatus: [{resource: {kind: "Deployment", name: "demo-controller"}, condition: type: "Available"}]
+			}
+			inputs?: _|_
+		}
+	}
+}
+
+"keeps the CRDs of every chart when the vela installer uninstalls": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: {
+		policies: [{
+			name: "demo-keep-crds"
+			type: "garbage-collect"
+			properties: rules: [{
+				selector: {componentNames: ["demo-crds", "demo"], resourceTypes: ["CustomResourceDefinition"]}
+				strategy: "never"
+			}]
+		}] @contains()
+	}
+}
+
+"a chart added by a parameter joins the install and the keep rule": test.#AddonRender & {
+	addon: ".."
+	parameter: extra: true
+	expect: {
+		components: "demo-extra": {
+			dependsOn: ["demo"]
+			properties: {
+				chart: source:   "demo-extra"
+				release: name:   "demo-extra"
+				values: enabled: true
+			}
+		}
+		application: spec: {
+			policies: [{
+				name: "demo-keep-crds"
+				properties: rules: [{selector: componentNames: ["demo-crds", "demo", "demo-extra"]}]
+			}] @contains()
+		}
+	}
+}
+
+"keepCRDs false drops the vela keep rule": test.#AddonRender & {
+	addon: ".."
+	parameter: keepCRDs: false
+	expect: application: spec: {
+		policies: [{name: "demo-keep-crds"}] @contains() @not()
+	}
+}
+
+"values are keyed by chart, and win over what the addon sets": test.#AddonRender & {
+	addon: ".."
+	parameter: values: demo: {replicaCount: 3, extra: "x"}
+	expect: components: {
+		demo: properties: values: {replicaCount: 3, extra: "x"}
+		"demo-crds": properties: values: {}
+	}
+}
+
+"refuses a values key that is not a chart": test.#AddonRender & {
+	addon: ".."
+	parameter: values: replicaCount: 3
+	expect: error: =~"values is keyed by chart on this addon: replicaCount is not one of demo-crds, demo"
+}
+
+"refuses releaseName, since there is no one release to name": test.#AddonRender & {
+	addon: ".."
+	parameter: releaseName: "mine"
+	expect: error:          =~#"releaseName names one release, and this addon installs 2 charts \(demo-crds, demo\): leave it unset"#
+}
+
+"installs with Flux as one repository and a HelmRelease per chart, each waiting for the one before": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: components: demo: {
+		type: "k8s-objects"
+		properties: objects: [{
+			kind: "HelmRepository"
+			metadata: {name: "demo", namespace: "vela-system"}
+			spec: url: "https://charts.example.com"
+		}, {
+			kind: "HelmRelease"
+			metadata: {name: "demo-crds", namespace: "vela-system"}
+			spec: {
+				releaseName:     "demo-crds"
+				targetNamespace: "demo"
+				chart: spec: {chart: "demo-crds", version: "1.2.0", sourceRef: name: "demo"}
+				dependsOn?: _|_
+				values: {}
+				postRenderers: [{kustomize: patches: [{
+					target: kind: "CustomResourceDefinition"
+					patch: =~"helm.sh/resource-policy: keep"
+				}]}]
+			}
+		}, {
+			kind: "HelmRelease"
+			metadata: {name: "demo", namespace: "vela-system"}
+			spec: {
+				releaseName: "demo"
+				chart: spec: {chart: "demo", sourceRef: name: "demo"}
+				dependsOn: [{name: "demo-crds", namespace: "vela-system"}]
+				values: replicaCount: 1
+				postRenderers?: _|_
+			}
+		}]
+	}
+}
+
+"keepCRDs false leaves the Flux CRDs chart without the keep post-renderer": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "flux", keepCRDs: false}
+	expect: components: demo: properties: objects: [_, {
+		metadata: name:       "demo-crds"
+		spec: postRenderers?: _|_
+	}, _]
+}
+
+"installs with Argo CD as an Application per chart, the CRDs one without the finalizer, the next retrying until they exist": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "argo", values: demo: replicaCount: 2}
+	expect: components: demo: {
+		type: "k8s-objects"
+		properties: objects: [{
+			kind: "Application"
+			metadata: {
+				name:      "demo-crds"
+				namespace: "argocd"
+				finalizers: []
+			}
+			spec: {
+				source: {chart: "demo-crds", targetRevision: "1.2.0", helm: {releaseName: "demo-crds", values: "{}\n"}}
+				syncPolicy: retry?: _|_
+			}
+		}, {
+			kind: "Application"
+			metadata: {
+				name: "demo"
+				finalizers: ["resources-finalizer.argocd.argoproj.io"]
+			}
+			spec: {
+				source: {chart: "demo", helm: {releaseName: "demo", values: "replicaCount: 2\n"}}
+				syncPolicy: retry: {limit: -1, backoff: {duration: "10s", factor: 2, maxDuration: "3m"}}
+			}
+		}]
+	}
+}
+
+"keepCRDs false puts the finalizer back on the Argo CD CRDs Application": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "argo", keepCRDs: false}
+	expect: components: demo: properties: objects: [{
+		metadata: {name: "demo-crds", finalizers: ["resources-finalizer.argocd.argoproj.io"]}
+	}, _]
+}
+
+"one version range reaches every chart": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "flux", version: "^1.2"}
+	expect: components: demo: properties: objects: [_, {spec: chart: spec: version: "^1.2"}, {spec: chart: spec: version: "^1.2"}]
+}
+
+"the shared version checks still run once": test.#AddonRender & {
+	addon: ".."
+	parameter: version: "2.0.0"
+	expect: error:      =~"version 2.0.0 is major 2: this addon has definitions for major 1"
+}
+
+"chartInstall false installs no chart": test.#AddonRender & {
+	addon: ".."
+	parameter: chartInstall: false
+	expect: components: {
+		"demo-crds"?: _|_
+		demo?:        _|_
+	}
+}
+
+"the migrations resolve a range against the addon's main chart": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: {
+		components: [{
+			name: =~"^demo-migrate-pre-"
+			properties: cmd: [_, _, _, _, _, "-target", "1.2.0", "-repo", "https://charts.example.com", "-chart", "demo", _, _, _, _, _, _]
+		}] @contains()
+	}
+}
+
+"the install deploy step deploys every chart": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: {
+		policies: [{
+			name: "demo-install"
+			properties: selector: ["demo-crds", "demo", "demo-migrate"]
+		}] @contains()
+	}
+}
+
+"refuses an after that names no earlier chart": test.#AddonRender & {
+	addon: ".."
+	parameter: fault: "after"
+	expect: error:    =~"chart demo-early waits for demo-late, which is not an earlier chart"
+}
+
+"refuses a chart listed twice": test.#AddonRender & {
+	addon: ".."
+	parameter: fault: "duplicate"
+	expect: error:    =~"chart demo is listed twice"
+}
+
+"refuses a chart.source that is none of the charts": test.#AddonRender & {
+	addon: ".."
+	parameter: fault: "source"
+	expect: error:    =~"chart.source nowhere must be one of the charts' sources"
+}
+
+"refuses _install.values beside charts": test.#AddonRender & {
+	addon: ".."
+	parameter: fault: "values"
+	expect: error:    =~"set each chart's values on its entry in charts, not in _install.values"
+}

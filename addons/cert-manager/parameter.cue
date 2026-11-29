@@ -327,7 +327,7 @@ chartInstall: *true | bool
 // +ui:section=Install
 // +ui:label=Install With
 installWith: *"vela" | "flux" | "argo"
-// +usage=Helm release to install or take over, if not the addon's own name. Upgrading from an addon that installed through the fluxcd addon, name its release after its namespace and the addon, joined by a hyphen, such as cert-manager-cert-manager for cert-manager in its default namespace
+// +usage=Helm release to install or take over, if not the addon's own name. Upgrading from an addon that installed through the fluxcd addon, name its release after its namespace and the addon, joined by a hyphen, such as cert-manager-cert-manager for cert-manager in its default namespace. Refused on an addon that installs more than one chart, whose releases keep their charts' names
 // +ui:advanced
 // +ui:section=Install
 // +ui:label=Release Name
@@ -342,7 +342,7 @@ chart?: {
 	// +ui:placeholder=https://charts.example.com/mirror
 	repoURL?: string
 }
-// +usage=Free-form override of the chart's values, applied over what the parameters above set. Nothing checks them, so use it at your own risk
+// +usage=Free-form override of the chart's values, applied over what the parameters above set. On an addon that installs more than one chart, keyed by chart name. Nothing checks them, so use it at your own risk
 // +ui:hidden
 // +ui:label=Overrides
 values?: {...}

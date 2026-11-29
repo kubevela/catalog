@@ -1,0 +1,64 @@
+package main
+
+// A CRDs chart, then the chart that uses them, then an optional third: the shared install's multi-chart form.
+// The CRDs chart's source differs on the vela installer, as KServe's minimal CRDs do; parameter.fault breaks the
+// template one way per refusal of a broken addon.
+_install: {
+	name:      "demo"
+	namespace: parameter.namespace
+	chart: {
+		source: [if parameter.fault == "source" {"nowhere"}, "demo"][0]
+		repoURL:    "https://charts.example.com"
+		version:    parameter.version
+		minVersion: "1.0.0"
+		majors: [1]
+	}
+	keepCRDs: parameter.keepCRDs
+	charts: [{
+		name: "demo-crds"
+		source: [if parameter.installWith == "vela" {"demo-crds-minimal"}, "demo-crds"][0]
+		crds: true
+	}, {
+		name: "demo"
+		after: ["demo-crds"]
+		health: [{resource: {kind: "Deployment", name: "demo-controller"}, condition: type: "Available"}]
+		values: replicaCount: *parameter.replicas | _
+	}, if parameter.extra {
+		name: "demo-extra"
+		after: ["demo"]
+		values: enabled: *true | _
+	}, if parameter.fault == "after" {
+		name: "demo-early"
+		after: ["demo-late"]
+	}, if parameter.fault == "after" {
+		name: "demo-late"
+	}, if parameter.fault == "duplicate" {
+		name: "demo"
+	}]
+	if parameter.fault == "values" {
+		values: replicaCount: 1
+	}
+}
+
+_migrate: {
+	topology: "deploy-demo"
+	access: []
+}
+
+_migrating: parameter.chartInstall
+
+output: {
+	apiVersion: "core.oam.dev/v1beta1"
+	kind:       "Application"
+	spec: {
+		components: [for c in _install.components {c}, if _migrating for c in _migrate.components {c}]
+		if _migrating {
+			workflow: steps: _migrate.steps
+		}
+		policies: [for p in _install.policies {p}, if _migrating for p in _migrate.policies {p}, {
+			type: "topology"
+			name: "deploy-demo"
+			properties: clusters: ["local"]
+		}]
+	}
+}
