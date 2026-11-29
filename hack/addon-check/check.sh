@@ -19,6 +19,8 @@
 #                   stamps it, and Applications write <crate>/<line>/<name>
 #   vela lint       vela addon package's lint of the addon (metadata.cue's scenarios, entries and
 #                   upgrades among it) finds no error; its warnings are printed
+#   definitions     no workload but a built-in kind or autodetects.core.oam.dev, since the
+#                   chart's CRDs are not installed yet when the CLI applies them
 #
 #   hack/addon-check/check.sh             check every such addon
 #   hack/addon-check/check.sh --offline   skip fetching icons
@@ -36,7 +38,7 @@ for arg in "$@"; do
 	--offline) offline=1 ;;
 	-v) verbose=1 ;;
 	-h | --help)
-		sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -253,6 +255,33 @@ for crate_dir in sorted(glob.glob(os.path.join(addon, "crates", "*", ""))):
             if keys != [short]:
                 out.append("%s: keyed %s; a line's definition is keyed by its file name, %s" % (rel, ", ".join(keys) or "nothing", short))
             identity(rel, head)
+# The CLI applies an addon's definitions right after its Application, before the chart installs its CRDs, and the
+# definition webhooks refuse a workload they cannot resolve: a definition names only built-in kinds, or autodetects.
+def builtin(group):
+    return "." not in group or group.endswith(".k8s.io") or group == "core.oam.dev"
+for folder in ("definitions", "conditional", "optional"):
+    for cue in sorted(glob.glob(os.path.join(addon, folder, "**", "*.cue"), recursive=True)):
+        rel = os.path.relpath(cue, addon)
+        header = open(cue).read().split("\ntemplate:", 1)[0]
+        workload = ""
+        at = re.search(r"\bworkload:\s*", header)
+        if at:
+            rest = header[at.end():]
+            if rest.startswith("{"):
+                depth = 0
+                for i, ch in enumerate(rest):
+                    depth += {"{": 1, "}": -1}.get(ch, 0)
+                    if depth == 0:
+                        break
+                workload = rest[:i + 1]
+            else:
+                workload = rest.split("\n", 1)[0]
+        named = [v for v in re.findall(r'apiVersion:\s*"([^"]+)"', workload) if "/" in v and not builtin(v.rsplit("/", 1)[0])]
+        named += [t for t in re.findall(r'\btype:\s*"([^"]+)"', workload) if "." in t and not builtin(t.split(".", 1)[1])]
+        for list_ in re.findall(r"appliesToWorkloads:\s*\[([^\]]*)\]", header):
+            named += [w for w in re.findall(r'"([^"]+)"', list_) if "." in w and not builtin(w.split(".", 1)[1])]
+        for n in dict.fromkeys(named):
+            out.append("%s: workload %s may not exist when the definition is applied; use autodetects.core.oam.dev" % (rel, n))
 if not glob.glob(os.path.join(addon, "tests", "*_test.cue")):
     out.append("no tests/*_test.cue")
 
