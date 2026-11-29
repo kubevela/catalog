@@ -7,6 +7,9 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
 )
 
 // Page is what one version of an addon is rendered with, besides its files.
@@ -227,24 +230,25 @@ func parametersPage(a *Addon, p Page) string {
 }
 
 // defaultVariant is the definition in a group that enabling the addon with no arguments installs: the one whose
-// condition is its parameter's default (parameter.major == 2 with major defaulting to 2), or the first when no
-// condition says.
+// condition holds for parameter.cue's defaults, or the first when none can be shown to.
 func (a *Addon) defaultVariant(g []Definition) Definition {
 	for _, d := range g {
-		if d.When == "" {
+		if d.When == "" || a.holdsByDefault(d.When) {
 			return d
-		}
-		m := equality.FindStringSubmatch(d.When)
-		if m == nil {
-			continue
-		}
-		for _, f := range a.Params {
-			if f.Name == m[1] && strings.Trim(f.Default, `"`) == m[2] {
-				return d
-			}
 		}
 	}
 	return g[0]
+}
+
+// holdsByDefault evaluates a condition against parameter.cue with every parameter at its default.
+func (a *Addon) holdsByDefault(expr string) bool {
+	if a.paramSrc == nil {
+		return false
+	}
+	v := cuecontext.New().CompileString(string(a.paramSrc) + "\n_addonDocsCondition: " + expr + "\n")
+	held, _ := v.LookupPath(cue.MakePath(cue.Hid("_addonDocsCondition", "_"))).Default()
+	b, err := held.Bool()
+	return err == nil && b
 }
 
 // groupWhen is when a group of same-named definitions is installed, as pills: always, or under any of its conditions.

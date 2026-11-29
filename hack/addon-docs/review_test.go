@@ -245,3 +245,15 @@ func TestIfLabel(t *testing.T) {
 		t.Fatalf("without a label the condition is shown: %q", got)
 	}
 }
+
+// The default variant is the one whose condition holds for parameter.cue's defaults, whatever the expression.
+func TestDefaultVariantEvaluatesCondition(t *testing.T) {
+	a := &Addon{paramSrc: []byte(`parameter: version: *"2" | =~"^v?[12](\\.\\d+\\.\\d+)?$"`)}
+	g := []Definition{
+		{Name: "x", Description: "one", When: `parameter.version =~ "^v?1(\\.|$)"`},
+		{Name: "x", Description: "two", When: `parameter.version =~ "^v?2(\\.|$)"`},
+	}
+	if got := a.defaultVariant(g).Description; got != "two" {
+		t.Fatalf("default variant = %q, want two", got)
+	}
+}

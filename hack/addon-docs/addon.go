@@ -84,6 +84,7 @@ type Addon struct {
 	Meta        Metadata
 	Params      []*Field // nil without parameter.cue
 	HasParams   bool
+	paramSrc    []byte // parameter.cue as written, to evaluate definitions' conditions against
 	Definitions []Definition
 	Readme      string
 	Docs        map[string]string // docs/*.md by file name
@@ -110,6 +111,7 @@ func LoadAddon(dir string) (*Addon, error) {
 			return nil, fmt.Errorf("parameter.cue: %w", v.Err())
 		}
 		a.HasParams = true
+		a.paramSrc = src
 		a.Params = fields(v.LookupPath(cue.ParsePath("parameter")))
 	}
 
