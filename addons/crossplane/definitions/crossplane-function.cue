@@ -4,13 +4,9 @@
 	annotations: {}
 	labels: {}
 	attributes: {
-		workload: {
-			definition: {
-				apiVersion: "pkg.crossplane.io/v1"
-				kind:       "Function"
-			}
-			type: "functions.pkg.crossplane.io"
-		}
+		// Not functions.pkg.crossplane.io: Crossplane creates its CRDs once it runs, after the CLI has applied the addon's
+		// definitions, and the definition webhook refuses a workload type it can't resolve.
+		workload: type: "autodetects.core.oam.dev"
 		status: {
 			healthPolicy: #"""
 				_conditions: *context.output.status.conditions | []
