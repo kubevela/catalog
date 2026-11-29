@@ -283,14 +283,14 @@ func TestConditionLinesSetTogether(t *testing.T) {
 		file, head, wantErr string
 	}{
 		"conditional with all three":     {"conditional/x-app.cue", all, ""},
-		"conditional without +if":        {"conditional/x-app.cue", "// +if-label=Two\n// +if-text=major is 2\n", "+if"},
-		"conditional without +if-text":   {"conditional/x-app.cue", "// +if parameter.major == 2\n// +if-label=Two\n", "+if-text"},
-		"conditional without +if-label":  {"conditional/x-app.cue", "// +if parameter.major == 2\n// +if-text=major is 2\n", "+if-label"},
+		"conditional without +if":        {"conditional/x-app.cue", "// +if-label=Two\n// +if-text=major is 2\n", "missing +if"},
+		"conditional without +if-text":   {"conditional/x-app.cue", "// +if parameter.major == 2\n// +if-label=Two\n", "missing +if-text"},
+		"conditional without +if-label":  {"conditional/x-app.cue", "// +if parameter.major == 2\n// +if-text=major is 2\n", "missing +if-label"},
 		"variant with neither":           {"variants/major/2/x-app.cue", "", ""},
 		"variant with both":              {"variants/major/2/x-app.cue", "// +if-label=Two\n// +if-text=major is 2\n", ""},
-		"variant with only a label":      {"variants/major/2/x-app.cue", "// +if-label=Two\n", "+if-text"},
-		"definitions/ with a condition":  {"definitions/x-app.cue", all, "conditional/"},
-		"definitions/ with only a label": {"definitions/x-app.cue", "// +if-label=Two\n", "conditional/"},
+		"variant with only a label":      {"variants/major/2/x-app.cue", "// +if-label=Two\n", "missing +if-text"},
+		"definitions/ with a condition":  {"definitions/x-app.cue", all, "move it to conditional/"},
+		"definitions/ with only a label": {"definitions/x-app.cue", "// +if-label=Two\n", "move it to conditional/"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -310,7 +310,7 @@ func TestConditionLinesSetTogether(t *testing.T) {
 				}
 				return
 			}
-			if err == nil || !strings.Contains(err.Error(), c.file) || !strings.Contains(err.Error(), c.wantErr) {
+			if err == nil || !strings.Contains(err.Error(), c.file) || !strings.HasSuffix(err.Error(), c.wantErr) {
 				t.Fatalf("want an error naming %s and %s, got %v", c.file, c.wantErr, err)
 			}
 		})
@@ -364,6 +364,23 @@ func TestMetadataChecked(t *testing.T) {
 		}
 		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "definitions/x.cue") {
 			t.Errorf("%s: want an error naming the file and %s, got %v", name, c.want, err)
+		}
+	}
+}
+
+// An empty condition draws no pill, and an alias stays one code span whatever it holds.
+func TestPillsAndCodeSpan(t *testing.T) {
+	if got := pills(""); got != nil {
+		t.Errorf("pills(\"\") = %q, want none", got)
+	}
+	for in, want := range map[string]string{
+		"helm":       "`helm`",
+		"a`b":        "``a`b``",
+		"`x`":        "`` `x` ``",
+		"two\nlines": "`two lines`",
+	} {
+		if got := codeSpan(in); got != want {
+			t.Errorf("codeSpan(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

@@ -6,6 +6,7 @@ on:
       - experimental/addons/**
       - hack/addon-docs/**
       - .github/workflows/addon-markers.yaml
+      - Makefile
   push:
     branches:
       - master

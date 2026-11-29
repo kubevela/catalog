@@ -156,7 +156,7 @@ func overview(a *Addon, p Page) string {
 			if b := statusBadges(d); b != "" {
 				desc += " " + b
 			}
-			row := fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Name, d.File, kind, desc)
+			row := fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Name, g[0].File, kind, desc)
 			if conditional {
 				row += " " + groupWhen(g) + " |"
 			}
@@ -295,7 +295,7 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 		if v.Label != "" {
 			heading = v.Label
 		}
-		b.add("\n## "+heading+"\n", installedFor(v))
+		b.add("\n## "+esc(heading)+"\n", installedFor(v))
 		if v.Description != "" {
 			b.add(esc(v.Description) + "\n")
 		}
@@ -339,7 +339,7 @@ func about(d Definition) []string {
 		out = append(out, "VelaUX doesn't offer this definition: use it from an Application's YAML or the CLI.\n")
 	}
 	if d.Alias != "" {
-		out = append(out, "Also called `"+d.Alias+"`.\n")
+		out = append(out, "Also called "+codeSpan(d.Alias)+".\n")
 	}
 	if d.ExampleURL != "" {
 		out = append(out, "[See an example]("+d.ExampleURL+").\n")
@@ -715,4 +715,17 @@ func pageKey(path string) string {
 		return ""
 	}
 	return key
+}
+
+// codeSpan puts s in a Markdown code span on one line, fenced with more backticks than s holds.
+func codeSpan(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	fence := "`"
+	for strings.Contains(s, fence) {
+		fence += "`"
+	}
+	if strings.HasPrefix(s, "`") || strings.HasSuffix(s, "`") {
+		s = " " + s + " "
+	}
+	return fence + s + fence
 }

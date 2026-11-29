@@ -144,7 +144,11 @@ func LoadAddon(dir string) (*Addon, error) {
 		}
 		if rel, _ := filepath.Rel(filepath.Join(dir, "variants"), f); !strings.HasPrefix(rel, "..") {
 			parts := strings.Split(filepath.ToSlash(rel), "/")
-			d.When = fmt.Sprintf("parameter.%s == %s", parts[0], parts[1])
+			v := parts[1]
+			if _, err := strconv.ParseFloat(v, 64); err != nil && v != "true" && v != "false" {
+				v = strconv.Quote(v)
+			}
+			d.When = fmt.Sprintf("parameter.%s == %s", parts[0], v)
 		}
 		if src, err := os.ReadFile(f); err == nil { // #nosec G304
 			rel, _ := filepath.Rel(dir, f)
@@ -238,7 +242,7 @@ func meta(m map[string]string, key string) string {
 	return m["custom.definition.oam.dev/"+key]
 }
 
-var metaLine = regexp.MustCompile(`(?m)^\s*"(?:custom\.definition\.oam\.dev/)?(deprecated|ui-hidden|definition\.oam\.dev/example-url)"\s*:\s*"([^"]*)"`)
+var metaLine = regexp.MustCompile(`"(?:custom\.definition\.oam\.dev/)?(deprecated|ui-hidden|definition\.oam\.dev/example-url)"\s*:\s*"([^"]*)"`)
 
 // metadataLines checks the definition metadata the docs show: deprecated and ui-hidden are "true" or "false", and an
 // example-url is https, since the page links to it.
@@ -314,6 +318,9 @@ func (d Definition) pillNames() []string {
 // pills shows a condition the way a reader sets it: parameter.major == 2 as major=2, parameter.x as x, one per part
 // of an && chain. Anything else is shown as written, without the parameter. prefix.
 func pills(expr string) []string {
+	if strings.TrimSpace(expr) == "" {
+		return nil
+	}
 	if strings.ContainsAny(expr, "()|") {
 		return []string{strings.ReplaceAll(expr, "parameter.", "")}
 	}

@@ -41,6 +41,10 @@ func main() {
 	check := flag.Bool("check", false, "only check every addon's definition markers, then exit")
 	flag.Parse()
 	if *check {
+		if err := offline(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		problems, checked := checkConditions(*repo)
 		for _, p := range problems {
 			fmt.Fprintln(os.Stderr, p)
