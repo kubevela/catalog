@@ -343,9 +343,10 @@ vela addon disable kaito
 
 ## Limitations
 
-- **What one setting needs, the addon can't install or require.** `nodeProvisioner=karpenter` needs Karpenter running
-  first, `installWith=flux` needs Flux 2.3 or later, and `installWith=argo` needs Argo CD; enabling the addon doesn't
-  check for any of them. With Karpenter missing, the KAITO controller fails to start.
+- **Karpenter is yours to install.** `nodeProvisioner=karpenter` needs Karpenter running first, and enabling the addon
+  doesn't check for it: with Karpenter missing, the KAITO controller fails to start. `installWith=flux` and `argo` are
+  different: they make the addon depend on the fluxcd addon 4.0.0 or later and the argocd addon 1.0.0 or later (both in
+  the experimental registry for now), which `vela addon enable` installs first if they are missing.
 - **The CRDs in the chart's `crds/` folder are installed once and never upgraded**: InferencePool, InferenceObjective,
   Karpenter's NodeClaim and node feature discovery's. KAITO's own CRDs are upgraded with the chart. If Karpenter is
   already installed, it owns `nodeclaims.karpenter.sh`.

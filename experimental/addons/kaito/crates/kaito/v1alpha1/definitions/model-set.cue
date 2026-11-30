@@ -1,16 +1,14 @@
-"kaito-v1alpha1-model-set": {
+"model-set": {
 	type:        "component"
 	description: "Replicas of a model served by KAITO, as an InferenceSet: the same model fields as kaito/v1alpha1/model, each replica a Workspace with its own Service."
-	annotations: "definition.oam.dev/crate-full-name": "kaito-v1alpha1-model-set"
-	labels: {
-		"definition.oam.dev/crate":             "kaito"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "model-set"
-	}
 	attributes: {
-		crate:      "kaito"
-		apiVersion: "v1alpha1"
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "kaito.sh/v1beta1"
+				kind:       "InferenceSet"
+			}
+			type: "inferencesets.kaito.sh"
+		}
 		status: {
 			healthPolicy: #"""
 				_conditions: *context.output.status.conditions | []

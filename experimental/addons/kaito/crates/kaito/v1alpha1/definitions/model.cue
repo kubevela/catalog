@@ -1,18 +1,16 @@
-"kaito-v1alpha1-model": {
+model: {
 	type:        "component"
 	description: "A model served by KAITO behind an OpenAI-compatible API: a KAITO preset or a Hugging Face model id on GPU nodes, or a model server's container image."
-	annotations: "definition.oam.dev/crate-full-name": "kaito-v1alpha1-model"
-	labels: {
-		"definition.oam.dev/crate":             "kaito"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "model"
-	}
 	attributes: {
-		crate:      "kaito"
-		apiVersion: "v1alpha1"
 		// Not workspaces.kaito.sh: the CLI applies an addon's definitions before its chart installs KAITO's CRDs, and the
 		// definition webhook refuses a workload type it can't resolve.
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "kaito.sh/v1beta1"
+				kind:       "Workspace"
+			}
+			type: "workspaces.kaito.sh"
+		}
 		status: {
 			healthPolicy: #"""
 				_conditions: *context.output.status.conditions | []

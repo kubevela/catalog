@@ -9,6 +9,6 @@ tags:
   - Framework
 
 system:
-  vela: ">=1.12.0-alpha.3"
+  vela: ">=1.12.0"
   # The oldest Kubernetes KAITO supports, as upstream supports every release Kubernetes itself does.
   kubernetes: ">=1.35.0"

@@ -1,6 +1,6 @@
 import "vela/test"
 
-_def: definition: "../definitions/kaito-v1alpha1-model"
+_def: definition: "../crates/kaito/v1alpha1/definitions/model"
 _model: _def & {context: {name: "phi4-mini", namespace: "ai"}}
 
 _aikit: _def & {

@@ -1,6 +1,6 @@
 import "vela/test"
 
-_def: definition: "../definitions/kaito-v1alpha1-tuning"
+_def: definition: "../crates/kaito/v1alpha1/definitions/tuning"
 
 _base: _def & {
 	context: {name: "phi3-support", namespace: "ai"}
@@ -43,7 +43,7 @@ _tune: _base & {
 }
 
 "training data from a volume, and the adapter to one": test.#ComponentRender & {
-	definition: "../definitions/kaito-v1alpha1-tuning"
+	definition: "../crates/kaito/v1alpha1/definitions/tuning"
 	context: {name: "phi3-support", namespace: "ai"}
 	parameter: {
 		model:  "phi-3-mini-128k-instruct"
@@ -72,7 +72,7 @@ _tune: _base & {
 }
 
 "refuses no input": test.#ComponentRender & {
-	definition: "../definitions/kaito-v1alpha1-tuning"
+	definition: "../crates/kaito/v1alpha1/definitions/tuning"
 	context: name: "phi3-support"
 	parameter: {model: "phi-3-mini-128k-instruct", input: {}, output: volume: claimName: "adapters"}
 	expect: error: =~"input is exactly one of urls, image or volume"
@@ -84,7 +84,7 @@ _tune: _base & {
 }
 
 "refuses an image output without a push secret": test.#ComponentRender & {
-	definition: "../definitions/kaito-v1alpha1-tuning"
+	definition: "../crates/kaito/v1alpha1/definitions/tuning"
 	context: name: "phi3-support"
 	parameter: {model: "phi-3-mini-128k-instruct", input: urls: ["https://example.com/a"], output: image: name: "registry.example.com/a:1"}
 	expect: error: =~"parameter.output.image.pushSecret"
@@ -146,7 +146,7 @@ _tune: _base & {
 }
 
 "a volume output names its claim": test.#ComponentStatus & {
-	definition: "../definitions/kaito-v1alpha1-tuning"
+	definition: "../crates/kaito/v1alpha1/definitions/tuning"
 	context: {name: "phi3-support", namespace: "ai"}
 	parameter: {model: "phi-3-mini-128k-instruct", input: urls: ["https://example.com/a"], output: volume: claimName: "adapters"}
 	observed: output: status: {

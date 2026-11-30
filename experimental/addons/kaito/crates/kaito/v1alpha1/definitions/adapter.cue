@@ -1,17 +1,8 @@
-"kaito-v1alpha1-adapter": {
+adapter: {
 	type:        "trait"
 	description: "Serves LoRA adapters, such as one trained by kaito/v1alpha1/tuning, on top of a kaito/v1alpha1/model or kaito/v1alpha1/model-set preset."
-	annotations: "definition.oam.dev/crate-full-name": "kaito-v1alpha1-adapter"
-	labels: {
-		"definition.oam.dev/crate":             "kaito"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "adapter"
-	}
 	attributes: {
-		crate:      "kaito"
-		apiVersion: "v1alpha1"
-		// The type kaito/v1alpha1/model and kaito/v1alpha1/model-set declare (see kaito-v1alpha1-model.cue); the template refuses any other workload.
-		appliesToWorkloads: ["autodetects.core.oam.dev"]
+		appliesToWorkloads: ["workspaces.kaito.sh", "inferencesets.kaito.sh"]
 		podDisruptive: true
 		// A trait's status sees only its own outputs, not the model it patches, so the model's health is on its component.
 		status: {
@@ -47,9 +38,6 @@ template: {
 	_runtime: *_annotations["kaito.sh/runtime"] | "vllm"
 
 	errs: [
-		if context.output.apiVersion != "kaito.sh/v1beta1" || (context.output.kind != "Workspace" && context.output.kind != "InferenceSet") {
-			"kaito/v1alpha1/adapter serves adapters on a kaito/v1alpha1/model or kaito/v1alpha1/model-set component, and this one renders a \(context.output.kind)"
-		},
 		if len(parameter.adapters) == 0 {"give at least one adapter"},
 		if context.output.tuning != _|_ {"kaito/v1alpha1/adapter applies to a served model, not a tuning job"},
 		if context.output.inference.template != _|_ || context.output.spec.template.inference.template != _|_ {

@@ -1,6 +1,6 @@
 import "vela/test"
 
-_set: {definition: "../definitions/kaito-v1alpha1-model-set", context: {name: "phi4-pool", namespace: "ai"}}
+_set: {definition: "../crates/kaito/v1alpha1/definitions/model-set", context: {name: "phi4-pool", namespace: "ai"}}
 
 "an InferenceSet of a preset model": test.#ComponentRender & _set & {
 	parameter: {

@@ -1,7 +1,9 @@
 import "vela/test"
 
-// A definition of the kaito crate's v1alpha1 line, which Applications name as kaito/v1alpha1/<name>.
+// The identity a crate install stamps on each of the kaito crate's v1alpha1 definitions, which Applications name as
+// kaito/v1alpha1/<name>.
 _crate: {
+	kind:  string
 	_name: string
 	metadata: {
 		name: "kaito-v1alpha1-\(_name)"
@@ -14,6 +16,24 @@ _crate: {
 	}
 	spec: {crate: "kaito", apiVersion: "v1alpha1"}
 }
+
+// The crate's install: an Application holding the v1alpha1 line's definitions.
+_crateDefs: properties: objects: [{
+	kind: "Application"
+	metadata: name: "crate-kaito"
+	spec: components: [{
+		name: "kaito-v1alpha1-defs"
+		properties: objects: [
+			_crate & {kind: "TraitDefinition", _name: "adapter"},
+			_crate & {kind: "ComponentDefinition", _name: "model-set"},
+			_crate & {kind: "ComponentDefinition", _name: "model"},
+			_crate & {kind: "ComponentDefinition", _name: "tuning"},
+		]
+	}]
+}]
+
+// No component installs the chart.
+_noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 
 "installs the pinned chart on bring-your-own GPU nodes": test.#AddonRender & {
 	addon: ".."
@@ -39,14 +59,8 @@ _crate: {
 				}
 			}
 		}
-		definitions: {
-			ComponentDefinition: {
-				"kaito-v1alpha1-model": _crate & {_name: "model"}
-				"kaito-v1alpha1-model-set": _crate & {_name: "model-set"}
-				"kaito-v1alpha1-tuning": _crate & {_name: "tuning"}
-			}
-			TraitDefinition: "kaito-v1alpha1-adapter": _crate & {_name: "adapter"}
-		}
+		components: "crate-kaito": _crateDefs
+		definitions: {} @exact()
 	}
 }
 
@@ -86,9 +100,9 @@ _crate: {
 	addon: ".."
 	parameter: chartInstall: false
 	expect: {
-		components: "kaito-workspace"?: _|_
+		application: _noChart
 		components: "kaito-resource-topology": type: "k8s-objects"
-		definitions: ComponentDefinition: "kaito-v1alpha1-model": kind: "ComponentDefinition"
+		components: "crate-kaito": _crateDefs
 	}
 }
 
@@ -452,7 +466,7 @@ _crate: {
 "refuses a toleration effect Kubernetes does not have": test.#AddonRender & {
 	addon: ".."
 	parameter: tolerations: [{key: "dedicated", effect: "NoRun"}]
-	expect: error: =~"parameter.tolerations.0.effect: .*empty disjunction"
+	expect: error: =~"parameter tolerations.0.effect: .*conflicting values"
 }
 
 "imageRegistry moves every image to the mirror, keeping each path": test.#AddonRender & {

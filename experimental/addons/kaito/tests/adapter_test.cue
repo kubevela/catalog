@@ -6,7 +6,7 @@ _adapters: [
 ]
 
 _onModel: {
-	definition: "../definitions/kaito-v1alpha1-adapter"
+	definition: "../crates/kaito/v1alpha1/definitions/adapter"
 	context: {name: "phi4-mini", namespace: "ai"}
 	workload: {
 		apiVersion: "kaito.sh/v1beta1"
@@ -18,7 +18,7 @@ _onModel: {
 }
 
 _onSet: {
-	definition: "../definitions/kaito-v1alpha1-adapter"
+	definition: "../crates/kaito/v1alpha1/definitions/adapter"
 	context: {name: "phi4-pool", namespace: "ai"}
 	workload: {
 		apiVersion: "kaito.sh/v1beta1"
@@ -54,7 +54,7 @@ _onSet: {
 }
 
 "refuses a tuning job": test.#TraitRender & {
-	definition: "../definitions/kaito-v1alpha1-adapter"
+	definition: "../crates/kaito/v1alpha1/definitions/adapter"
 	context: name: "phi3-support"
 	workload: {
 		apiVersion: "kaito.sh/v1beta1"
@@ -66,7 +66,7 @@ _onSet: {
 }
 
 "refuses a model given by image": test.#TraitRender & {
-	definition: "../definitions/kaito-v1alpha1-adapter"
+	definition: "../crates/kaito/v1alpha1/definitions/adapter"
 	context: name: "llama"
 	workload: {
 		apiVersion: "kaito.sh/v1beta1"
@@ -118,30 +118,22 @@ _onSet: {
 
 // A trait's status is read with the component it is attached to.
 _served: {
-	definition: "../definitions/kaito-v1alpha1-model"
+	definition: "../crates/kaito/v1alpha1/definitions/model"
 	context: {name: "phi4-mini", namespace: "ai"}
 	parameter: model: "phi-4-mini-instruct"
 }
 
 "names the adapters it adds": test.#ComponentStatus & _served & {
-	traits: [{definition: "../definitions/kaito-v1alpha1-adapter", parameter: adapters: _adapters}]
-	expect: traits: "kaito-v1alpha1-adapter": {message: "2 adapters: support-tone, legal", details: adapters: "support-tone, legal"}
+	traits: [{definition: "../crates/kaito/v1alpha1/definitions/adapter", parameter: adapters: _adapters}]
+	expect: traits: adapter: {message: "2 adapters: support-tone, legal", details: adapters: "support-tone, legal"}
 }
 
 "names a single adapter": test.#ComponentStatus & _served & {
-	traits: [{definition: "../definitions/kaito-v1alpha1-adapter", parameter: adapters: [_adapters[0]]}]
-	expect: traits: "kaito-v1alpha1-adapter": message: "1 adapter: support-tone"
+	traits: [{definition: "../crates/kaito/v1alpha1/definitions/adapter", parameter: adapters: [_adapters[0]]}]
+	expect: traits: adapter: message: "1 adapter: support-tone"
 }
 
 "the model's own render carries the adapters": test.#ComponentRender & _served & {
-	traits: [{definition: "../definitions/kaito-v1alpha1-adapter", parameter: adapters: [_adapters[0]]}]
+	traits: [{definition: "../crates/kaito/v1alpha1/definitions/adapter", parameter: adapters: [_adapters[0]]}]
 	expect: output: inference: {preset: name: "phi-4-mini-instruct", adapters: [{source: name: "support-tone"}]}
-}
-
-"refuses a component that is not a kaito model or model set": test.#TraitRender & {
-	definition: "../definitions/kaito-v1alpha1-adapter"
-	context: name: "web"
-	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: "web", spec: {}}
-	parameter: adapters: _adapters
-	expect: error:       =~"kaito/v1alpha1/adapter serves adapters on a kaito/v1alpha1/model or kaito/v1alpha1/model-set component, and this one renders a Deployment"
 }

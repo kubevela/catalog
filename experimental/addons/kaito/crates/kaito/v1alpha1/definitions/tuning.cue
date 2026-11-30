@@ -1,16 +1,14 @@
-"kaito-v1alpha1-tuning": {
+tuning: {
 	type:        "component"
 	description: "A KAITO fine-tuning job: trains a LoRA or QLoRA adapter for a preset model from your data, and pushes it to an image or writes it to a volume."
-	annotations: "definition.oam.dev/crate-full-name": "kaito-v1alpha1-tuning"
-	labels: {
-		"definition.oam.dev/crate":             "kaito"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "tuning"
-	}
 	attributes: {
-		crate:      "kaito"
-		apiVersion: "v1alpha1"
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "kaito.sh/v1beta1"
+				kind:       "Workspace"
+			}
+			type: "workspaces.kaito.sh"
+		}
 		status: {
 			healthPolicy: #"""
 				_conditions: *context.output.status.conditions | []
