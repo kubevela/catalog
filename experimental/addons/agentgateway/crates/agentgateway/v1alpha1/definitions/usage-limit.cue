@@ -45,8 +45,14 @@ template: {
 		spec: {
 			targetRefs: [{
 				group: "gateway.networking.k8s.io"
-				kind:  "HTTPRoute"
-				name:  parameter.route
+				if parameter.gateway == _|_ {
+					kind: "HTTPRoute"
+					name: parameter.route
+				}
+				if parameter.gateway != _|_ {
+					kind: "Gateway"
+					name: parameter.gateway
+				}
 			}]
 			traffic: rateLimit: local: [
 				if parameter.tokens != _|_ {
@@ -87,5 +93,7 @@ template: {
 		perCaller?: string
 		// +usage=Name of the HTTPRoute to limit. The component's own name when not set, which is what llm-backend creates
 		route: *context.name | string
+		// +usage=Name of a Gateway to limit as a whole instead of one route. Use it for models served by model and model-router, which have no route of their own
+		gateway?: string
 	}
 }

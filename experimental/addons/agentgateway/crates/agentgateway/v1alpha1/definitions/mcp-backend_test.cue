@@ -85,3 +85,14 @@ _tools: {
 		message: =~"^Gateway ai-gateway has not accepted the route"
 	}
 }
+
+"signInFlow adds the paths MCP clients read to log users in": test.#ComponentRender & _tools & {
+	parameter: signInFlow: true
+	expect: outputs: route: spec: rules: [{
+		matches: [
+			{path: {type: "PathPrefix", value: "/mcp/tools"}},
+			{path: {type: "PathPrefix", value: "/.well-known/oauth-protected-resource/mcp/tools"}},
+			{path: {type: "PathPrefix", value: "/.well-known/oauth-authorization-server/mcp/tools"}},
+		]
+	}]
+}

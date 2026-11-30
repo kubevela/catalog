@@ -85,7 +85,15 @@ template: {
 				}
 			}]
 			rules: [{
-				matches: [{path: {type: "PathPrefix", value: parameter.path}}]
+				matches: [
+					{path: {type: "PathPrefix", value: parameter.path}},
+					if parameter.signInFlow {
+						{path: {type: "PathPrefix", value: "/.well-known/oauth-protected-resource\(parameter.path)"}}
+					},
+					if parameter.signInFlow {
+						{path: {type: "PathPrefix", value: "/.well-known/oauth-authorization-server\(parameter.path)"}}
+					},
+				]
 				backendRefs: [{
 					group: "agentgateway.dev"
 					kind:  "AgentgatewayBackend"
@@ -105,6 +113,8 @@ template: {
 		}
 		// +usage=URL path the endpoint is served on. /mcp/ and the component's name when not set, so endpoints on one gateway do not collide
 		path: *"/mcp/\(context.name)" | string
+		// +usage=Also serve the paths MCP clients read to log users in. Set it to true when a sign-in trait with mcp protects this endpoint
+		signInFlow: *false | bool
 		// +usage=The MCP servers behind the endpoint. With more than one, each tool's name is prefixed with its server's name
 		servers: [...{
 			// +usage=Name of the server, unique in this backend

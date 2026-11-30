@@ -52,3 +52,11 @@ _llm: {
 		message: "1 limit(s) in force"
 	}
 }
+
+"gateway limits everything on a gateway, models included, instead of one route": test.#TraitRender & _llm & {
+	parameter: {
+		tokens:  1000
+		gateway: "ai-gateway"
+	}
+	expect: outputs: "usage-limit": spec: targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}]
+}

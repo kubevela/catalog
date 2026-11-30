@@ -1,0 +1,70 @@
+# Sign-in with an OIDC identity provider. The gateway checks every caller's token,
+# one MCP server is open only to the payments group, and each user gets a token cap.
+# Replace the issuer and jwksUrl with your provider's. Both are in its
+# /.well-known/openid-configuration document, as issuer and jwks_uri.
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: ai-gateway
+spec:
+  components:
+    - name: ai-gateway
+      type: agentgateway/v1alpha1/gateway
+      traits:
+        - type: agentgateway/v1alpha1/sign-in
+          properties:
+            issuer: https://id.example.com/realms/acme
+            jwksUrl: https://id.example.com/realms/acme/protocol/openid-connect/certs
+            audiences: ["ai-gateway"]
+---
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: tools
+spec:
+  components:
+    - name: everything
+      type: webservice
+      properties:
+        image: node:22-alpine
+        cmd: ["npx", "-y", "@modelcontextprotocol/server-everything", "streamableHttp"]
+        ports:
+          - port: 3001
+            expose: true
+      traits:
+        - type: agentgateway/v1alpha1/mcp-route
+          properties:
+            gateway:
+              name: ai-gateway
+            port: 3001
+        # Only members of the payments group may call this server.
+        - type: agentgateway/v1alpha1/caller-access
+          properties:
+            groups: ["payments"]
+        # Everyone allowed in sees echo; only the payments group sees get-sum.
+        - type: agentgateway/v1alpha1/tool-access
+          properties:
+            expressions:
+              - 'mcp.tool.name == "echo"'
+              - 'mcp.tool.name == "get-sum" && "payments" in jwt.groups'
+---
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: models
+spec:
+  components:
+    - name: openai
+      type: agentgateway/v1alpha1/llm-backend
+      properties:
+        gateway:
+          name: ai-gateway
+        provider: openai
+        apiKeySecret: openai-key
+      traits:
+        # Each signed-in user may spend 50,000 tokens an hour.
+        - type: agentgateway/v1alpha1/usage-limit
+          properties:
+            tokens: 50000
+            per: Hours
+            perCaller: jwt.sub

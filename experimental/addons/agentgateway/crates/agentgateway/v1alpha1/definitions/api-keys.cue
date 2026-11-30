@@ -1,0 +1,89 @@
+"api-keys": {
+	type:        "trait"
+	description: "Makes callers present an API key. Keys live in Kubernetes Secrets, one entry per caller, and can carry details such as a group that access rules and limits can use. A simple way to identify agents without an identity provider."
+	attributes: {
+		podDisruptive: false
+		appliesToWorkloads: ["*"]
+		status: {
+			healthPolicy: #"""
+				attached: *false | bool
+				if context.outputs["api-keys"].status != _|_ if context.outputs["api-keys"].status.ancestors != _|_ {
+					for a in context.outputs["api-keys"].status.ancestors if a.conditions != _|_ {
+						for c in a.conditions if c.type == "Attached" && c.status == "True" {
+							attached: true
+						}
+					}
+				}
+				isHealth: attached
+				"""#
+			customStatus: #"""
+				attached: *false | bool
+				if context.outputs["api-keys"].status != _|_ if context.outputs["api-keys"].status.ancestors != _|_ {
+					for a in context.outputs["api-keys"].status.ancestors if a.conditions != _|_ {
+						for c in a.conditions if c.type == "Attached" && c.status == "True" {
+							attached: true
+						}
+					}
+				}
+				_keys: context.outputs["api-keys"].spec.traffic.apiKeyAuthentication
+				if attached && _keys.mode == "Strict" {
+					message: "Callers must present an API key"
+				}
+				if attached && _keys.mode != "Strict" {
+					message: "API keys are checked when present; callers without one are let through"
+				}
+				if !attached {
+					message: "API keys are not checked yet. Check that the gateway or route it names exists"
+				}
+				"""#
+		}
+	}
+}
+
+template: {
+	outputs: "api-keys": {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayPolicy"
+		metadata: name: "\(context.name)-api-keys"
+		spec: {
+			targetRefs: [{
+				group: "gateway.networking.k8s.io"
+				if parameter.route == _|_ {
+					kind: "Gateway"
+					name: parameter.gateway
+				}
+				if parameter.route != _|_ {
+					kind: "HTTPRoute"
+					name: parameter.route
+				}
+			}]
+			traffic: apiKeyAuthentication: {
+				mode: parameter.mode
+				if parameter.secret != _|_ {
+					secretRef: name: parameter.secret
+				}
+				if parameter.secretLabels != _|_ {
+					secretSelector: matchLabels: parameter.secretLabels
+				}
+				if parameter.header != _|_ {
+					location: header: name: parameter.header
+				}
+			}
+		}
+	}
+
+	parameter: {
+		// +usage=Name of one Secret in the application's namespace that holds the keys. Each entry is one caller: the entry's name identifies the caller and its value is the key, or JSON with key and metadata. Set this or secretLabels
+		secret?: string
+		// +usage=Labels that select several Secrets holding keys, for example one Secret per team. Set this or secret
+		secretLabels?: [string]: string
+		// +usage=Header the key is read from, as its whole value. The Authorization header with a Bearer prefix when not set
+		header?: string
+		// +usage=Strict refuses requests without a valid key. Optional lets requests without a key through but refuses bad keys. Permissive never refuses
+		mode: *"Strict" | "Optional" | "Permissive"
+		// +usage=Name of the Gateway to protect. The component's own name when not set, which is what the gateway component creates
+		gateway: *context.name | string
+		// +usage=Name of one HTTPRoute to protect instead of the whole gateway. Endpoints made by mcp-route, mcp-backend and llm-backend have a route named after their component
+		route?: string
+	}
+}

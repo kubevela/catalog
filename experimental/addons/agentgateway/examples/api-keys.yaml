@@ -1,0 +1,50 @@
+# API keys for agents, without an identity provider. Each entry in the Secret is one
+# agent. The metadata is yours to choose; access rules and limits can read it.
+# Agents send the key as "Authorization: Bearer <key>".
+apiVersion: v1
+kind: Secret
+metadata:
+  name: agent-keys
+stringData:
+  support-bot: |
+    {"key": "replace-with-a-long-random-key", "metadata": {"group": "support", "agent": "support-bot"}}
+  billing-bot: |
+    {"key": "replace-with-another-key", "metadata": {"group": "billing", "agent": "billing-bot"}}
+---
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: ai-gateway
+spec:
+  components:
+    - name: ai-gateway
+      type: agentgateway/v1alpha1/gateway
+      traits:
+        - type: agentgateway/v1alpha1/api-keys
+          properties:
+            secret: agent-keys
+---
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: models
+spec:
+  components:
+    - name: openai
+      type: agentgateway/v1alpha1/llm-backend
+      properties:
+        gateway:
+          name: ai-gateway
+        provider: openai
+        apiKeySecret: openai-key
+      traits:
+        # Only agents in the billing group may use this model.
+        - type: agentgateway/v1alpha1/caller-access
+          properties:
+            keyGroups: ["billing"]
+        # Each agent gets its own cap, so one agent cannot spend another's share.
+        - type: agentgateway/v1alpha1/usage-limit
+          properties:
+            tokens: 100000
+            per: Hours
+            perCaller: apiKey.agent

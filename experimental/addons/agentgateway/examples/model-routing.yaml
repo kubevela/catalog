@@ -1,0 +1,79 @@
+# Models served by name on the gateway's /v1 API, with three routers in front of them.
+# Clients ask for "auto", "resilient" or "smart" and the gateway picks the real model.
+# Create the Secret first:
+#
+#   kubectl create secret generic openai-key --from-literal=Authorization=<your key>
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: ai-gateway
+spec:
+  components:
+    - name: ai-gateway
+      type: agentgateway/v1alpha1/gateway
+      properties:
+        # Lets model and model-router components attach to this gateway.
+        models: true
+---
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: models
+spec:
+  components:
+    # Two real models. They are internal, so clients reach them only through a router.
+    - name: small
+      type: agentgateway/v1alpha1/model
+      properties:
+        gateway:
+          name: ai-gateway
+        provider: OpenAI
+        upstreamModel: gpt-4o-mini
+        apiKeySecret: openai-key
+        internal: true
+    - name: large
+      type: agentgateway/v1alpha1/model
+      properties:
+        gateway:
+          name: ai-gateway
+        provider: OpenAI
+        upstreamModel: gpt-4o
+        apiKeySecret: openai-key
+        internal: true
+
+    # Cost tiers: short answers go to the small model, the rest to the large one.
+    - name: auto
+      type: agentgateway/v1alpha1/model-router
+      properties:
+        gateway:
+          name: ai-gateway
+        tiers:
+          - when: 'default(llmRequest.max_tokens, 1024) <= 1024'
+            model: small
+          - model: large
+
+    # Failover: the large model first, the small one when it fails.
+    - name: resilient
+      type: agentgateway/v1alpha1/model-router
+      properties:
+        gateway:
+          name: ai-gateway
+        failover:
+          - model: large
+          - model: small
+            priority: 1
+
+    # A decision service picks the model for each request. It receives the messages
+    # and answers with JSON such as {"model": "small"}. A router that scores how hard
+    # a prompt is, such as one built on Jev, fits here.
+    - name: smart
+      type: agentgateway/v1alpha1/model-router
+      properties:
+        gateway:
+          name: ai-gateway
+        decisionService:
+          url: http://model-decider.default.svc.cluster.local:8000/route
+          fallback:
+            model: small
+          rememberFor: 10m
+          rememberBy: ['request.headers["x-session-id"]']

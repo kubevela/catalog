@@ -1,0 +1,68 @@
+import "vela/test"
+
+_gw: {
+	definition: "api-keys"
+	context: name: "ai-gateway"
+	workload: {
+		apiVersion: "gateway.networking.k8s.io/v1"
+		kind:       "Gateway"
+		metadata: name: "ai-gateway"
+	}
+}
+
+"keys from one Secret are required on the whole gateway": test.#TraitRender & _gw & {
+	parameter: secret: "agent-keys"
+	expect: outputs: "api-keys": {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayPolicy"
+		metadata: name: "ai-gateway-api-keys"
+		spec: {
+			targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}]
+			traffic: apiKeyAuthentication: {
+				mode: "Strict"
+				secretRef: name: "agent-keys"
+				secretSelector?: _|_
+				location?: _|_
+			}
+		}
+	}
+}
+
+"keys from every Secret with a label, read from a named header, on one route": test.#TraitRender & _gw & {
+	parameter: {
+		secretLabels: "agentgateway/keys": "team-a"
+		header: "x-api-key"
+		mode:   "Optional"
+		route:  "openai"
+	}
+	expect: outputs: "api-keys": spec: {
+		targetRefs: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: "openai"}]
+		traffic: apiKeyAuthentication: {
+			mode: "Optional"
+			secretSelector: matchLabels: "agentgateway/keys": "team-a"
+			secretRef?: _|_
+			location: header: name: "x-api-key"
+		}
+	}
+}
+
+"healthy once the gateway has attached the policy": test.#TraitStatus & _gw & {
+	parameter: secret: "agent-keys"
+	observed: outputs: "api-keys": status: ancestors: [{
+		ancestorRef: {group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}
+		controllerName: "agentgateway.dev/agentgateway"
+		conditions: [{type: "Attached", status: "True", reason: "Attached", message: "", lastTransitionTime: "2026-11-30T00:00:00Z"}]
+	}]
+	expect: {
+		healthy: true
+		message: "Callers must present an API key"
+	}
+}
+
+"not healthy while the policy is attached to nothing": test.#TraitStatus & _gw & {
+	parameter: secret: "agent-keys"
+	expect: {
+		healthy: false
+		message: =~"^API keys are not checked yet"
+	}
+}

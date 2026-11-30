@@ -64,3 +64,14 @@ _server: {
 "not healthy until then": test.#TraitStatus & _server & {
 	expect: healthy: false
 }
+
+"signInFlow adds the paths MCP clients read to log users in": test.#TraitRender & _server & {
+	parameter: signInFlow: true
+	expect: outputs: route: spec: rules: [{
+		matches: [
+			{path: {type: "PathPrefix", value: "/mcp/docs-mcp"}},
+			{path: {type: "PathPrefix", value: "/.well-known/oauth-protected-resource/mcp/docs-mcp"}},
+			{path: {type: "PathPrefix", value: "/.well-known/oauth-authorization-server/mcp/docs-mcp"}},
+		]
+	}]
+}

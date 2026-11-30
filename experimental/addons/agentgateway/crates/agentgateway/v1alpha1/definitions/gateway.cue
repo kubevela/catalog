@@ -21,7 +21,16 @@
 				if address != "" {
 					message: "Listening on \(address):\(context.output.spec.listeners[0].port)"
 				}
-				if address == "" {
+				programmed: *false | bool
+				if context.output.status != _|_ if context.output.status.conditions != _|_ {
+					for c in context.output.status.conditions if c.type == "Programmed" && c.status == "True" {
+						programmed: true
+					}
+				}
+				if address == "" && programmed {
+					message: "The proxy is running. It has no outside address yet; reach it through its Service inside the cluster"
+				}
+				if address == "" && !programmed {
 					message: "Waiting for the agentgateway controller to start the proxy"
 				}
 				"""#
@@ -46,7 +55,15 @@ template: {
 					protocol: "HTTPS"
 					tls: certificateRefs: [{name: parameter.tlsSecret}]
 				}
-				allowedRoutes: namespaces: from: parameter.allowRoutesFrom
+				allowedRoutes: {
+					namespaces: from: parameter.allowRoutesFrom
+					if parameter.models {
+						kinds: [
+							{group: "gateway.networking.k8s.io", kind: "HTTPRoute"},
+							{group: "agentgateway.dev", kind:       "AgentgatewayModel"},
+						]
+					}
+				}
 			}]
 		}
 	}
@@ -58,6 +75,8 @@ template: {
 		tlsSecret?: string
 		// +usage=Namespaces whose routes may attach to this gateway: Same for only the application's namespace, All for every namespace
 		allowRoutesFrom: *"Same" | "All"
+		// +usage=Serve models by name on the gateway's /v1 API, so that model and model-router components can attach to it. Endpoints made with routes keep working
+		models: *false | bool
 		// +usage=GatewayClass to use. The addon installs agentgateway
 		gatewayClassName: *"agentgateway" | string
 	}
