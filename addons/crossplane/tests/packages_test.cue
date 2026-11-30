@@ -1,6 +1,6 @@
 import "vela/test"
 
-_provider: {definition: "../conditional/crossplane-v2-provider", context: name: "nop"}
+_provider: {definition: "../crates/crossplane/v2alpha1/definitions/provider", context: name: "nop"}
 
 "a Provider from its package": test.#ComponentRender & _provider & {
 	parameter: package: "xpkg.crossplane.io/crossplane-contrib/provider-nop:v0.4.0"
@@ -24,7 +24,7 @@ _provider: {definition: "../conditional/crossplane-v2-provider", context: name: 
 }
 
 "a Function from its package": test.#ComponentRender & {
-	definition: "../conditional/crossplane-v2-function"
+	definition: "../crates/crossplane/v2alpha1/definitions/function"
 	context: name:      "patch-and-transform"
 	parameter: package: "xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform:v0.8.2"
 	expect: output: {
@@ -41,7 +41,7 @@ _provider: {definition: "../conditional/crossplane-v2-provider", context: name: 
 }
 
 "a Function is healthy once installed and healthy": test.#ComponentStatus & {
-	definition: "../conditional/crossplane-v2-function"
+	definition: "../crates/crossplane/v2alpha1/definitions/function"
 	context: name:      "patch-and-transform"
 	parameter: package: "f:1"
 	observed: output: status: conditions: [{type: "Installed", status: "True"}, {type: "Healthy", status: "True"}]
@@ -49,7 +49,7 @@ _provider: {definition: "../conditional/crossplane-v2-provider", context: name: 
 }
 
 "a Function is not healthy while its package is unhealthy, saying why": test.#ComponentStatus & {
-	definition: "../conditional/crossplane-v2-function"
+	definition: "../crates/crossplane/v2alpha1/definitions/function"
 	context: name:      "patch-and-transform"
 	parameter: package: "f:1"
 	observed: output: status: conditions: [{type: "Installed", status: "True"}, {type: "Healthy", status: "False", message: "cannot pull image"}]
@@ -91,7 +91,7 @@ _provider: {definition: "../conditional/crossplane-v2-provider", context: name: 
 }
 
 "a Function from its repository and version": test.#ComponentRender & {
-	definition: "../conditional/crossplane-v2-function"
+	definition: "../crates/crossplane/v2alpha1/definitions/function"
 	context: name: "patch-and-transform"
 	parameter: {repository: "crossplane-contrib/function-patch-and-transform", version: "v0.8.2"}
 	expect: output: spec: package: "xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform:v0.8.2"
@@ -133,7 +133,7 @@ _provider: {definition: "../conditional/crossplane-v2-provider", context: name: 
 }
 
 "the Function's details name what is running": test.#ComponentStatus & {
-	definition: "../conditional/crossplane-v2-function"
+	definition: "../crates/crossplane/v2alpha1/definitions/function"
 	context: name: "patch-and-transform"
 	parameter: package: "xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform:v0.8.2"
 	observed: output: status: {
@@ -144,15 +144,15 @@ _provider: {definition: "../conditional/crossplane-v2-provider", context: name: 
 	expect: details: {package: "xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform:v0.8.2", revision: "patch-and-transform-1a2b3c"}
 }
 
-"crossplane/v1: a Provider from its repository and version": test.#ComponentRender & {
-	definition: "../conditional/crossplane-v1-provider"
+"crossplane/v1alpha1: a Provider from its repository and version": test.#ComponentRender & {
+	definition: "../crates/crossplane/v1alpha1/definitions/provider"
 	context: name: "nop"
 	parameter: {repository: "crossplane-contrib/provider-nop", version: "v0.4.0"}
 	expect: output: {kind: "Provider", spec: package: "xpkg.crossplane.io/crossplane-contrib/provider-nop:v0.4.0"}
 }
 
-"crossplane/v1: a Function from its repository and version": test.#ComponentRender & {
-	definition: "../conditional/crossplane-v1-function"
+"crossplane/v1alpha1: a Function from its repository and version": test.#ComponentRender & {
+	definition: "../crates/crossplane/v1alpha1/definitions/function"
 	context: name: "patch-and-transform"
 	parameter: {repository: "crossplane-contrib/function-patch-and-transform", version: "v0.8.2"}
 	expect: output: {kind: "Function", spec: package: "xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform:v0.8.2"}

@@ -1,19 +1,14 @@
-// +if parameter.version =~ "^[^0-9]*1([^0-9]|$)"
-// +if-label=Crossplane 1
-// +if-text=version >= 1.0.0, < 2.0.0
-"crossplane-v1-composition": {
+composition: {
 	type:        "component"
 	description: "A Crossplane Composition: the pipeline of functions that builds a composite resource."
-	annotations: "definition.oam.dev/crate-full-name": "crossplane-v1-composition"
-	labels: {
-		"definition.oam.dev/crate":             "crossplane"
-		"definition.oam.dev/crate-api-version": "v1"
-		"definition.oam.dev/name":              "composition"
-	}
 	attributes: {
-		crate:      "crossplane"
-		apiVersion: "v1"
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "apiextensions.crossplane.io/v1"
+				kind:       "Composition"
+			}
+			type: "compositions.apiextensions.crossplane.io"
+		}
 		// Crossplane reports a Composition's verdict on its CompositionRevision, which this definition does not render,
 		// so there is no health to read: the message and details say what it builds.
 		status: {
@@ -70,7 +65,7 @@ template: {
 			// +usage=Name of the step
 			// +ui:label=Step
 			step: string
-			// +usage=Name of the Function, as installed with crossplane/v1/function
+			// +usage=Name of the Function, as installed with crossplane/v1alpha1/function
 			// +ui:placeholder=function-patch-and-transform
 			// +ui:label=Function
 			function: string

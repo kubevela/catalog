@@ -19,24 +19,47 @@ _crate: {
 	spec: {crate: "crossplane", apiVersion: _line}
 }
 
-// Each line whole, in the order the addon renders them: every definition a user needs, and on v2 the activation policy.
+// Each workload kind is named, since a definition the addon adds waits for its kind to be served.
+_workload: {
+	_type: string
+	spec: workload: type: _type
+}
+
+// Each line whole, in the order the crate renders them: every definition a user needs, and on v2alpha1 the
+// activation policy.
 _lines: {
-	v1: [
-		_crate & {_line: "v1", _name: "composition"},
-		_crate & {_line: "v1", _name: "function"},
-		_crate & {_line: "v1", _name: "provider"},
-		_crate & {_line: "v1", _name: "runtime-config", kind: "TraitDefinition"},
-		_crate & {_line: "v1", _name: "xrd", spec: schematic: cue: template: =~"apiextensions.crossplane.io/v1"},
+	v1alpha1: [
+		_crate & _workload & {_line: "v1alpha1", _name: "composition", _type: "compositions.apiextensions.crossplane.io"},
+		_crate & _workload & {_line: "v1alpha1", _name: "function", _type: "functions.pkg.crossplane.io"},
+		_crate & _workload & {_line: "v1alpha1", _name: "provider", _type: "providers.pkg.crossplane.io"},
+		_crate & {_line: "v1alpha1", _name: "runtime-config", kind: "TraitDefinition", spec: appliesToWorkloads: ["providers.pkg.crossplane.io", "functions.pkg.crossplane.io"]},
+		_crate & _workload & {_line: "v1alpha1", _name: "xrd", _type: "compositeresourcedefinitions.apiextensions.crossplane.io", spec: schematic: cue: template: =~"apiextensions.crossplane.io/v1"},
 	]
-	v2: [
-		_crate & {_line: "v2", _name: "activation-policy"},
-		_crate & {_line: "v2", _name: "composition"},
-		_crate & {_line: "v2", _name: "function"},
-		_crate & {_line: "v2", _name: "provider"},
-		_crate & {_line: "v2", _name: "runtime-config", kind: "TraitDefinition"},
-		_crate & {_line: "v2", _name: "xrd", spec: schematic: cue: template: =~"apiextensions.crossplane.io/v2"},
+	v2alpha1: [
+		_crate & _workload & {_line: "v2alpha1", _name: "activation-policy", _type: "managedresourceactivationpolicies.apiextensions.crossplane.io"},
+		_crate & _workload & {_line: "v2alpha1", _name: "composition", _type: "compositions.apiextensions.crossplane.io"},
+		_crate & _workload & {_line: "v2alpha1", _name: "function", _type: "functions.pkg.crossplane.io"},
+		_crate & _workload & {_line: "v2alpha1", _name: "provider", _type: "providers.pkg.crossplane.io"},
+		_crate & {_line: "v2alpha1", _name: "runtime-config", kind: "TraitDefinition", spec: appliesToWorkloads: ["providers.pkg.crossplane.io", "functions.pkg.crossplane.io"]},
+		_crate & _workload & {_line: "v2alpha1", _name: "xrd", _type: "compositeresourcedefinitions.apiextensions.crossplane.io", spec: schematic: cue: template: =~"apiextensions.crossplane.io/v2"},
 	]
 }
+
+// The crate's install, an Application holding one line's definitions and nothing else.
+_crateApp: {
+	_line: string
+	properties: objects: [{
+		kind: "Application"
+		metadata: name: "crate-crossplane"
+		spec: components: [{
+			name: "crossplane-\(_line)-defs"
+			properties: objects: _lines[_line]
+		}]
+	}]
+}
+
+// No component installs the chart.
+_noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 
 "installs Crossplane 2 by default, on the hub only": test.#AddonRender & {
 	addon: ".."
@@ -56,28 +79,28 @@ _lines: {
 	}
 }
 
-"Crossplane 2 ships the crossplane/v2 line, with the activation policy": test.#AddonRender & {
+"Crossplane 2 ships the crossplane/v2alpha1 line alone, with the activation policy": test.#AddonRender & {
 	addon: ".."
-	expect: auxiliaries: _lines.v2 @contains()
+	expect: {
+		plan: {
+			scenarios: {"crossplane-1": false, "crossplane-2": true, "crossplane-2-chart": true}
+			crates: crossplane: lines: {v1alpha1: false, v2alpha1: true}
+		}
+		// The crate takes the addon's name when no chart has it, so here it is the second.
+		components: "crossplane-2": _crateApp & {_line: "v2alpha1"}
+	}
 }
 
-"Crossplane 2 ships nothing outside the crossplane/v2 line": test.#AddonRender & {
-	addon: ".."
-	expect: auxiliaries: [{metadata: name: !~"^crossplane-v2-"}] @not() @contains()
-}
-
-"Crossplane 1 ships nothing outside the crossplane/v1 line": test.#AddonRender & {
-	addon: ".."
-	parameter: version: "1.20.15"
-	expect: auxiliaries: [{metadata: name: !~"^crossplane-v1-"}] @not() @contains()
-}
-
-"a Crossplane 1 version installs it, with the crossplane/v1 line and no activation policy": test.#AddonRender & {
+"a Crossplane 1 version installs it, with the crossplane/v1alpha1 line and no activation policy": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "1.20.15"
 	expect: {
 		components: crossplane: properties: chart: version: "1.20.15"
-		auxiliaries: _lines.v1 @contains()
+		plan: {
+			scenarios: {"crossplane-1": true, "crossplane-2": false, "crossplane-2-chart": false}
+			crates: crossplane: lines: {v1alpha1: true, v2alpha1: false}
+		}
+		components: "crossplane-2": _crateApp & {_line: "v1alpha1"}
 	}
 }
 
@@ -86,7 +109,7 @@ _lines: {
 	parameter: version: "^1.20"
 	expect: {
 		components: crossplane: properties: chart: version: "^1.20"
-		auxiliaries: _lines.v1 @contains()
+		components: "crossplane-2": _crateApp & {_line: "v1alpha1"}
 	}
 }
 
@@ -172,8 +195,8 @@ _lines: {
 	addon: ".."
 	parameter: {chartInstall: false, version: "1.20.15"}
 	expect: {
-		components: crossplane?: _|_
-		auxiliaries: _lines.v1 @contains()
+		application: _noChart
+		components: crossplane: _crateApp & {_line: "v1alpha1"}
 	}
 }
 
@@ -202,7 +225,7 @@ _lines: {
 "refuses a toleration operator Kubernetes does not have": test.#AddonRender & {
 	addon: ".."
 	parameter: tolerations: [{key: "dedicated", operator: "Equals"}]
-	expect: error: =~"parameter.tolerations.0.operator: .*empty disjunction"
+	expect: error: =~"tolerations.0.operator: conflicting values .*\"Equals\""
 }
 
 "pulls from a mirror, with pull secrets and its CA bundle": test.#AddonRender & {
@@ -276,7 +299,7 @@ _lines: {
 	parameter: affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSelectorTerms: [{
 		matchExpressions: [{key: "pool", operator: "Equals", values: ["system"]}]
 	}]
-	expect: error: =~"matchExpressions.0.operator: .*empty disjunction"
+	expect: error: =~"matchExpressions.0.operator: conflicting values .*\"Equals\""
 }
 
 "accepts cpu and memory as Kubernetes quantities": test.#AddonRender & {
@@ -288,7 +311,7 @@ _lines: {
 "refuses cpu that is not a quantity": test.#AddonRender & {
 	addon: ".."
 	parameter: resources: requests: cpu: "lots"
-	expect: error: =~"parameter.resources.requests.cpu: .*empty disjunction"
+	expect: error: =~"resources.requests.cpu: conflicting values \"lots\""
 }
 
 "refuses memory that is not a quantity": test.#AddonRender & {
@@ -300,5 +323,5 @@ _lines: {
 "installWith defaults to vela, and vela without chartInstall installs nothing": test.#AddonRender & {
 	addon: ".."
 	parameter: {chartInstall: false, installWith: "vela"}
-	expect: components: "crossplane"?: _|_
+	expect: application: _noChart
 }

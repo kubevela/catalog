@@ -12,17 +12,19 @@ The definitions are two API lines of the `crossplane` crate, and the chart `vers
 
 | Line | Installed for | Definitions |
 | --- | --- | --- |
-| `crossplane/v1` | Crossplane 1 | `provider`, `function`, `runtime-config`, `xrd`, `composition` |
-| `crossplane/v2` | Crossplane 2 or later | the same five, in their Crossplane 2 shape, and `activation-policy` |
+| `crossplane/v1alpha1` | Crossplane 1 | `provider`, `function`, `runtime-config`, `xrd`, `composition` |
+| `crossplane/v2alpha1` | Crossplane 2 or later | the same five, in their Crossplane 2 shape, and `activation-policy` |
 
-An Application names each one in full, as `crossplane/v2/provider`, which stays on that line when a later one ships
+An Application names each one in full, as `crossplane/v2alpha1/provider`, which stays on that line when a later one ships
 beside it. A bare `provider` is refused, naming the full type to use; the installed definition is
-`crossplane-v2-provider`. See [Type rules](/docs/platform-engineers/crate/crate-install#type-rules) for how a crate's
+`crossplane-v2alpha1-provider`. See [Type rules](/docs/platform-engineers/crate/crate-install#type-rules) for how a crate's
 definitions are named.
 
-A line versions the contract of the addon's definitions, not Crossplane: `v2` is the line that broke `v1`'s, and it
-matches Crossplane 2 only because Crossplane 2 is what broke it. A later breaking change to the definitions is a new
-line whatever Crossplane's version, and a later Crossplane keeps `v2` for as long as its definitions hold.
+A line versions the contract of the addon's definitions, not Crossplane: `v2alpha1` is the line that broke
+`v1alpha1`'s, and it follows Crossplane 2 only because Crossplane 2 is what broke it. A later breaking change to the
+definitions is a new line whatever Crossplane's version, and a later Crossplane keeps `v2alpha1` for as long as its
+definitions hold. The `crossplane-1` and `crossplane-2` scenarios in the addon's `metadata.cue` pick the line from
+`version`.
 
 ## Install
 
@@ -31,13 +33,13 @@ vela addon enable crossplane
 ```
 
 This installs Crossplane `2.5.0` from `https://charts.crossplane.io/stable` into `crossplane-system`, on the hub cluster.
-For Crossplane 1:
+Crossplane 2's chart needs Kubernetes 1.31 or later, which the addon checks before it installs it. For Crossplane 1:
 
 ```shell
 vela addon enable crossplane version=1.20.15
 ```
 
-which installs `1.20.15` and the `crossplane/v1` line. Check it is running:
+which installs `1.20.15` and the `crossplane/v1alpha1` line. Check it is running:
 
 ```shell
 vela status addon-crossplane -n vela-system
@@ -86,12 +88,12 @@ metadata:
 spec:
   components:
     - name: provider-aws-s3
-      type: crossplane/v2/provider
+      type: crossplane/v2alpha1/provider
       properties:
         repository: crossplane-contrib/provider-aws-s3
         version: v2.10.0
     - name: function-patch-and-transform
-      type: crossplane/v2/function
+      type: crossplane/v2alpha1/function
       properties:
         repository: crossplane-contrib/function-patch-and-transform
         version: v0.8.2
@@ -107,18 +109,18 @@ Its details name the package actually running and its current revision.
 
 ### Running a package's pods
 
-The `crossplane/v2/runtime-config` trait gives one provider or function its own DeploymentRuntimeConfig, named after the
+The `crossplane/v2alpha1/runtime-config` trait gives one provider or function its own DeploymentRuntimeConfig, named after the
 component, and points the package at it. Most packages run fine without it; reach for it when a provider needs a cloud
 role, more resources, or extra flags:
 
 ```yaml
     - name: provider-aws-s3
-      type: crossplane/v2/provider
+      type: crossplane/v2alpha1/provider
       properties:
         repository: crossplane-contrib/provider-aws-s3
         version: v2.10.0
       traits:
-        - type: crossplane/v2/runtime-config
+        - type: crossplane/v2alpha1/runtime-config
           properties:
             serviceAccount:
               annotations:
@@ -143,7 +145,7 @@ package's pods.
 
 ## Composite APIs
 
-`crossplane/v2/xrd` defines the API, and `crossplane/v2/composition` says how to build it. The XRD's
+`crossplane/v2alpha1/xrd` defines the API, and `crossplane/v2alpha1/composition` says how to build it. The XRD's
 `scope` is required, since it cannot change once the XRD exists. A `Namespaced` composite is created directly in a
 team's own namespace:
 
@@ -156,7 +158,7 @@ metadata:
 spec:
   components:
     - name: xconfigs
-      type: crossplane/v2/xrd
+      type: crossplane/v2alpha1/xrd
       properties:
         scope: Namespaced
         group: platform.example.com
@@ -168,7 +170,7 @@ spec:
               properties:
                 spec: {type: object, properties: {colour: {type: string}}}
     - name: xconfigs-configmap
-      type: crossplane/v2/composition
+      type: crossplane/v2alpha1/composition
       dependsOn: [xconfigs]
       properties:
         compositeTypeRef: {apiVersion: platform.example.com/v1alpha1, kind: XConfig}
@@ -186,7 +188,7 @@ spec:
                     - {type: FromCompositeFieldPath, fromFieldPath: spec.colour, toFieldPath: data.colour}
 ```
 
-On Crossplane 1 the same Application uses `crossplane/v1/xrd` and `crossplane/v1/composition`, with the XRD in its 1.x
+On Crossplane 1 the same Application uses `crossplane/v1alpha1/xrd` and `crossplane/v1alpha1/composition`, with the XRD in its 1.x
 shape (see [The XRD on each line](#the-xrd-on-each-line)).
 
 The XRD is healthy once Crossplane has established its API, and offered its claim if it has one; its details give the
@@ -265,16 +267,16 @@ of your own beside the XRD and Composition, so the API and its definition are ve
 
 The two lines' XRDs differ, as Crossplane's do:
 
-| | `crossplane/v1/xrd` | `crossplane/v2/xrd` |
+| | `crossplane/v1alpha1/xrd` | `crossplane/v2alpha1/xrd` |
 | --- | --- | --- |
 | Writes | `apiextensions.crossplane.io/v1` | `apiextensions.crossplane.io/v2`; `v1` for `LegacyCluster` |
 | Composite | `scope`: `LegacyCluster` only, the default, and not written | `scope`, required: `Namespaced`, `Cluster`, or `LegacyCluster` |
 | Claims | `claimNames` | `claimNames` with `scope: LegacyCluster` only |
 
 `LegacyCluster` is Crossplane 2's name for how every Crossplane 1 XRD behaves: cluster-scoped composites, with an
-optional namespaced claim. Crossplane 1 has no `scope` field, so `crossplane/v1/xrd` takes `scope: LegacyCluster` and
+optional namespaced claim. Crossplane 1 has no `scope` field, so `crossplane/v1alpha1/xrd` takes `scope: LegacyCluster` and
 writes nothing, which lets an Application set it before moving to Crossplane 2. Each refuses what the other cannot do:
-`Namespaced` or `Cluster` on `crossplane/v1/xrd`, and `claimNames` without `LegacyCluster` on `crossplane/v2/xrd`.
+`Namespaced` or `Cluster` on `crossplane/v1alpha1/xrd`, and `claimNames` without `LegacyCluster` on `crossplane/v2alpha1/xrd`.
 
 ## Activating managed resources
 
@@ -282,24 +284,24 @@ Crossplane 2 installs a provider's managed resource types only once a ManagedRes
 
 ```yaml
     - name: s3
-      type: crossplane/v2/activation-policy
+      type: crossplane/v2alpha1/activation-policy
       properties:
         activate: ["*.s3.aws.m.upbound.io"]
 ```
 
-The definition is only in the `crossplane/v2` line.
+The definition is only in the `crossplane/v2alpha1` line.
 
 ## Moving from Crossplane 1 to 2
 
 Crossplane supports upgrading 1.20 to 2.x in place. Before you do, follow
 [Crossplane's upgrade guide](https://docs.crossplane.io/latest/guides/upgrade-to-crossplane-v2/): Crossplane 2 refuses
 Compositions in the native patch-and-transform mode, ControllerConfigs and external secret stores, none of which the
-addon's definitions write. Add `scope: LegacyCluster` to every `crossplane/v1/xrd` component, with claims or without.
+addon's definitions write. Add `scope: LegacyCluster` to every `crossplane/v1alpha1/xrd` component, with claims or without.
 On Crossplane 1 it renders the same XRD, so nothing changes:
 
 ```yaml
     - name: xconfigs
-      type: crossplane/v1/xrd
+      type: crossplane/v1alpha1/xrd
       properties:
         scope: LegacyCluster
         claimNames: {kind: Config, plural: configs}
@@ -312,21 +314,23 @@ Then upgrade:
 vela addon upgrade crossplane version=2.5.0
 ```
 
-The release is upgraded in place, and the addon swaps the `crossplane/v1` line for `crossplane/v2`, adding
+The release is upgraded in place, and the addon swaps the `crossplane/v1alpha1` line for `crossplane/v2alpha1`, adding
 `activation-policy`. Your claims and composites keep working. Then move each Application to the new line, changing
-`crossplane/v1/<name>` to `crossplane/v2/<name>` and nothing else:
+`crossplane/v1alpha1/<name>` to `crossplane/v2alpha1/<name>` and nothing else:
 
 ```yaml
     - name: xconfigs
-      type: crossplane/v2/xrd
+      type: crossplane/v2alpha1/xrd
       properties:
         scope: LegacyCluster
         claimNames: {kind: Config, plural: configs}
         # ...as before
 ```
 
-Until it moves, an Application keeps what it applied running as it is, but cannot change: it fails to render, naming
-the `crossplane/v1` type it can no longer find, and nothing is applied. `crossplane/v2/xrd` requires `scope`, since an
+Until it moves, an Application keeps working: a `crossplane/v1alpha1` definition still in use stays installed, marked
+deprecated, and an update to the Application is admitted with a warning. A new Application is refused one unless it
+opts in with the `app.oam.dev/allow-deprecated` annotation, naming the definition. Once nothing uses a `v1alpha1`
+definition, it is yours to delete. `crossplane/v2alpha1/xrd` requires `scope`, since an
 XRD's scope cannot be changed, so a component moved without `scope: LegacyCluster` fails the same way, naming
 `parameter.scope`, and its XRD is left as it is until you add it.
 
@@ -345,8 +349,9 @@ vela addon upgrade crossplane version=1.20.15 namespace=vela-system migration.en
 ```
 
 Before the chart, `takeover-001` suspends the 0.0.1 `HelmRelease`, so Flux leaves the release alone when the upgrade
-removes it, and records the release for the chart to upgrade in place. `upgrade-path` refuses the upgrade while
-Crossplane is older than 1.20, and `release-managed-by-001` while `namespace` isn't `vela-system`. To take it over
+removes it, and records the release for the chart to upgrade in place. `release-managed-by-001` refuses the upgrade
+while `namespace` isn't `vela-system`. The addon's upgrade rules have no version of 0.0.1's to compare with, so nothing
+refuses a Crossplane older than 1.20 here: raise it first, as above. To take it over
 yourself instead, suspend the `HelmRelease` and name the release:
 
 ```shell
@@ -355,6 +360,10 @@ vela addon upgrade crossplane version=1.20.15 namespace=vela-system releaseName=
 ```
 
 ## Checks and migrations
+
+`vela addon upgrade` refuses a downgrade, a skip of more than one minor version, and Crossplane 2 from anything but
+1.20, before anything runs. Those rules are `upgrades:` in the addon's `metadata.cue`, and compare `version` with the
+one the addon last installed.
 
 Each time the chart version or the addon version changes, the addon runs its checks and migrations on every cluster it
 deploys to: before the chart (the `migrate-pre` step) and after it (`migrate-post`), each a Job in `vela-system`. What
@@ -367,7 +376,6 @@ ran, and the version installed, are recorded in the `crossplane-migrate` ConfigM
 
 | Name | Kind | What it does |
 | --- | --- | --- |
-| `upgrade-path` | Check | Refuses a downgrade, a skip of more than one minor version, and Crossplane 2 from anything but 1.20 |
 | `release-managed-by-001` | Check | Refuses while the 0.0.1 addon's HelmRelease still manages the release and nothing takes it over |
 | `takeover-001` | Migration | Suspends the 0.0.1 HelmRelease and records its release, so the chart upgrades it in place |
 
@@ -422,8 +430,8 @@ ServiceAccount: anything they touch beyond what the addon's do needs a Role of y
 ## Known limitations
 
 - **VelaUX cannot add these definitions to an application yet.** It lists them by their installed names, such as
-  `crossplane-v2-provider`, and writes that name as the type, which KubeVela refuses for a crate's definition. Write the
-  Application in YAML, with the full `crossplane/v2/provider` type, until VelaUX knows crates.
+  `crossplane-v2alpha1-provider`, and writes that name as the type, which KubeVela refuses for a crate's definition. Write the
+  Application in YAML, with the full `crossplane/v2alpha1/provider` type, until VelaUX knows crates.
 
 ## Uninstall
 
