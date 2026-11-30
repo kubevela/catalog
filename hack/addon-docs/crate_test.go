@@ -47,7 +47,7 @@ func TestCrateDefinition(t *testing.T) {
 		"title: sample/v1alpha1/worker\n",
 		"type: sample/v1alpha1/worker\n",
 		"`sample-v1alpha1-worker`",
-		"The worker runs once",
+		"a failed Job is retried",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q:\n%s", want, page)
