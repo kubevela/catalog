@@ -1,28 +1,23 @@
-// +if parameter.version =~ "^[^0-9]*1([^0-9]|$)"
-// +if-label=Crossplane 1
-// +if-text=version >= 1.0.0, < 2.0.0
-"crossplane-v1-xrd": {
+xrd: {
 	type:        "component"
-	description: "A Crossplane CompositeResourceDefinition (Crossplane 1): a new composite API and its schema."
-	annotations: "definition.oam.dev/crate-full-name": "crossplane-v1-xrd"
-	labels: {
-		"definition.oam.dev/crate":             "crossplane"
-		"definition.oam.dev/crate-api-version": "v1"
-		"definition.oam.dev/name":              "xrd"
-	}
+	description: "A Crossplane CompositeResourceDefinition (Crossplane 2): a new composite API and its schema."
 	attributes: {
-		crate:      "crossplane"
-		apiVersion: "v1"
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "apiextensions.crossplane.io/v2"
+				kind:       "CompositeResourceDefinition"
+			}
+			type: "compositeresourcedefinitions.apiextensions.crossplane.io"
+		}
 		status: {
 			healthPolicy: #"""
 				_conditions: *context.output.status.conditions | []
-				_wanted: [ "Established", if context.output.spec.claimNames != _|_ {"Offered"}]
+				_wanted: ["Established", if context.output.spec.claimNames != _|_ {"Offered"}]
 				isHealth: len([for w in _wanted for c in _conditions if c.type == w && c.status == "True" {c}]) == len(_wanted)
 				"""#
 			customStatus: #"""
 				_conditions: *context.output.status.conditions | []
-				_wanted: [ "Established", if context.output.spec.claimNames != _|_ {"Offered"}]
+				_wanted: ["Established", if context.output.spec.claimNames != _|_ {"Offered"}]
 				_down: [for w in _wanted for c in _conditions if c.type == w && c.status != "True" {c}]
 				message: [
 					for c in _down if c.message != _|_ if c.message != "" {"\(c.type): \(c.message)"},
@@ -43,13 +38,15 @@
 
 template: {
 	output: {
-		apiVersion: "apiextensions.crossplane.io/v1"
-		kind:       "CompositeResourceDefinition"
+		// Crossplane 2 serves LegacyCluster, the 1.x shape with claims, only from the v1 API.
+		apiVersion: [if (parameter.scope & "LegacyCluster") != _|_ {"apiextensions.crossplane.io/v1"}, "apiextensions.crossplane.io/v2"][0]
+		kind: "CompositeResourceDefinition"
 		// Crossplane requires <plural>.<group>.
 		metadata: name: "\(parameter.names.plural).\(parameter.group)"
 		spec: {
 			group: parameter.group
 			names: parameter.names
+			scope: parameter.scope
 			if parameter.claimNames != _|_ {claimNames: parameter.claimNames}
 			versions: [for v in parameter.versions {
 				name:          v.name
@@ -63,13 +60,10 @@ template: {
 
 	errs: [
 		if len([for v in parameter.versions if v.referenceable {v}]) != 1 {"exactly one version must be referenceable"},
-		if parameter.scope != "LegacyCluster" {"scope \(parameter.scope) needs Crossplane 2: Crossplane 1 has only LegacyCluster, cluster-scoped composites with an optional namespaced claim"},
+		if parameter.claimNames != _|_ && (parameter.scope & "LegacyCluster") == _|_ {"claimNames needs scope LegacyCluster: Crossplane 2 offers claims only on the 1.x shape of XRD; a Namespaced composite is used directly in its namespace"},
 	]
 
 	parameter: {
-		// +usage=Always LegacyCluster on Crossplane 1: cluster-scoped composites, with an optional namespaced claim. Crossplane 1 has no scope field, so nothing is written; set it before moving to Crossplane 2, which requires it
-		// +ui:label=Scope
-		scope: *"LegacyCluster" | string
 		// +usage=API group of the composite, e.g. platform.example.com
 		// +ui:label=Group
 		group: string
@@ -81,7 +75,10 @@ template: {
 			// +ui:label=Plural
 			plural: string
 		}
-		// +usage=Claim kind and plural, for a namespaced claim of the cluster-scoped composite
+		// +usage=Where the composites live, fixed once the XRD exists: Namespaced for a new API used beside the Applications in each namespace, Cluster for a new cluster-wide one, and LegacyCluster for an XRD made on Crossplane 1 or one with claims
+		// +ui:label=Scope
+		scope: "Namespaced" | "Cluster" | "LegacyCluster"
+		// +usage=Claim kind and plural; only with scope LegacyCluster, the 1.x shape kept for existing claim APIs
 		// +ui:label=Claim Names
 		claimNames?: {
 			// +ui:label=Kind
