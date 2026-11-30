@@ -34,41 +34,51 @@ The addon needs KubeVela 1.12 or later, and Kubernetes 1.34 or later.
 ### CRDs
 
 Envoy Gateway needs its own CRDs, such as EnvoyProxy and SecurityPolicy, and the Gateway API's (Gateway, HTTPRoute and
-the rest, from the experimental channel). How they arrive depends on the installer:
+the rest, from the experimental channel). Before the chart, on each cluster, a Job of the addon's applies them
+server-side from the Envoy Gateway release that `version` names, and every installer then installs the chart without
+CRDs of its own:
 
-| `installWith` | CRDs |
-| --- | --- |
-| `vela`, the default | Created from the chart's `crds/` on the first install, skipping any already in the cluster, as k3s's Gateway API CRDs are. An upgrade leaves them as they are |
-| `flux` | Created, and replaced on each upgrade, from the chart's `crds/`, so Flux replaces a cluster's own Gateway API CRDs |
-| `argo` | Applied server-side from the separate `gateway-crds-helm` chart, ahead of Envoy Gateway, and kept in step with it |
+| CRDs | From the release's | Applied |
+| --- | --- | --- |
+| Envoy Gateway's | `envoy-gateway-crds.yaml` | Always |
+| The Gateway API's | `install.yaml`, its CRDs only | Where the cluster has none, or the ones there are the addon's (labelled `addons.oam.dev/gateway-api: envoy-gateway`). A cluster provider's, such as k3s's, are left as they are |
 
-With the `vela` installer, an Envoy Gateway upgrade that brings new CRDs needs them applied first, as
-[Envoy Gateway's upgrade guide](https://gateway.envoyproxy.io/docs/install/install-helm/)
-describes, or the addon installed with Flux or Argo CD instead. The `gateway-crds-helm` chart can't be installed as a
-Helm release, which the `vela` installer and Flux both make: the release passes the 1 MiB Secret Helm stores it in.
+So the CRDs upgrade with the addon: a new `version` is a new Job, which applies that release's CRDs before the chart
+moves on. The Job runs again only when `version` (or `crdsURL`) changes. While it fails, the addon shows it as not
+healthy and retries; its log says why:
+
+```shell
+kubectl -n vela-system get jobs | grep envoy-gateway-crds
+kubectl -n vela-system logs job/<that job>
+```
+
+The Job downloads from GitHub releases, so each cluster needs to reach `github.com` and its release storage. Where it
+can't, put a mirror of the two files behind `crdsURL`, laid out as `<crdsURL>/v<version>/envoy-gateway-crds.yaml` and
+`<crdsURL>/v<version>/install.yaml`. The Job runs `alpine/k8s` (kubectl, curl and yq), pinned by digest, as a
+non-root user with a ServiceAccount that may only read and write CustomResourceDefinitions.
 
 Disabling the addon never deletes the CRDs, whichever installer, so every Gateway and route stays in place, with no
 proxies until a controller takes them again.
 
 ### Installing with Flux or Argo CD
 
-`installWith=flux` installs the chart as a Flux HelmRelease, and needs the fluxcd addon; `installWith=argo` writes an
-Argo CD Application for the CRDs chart and one for Envoy Gateway, and needs the argocd addon. The addon enables either
-dependency when it is missing. With either, `version` may be a range within one major, such as `^1.10.0`, which upgrades
-Envoy Gateway whenever a newer chart in it is published:
+`installWith=flux` installs the chart as a Flux HelmRelease, and needs the fluxcd addon 4.0.0 or later; `installWith=argo`
+writes an Argo CD Application, and needs the argocd addon 1.0.0 or later. Both are in the experimental registry, and
+the addon enables either dependency when it is missing; an older one already enabled is refused. The CRDs come from the
+Job, as above, whichever installer.
 
 ```shell
-vela addon enable envoy-gateway installWith=flux 'version=^1.10.0'
+vela addon enable envoy-gateway installWith=flux
 ```
 
-The `vela` installer pulls an OCI chart by its exact version, so it refuses a range.
+`version` is exact on every installer, since the CRDs come from one release: a range is refused.
 
 ### Parameters
 
 Every parameter, with its default, is on the addon's [Parameters](/addons/catalog/envoy-gateway/parameters) page. A
 parameter left unset sends nothing to the chart, so the chart's own default applies. For a chart setting with no
-parameter, the hidden `values` parameter passes chart values as they are, keyed by chart: `envoy-gateway`, and with
-`installWith=argo` also `envoy-gateway-crds`. They override what the parameters set. Nothing checks them, so use it at your own risk.
+parameter, the hidden `values` parameter passes chart values as they are, keyed by chart: `envoy-gateway`. They override
+what the parameters set. Nothing checks them, so use it at your own risk.
 
 `replicas` scales the controller, of which one leads at a time; `highAvailability` adds a PodDisruptionBudget over it,
 and needs `replicas` of 2 or more. Each Gateway's Envoy proxies are a Deployment of their own, which Envoy Gateway

@@ -1,38 +1,34 @@
 package main
 
-import "strings"
-
-_argo: parameter.installWith == "argo"
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"strings"
+)
 
 _install: {
 	name:      "envoy-gateway"
 	namespace: parameter.namespace
 	chart: {
-		// Both charts are published together, at the same version, from one registry.
 		source:  "gateway-helm"
 		repoURL: "oci://docker.io/envoyproxy"
 		version: parameter.version
-		// The first release with gateway-crds-helm, the CRDs as a chart of their own, which Argo CD installs.
+		// The first release to publish its CRDs as envoy-gateway-crds.yaml, which the CRDs Job applies.
 		minVersion: "1.4.0"
 	}
-	// Disabling never deletes the CRDs, and so every Gateway and route: Helm never deletes a chart's crds/, and the
-	// Argo CD Application for the CRDs chart goes without the deleting finalizer.
+	// The chart installs no CRDs, so there are none for an installer to delete.
 	keepCRDs: true
-	charts: [if _argo {
-		// gateway-crds-helm holds the CRDs as templates, which Argo CD applies server-side. A Helm release of them
-		// passes the 1 MiB Secret Helm stores it in, so the vela installer and Flux install gateway-helm's crds/.
-		name:   "envoy-gateway-crds"
-		source: "gateway-crds-helm"
-		crds:   true
-		values: crds: {gatewayAPI: {enabled: *true | _, channel: *"experimental" | _}, envoyGateway: enabled: *true | _}
-	}, {
+	charts: [{
 		name:   "envoy-gateway"
 		source: "gateway-helm"
-		after: [if _argo {"envoy-gateway-crds"}]
+		// The CRDs Job applies them on every installer: Helm never upgrades crds/, and a Helm release of the CRDs
+		// chart passes the 1 MiB Secret Helm stores it in.
+		skipCRDs: true
 		health: [{resource: {kind: "Deployment", name: "envoy-gateway"}, condition: type: "Available"}]
 		// Each parameter becomes a default, so the same key in parameter.values wins.
 		values: {
-			crds: enabled: *!_argo | _
+			crds: enabled: *false | _
 			deployment: {
 				replicas: *parameter.replicas | _
 				if parameter.resources != _|_ {envoyGateway: resources: *parameter.resources | _}
@@ -58,6 +54,88 @@ _install: {
 	}
 }
 
+// The CRDs come from one release's files, so a range has none to read.
+if parameter.chartInstall if parameter.version !~ "^v?[0-9]+\\.[0-9]+\\.[0-9]+$" {
+	_refuseRange: "version \(parameter.version) is a range, and the CRDs come from one Envoy Gateway release: give an exact version": true & false
+}
+
+// Applies Envoy Gateway's CRDs from its release before the chart, on each cluster, as a Job named for what it applies,
+// so it runs again only for another version. The Gateway API CRDs come from the same release's install.yaml, where the
+// cluster has none or they are the ones this Job applied: a cluster provider's (k3s's, a cloud's) are left alone.
+// Disabling the addon leaves the CRDs, and every Gateway and route with them.
+_crds: {
+	let Access = "envoy-gateway-crds-access"
+	let SA = "envoy-gateway-crds"
+	let Base = "\(strings.TrimSuffix(parameter.crdsURL, "/"))/v\(strings.TrimPrefix(parameter.version, "v"))"
+	let Script = """
+		set -eu
+		curl -fsSL "$BASE/envoy-gateway-crds.yaml" -o /tmp/envoy-gateway-crds.yaml
+		kubectl apply --server-side --force-conflicts --field-manager=envoy-gateway-addon -f /tmp/envoy-gateway-crds.yaml
+		owner=$(kubectl get crd gateways.gateway.networking.k8s.io --ignore-not-found -o jsonpath='{.metadata.name}|{.metadata.labels.addons\\.oam\\.dev/gateway-api}')
+		case "$owner" in
+		"" | *"|envoy-gateway")
+			curl -fsSL "$BASE/install.yaml" -o /tmp/install.yaml
+			yq 'select(.kind == "CustomResourceDefinition" and (.metadata.name | test("[.]gateway[.]networking[.](x-)?k8s[.]io$"))) | .metadata.labels."addons.oam.dev/gateway-api" = "envoy-gateway"' /tmp/install.yaml >/tmp/gateway-api-crds.yaml
+			kubectl apply --server-side --force-conflicts --field-manager=envoy-gateway-addon -f /tmp/gateway-api-crds.yaml
+			;;
+		*) echo "The cluster's Gateway API CRDs are not this addon's: left as they are" ;;
+		esac
+		"""
+	let Spec = {
+		type: "task"
+		dependsOn: [Access]
+		properties: {
+			// Pinned by digest: kubectl, curl and yq.
+			image:   "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
+			restart: "OnFailure"
+			cmd: ["sh", "-c", Script]
+			env: [{name: "HOME", value: "/tmp"}, {name: "BASE", value: Base}]
+		}
+		traits: [{type: "service-account", properties: name: SA}, {
+			type: "json-patch"
+			properties: operations: [
+				{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}},
+				{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
+					allowPrivilegeEscalation: false
+					readOnlyRootFilesystem:   true
+					capabilities: drop: ["ALL"]
+				}},
+				{op: "add", path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: {}}]},
+				{op: "add", path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
+			]
+		}]
+	}
+	// A Job's pod template can't change, so another version, mirror or script is another Job.
+	job: Spec & {name: "envoy-gateway-crds-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(Spec))), 0, 10))"}
+	components: [{
+		name: Access
+		type: "k8s-objects"
+		properties: objects: [{
+			apiVersion: "v1"
+			kind:       "ServiceAccount"
+			metadata: {name: SA, namespace: "vela-system"}
+		}, {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "ClusterRole"
+			metadata: name: SA
+			rules: [{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], verbs: ["get", "list", "create", "patch", "update"]}]
+		}, {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "ClusterRoleBinding"
+			metadata: name: SA
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: SA}
+			subjects: [{kind: "ServiceAccount", name: SA, namespace: "vela-system"}]
+		}]
+	}, job]
+	policies: [{
+		// Deleting a Job orphans its pods unless told otherwise. By type, not name: the Job being replaced is an earlier
+		// version's, under a name this one no longer has.
+		name: "envoy-gateway-crds-clean-up"
+		type: "garbage-collect"
+		properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]
+	}]
+}
+
 // The GatewayClass Gateways name to be run by this Envoy Gateway, once the controller (or its installer) is in place.
 _gatewayClass: {
 	name: "envoy-gateway-class"
@@ -75,8 +153,12 @@ output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}, if parameter.chartInstall {_gatewayClass}]
-		policies: [for p in _install.policies {p}, {
+		components: [
+			for c in _install.components {c & {dependsOn: [_crds.job.name]}},
+			if parameter.chartInstall for c in _crds.components {c},
+			if parameter.chartInstall {_gatewayClass},
+		]
+		policies: [for p in _install.policies {p}, if parameter.chartInstall for p in _crds.policies {p}, {
 			type: "topology"
 			name: "deploy-envoy-gateway"
 			properties: {

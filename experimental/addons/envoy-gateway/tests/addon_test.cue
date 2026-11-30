@@ -26,34 +26,95 @@ _gatewayClass: {
 	properties: objects: [{kind: "GatewayClass", metadata: name: "envoy-gateway", spec: controllerName: "gateway.envoyproxy.io/gatewayclass-controller"}]
 }
 
-"installs gateway-helm, CRDs and all, from Docker Hub's OCI registry": test.#AddonRender & {
+// The Job applying the CRDs, before the chart, on every install and upgrade to a new version.
+_crdsJob: {
+	name: =~"^envoy-gateway-crds-[0-9a-f]{10}$"
+	type: "task"
+	dependsOn: ["envoy-gateway-crds-access"]
+	properties: {
+		image:   =~"^alpine/k8s:[0-9.]+@sha256:[0-9a-f]{64}$"
+		restart: "OnFailure"
+		cmd: ["sh", "-c", string]
+		env: [{name: "HOME", value: "/tmp"}, {name: "BASE", value: string}]
+	}
+	traits: [{type: "service-account", properties: name: "envoy-gateway-crds"}, {type: "json-patch"}]
+}
+
+"installs gateway-helm without its CRDs, after a Job applies them from the release": test.#AddonRender & {
 	addon: ".."
 	expect: {
 		components: "envoy-gateway": {
-			type:       "helmchart"
-			dependsOn?: _|_
+			type: "helmchart"
+			dependsOn: [=~"^envoy-gateway-crds-[0-9a-f]{10}$"]
 			properties: {
 				chart: {source: "oci://docker.io/envoyproxy/gateway-helm", version: "1.10.0"}
 				release: {name: "envoy-gateway", namespace: "envoy-gateway-system"}
+				options: includeCRDs: false
 				healthStatus: [{resource: {kind: "Deployment", name: "envoy-gateway"}, condition: type: "Available"}]
 				values: {
-					crds: enabled: true
+					crds: enabled: false
 					deployment: {replicas: 1, envoyGateway?: _|_, pod?: _|_, priorityClassName?: _|_}
 					podDisruptionBudget?: _|_
 					global?:              _|_
 				}
 			}
 		}
-		// A Helm release of gateway-crds-helm passes the 1 MiB Secret Helm stores it in.
 		components: "envoy-gateway-crds"?: _|_
 		components: "envoy-gateway-class": _gatewayClass
 		components: "crate-envoy-gateway": _crateDefs
 		application: spec: {
+			components: [_crdsJob & {properties: env: [_, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.10.0"}]}] @contains()
 			policies: [
 				{type: "topology", name: "deploy-envoy-gateway", properties: clusterLabelSelector: {}},
+				// The Job being replaced is an earlier version's, so by type, not name, or its pods are orphaned.
+				{type: "garbage-collect", properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]},
 			] @contains()
 		}
 	}
+}
+
+"the CRDs Job applies Envoy Gateway's CRDs, and the Gateway API's where the cluster has none or they are the addon's": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: components: [_crdsJob & {
+		properties: cmd: [_, _, =~"envoy-gateway-crds.yaml" & =~"install.yaml" & =~"kubectl apply --server-side --force-conflicts" & =~"addons.oam.dev/gateway-api"]
+	}] @contains()
+}
+
+"the CRDs Job's account may touch CustomResourceDefinitions only": test.#AddonRender & {
+	addon: ".."
+	expect: components: "envoy-gateway-crds-access": {
+		type: "k8s-objects"
+		properties: objects: [{
+			kind: "ServiceAccount"
+			metadata: {name: "envoy-gateway-crds", namespace: "vela-system"}
+		}, {
+			kind: "ClusterRole"
+			metadata: name: "envoy-gateway-crds"
+			rules: [{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], verbs: ["get", "list", "create", "patch", "update"]}] @exact()
+		}, {
+			kind: "ClusterRoleBinding"
+			metadata: name: "envoy-gateway-crds"
+			roleRef: {kind: "ClusterRole", name: "envoy-gateway-crds"}
+			subjects: [{kind: "ServiceAccount", name: "envoy-gateway-crds", namespace: "vela-system"}]
+		}] @exact()
+	}
+}
+
+"another version fetches its own release, under a Job name of its own": test.#AddonRender & {
+	addon: ".."
+	parameter: version: "1.9.4"
+	expect: application: spec: components: [_crdsJob & {
+		properties: env: [_, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.9.4"}]
+	}] @contains()
+}
+
+"crdsURL points the Job at a mirror": test.#AddonRender & {
+	addon: ".."
+	parameter: crdsURL: "https://mirror.example.com/envoy/"
+	expect: application: spec: components: [{
+		type: "task"
+		properties: env: [_, {name: "BASE", value: "https://mirror.example.com/envoy/v1.10.0"}]
+	}] @contains()
 }
 
 "gatewayClass names the GatewayClass": test.#AddonRender & {
@@ -112,24 +173,25 @@ _gatewayClass: {
 	expect: components: "envoy-gateway": properties: values: deployment: replicas: 3
 }
 
-"refuses a range on the vela installer, which pulls OCI charts by exact version": test.#AddonRender & {
+"refuses a range on any installer, since the CRDs come from one release": test.#AddonRender & {
 	addon: ".."
-	parameter: version: "^1.10.0"
-	expect: error:      =~"the vela installer pulls an OCI chart by its exact version"
+	parameter: {installWith: "flux", version: "^1.10.0"}
+	expect: error: =~"version \\^1.10.0 is a range, and the CRDs come from one Envoy Gateway release: give an exact version"
 }
 
-"refuses a release older than 1.4.0, which has no CRDs chart": test.#AddonRender & {
+"refuses a release older than 1.4.0, the first to publish its CRDs as a file of their own": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "1.3.2"
 	expect: error:      =~"version 1.3.2 is older than 1.4.0"
 }
 
-"flux: an OCI HelmRepository and a HelmRelease that creates and replaces the CRDs": test.#AddonRender & {
+"flux: an OCI HelmRepository and a HelmRelease that skips the CRDs, after the Job": test.#AddonRender & {
 	addon: ".."
-	parameter: {installWith: "flux", version: "^1.10.0"}
+	parameter: installWith: "flux"
 	expect: {
 		components: "envoy-gateway": {
 			type: "k8s-objects"
+			dependsOn: [=~"^envoy-gateway-crds-"]
 			properties: {
 				objects: [{
 					kind: "HelmRepository"
@@ -138,42 +200,38 @@ _gatewayClass: {
 					kind: "HelmRelease"
 					metadata: name: "envoy-gateway"
 					spec: {
-						chart: spec: {chart: "gateway-helm", version: "^1.10.0"}
-						install: crds: "CreateReplace"
-						upgrade: crds: "CreateReplace"
-						values: crds: enabled: true
+						chart: spec: {chart: "gateway-helm", version: "1.10.0"}
+						install: crds: "Skip"
+						upgrade: crds: "Skip"
+						values: crds: enabled: false
 					}
 				}] @exact()
 			}
 		}
+		application: spec: components: [_crdsJob] @contains()
 		components: "envoy-gateway-class": _gatewayClass
 		plan: {
-			dependencies: [{name: "fluxcd"}] @contains()
+			dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
 		}
 	}
 }
 
-"argo: the CRDs chart applied server-side and kept, then gateway-helm without its CRDs": test.#AddonRender & {
+"argo: gateway-helm skipping its CRDs, after the Job, with no CRDs chart": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "argo"
 	expect: {
-		components: "envoy-gateway": properties: {
-			objects: [{
-				kind: "Application"
-				metadata: {name: "envoy-gateway-crds", namespace: "argocd", finalizers: []}
-				spec: {
-					source: {repoURL: "oci://docker.io/envoyproxy/gateway-crds-helm", targetRevision: "1.10.0", helm: values: "crds:\n  gatewayAPI:\n    enabled: true\n    channel: experimental\n  envoyGateway:\n    enabled: true\n"}
-					syncPolicy: syncOptions: ["CreateNamespace=true", "ServerSideApply=true"]
-				}
-			}, {
+		components: "envoy-gateway": {
+			dependsOn: [=~"^envoy-gateway-crds-"]
+			properties: objects: [{
 				kind: "Application"
 				metadata: {name: "envoy-gateway", finalizers: ["resources-finalizer.argocd.argoproj.io"]}
-				spec: source: {repoURL: "oci://docker.io/envoyproxy/gateway-helm", helm: values: =~"crds:\n  enabled: false\n"}
+				spec: source: {repoURL: "oci://docker.io/envoyproxy/gateway-helm", helm: {skipCrds: true, values: =~"crds:\n  enabled: false\n"}}
 			}] @exact()
 		}
+		application: spec: components: [_crdsJob] @contains()
 		components: "envoy-gateway-class": _gatewayClass
 		plan: {
-			dependencies: [{name: "argocd"}] @contains()
+			dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
 		}
 	}
 }
@@ -183,10 +241,12 @@ _gatewayClass: {
 	parameter: chartInstall: false
 	expect: {
 		components: "crate-envoy-gateway": _crateDefs
+		// No chart, and no CRDs Job: the CRDs are yours too.
 		application: spec: {
-			components: [{type: "helmchart"}] @contains() @not()
+			components: [{type: "helmchart" | "task"}] @contains() @not()
 		}
-		components: "envoy-gateway-class"?: _|_
+		components: "envoy-gateway-class"?:       _|_
+		components: "envoy-gateway-crds-access"?: _|_
 	}
 }
 

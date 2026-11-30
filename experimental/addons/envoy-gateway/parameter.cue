@@ -1,8 +1,13 @@
 parameter: {
-	// +usage=Envoy Gateway chart version, exact, at 1.4.0 or later. The charts are in an OCI registry, which the vela installer pulls by exact version; with installWith flux or argo a range within one major, such as ^1.10.0, also works, and upgrades Envoy Gateway whenever a newer chart in it is published
+	// +usage=Envoy Gateway version, exact, at 1.4.0 or later: the chart's, and the release whose CRDs the addon applies. A range is refused on every installer, since the CRDs come from one release
 	// +ui:label=Version
 	// +ui:placeholder=1.10.0
 	version: *"1.10.0" | string
+	// +usage=Where the CRDs Job downloads Envoy Gateway's release files, as this URL, then /v and the version, then /envoy-gateway-crds.yaml and /install.yaml. Default: GitHub releases. Set a mirror holding the same layout where clusters can't reach GitHub
+	// +ui:advanced
+	// +ui:label=CRDs URL
+	// +ui:placeholder=https://github.com/envoyproxy/gateway/releases/download
+	crdsURL: *"https://github.com/envoyproxy/gateway/releases/download" | =~"^https?://"
 	// +usage=Namespace to install Envoy Gateway into, where it also runs each Gateway's Envoy proxies
 	// +ui:label=Namespace
 	namespace: *"envoy-gateway-system" | string
@@ -283,7 +288,7 @@ parameter: {
 // +ui:section=Install
 // +ui:label=Install the Chart
 chartInstall: *true | bool
-// +usage=What installs the chart: vela (the built-in helmchart component, the default), flux (a HelmRelease; needs Flux 2.3 or later running) or argo (an Argo CD Application; needs Argo CD running)
+// +usage=What installs the chart: vela (the built-in helmchart component, the default), flux (a HelmRelease; needs the fluxcd addon 4.0.0 or later, Flux 2.3 or later) or argo (an Argo CD Application; needs the argocd addon 1.0.0 or later, Argo CD 3.1 or later)
 // +ui:advanced
 // +ui:section=Install
 // +ui:label=Install With
