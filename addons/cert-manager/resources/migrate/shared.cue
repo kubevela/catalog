@@ -63,6 +63,10 @@ _migrate: {
 	// record renders the record on every upgrade, with or without the runner: a release a takeover wrote there stays
 	// the one the chart upgrades.
 	record: parameter.chartInstall && (run || upgrading)
+	// seeded writes the addon's release into the record, kept by an apply-once rule, wherever no takeover can run. A
+	// takeover patches the record by unification, which a seeded release would conflict with, so on an upgrade from
+	// one of from's versions the record starts empty and the pre phase's Job writes the release.
+	seeded: record && !fromEarlier
 
 	if takeover != _|_ if fromEarlier if parameter.chartInstall if !parameter.migration.enabled if parameter.releaseName == _|_ {
 		_refuse: "upgrading from \(_install.name) \(takeover.version): its HelmRelease \(takeover.helmRelease) still manages the release \(takeover.release), and the chart would clash with it. Set migration.enabled=true for the addon to take it over, or suspend the HelmRelease yourself and set releaseName=\(takeover.release)": true & false
@@ -127,14 +131,14 @@ _migrate: {
 
 	_record: {
 		// The runner records what ran here. Owned by the Application, so the runner needs no create and disabling
-		// deletes it. Seeded with the addon's release, which a takeover replaces and the apply-once policy keeps.
+		// deletes it.
 		name: R
 		type: "k8s-objects"
 		properties: objects: [{
 			apiVersion: "v1"
 			kind:       "ConfigMap"
 			metadata: {name: R, namespace: "vela-system"}
-			data: release: Release
+			if seeded {data: release: Release}
 		}]
 		outputs: [{name: "\(A)-release", valueFrom: "output.data.release"}]
 	}
@@ -214,7 +218,7 @@ _migrate: {
 		type: "override"
 		properties: selector: [_post.name]
 	}]
-	_recordPolicies: [{
+	_recordPolicies: [if seeded {
 		name: "\(A)-migrate-record"
 		type: "apply-once"
 		properties: {
