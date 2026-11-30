@@ -57,6 +57,8 @@ type Record struct {
 	// Pending is the version an upgrade has passed its pre phase for, and PendingFrom the version it started from.
 	Pending, PendingFrom string
 	Migrations           map[string]Ran
+	// read holds the owned keys as ReadRecord found them.
+	read map[string]string
 }
 
 // RecordName is the name of an addon's record ConfigMap.
@@ -73,6 +75,12 @@ func ReadRecord(ctx context.Context, cli client.Reader, namespace, name string) 
 		Pending:      cm.Data[keyPending],
 		PendingFrom:  cm.Data[keyPendingFrom],
 		Migrations:   map[string]Ran{},
+		read:         map[string]string{},
+	}
+	for k, v := range cm.Data {
+		if owned(k) {
+			r.read[k] = v
+		}
 	}
 	if s := cm.Data[keyMigrations]; s != "" {
 		if err := yaml.Unmarshal([]byte(s), &r.Migrations); err != nil {
@@ -90,31 +98,38 @@ func (r Record) ran() map[string]bool {
 	return out
 }
 
-// write merges the record's own keys into the ConfigMap; an empty string removes a key.
+// write sets the record's own keys in the ConfigMap, an empty string removing one, and fails if another run changed
+// them since ReadRecord.
 func (r Record) write(ctx context.Context, cli client.Client, namespace, name string) error {
-	data := map[string]interface{}{}
-	for k, v := range map[string]string{keyChartVersion: r.ChartVersion, keyPending: r.Pending, keyPendingFrom: r.PendingFrom} {
-		if v == "" {
-			data[k] = nil
-		} else {
-			data[k] = v
-		}
-	}
-	data[keyMigrations] = nil
+	want := map[string]string{keyChartVersion: r.ChartVersion, keyPending: r.Pending, keyPendingFrom: r.PendingFrom, keyMigrations: ""}
 	if len(r.Migrations) > 0 {
 		b, err := yaml.Marshal(r.Migrations)
 		if err != nil {
 			return err
 		}
-		data[keyMigrations] = string(b)
-	}
-	patch, err := json.Marshal(map[string]interface{}{"data": data})
-	if err != nil {
-		return err
+		want[keyMigrations] = string(b)
 	}
 	cm := &corev1.ConfigMap{}
-	cm.Namespace, cm.Name = namespace, name
-	if err := cli.Patch(ctx, cm, client.RawPatch(types.MergePatchType, patch)); err != nil {
+	if err := cli.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, cm); err != nil {
+		return fmt.Errorf("the record, ConfigMap %s/%s: %w", namespace, name, err)
+	}
+	for _, k := range sortedKeys(want) {
+		if cm.Data[k] != r.read[k] {
+			return fmt.Errorf("the record, ConfigMap %s/%s: %s changed while this run ran", namespace, name, k)
+		}
+	}
+	base := cm.DeepCopy()
+	if cm.Data == nil {
+		cm.Data = map[string]string{}
+	}
+	for k, v := range want {
+		if v == "" {
+			delete(cm.Data, k)
+		} else {
+			cm.Data[k] = v
+		}
+	}
+	if err := cli.Patch(ctx, cm, client.MergeFromWithOptions(base, client.MergeFromWithOptimisticLock{})); err != nil {
 		return fmt.Errorf("writing the record, ConfigMap %s/%s: %w", namespace, name, err)
 	}
 	return nil

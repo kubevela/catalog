@@ -336,6 +336,20 @@ func TestRun(t *testing.T) {
 		r.Equal("2.0.8", record(t, cli).ChartVersion)
 	})
 
+	t.Run("a record written by another run while this one ran is kept, and this run fails", func(t *testing.T) {
+		for name, at := range map[string]string{"during the steps": "touched", "just before the write": "crossplane-migrate"} {
+			t.Run(name, func(t *testing.T) {
+				r := require.New(t)
+				cli := writtenBeforePatch(setup(t, map[string]string{"move": touch("migration", "pre", "")}, map[string]string{"chartVersion": "1.20.15"}), at)
+				err := Run(ctx, cli, options(PhasePre, "2.0.8"))
+				r.ErrorContains(err, "the record, ConfigMap vela-system/crossplane-migrate")
+				rec := record(t, cli)
+				r.Equal([]string{"other"}, keys(rec.Migrations))
+				r.Equal("2.0.9", rec.Pending)
+			})
+		}
+	})
+
 	t.Run("a detect entry supplies the running version", func(t *testing.T) {
 		r := require.New(t)
 		cli := setup(t, map[string]string{"detect": detect1_20, "from-1": touch("migration", "pre", "from: {major: 1}\n")}, nil)
@@ -424,6 +438,31 @@ func appearsAfterFirstRead(cli client.Client, name string) (client.Client, *atom
 			return err
 		},
 	}), misses
+}
+
+// writtenBeforePatch wraps cli so the first patch of ConfigMap vela-system/<name> is preceded by another run's write
+// to the record: a migration of its own and a pending 2.0.9.
+func writtenBeforePatch(cli client.Client, name string) client.Client {
+	var once sync.Once
+	return interceptor.NewClient(cli.(client.WithWatch), interceptor.Funcs{
+		Patch: func(ctx context.Context, c client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+			var err error
+			if obj.GetName() == name {
+				once.Do(func() {
+					rec := &corev1.ConfigMap{}
+					if err = c.Get(ctx, client.ObjectKey{Namespace: "vela-system", Name: "crossplane-migrate"}, rec); err != nil {
+						return
+					}
+					rec.Data["pending"], rec.Data["migrations"] = "2.0.9", "other: {at: x, to: 2.0.9}\n"
+					err = c.Update(ctx, rec)
+				})
+			}
+			if err != nil {
+				return err
+			}
+			return c.Patch(ctx, obj, patch, opts...)
+		},
+	})
 }
 
 // heldOnRecordRead holds the first read of the record, saying so on entered, until release is closed.
