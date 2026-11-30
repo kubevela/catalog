@@ -156,12 +156,12 @@ _from2x: {
 	}
 }
 
-"the record is seeded with the addon's release, which the pre phase's Job may replace": _from2x & test.#AddonRender & {
+"from 2.x the record starts empty, for the takeover or the pre phase's Job to write the release, which the pre phase waits on": _from2x & test.#AddonRender & {
 	expect: {
 		components: {
 			"cert-manager-migrate": {
 				type: "k8s-objects"
-				properties: objects: [{kind: "ConfigMap", metadata: {name: "cert-manager-migrate", namespace: "vela-system"}, data: release: "cert-manager"}]
+				properties: objects: [{kind: "ConfigMap", metadata: {name: "cert-manager-migrate", namespace: "vela-system"}, data?: _|_}]
 				outputs: [{name: "cert-manager-release", valueFrom: "output.data.release"}]
 			}
 			"cert-manager-migrate-release"?: _|_
@@ -170,6 +170,6 @@ _from2x: {
 			name: "cert-manager-migrate-pre"
 			properties: selector: ["cert-manager-migrate-access", "cert-manager-migrations", "cert-manager-migrate", =~"^cert-manager-migrate-pre-"]
 		}] @contains()
-		application: spec: policies: [{type: "read-only"}] @contains() @not()
+		application: spec: policies: [{type: =~"^(read-only|apply-once)$"}] @contains() @not()
 	}
 }
