@@ -155,6 +155,18 @@ func TestLoad(t *testing.T) {
 			objs: []client.Object{migrations("crossplane-migrations", "crossplane", Format, map[string]string{"x": "kind: guard\ndescription: d\nfrom: {build: 1}\ntemplate: t\n"})},
 			err:  `ConfigMap vela-system/crossplane-migrations: entry x: from: build is not major, minor or patch`,
 		},
+		"an empty version part": {
+			objs: []client.Object{migrations("crossplane-migrations", "crossplane", Format, map[string]string{"x": "kind: guard\ndescription: d\nto: {minor: }\ntemplate: t\n"})},
+			err:  `ConfigMap vela-system/crossplane-migrations: entry x: to: minor is empty`,
+		},
+		"a version part that isn't CUE": {
+			objs: []client.Object{migrations("crossplane-migrations", "crossplane", Format, map[string]string{"x": "kind: guard\ndescription: d\nto: {minor: \">=twenty\"}\ntemplate: t\n"})},
+			err:  `ConfigMap vela-system/crossplane-migrations: entry x: to: minor: ">=twenty": reference "twenty" not found`,
+		},
+		"a version part that can't be a number": {
+			objs: []client.Object{migrations("crossplane-migrations", "crossplane", Format, map[string]string{"x": "kind: guard\ndescription: d\nfrom: {major: '\"1\"'}\ntemplate: t\n"})},
+			err:  `ConfigMap vela-system/crossplane-migrations: entry x: from: major: "\"1\"" can never match a number`,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := Load(ctx, fakeClient(tc.objs...), "vela-system", "crossplane", tc.attach)

@@ -23,7 +23,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 
+	"cuelang.org/go/cue/cuecontext"
 	corev1 "k8s.io/api/core/v1"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -204,12 +206,25 @@ func (c *Constraint) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// check refuses a part other than major, minor or patch, and an expression that is empty, isn't CUE or can't be a
+// whole number, so a mistake fails when the entry loads rather than never matching.
 func (c Constraint) check() error {
+	cctx := cuecontext.New()
 	for _, k := range sortedKeys(c) {
 		switch k {
 		case "major", "minor", "patch":
 		default:
 			return fmt.Errorf("%s is not major, minor or patch", k)
+		}
+		if strings.TrimSpace(c[k]) == "" {
+			return fmt.Errorf("%s is empty", k)
+		}
+		expr := cctx.CompileString(c[k])
+		if err := expr.Err(); err != nil {
+			return fmt.Errorf("%s: %q: %w", k, c[k], err)
+		}
+		if expr.Unify(cctx.CompileString("int")).Validate() != nil {
+			return fmt.Errorf("%s: %q can never match a number", k, c[k])
 		}
 	}
 	return nil
