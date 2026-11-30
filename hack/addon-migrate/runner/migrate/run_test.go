@@ -314,6 +314,28 @@ func TestRun(t *testing.T) {
 		r.Equal("1.20.15", rec.PendingFrom)
 	})
 
+	t.Run("a post phase that pre hasn't run for is refused, and the record kept", func(t *testing.T) {
+		r := require.New(t)
+		for _, data := range []map[string]string{nil, {"chartVersion": "1.20.15"}} {
+			cli := setup(t, map[string]string{"cleanup": touch("migration", "post", "")}, data)
+			r.EqualError(Run(ctx, cli, options(PhasePost, "2.0.8")), "the pre phase hasn't run for 2.0.8: run pre for 2.0.8 first")
+			r.Empty(cm(t, cli, "touched"))
+			rec := record(t, cli)
+			r.Equal(data["chartVersion"], rec.ChartVersion)
+			r.Empty(rec.Migrations)
+		}
+	})
+
+	t.Run("a post phase run again once its upgrade is complete changes nothing", func(t *testing.T) {
+		r := require.New(t)
+		cli := setup(t, map[string]string{"cleanup": touch("migration", "post", "")}, map[string]string{"chartVersion": "1.20.15"})
+		r.NoError(Run(ctx, cli, options(PhasePre, "2.0.8")))
+		r.NoError(Run(ctx, cli, options(PhasePost, "2.0.8")))
+		r.NoError(Run(ctx, cli, options(PhasePost, "2.0.8")))
+		r.Equal(map[string]string{"cleanup": "1.20.15>2.0.8"}, cm(t, cli, "touched"))
+		r.Equal("2.0.8", record(t, cli).ChartVersion)
+	})
+
 	t.Run("a detect entry supplies the running version", func(t *testing.T) {
 		r := require.New(t)
 		cli := setup(t, map[string]string{"detect": detect1_20, "from-1": touch("migration", "pre", "from: {major: 1}\n")}, nil)
