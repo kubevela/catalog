@@ -2,12 +2,13 @@
 # Tests check.sh against a chart repository served from a temporary directory.
 #
 # Each case is a catalog of one addon in its own temporary tree, holding a copy of check.sh, tags.txt and, where the
-# case needs one, homes.yaml and a definition; its chart repository is served on 127.0.0.1.
+# case needs them, homes.yaml, a definition and a crate; its chart repository is served on 127.0.0.1.
 #
 #   hack/addon-check/test.sh        run every case
 #   hack/addon-check/test.sh -v     also print check.sh's output for each case
 #
-# Needs python3 with PyYAML, and curl.
+# VELA names the vela binary check.sh lints with (default: vela on PATH), 1.12.0 or later.
+# Needs python3 with PyYAML, curl and the vela CLI.
 # Exit codes: 0 every case passes, 1 a case fails, 2 a missing tool.
 set -euo pipefail
 
@@ -25,7 +26,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for t in python3 curl; do
+export VELA=${VELA:-vela}
+for t in python3 curl "$VELA"; do
 	command -v "$t" >/dev/null 2>&1 || {
 		echo "$t not found" >&2
 		exit 2
@@ -55,9 +57,9 @@ passed=0
 failed=0
 
 # run_case <name> <chart> <metadata url> <homes.yaml content, or ""> <expected: pass, or a FAIL line's text>
-#   [definitions/demo.cue content]
+#   [definitions/demo.cue content] [a function that adds files, given the addon's directory]
 run_case() {
-	local name=$1 chart=$2 url=$3 homes=$4 want=$5 definition=${6:-} root="$tmp/case-$((passed + failed))"
+	local name=$1 chart=$2 url=$3 homes=$4 want=$5 definition=${6:-} setup=${7:-} root="$tmp/case-$((passed + failed))"
 	local addon="$root/addons/demo"
 	mkdir -p "$root/hack/addon-check" "$addon/resources" "$addon/docs" "$addon/tests"
 	cp "$src/check.sh" "$src/tags.txt" "$root/hack/addon-check/"
@@ -73,15 +75,18 @@ description: A demo
 url: $url
 icon: https://icons.example.com/demo.png
 tags: [Sandbox, Scheduling & Orchestration]
-system: {vela: ">=1.12.0-alpha.3"}
+system: {vela: ">=1.12.0"}
 EOF
 	cat >"$addon/template.cue" <<EOF
 _install: chart: {source: "$chart", repoURL: "$base", version: "1.0.0"}
+output: {apiVersion: "core.oam.dev/v1beta1", kind: "Application", spec: components: []}
 EOF
+	printf 'parameter: {}\n' >"$addon/parameter.cue"
 	: >"$addon/resources/install.cue"
 	: >"$addon/README.md"
 	printf -- '---\ntitle: Demo\n---\n' >"$addon/docs/index.md"
 	: >"$addon/tests/addon_test.cue"
+	[ -z "$setup" ] || "$setup" "$addon"
 
 	local out ok=0
 	out=$(bash "$root/hack/addon-check/check.sh" --no-icons 2>&1) || true
@@ -115,22 +120,46 @@ run_case "an entry beside a chart's own home is refused" homed https://homed.exa
 run_case "help in angle brackets is refused" homed https://homed.example.com "" \
 	"definitions/demo.cue:1: +usage has text in angle brackets, which VelaUX drops as an HTML tag" \
 	'// +usage=Secret to read. Default: <name>-key'
-run_case "a component of the chart's own CRD is refused" homed https://homed.example.com "" \
-	"definitions/demo.cue: workload widgets.demo.example.com may not exist when the definition is applied" \
-	'"demo": {type: "component", attributes: workload: type: "widgets.demo.example.com"}
-template: {}'
-run_case "a component naming the CRD's kind is refused" homed https://homed.example.com "" \
-	"definitions/demo.cue: workload demo.example.com/v1 may not exist when the definition is applied" \
-	'"demo": {type: "component", attributes: workload: {definition: {apiVersion: "demo.example.com/v1", kind: "Widget"}}}
-template: {}'
-run_case "a trait applying to the chart's own CRD is refused" homed https://homed.example.com "" \
-	"definitions/demo.cue: workload widgets.demo.example.com may not exist when the definition is applied" \
-	'"demo": {type: "trait", attributes: appliesToWorkloads: ["widgets.demo.example.com"]}
-template: {}'
-run_case "autodetects and built-in kinds pass" homed https://homed.example.com "" pass \
-	'"demo": {type: "trait", attributes: appliesToWorkloads: ["deployments.apps", "autodetects.core.oam.dev", "*"]}
-"demo-web": {type: "component", attributes: workload: {definition: {apiVersion: "apps/v1", kind: "Deployment"}, type: "deployments.apps"}}
-template: {output: {apiVersion: "demo.example.com/v1", kind: "Widget"}}'
+run_case "a definition names its own CRD's kind" homed https://homed.example.com "" pass \
+	'"demo": {type: "component", attributes: workload: {definition: {apiVersion: "demo.example.com/v1", kind: "Widget"}, type: "widgets.demo.example.com"}}
+template: {output: {apiVersion: "demo.example.com/v1", kind: "Widget"}, parameter: {}}'
+run_case "a plain definition with a crate's identity is refused" homed https://homed.example.com "" \
+	"definitions/demo.cue: sets definition.oam.dev/crate, which the crate install stamps" \
+	'"demo": {type: "trait", labels: "definition.oam.dev/crate": "demo", attributes: appliesToWorkloads: ["*"]}
+template: {patch: {}, parameter: {}}'
+
+# crate <addon> [crate name] [line] [_version.cue apiVersion] [definition key] [extra attribute line]: a crate of one
+# definition, demo/v1alpha1/gadget unless told otherwise.
+crate() {
+	local addon=$1 c=${2:-demo} line=${3:-v1alpha1} api=${4:-v1alpha1} key=${5:-gadget} extra=${6:-}
+	mkdir -p "$addon/crates/$c/$line/definitions"
+	printf 'crate:   "%s"\nversion: "1.0.0"\n' "$c" >"$addon/crates/$c/_crate.cue"
+	printf 'apiVersion: "%s"\n' "$api" >"$addon/crates/$c/$line/_version.cue"
+	printf '%s: {\n\ttype: "trait"\n\tattributes: {\n%s\t\tappliesToWorkloads: ["*"]\n\t}\n}\ntemplate: {patch: {}, parameter: {}}\n' \
+		"$key" "$extra" >"$addon/crates/$c/$line/definitions/gadget.cue"
+}
+crate_ok() { crate "$1"; }
+crate_other_name() { crate "$1" other; }
+crate_bad_line() { crate "$1" demo v1 v1alpha1; }
+crate_bad_key() { crate "$1" demo v1alpha1 v1alpha1 '"demo-v1alpha1-gadget"'; }
+crate_identity() { crate "$1" demo v1alpha1 v1alpha1 gadget $'\t\tcrate:      "demo"\n\t\tapiVersion: "v1alpha1"\n'; }
+unknown_scenario() {
+	printf 'scenarios: on: {label: "On", when: true}\ndefinitions: [{name: "demo", scenario: "off"}]\n' >"$1/metadata.cue"
+}
+
+run_case "an addon's crate passes" homed https://homed.example.com "" pass "" crate_ok
+run_case "a crate named for another addon is refused" homed https://homed.example.com "" \
+	"crates/other: an addon's crate is named for the addon, demo" "" crate_other_name
+run_case "a line's _version.cue names its folder" homed https://homed.example.com "" \
+	"crates/demo/v1/_version.cue: apiVersion is not v1" "" crate_bad_line
+run_case "a line's definition is keyed by its file name" homed https://homed.example.com "" \
+	"crates/demo/v1alpha1/definitions/gadget.cue: keyed demo-v1alpha1-gadget; a line's definition is keyed by its file name, gadget" \
+	"" crate_bad_key
+run_case "a line's definition declares no crate of its own" homed https://homed.example.com "" \
+	"crates/demo/v1alpha1/definitions/gadget.cue: declares crate; a crate's folders give its definitions their identity" \
+	"" crate_identity
+run_case "vela's lint refuses an entry for an undeclared scenario" homed https://homed.example.com "" \
+	"vela lint: addon demo: metadata.cue:" "" unknown_scenario
 
 echo "addon-check tests: $passed passed, $failed failed"
 [ "$failed" = 0 ]
