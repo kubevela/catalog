@@ -36,14 +36,8 @@ _migrate: {
 	let R = "\(A)-migrate"
 	let Access = "\(A)-migrate-access"
 	let Entries = "\(A)-migrations"
-	let Release = "\(A)-migrate-release"
 	let Image = image
 
-	_record: {
-		apiVersion: "v1"
-		kind:       "ConfigMap"
-		metadata: {name: R, namespace: "vela-system"}
-	}
 	_params: {for k, v in parameter.migration if k != "image" {(k): v}}
 	_context: {
 		namespace:   _install.namespace
@@ -153,16 +147,14 @@ _migrate: {
 		}]
 	}, {
 		// The runner records what ran here. Owned by the Application, so the runner needs no create and disabling
-		// deletes it.
+		// deletes it. Its release is written by the pre phase's Job, so the migrate-pre step waits on it with the Job.
 		name: R
 		type: "k8s-objects"
-		properties: objects: [_record]
-	}, {
-		// The record read back, read-only, in the install step only: its release is there once the pre phase has
-		// passed, and a deploy step fails outright on an output it can't find, where an unhealthy Job only waits.
-		name: Release
-		type: "k8s-objects"
-		properties: objects: [_record]
+		properties: objects: [{
+			apiVersion: "v1"
+			kind:       "ConfigMap"
+			metadata: {name: R, namespace: "vela-system"}
+		}]
 		outputs: [{name: _install.releaseFrom, valueFrom: "output.data.release"}]
 	}, _pre.component, _post.component]
 
@@ -173,11 +165,7 @@ _migrate: {
 	}, {
 		name: "\(A)-install"
 		type: "override"
-		properties: selector: [for c in _install.components {c.name}, Release]
-	}, {
-		name: "\(A)-migrate-release"
-		type: "read-only"
-		properties: rules: [{selector: componentNames: [Release]}]
+		properties: selector: [for c in _install.components {c.name}, R]
 	}, {
 		name: "\(A)-migrate-post"
 		type: "override"

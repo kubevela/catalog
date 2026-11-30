@@ -40,31 +40,26 @@ import "vela/test"
 	expect: application: spec: {
 		policies: [{
 			name: "cert-manager-install"
-			properties: selector: ["cert-manager", "cert-manager-migrate-release"]
+			properties: selector: ["cert-manager", "cert-manager-migrate"]
 		}] @contains()
 	}
 }
 
-"the chart reads its release from the record only in the install step, so a pre phase not yet run or refused waits on its Job": test.#AddonRender & {
+"the chart reads its release from the record, which the pre phase waits on until its Job writes it": test.#AddonRender & {
 	addon: ".."
 	expect: {
 		components: {
-			"cert-manager-migrate": outputs?: _|_
-			"cert-manager-migrate-release": {
+			"cert-manager-migrate": {
 				type: "k8s-objects"
 				properties: objects: [{kind: "ConfigMap", metadata: {name: "cert-manager-migrate", namespace: "vela-system"}}]
 				outputs: [{name: "cert-manager-release", valueFrom: "output.data.release"}]
 			}
+			"cert-manager-migrate-release"?: _|_
 		}
 		application: spec: policies: [{
 			name: "cert-manager-migrate-pre"
 			properties: selector: ["cert-manager-migrate-access", "cert-manager-migrations", "cert-manager-migrate", =~"^cert-manager-migrate-pre-"]
-		}, {
-			name: "cert-manager-install"
-			properties: selector: ["cert-manager", "cert-manager-migrate-release"]
-		}, {
-			type: "read-only"
-			properties: rules: [{selector: componentNames: ["cert-manager-migrate-release"]}]
 		}] @contains()
+		application: spec: policies: [{type: "read-only"}] @contains() @not()
 	}
 }
