@@ -322,7 +322,7 @@ parameter: {
 // +ui:section=Install
 // +ui:label=Install the Chart
 chartInstall: *true | bool
-// +usage=What installs the chart: vela (the built-in helmchart component, the default), flux (a HelmRelease; needs Flux 2.3 or later running) or argo (an Argo CD Application; needs Argo CD running)
+// +usage=What installs the chart: vela (the built-in helmchart component, the default), flux (a HelmRelease; needs the fluxcd addon 4.0.0 or later, Flux 2.3 or later) or argo (an Argo CD Application; needs the argocd addon 1.0.0 or later, Argo CD 3.1 or later)
 // +ui:advanced
 // +ui:section=Install
 // +ui:label=Install With
