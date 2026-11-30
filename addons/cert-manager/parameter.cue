@@ -359,7 +359,7 @@ values?: {...}
 		// +usage=ConfigMaps in vela-system holding migrations of your own, labelled addons.oam.dev/migrations-for: cert-manager
 		// +ui:label=Your Migrations
 		attach?: [...string]
-		// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/workflow-migrate
+		// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/addon-migrate
 		// +ui:label=Image
 		image?: string
 		// +usage=Takes over the release the 2.x addon installed with Flux, so the chart upgrades it in place, by suspending the 2.x HelmRelease and recording its release
