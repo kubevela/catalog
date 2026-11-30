@@ -27,7 +27,7 @@ import "vela/test"
 			{name: "deploy", properties: policies: ["deploy-crossplane", "crossplane-install"]},
 			{name: "migrate-post", properties: policies: ["deploy-crossplane", "crossplane-migrate-post"]},
 			// The crate's definitions, once the chart serves their kinds.
-			{name: "crossplane-2", type: "apply-component"},
+			{name: "crate-crossplane", type: "apply-component"},
 		]
 		application: spec: policies: [{
 			name: "crossplane-install"

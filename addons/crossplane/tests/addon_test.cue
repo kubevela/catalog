@@ -86,8 +86,8 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 			scenarios: {"crossplane-1": false, "crossplane-2": true, "crossplane-2-chart": true}
 			crates: crossplane: lines: {v1alpha1: false, v2alpha1: true}
 		}
-		// The crate takes the addon's name when no chart has it, so here it is the second.
-		components: "crossplane-2": _crateApp & {_line: "v2alpha1"}
+		// The crate component is named for the crate Application it holds.
+		components: "crate-crossplane": _crateApp & {_line: "v2alpha1"}
 	}
 }
 
@@ -100,7 +100,7 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 			scenarios: {"crossplane-1": true, "crossplane-2": false, "crossplane-2-chart": false}
 			crates: crossplane: lines: {v1alpha1: true, v2alpha1: false}
 		}
-		components: "crossplane-2": _crateApp & {_line: "v1alpha1"}
+		components: "crate-crossplane": _crateApp & {_line: "v1alpha1"}
 	}
 }
 
@@ -109,7 +109,7 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 	parameter: version: "^1.20"
 	expect: {
 		components: crossplane: properties: chart: version: "^1.20"
-		components: "crossplane-2": _crateApp & {_line: "v1alpha1"}
+		components: "crate-crossplane": _crateApp & {_line: "v1alpha1"}
 	}
 }
 
@@ -196,7 +196,10 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 	parameter: {chartInstall: false, version: "1.20.15"}
 	expect: {
 		application: _noChart
-		components: crossplane: _crateApp & {_line: "v1alpha1"}
+		components: {
+			"crate-crossplane": _crateApp & {_line: "v1alpha1"}
+			crossplane?:        _|_
+		}
 	}
 }
 
