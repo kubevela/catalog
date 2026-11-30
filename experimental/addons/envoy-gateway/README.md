@@ -1,7 +1,7 @@
 # Envoy Gateway (experimental)
 
 Installs [Envoy Gateway](https://gateway.envoyproxy.io), Envoy as an implementation of the Kubernetes Gateway API, from
-the project's `gateway-helm` OCI chart (with `installWith=argo`, its CRDs from `gateway-crds-helm` first), into
+the project's `gateway-helm` OCI chart, after a Job applies the release's CRDs, into
 `envoy-gateway-system`, on every cluster, or the ones `clusters` names. It creates the `envoy-gateway` GatewayClass, which Gateways name to be run by it.
 
 It's in the catalog's experimental registry, which the first line adds.
@@ -9,7 +9,7 @@ It's in the catalog's experimental registry, which the first line adds.
 ```shell
 vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
 vela addon enable envoy-gateway                    # Envoy Gateway 1.10.0, with the Gateway API CRDs the cluster lacks
-vela addon enable envoy-gateway installWith=flux   # through Flux HelmReleases; needs the fluxcd addon
+vela addon enable envoy-gateway installWith=flux   # through a Flux HelmRelease; needs the fluxcd addon 4.0.0 or later
 ```
 
 | Definition | Type | What it is |
@@ -23,9 +23,9 @@ The definitions are the `v1alpha1` API line of the `envoy-gateway` crate, so an 
 This replaces the experimental envoy-gateway 0.1.0, which applied Envoy Gateway 0.2's manifests as raw resources.
 Moving a running 0.1.0 install onto it is not supported: disable 0.1.0 first.
 
-Needs KubeVela 1.12 or later and Kubernetes 1.34 or later. `version` is an exact chart version, at `1.4.0` or later; a
-range within one major works with `installWith=flux` or `argo`, not with the `vela` installer, which pulls an OCI chart by
-its exact version.
+Needs KubeVela 1.12 or later and Kubernetes 1.34 or later. `version` is an exact Envoy Gateway version, at `1.4.0` or
+later. The CRDs come from that release on GitHub, applied by a Job before the chart on every install and upgrade, so each
+cluster needs to reach GitHub releases, or a mirror named in `crdsURL`. Disabling the addon leaves the CRDs.
 
 ## Tests
 
