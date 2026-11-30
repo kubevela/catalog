@@ -1,0 +1,35 @@
+# Argo CD (experimental)
+
+Installs [Argo CD](https://argo-cd.readthedocs.io) from the Argo project's `argo-cd` chart with the built-in
+`helmchart` component, into `argocd`, on every cluster, or the ones `clusters` names. Other addons need it when they
+are set to `installWith=argo`, which writes their Argo CD Applications into `argocd`.
+
+It's in the catalog's experimental registry, which the first line adds.
+
+```shell
+vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
+vela addon enable argocd                    # Argo CD 3.6.3 (chart 10.20.2)
+vela addon enable argocd dex=true           # with Dex, for signing in through an identity provider
+```
+
+| Definition | Type | What it is |
+| --- | --- | --- |
+| `argocd/v1alpha1/application` | Component | An Argo CD Application: a chart, or a directory in Git, synced into a namespace |
+
+The definition is the `v1alpha1` API line of the `argocd` crate, so an Application names it in full, as
+`type: argocd/v1alpha1/application`.
+
+This replaces the experimental argocd 0.1.0, which applied Argo CD 2.3's manifests as raw resources and shipped
+definitions of its own; none of them carries over. Moving a running 0.1.0 install onto it is not supported: disable
+0.1.0 first.
+
+Needs KubeVela 1.12 or later and Kubernetes 1.34 or later, the oldest Argo CD 3.6 is tested on. Argo CD installs with
+the `vela` installer only: `installWith=flux` or `argo` is refused.
+
+`version` is an exact `argo-cd` chart version, at `8.0.0` (Argo CD 3.0) or later, or a range within one major.
+
+## Tests
+
+```shell
+vela def test experimental/addons/argocd/tests
+```
