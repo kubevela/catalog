@@ -8,8 +8,7 @@ import "vela/test"
 				kind: "ConfigMap"
 				data: {
 					"detect-2x":             =~"kind: detect"
-					"no-downgrade":          =~"kind: guard"
-					"release-managed-by-2x": =~"kind: guard"
+										"release-managed-by-2x": =~"kind: guard"
 					"takeover-2x":           =~"kind: migration"
 				}
 			}]
@@ -19,6 +18,8 @@ import "vela/test"
 			{name: "migrate-pre", properties: policies: ["deploy-cert-manager", "cert-manager-migrate-pre"]},
 			{name: "deploy", properties: policies: ["deploy-cert-manager", "cert-manager-install"]},
 			{name: "migrate-post", properties: policies: ["deploy-cert-manager", "cert-manager-migrate-post"]},
+			// The crate's definitions, once the chart serves their kinds.
+			{name: "cert-manager-2", type: "apply-component"},
 		]
 	}
 }

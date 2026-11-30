@@ -12,12 +12,20 @@
 #                   never to a .md file), and its own pages and images relatively, inside docs/
 #   tests/          at least one *_test.cue, run with vela def test
 #   +usage          no text in angle brackets, which VelaUX renders as an HTML tag
+#   crates          crates/<crate>/ is the addon's own crate, named for the addon: _crate.cue sets
+#                   crate and version, each line v<N>/ has a _version.cue setting that apiVersion,
+#                   and each v<N>/definitions/<name>.cue is keyed <name>, with no crate identity of
+#                   its own (crate, apiVersion, or the crate labels and annotation): the install
+#                   stamps it, and Applications write <crate>/<line>/<name>
+#   vela lint       vela addon package's lint of the addon (metadata.cue's scenarios, entries and
+#                   upgrades among it) finds no error; its warnings are printed
 #
 #   hack/addon-check/check.sh             check every such addon
 #   hack/addon-check/check.sh --offline   skip fetching icons
 #   hack/addon-check/check.sh -v          also name the addons that pass
 #
-# Needs python3 with PyYAML, and curl unless --offline.
+# VELA names the vela binary (default: vela on PATH), 1.12.0 or later.
+# Needs python3 with PyYAML, the vela CLI, and curl unless --offline.
 # Exit codes: 0 every addon passes, 1 an addon is missing something, 2 usage or a missing tool.
 set -euo pipefail
 
@@ -47,6 +55,19 @@ if [ "$offline" = 0 ] && ! command -v curl >/dev/null 2>&1; then
 	exit 2
 fi
 
+vela=${VELA:-vela}
+if ! command -v "$vela" >/dev/null 2>&1; then
+	echo "$vela not found: install the vela CLI (1.12.0 or later) or set VELA" >&2
+	exit 2
+fi
+if ! "$vela" addon package --help 2>/dev/null | grep -q -- --skip-lint; then
+	echo "$vela does not lint addons: it needs 1.12.0 or later" >&2
+	exit 2
+fi
+lintdir=$(mktemp -d)
+trap 'rm -rf "$lintdir"' EXIT
+: >"$lintdir/.kubeconfig"
+
 root=$(cd "$(dirname "$0")/../.." && pwd)
 passed=0
 failed=0
@@ -55,6 +76,18 @@ for dir in "$root"/addons/*/ "$root"/experimental/addons/*/; do
 	addon=${dir%/}
 	[ -f "$addon/resources/install.cue" ] || continue
 	name=${addon#"$root"/}
+	# Packaging lints the addon first. It packages a copy, since it writes a Chart.yaml into the directory it packages,
+	# with an empty kubeconfig, since it would otherwise read CUE packages from whatever cluster the context names.
+	rm -rf "${lintdir:?}"/*
+	cp -R "$addon" "$lintdir/"
+	lintrc=0
+	lint=$(cd "$lintdir" && KUBECONFIG="$lintdir/.kubeconfig" "$vela" addon package "$lintdir/$(basename "$addon")" 2>&1 >/dev/null) || lintrc=$?
+	lint=$(echo "$lint" | grep -v '^ERR  No usable kubeconfig' || true)
+	if [ "$lintrc" != 0 ]; then
+		echo "$lint" | grep -v '^warning: ' | sed -E "s#^Error: fail to package [^:]*: (load the addon in [^:]*: )?##; s#^#FAIL $name: vela lint: #"
+		lintfailed=1
+	fi
+	echo "$lint" | grep '^warning: ' | sed "s|^warning: |WARN $name: vela lint: |" || true
 	problems=$(python3 - "$addon" "$offline" "$root/hack/addon-check/tags.txt" <<'EOF'
 import glob, os, re, subprocess, sys, yaml
 
@@ -170,19 +203,70 @@ for cue in sorted(glob.glob(os.path.join(addon, "**", "*.cue"), recursive=True))
         usage = re.search(r"//\s*\+usage=(.*)", line)
         if usage and re.search(r"</?[A-Za-z][^>]*>", usage.group(1)):
             out.append("%s:%d: +usage has text in angle brackets, which VelaUX drops as an HTML tag" % (os.path.relpath(cue, addon), n))
+# A crate's identity is its folders: the install stamps crate, line and the stored name on each definition.
+def header(cue):
+    return open(cue).read().split("\ntemplate:", 1)[0]
+def identity(rel, text):
+    for key in ("crate", "apiVersion"):
+        if re.search(r"^\t\t%s:\s*\"" % key, text, flags=re.M):
+            out.append("%s: declares %s; a crate's folders give its definitions their identity" % (rel, key))
+    for key in ("definition.oam.dev/crate", "definition.oam.dev/crate-api-version", "definition.oam.dev/name", "definition.oam.dev/crate-full-name"):
+        if '"%s"' % key in text:
+            out.append("%s: sets %s, which the crate install stamps" % (rel, key))
+for cue in sorted(glob.glob(os.path.join(addon, "definitions", "**", "*.cue"), recursive=True)):
+    identity(os.path.relpath(cue, addon), header(cue))
+for crate_dir in sorted(glob.glob(os.path.join(addon, "crates", "*", ""))):
+    crate = os.path.basename(os.path.dirname(crate_dir))
+    rel_crate = os.path.relpath(crate_dir, addon).rstrip("/")
+    if crate != os.path.basename(addon):
+        out.append("%s: an addon's crate is named for the addon, %s" % (rel_crate, os.path.basename(addon)))
+        continue
+    spec = os.path.join(crate_dir, "_crate.cue")
+    text = open(spec).read() if os.path.isfile(spec) else ""
+    if not text:
+        out.append("%s: no _crate.cue" % rel_crate)
+    elif re.search(r'^crate:\s*"([^"]*)"', text, flags=re.M) is None or re.search(r'^crate:\s*"([^"]*)"', text, flags=re.M).group(1) != crate:
+        out.append("%s/_crate.cue: crate is not %s" % (rel_crate, crate))
+    elif not re.search(r'^version:\s*"\d+\.\d+\.\d+[^"]*"', text, flags=re.M):
+        out.append("%s/_crate.cue: no semver version" % rel_crate)
+    lines = sorted(d for d in os.listdir(crate_dir) if os.path.isdir(os.path.join(crate_dir, d)))
+    if not lines:
+        out.append("%s: no lines" % rel_crate)
+    for line in lines:
+        rel_line = "%s/%s" % (rel_crate, line)
+        if not re.fullmatch(r"v\d+((alpha|beta)\d+)?", line):
+            out.append("%s: a line is v<N>, v<N>alpha<N> or v<N>beta<N>" % rel_line)
+            continue
+        version = os.path.join(crate_dir, line, "_version.cue")
+        vtext = open(version).read() if os.path.isfile(version) else ""
+        got = re.search(r'^apiVersion:\s*"([^"]*)"', vtext, flags=re.M)
+        if not got or got.group(1) != line:
+            out.append("%s/_version.cue: apiVersion is not %s" % (rel_line, line))
+        defs = sorted(glob.glob(os.path.join(crate_dir, line, "definitions", "*.cue")))
+        if not defs:
+            out.append("%s: no definitions/*.cue" % rel_line)
+        for cue in defs:
+            rel = os.path.relpath(cue, addon)
+            head = header(cue)
+            short = os.path.splitext(os.path.basename(cue))[0]
+            keys = re.findall(r'^"?([A-Za-z0-9.-]+)"?:\s*\{', head, flags=re.M)
+            if keys != [short]:
+                out.append("%s: keyed %s; a line's definition is keyed by its file name, %s" % (rel, ", ".join(keys) or "nothing", short))
+            identity(rel, head)
 if not glob.glob(os.path.join(addon, "tests", "*_test.cue")):
     out.append("no tests/*_test.cue")
 
 print("\n".join(out))
 EOF
 )
-	if [ -z "$problems" ]; then
+	if [ -z "$problems" ] && [ "${lintfailed:-0}" = 0 ]; then
 		passed=$((passed + 1))
 		[ "$verbose" = 1 ] && echo "ok   $name"
 		continue
 	fi
 	failed=$((failed + 1))
-	echo "$problems" | sed "s|^|FAIL $name: |"
+	lintfailed=0
+	[ -z "$problems" ] || echo "$problems" | sed "s|^|FAIL $name: |"
 done
 
 echo "addon-check: $passed passed, $failed failed"

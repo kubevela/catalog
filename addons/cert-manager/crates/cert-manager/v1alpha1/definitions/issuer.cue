@@ -1,15 +1,7 @@
-"cert-manager-v1alpha1-issuer": {
+issuer: {
 	type:        "component"
 	description: "A cert-manager issuer: an ACME account (Let's Encrypt by default), a self-signed issuer, or a CA signing with a key pair from a Secret."
-	annotations: "definition.oam.dev/crate-full-name": "cert-manager-v1alpha1-issuer"
-	labels: {
-		"definition.oam.dev/crate":             "cert-manager"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "issuer"
-	}
 	attributes: {
-		crate:      "cert-manager"
-		apiVersion: "v1alpha1"
 		workload: type: "autodetects.core.oam.dev"
 		status: {
 			healthPolicy: #"""

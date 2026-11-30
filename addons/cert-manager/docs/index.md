@@ -14,7 +14,7 @@ naming the full type to use; the installed definition is `cert-manager-v1alpha1-
 [Type rules](/docs/platform-engineers/crate/crate-install#type-rules) for how a crate's definitions are named.
 
 :::info
-Version 3.0.0 of the addon needs KubeVela 1.12 (v1.12.0-alpha.3 or later). It installs cert-manager with the built-in
+Version 3.0.0 of the addon needs KubeVela 1.12 or later. It installs cert-manager with the built-in
 [`helmchart`](/docs/next/end-user/components/references#helmchart) component and no longer needs the fluxcd addon. Coming from 2.x? See
 [Upgrading from 2.x](#upgrading-from-2x).
 :::
@@ -60,15 +60,15 @@ dashboards:
 | `installWith` | The addon creates | Needs |
 | --- | --- | --- |
 | `vela` (default) | The Helm release, through `helmchart` | Nothing else |
-| `flux` | A `HelmRepository` and a `HelmRelease` in `vela-system` | Flux 2.3 or later (the catalog's fluxcd addon runs 2.1, too old): its source and helm controllers |
-| `argo` | An Argo CD `Application` in the `argocd` namespace, syncing automatically | Argo CD |
+| `flux` | A `HelmRepository` and a `HelmRelease` in `vela-system` | The fluxcd addon, running Flux 2.3 or later: its source and helm controllers |
+| `argo` | An Argo CD `Application` in the `argocd` namespace, syncing automatically | The argocd addon |
 
 ```shell
 vela addon enable cert-manager installWith=flux
 ```
 
-The addon does not depend on Flux or Argo CD unless you choose them, so install the one you pick first: with its own
-addon or however you run it. Every installer keeps the Helm release in the target namespace under the same name: `cert-manager`,
+Choosing `flux` makes the addon depend on the fluxcd addon, and `argo` on the argocd addon, which `vela addon enable`
+installs first if they are missing. Otherwise the addon depends on neither. Every installer keeps the Helm release in the target namespace under the same name: `cert-manager`,
 or `releaseName` if you set it.
 
 #### Switching installer
@@ -288,10 +288,7 @@ Applications that use the `cert-manager/v1alpha1/certificate` trait. A namespace
 intended one: its Applications report `namespace <name> sets both cert-manager.oam.dev/issuer and
 cert-manager.oam.dev/cluster-issuer; keep one`.
 
-:::caution
-Setting `namespaceIssuers=false` later does not remove the policy. Delete it yourself:
-`kubectl -n vela-system delete policydefinition cert-manager-default-issuer`.
-:::
+Setting `namespaceIssuers=false` later removes the policy.
 
 ## Checks and migrations
 
@@ -306,7 +303,6 @@ ran, and the version installed, are recorded in the `cert-manager-migrate` Confi
 
 | Name | Kind | What it does |
 | --- | --- | --- |
-| `no-downgrade` | Check | Refuses a version older than the one running |
 | `release-managed-by-2x` | Check | Refuses while the 2.x addon's HelmRelease still manages the release and nothing takes it over |
 | `takeover-2x` | Migration | Suspends the 2.x HelmRelease and records its release, so the chart upgrades it in place |
 

@@ -1,15 +1,7 @@
-"cert-manager-v1alpha1-certificate": {
+certificate: {
 	type:        "trait"
 	description: "Issues a TLS certificate for the component with cert-manager, into a Secret its gateway or ingress can serve."
-	annotations: "definition.oam.dev/crate-full-name": "cert-manager-v1alpha1-certificate"
-	labels: {
-		"definition.oam.dev/crate":             "cert-manager"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "certificate"
-	}
 	attributes: {
-		crate:      "cert-manager"
-		apiVersion: "v1alpha1"
 		appliesToWorkloads: ["*"]
 		podDisruptive: false
 		status: {

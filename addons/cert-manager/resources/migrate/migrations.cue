@@ -16,31 +16,6 @@ _migrate: entries: {
 		  _suspended: [if _found if _hr.$returns.value.spec.suspend != _|_ {_hr.$returns.value.spec.suspend}, false][0]
 		  version: [if _found if !_suspended {_hr.$returns.value.spec.chart.spec.version}, ""][0]
 		"""#
-	"no-downgrade": #"""
-		kind: guard
-		description: Refuses a version older than the one running, since cert-manager can't be downgraded
-		template: |
-		  import (
-		  	"strconv"
-		  	"strings"
-		  	"vela/builtin"
-		  )
-
-		  parameter: {}
-
-		  #V: {
-		  	s:  string
-		  	_p: strings.Split(strings.Split(strings.TrimPrefix(s, "v"), "-")[0], ".")
-		  	n: [for x in _p {strconv.Atoi(x)}]
-		  }
-		  if context.from != "" {
-		  	_f: (#V & {s: context.from}).n
-		  	_t: (#V & {s: context.to}).n
-		  	if _t[0] < _f[0] || (_t[0] == _f[0] && (_t[1] < _f[1] || (_t[1] == _f[1] && _t[2] < _f[2]))) {
-		  		stop: builtin.#Fail & {$params: message: "cert-manager \(context.from) runs here and version is \(context.to): cert-manager can't be downgraded; set version to \(context.from) or later"}
-		  	}
-		  }
-		"""#
 	"release-managed-by-2x": #"""
 		kind: guard
 		description: Refuses while the 2.x addon's HelmRelease still manages the release and nothing takes it over, since the chart would clash with it
