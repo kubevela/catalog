@@ -50,7 +50,8 @@ The release upgrades in place and claims keep working. The addon swaps the `v1al
 one is refused. Change each Application's types from `crossplane/v1alpha1/<name>` to `crossplane/v2alpha1/<name>` (see
 the [addon docs](docs/index.md#moving-from-crossplane-1-to-2)). `upgrades:` in `metadata.cue` refuses a downgrade, a
 skip of more than one minor version, and Crossplane 2 from anything but 1.20, before anything changes. Checks and migrations are
-declared in `migrations/`, and `hack/addon-migrate/sync.sh` generates them into `resources/migrate/`; moving from 0.0.1
+declared in `migrations/`, and `hack/addon-migrate/sync.sh` generates them into `resources/migrate/`. They run only on an
+upgrade from 0.0.1 (`_migrate.from` in `template.cue`) or with migrations of your own attached, and moving from 0.0.1
 takes `migration.enabled=true` (see the [addon docs](docs/index.md#from-the-001-experimental-addon)).
 
 ## Tests

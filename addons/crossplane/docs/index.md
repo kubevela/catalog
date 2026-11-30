@@ -350,8 +350,10 @@ vela addon upgrade crossplane version=1.20.15 namespace=vela-system migration.en
 ```
 
 Before the chart, `takeover-001` suspends the 0.0.1 `HelmRelease`, so Flux leaves the release alone when the upgrade
-removes it, and records the release for the chart to upgrade in place. `release-managed-by-001` refuses the upgrade
-while `namespace` isn't `vela-system`. The addon's upgrade rules have no version of 0.0.1's to compare with, so nothing
+removes it, and records the release for the chart to upgrade in place. Without `migration.enabled=true`, or the
+`releaseName` below, the upgrade is refused before anything changes, since the 0.0.1 `HelmRelease` still manages the
+release and the chart would clash with it. `release-managed-by-001` refuses the upgrade while `namespace` isn't
+`vela-system`. The addon's upgrade rules have no version of 0.0.1's to compare with, so nothing
 refuses a Crossplane older than 1.20 here: raise it first, as above. To take it over
 yourself instead, suspend the `HelmRelease` and name the release:
 
@@ -366,9 +368,11 @@ vela addon upgrade crossplane version=1.20.15 namespace=vela-system releaseName=
 1.20, before anything runs. Those rules are `upgrades:` in the addon's `metadata.cue`, and compare `version` with the
 one the addon last installed.
 
-Each time the chart version or the addon version changes, the addon runs its checks and migrations on every cluster it
-deploys to: before the chart (the `migrate-pre` step) and after it (`migrate-post`), each a Job in `vela-system`. What
-ran, and the version installed, are recorded in the `crossplane-migrate` ConfigMap there.
+The addon runs its checks and migrations only when they have something to do: on an upgrade from 0.0.1, and whenever
+you attach [your own](#your-own-migrations). They run on every cluster the addon deploys to, before the chart (the
+`migrate-pre` step) and after it (`migrate-post`), each a Job in `vela-system`. A fresh install and an upgrade from 1.0.0
+on run no Job and pull no image. What ran is recorded in the `crossplane-migrate` ConfigMap there, with the release the
+chart upgrades, which stays after the upgrade from 0.0.1 so later upgrades keep finding the release it took over.
 
 | Kind | Runs | Does |
 | --- | --- | --- |
