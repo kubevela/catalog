@@ -21,6 +21,11 @@ env:
   IMAGE: ghcr.io/kubevela/addon-migrate
   CONTEXT: hack/addon-migrate/runner
 
+# One run per ref at a time, started in the order pushed, so an older master build can't overwrite a newer latest.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
