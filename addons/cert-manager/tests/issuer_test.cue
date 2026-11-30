@@ -1,7 +1,7 @@
 import "vela/test"
 
 _issuer: {
-	definition: "../definitions/issuer"
+	definition: "../definitions/cert-manager-v1alpha1-issuer"
 	context: {name: "letsencrypt", namespace: "shop"}
 }
 

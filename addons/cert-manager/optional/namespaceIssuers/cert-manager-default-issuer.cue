@@ -2,7 +2,7 @@ import "vela/kube"
 
 "cert-manager-default-issuer": {
 	type:        "policy"
-	description: "Gives the certificate trait the issuer a namespace names in its cert-manager.oam.dev/cluster-issuer or cert-manager.oam.dev/issuer annotation."
+	description: "Gives the cert-manager/v1alpha1/certificate trait the issuer a namespace names in its cert-manager.oam.dev/cluster-issuer or cert-manager.oam.dev/issuer annotation."
 	annotations: {}
 	labels: {}
 	attributes: {
@@ -27,7 +27,7 @@ template: {
 
 	// The PolicyDefinition webhook compiles the template with no Application, so appComponents may be absent.
 	_components: *context.appComponents | []
-	_uses: len([for c in _components if c.traits != _|_ for t in c.traits if t.type == "certificate" {t}]) > 0
+	_uses: len([for c in _components if c.traits != _|_ for t in c.traits if t.type == "cert-manager/v1alpha1/certificate" {t}]) > 0
 
 	config: enabled: _uses
 	output: {}

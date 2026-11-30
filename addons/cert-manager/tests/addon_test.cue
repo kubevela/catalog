@@ -1,5 +1,20 @@
 import "vela/test"
 
+// The identity a crate install stamps on each of the cert-manager crate's v1alpha1 definitions.
+_crate: {
+	_name: string
+	metadata: {
+		name: "cert-manager-v1alpha1-\(_name)"
+		labels: {
+			"definition.oam.dev/crate":             "cert-manager"
+			"definition.oam.dev/crate-api-version": "v1alpha1"
+			"definition.oam.dev/name":              _name
+		}
+		annotations: "definition.oam.dev/crate-full-name": "cert-manager-v1alpha1-\(_name)"
+	}
+	spec: {crate: "cert-manager", apiVersion: "v1alpha1"}
+}
+
 "installs the pinned chart": test.#AddonRender & {
 	addon: ".."
 	expect: {
@@ -12,8 +27,12 @@ import "vela/test"
 			}
 		}
 		definitions: {
-			ComponentDefinition: issuer: kind:  "ComponentDefinition"
-			TraitDefinition: certificate: kind: "TraitDefinition"
+			ComponentDefinition: {
+				"cert-manager-v1alpha1-issuer": _crate & {_name: "issuer"}
+			} @exact()
+			TraitDefinition: {
+				"cert-manager-v1alpha1-certificate": _crate & {_name: "certificate"}
+			} @exact()
 			PolicyDefinition?: _|_
 		}
 	}
@@ -39,7 +58,7 @@ import "vela/test"
 	parameter: chartInstall: false
 	expect: {
 		components: "cert-manager"?: _|_
-		definitions: TraitDefinition: certificate: kind: "TraitDefinition"
+		definitions: TraitDefinition: "cert-manager-v1alpha1-certificate": kind: "TraitDefinition"
 	}
 }
 
