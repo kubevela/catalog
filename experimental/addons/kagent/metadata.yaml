@@ -1,0 +1,14 @@
+name: kagent
+version: 1.0.0
+description: The kagent addon runs AI agents in the cluster as Kubernetes objects, with the models, MCP tool servers and tool grants each agent uses declared alongside it.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kagent/icon/color/kagent-icon-color.svg
+url: https://kagent.dev
+
+tags:
+  - Sandbox
+  - Automation & Configuration
+
+system:
+  vela: ">=1.12.0-alpha.3"
+  # kagent's CRDs validate with CEL rules, GA in Kubernetes 1.29; kagent states no floor of its own.
+  kubernetes: ">=1.29.0"
