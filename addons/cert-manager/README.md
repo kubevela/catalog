@@ -115,7 +115,8 @@ issuer under that name (an `cert-manager/v1alpha1/issuer` component called `defa
 With `namespaceIssuers=true` and global policies enabled (`featureGates.enableApplicationScopedPolicies` and
 `featureGates.enableGlobalPolicies` on vela-core), a namespace can choose another with the annotation
 `cert-manager.oam.dev/cluster-issuer: <name>`, or `cert-manager.oam.dev/issuer: <name>` for an Issuer in that namespace.
-The policy runs for every Application on the cluster, which is why it is opt-in. Turning it off later removes it.
+The policy runs for every Application on the cluster, which is why it is opt-in. Enabling it is refused while either
+gate is off. Turning it off later removes it.
 
 ## Upgrading from 2.x
 

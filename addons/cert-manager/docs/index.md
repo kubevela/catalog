@@ -265,7 +265,8 @@ message in the trait status.
 
 The `cert-manager-default-issuer` global policy lets a namespace pick another issuer with an annotation, for the
 certificates of every Application in it that names none. A global policy runs for every Application on the cluster, so
-it is opt-in. It needs global policies enabled in vela-core:
+it is opt-in. It needs global policies enabled in vela-core, and enabling the addon with `namespaceIssuers=true` is
+refused, naming the gate, while either gate is off:
 
 ```shell
 helm upgrade kubevela kubevela/vela-core -n vela-system --reuse-values \

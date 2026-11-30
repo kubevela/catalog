@@ -25,3 +25,30 @@ import "vela/test"
 		dependencies: [{name: "argocd", scenarios: ["argo"]}]
 	}
 }
+
+"namespace issuers need global Application-scoped policies on in vela-core": test.#AddonRender & {
+	addon: ".."
+	parameter: namespaceIssuers: true
+	facts: {vela: "v1.12.0", kubernetes: "v1.33.0", featureGates: {EnableApplicationScopedPolicies: true, EnableGlobalPolicies: false}}
+	expect: error: =~"feature gate EnableGlobalPolicies is off in vela-core"
+}
+
+"namespace issuers need Application-scoped policies too": test.#AddonRender & {
+	addon: ".."
+	parameter: namespaceIssuers: true
+	facts: {vela: "v1.12.0", kubernetes: "v1.33.0", featureGates: {EnableApplicationScopedPolicies: false, EnableGlobalPolicies: true}}
+	expect: error: =~"feature gate EnableApplicationScopedPolicies is off in vela-core"
+}
+
+"namespace issuers with both gates on": test.#AddonRender & {
+	addon: ".."
+	parameter: namespaceIssuers: true
+	facts: {vela: "v1.12.0", kubernetes: "v1.33.0", featureGates: {EnableApplicationScopedPolicies: true, EnableGlobalPolicies: true}}
+	expect: plan: scenarios: "namespace-issuers": true
+}
+
+"without namespace issuers the gates may be off": test.#AddonRender & {
+	addon: ".."
+	facts: {vela: "v1.12.0", kubernetes: "v1.33.0", featureGates: {EnableApplicationScopedPolicies: false, EnableGlobalPolicies: false}}
+	expect: plan: scenarios: "namespace-issuers": false
+}
