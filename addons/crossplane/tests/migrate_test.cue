@@ -13,7 +13,6 @@ import "vela/test"
 					annotations: "addons.oam.dev/migrations-format": "v1"
 				}
 				data: {
-					"upgrade-path":           =~"kind: guard"
 					"takeover-001":           =~"kind: migration"
 					"detect-001":             =~"kind: detect"
 					"release-managed-by-001": =~"template: \\|"
@@ -27,6 +26,8 @@ import "vela/test"
 			{name: "migrate-pre", properties: policies: ["deploy-crossplane", "crossplane-migrate-pre"]},
 			{name: "deploy", properties: policies: ["deploy-crossplane", "crossplane-install"]},
 			{name: "migrate-post", properties: policies: ["deploy-crossplane", "crossplane-migrate-post"]},
+			// The crate's definitions, once the chart serves their kinds.
+			{name: "crossplane-2", type: "apply-component"},
 		]
 		application: spec: policies: [{
 			name: "crossplane-install"
@@ -108,7 +109,7 @@ import "vela/test"
 	parameter: chartInstall: false
 	expect: {
 		components: "crossplane-migrations"?: _|_
-		application: spec: workflow?: _|_
+		application: spec: workflow: steps: [{name: =~"^migrate-"}] @contains() @not()
 	}
 }
 

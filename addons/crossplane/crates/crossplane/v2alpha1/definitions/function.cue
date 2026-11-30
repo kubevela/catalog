@@ -1,21 +1,14 @@
-// +if parameter.version =~ "^[^0-9]*1([^0-9]|$)"
-// +if-label=Crossplane 1
-// +if-text=version >= 1.0.0, < 2.0.0
-"crossplane-v1-function": {
+function: {
 	type:        "component"
 	description: "A Crossplane Function package, installed from its OCI image."
-	annotations: "definition.oam.dev/crate-full-name": "crossplane-v1-function"
-	labels: {
-		"definition.oam.dev/crate":             "crossplane"
-		"definition.oam.dev/crate-api-version": "v1"
-		"definition.oam.dev/name":              "function"
-	}
 	attributes: {
-		crate:      "crossplane"
-		apiVersion: "v1"
-		// Not functions.pkg.crossplane.io: Crossplane creates its CRDs once it runs, after the CLI has applied the addon's
-		// definitions, and the definition webhook refuses a workload type it can't resolve.
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "pkg.crossplane.io/v1"
+				kind:       "Function"
+			}
+			type: "functions.pkg.crossplane.io"
+		}
 		status: {
 			healthPolicy: #"""
 				_conditions: *context.output.status.conditions | []

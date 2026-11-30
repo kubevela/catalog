@@ -1,2 +1,0 @@
-kind: guard
-description: Refuses a move Crossplane doesn't support, a downgrade or a skip of more than one minor version, and to Crossplane 2 from anything but 1.20

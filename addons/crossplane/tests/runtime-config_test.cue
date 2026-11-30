@@ -1,7 +1,7 @@
 import "vela/test"
 
 _runtime: {
-	definition: "../conditional/crossplane-v2-runtime-config"
+	definition: "../crates/crossplane/v2alpha1/definitions/runtime-config"
 	context: {name: "provider-aws-s3", namespace: "vela-system"}
 	workload: {
 		apiVersion: "pkg.crossplane.io/v1"
@@ -77,7 +77,7 @@ _runtime: {
 }
 
 _runtimeStatus: {
-	definition: "../conditional/crossplane-v2-runtime-config"
+	definition: "../crates/crossplane/v2alpha1/definitions/runtime-config"
 	context: {name: "provider-aws-s3", namespace: "vela-system"}
 	parameter: args: ["--debug"]
 }
@@ -92,7 +92,7 @@ _runtimeStatus: {
 }
 
 _runtimeOn: {
-	definition: "../conditional/crossplane-v2-runtime-config"
+	definition: "../crates/crossplane/v2alpha1/definitions/runtime-config"
 	context: {name: "provider-aws-s3", namespace: "vela-system"}
 	parameter: replicas: 2
 }
@@ -100,22 +100,4 @@ _runtimeOn: {
 "a function's pods too": test.#TraitRender & _runtimeOn & {
 	workload: {apiVersion: "pkg.crossplane.io/v1", kind: "Function", metadata: name: "provider-aws-s3", spec: package: "xpkg.crossplane.io/crossplane-contrib/function-go-templating:v0.11.0"}
 	expect: output: spec: runtimeConfigRef: name: "provider-aws-s3"
-}
-
-"refuses a component that is not a provider or function": test.#TraitRender & _runtimeOn & {
-	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: "web", spec: {}}
-	expect: error: =~"crossplane/v2/runtime-config runs a crossplane/v2/provider or crossplane/v2/function component, and this one renders a Deployment"
-}
-
-"refuses a crossplane package that is neither": test.#TraitRender & _runtimeOn & {
-	workload: {apiVersion: "pkg.crossplane.io/v1", kind: "Configuration", metadata: name: "platform", spec: {}}
-	expect: error: =~"and this one renders a Configuration"
-}
-
-"crossplane/v1: refuses a component that is not a crossplane/v1 provider or function": test.#TraitRender & {
-	definition: "../conditional/crossplane-v1-runtime-config"
-	context: {name: "web", namespace: "vela-system"}
-	parameter: replicas: 2
-	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: "web", spec: {}}
-	expect: error: =~"crossplane/v1/runtime-config runs a crossplane/v1/provider or crossplane/v1/function component, and this one renders a Deployment"
 }
