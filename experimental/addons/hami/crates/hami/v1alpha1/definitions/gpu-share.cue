@@ -3,18 +3,10 @@ import (
 	"strings"
 )
 
-"hami-v1alpha1-gpu-share": {
+"gpu-share": {
 	type:        "trait"
 	description: "Gives a container a share of NVIDIA GPUs through HAMi: a number of vGPUs, each with a slice of a card's memory and compute."
-	annotations: "definition.oam.dev/crate-full-name": "hami-v1alpha1-gpu-share"
-	labels: {
-		"definition.oam.dev/crate":             "hami"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "gpu-share"
-	}
 	attributes: {
-		crate:      "hami"
-		apiVersion: "v1alpha1"
 		appliesToWorkloads: ["deployments.apps", "statefulsets.apps", "jobs.batch", "cronjobs.batch"]
 		podDisruptive: true
 		status: {

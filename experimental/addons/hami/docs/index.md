@@ -59,7 +59,10 @@ when a new chart is published, without an addon upgrade. That is why the default
 
 `installWith=flux` installs the chart through a Flux `HelmRelease` (Flux 2.3 or later), and `installWith=argo` through
 an Argo CD `Application`. The release keeps its name and namespace whichever installer you pick, so switching between
-them adopts the running release. HAMi's chart has no CRDs, so nothing is left behind on uninstall.
+them adopts the running release. HAMi's chart has no CRDs, so nothing is left behind on uninstall. Choosing `flux` makes
+the addon depend on the fluxcd addon 4.0.0 or later, and `argo` on the argocd addon 1.0.0 or later (both in the
+experimental registry for now), which `vela addon enable` installs first if they are missing. An older one already
+enabled is refused: upgrade it first.
 
 ## Splitting the cards
 
@@ -203,9 +206,7 @@ To keep running HAMi another way and use the trait only, enable the addon with `
 
 - **NVIDIA cards only.** HAMi supports other vendors' accelerators, but the addon's parameters and the
   `hami/v1alpha1/gpu-share` trait cover NVIDIA's. Other vendors' settings go through `values`.
-- **`monitoring=true` needs the Prometheus operator's CRDs** installed first. An addon's dependencies apply whatever its
-  parameters say, so it cannot depend on them for one parameter only, until
-  [kubevela#7778](https://github.com/kubevela/kubevela/issues/7778).
+- **`monitoring=true` needs the Prometheus operator's CRDs** installed first. The addon doesn't install them.
 - **A later trait can drop the `hami/v1alpha1/gpu-share` limits.** A trait that replaces a container's resources,
   such as `resource`, undoes `hami/v1alpha1/gpu-share` listed before it, and neither trait can see the other; list
   `hami/v1alpha1/gpu-share` last.

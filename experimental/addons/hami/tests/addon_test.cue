@@ -1,7 +1,9 @@
 import "vela/test"
 
-// A definition of the hami crate's v1alpha1 line, which Applications name as hami/v1alpha1/<name>.
+// The identity a crate install stamps on each of the hami crate's v1alpha1 definitions, which Applications name as
+// hami/v1alpha1/<name>.
 _crate: {
+	kind:  string
 	_name: string
 	metadata: {
 		name: "hami-v1alpha1-\(_name)"
@@ -14,6 +16,21 @@ _crate: {
 	}
 	spec: {crate: "hami", apiVersion: "v1alpha1"}
 }
+
+// The crate's install: an Application holding the v1alpha1 line's definitions.
+_crateDefs: properties: objects: [{
+	kind: "Application"
+	metadata: name: "crate-hami"
+	spec: components: [{
+		name: "hami-v1alpha1-defs"
+		properties: objects: [
+			_crate & {kind: "TraitDefinition", _name: "gpu-share"},
+		]
+	}]
+}]
+
+// No component installs the chart.
+_noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 
 "installs the pinned chart": test.#AddonRender & {
 	addon: ".."
@@ -34,7 +51,9 @@ _crate: {
 				}
 			}
 		}
-		definitions: TraitDefinition: "hami-v1alpha1-gpu-share": _crate & {_name: "gpu-share"}
+		// The crate component is named for the crate Application it holds.
+		components: "crate-hami": _crateDefs
+		definitions: {} @exact()
 	}
 }
 
@@ -64,8 +83,8 @@ _crate: {
 	addon: ".."
 	parameter: chartInstall: false
 	expect: {
-		components: hami?: _|_
-		definitions: TraitDefinition: "hami-v1alpha1-gpu-share": kind: "TraitDefinition"
+		application: _noChart
+		components: "crate-hami": _crateDefs
 	}
 }
 
@@ -241,7 +260,7 @@ _crate: {
 "refuses a toleration effect Kubernetes does not have": test.#AddonRender & {
 	addon: ".."
 	parameter: tolerations: [{key: "dedicated", effect: "NoRun"}]
-	expect: error: =~"parameter.tolerations.0.effect: .*empty disjunction"
+	expect: error: =~"parameter tolerations.0.effect: .*conflicting values"
 }
 
 "pulls every image from a mirror with pull secrets": test.#AddonRender & {

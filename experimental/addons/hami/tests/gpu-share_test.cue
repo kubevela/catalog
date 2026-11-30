@@ -1,7 +1,7 @@
 import "vela/test"
 
 _share: {
-	definition: "../definitions/hami-v1alpha1-gpu-share"
+	definition: "../crates/hami/v1alpha1/definitions/gpu-share"
 	context: name: "serve"
 }
 
@@ -141,8 +141,8 @@ _carrying: {
 }
 
 "healthy, saying what it asked for": test.#ComponentStatus & _carrying & {
-	traits: [{definition: "../definitions/hami-v1alpha1-gpu-share", parameter: {memory: 8192, cores: 50}}]
-	expect: traits: "hami-v1alpha1-gpu-share": {
+	traits: [{definition: "../crates/hami/v1alpha1/definitions/gpu-share", parameter: {memory: 8192, cores: 50}}]
+	expect: traits: "gpu-share": {
 		healthy: true
 		message: "1 vGPU: 8192 MiB, 50% of cores"
 		details: {gpus: "1", memory: "8192 MiB", cores: "50%", container: "serve"}
@@ -150,11 +150,11 @@ _carrying: {
 }
 
 "two vGPUs at a share of each card's memory": test.#ComponentStatus & _carrying & {
-	traits: [{definition: "../definitions/hami-v1alpha1-gpu-share", parameter: {gpus: 2, memoryPercent: 50}}]
-	expect: traits: "hami-v1alpha1-gpu-share": {healthy: true, message: "2 vGPUs: 50% of memory", details: {gpus: "2", memory: "50%"}}
+	traits: [{definition: "../crates/hami/v1alpha1/definitions/gpu-share", parameter: {gpus: 2, memoryPercent: 50}}]
+	expect: traits: "gpu-share": {healthy: true, message: "2 vGPUs: 50% of memory", details: {gpus: "2", memory: "50%"}}
 }
 
 "a slot with HAMi's defaults": test.#ComponentStatus & _carrying & {
-	traits: [{definition: "../definitions/hami-v1alpha1-gpu-share", parameter: {}}]
-	expect: traits: "hami-v1alpha1-gpu-share": {healthy: true, message: "1 vGPU: HAMi's default memory and cores"}
+	traits: [{definition: "../crates/hami/v1alpha1/definitions/gpu-share", parameter: {}}]
+	expect: traits: "gpu-share": {healthy: true, message: "1 vGPU: HAMi's default memory and cores"}
 }
