@@ -1,7 +1,7 @@
 import "vela/test"
 
 _class: {
-	definition: "../definitions/kueue-v1alpha1-priority-class"
+	definition: "../crates/kueue/v1alpha1/definitions/priority-class"
 	context: {name: "high", namespace: "platform"}
 }
 

@@ -1,15 +1,7 @@
-"kueue-v1alpha1-queued": {
+queued: {
 	type:        "trait"
 	description: "Puts the component's workload in a Kueue LocalQueue, so it starts once the queue's quota allows."
-	annotations: "definition.oam.dev/crate-full-name": "kueue-v1alpha1-queued"
-	labels: {
-		"definition.oam.dev/crate":             "kueue"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "queued"
-	}
 	attributes: {
-		crate:      "kueue"
-		apiVersion: "v1alpha1"
 		appliesToWorkloads: ["*"]
 		// A label on the object: Kueue copies it into the pod template itself.
 		podDisruptive: false

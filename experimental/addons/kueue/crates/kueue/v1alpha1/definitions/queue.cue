@@ -1,20 +1,16 @@
 import "strings"
 
-"kueue-v1alpha1-queue": {
+queue: {
 	type:        "component"
 	description: "A Kueue ClusterQueue holding a team's quota, the LocalQueues its namespaces submit to, and the ResourceFlavors it creates."
-	annotations: "definition.oam.dev/crate-full-name": "kueue-v1alpha1-queue"
-	labels: {
-		"definition.oam.dev/crate":             "kueue"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "queue"
-	}
 	attributes: {
-		crate:      "kueue"
-		apiVersion: "v1alpha1"
-		// The admission webhook resolves a workload kind through the API server, and the chart's CRDs arrive after the
-		// addon's definitions, so the kind is autodetected from what the template renders.
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "kueue.x-k8s.io/v1beta2"
+				kind:       "ClusterQueue"
+			}
+			type: "clusterqueues.kueue.x-k8s.io"
+		}
 		status: {
 			healthPolicy: #"""
 				_active: [for c in *context.output.status.conditions | [] if c.type == "Active" && c.status == "True" {c}]

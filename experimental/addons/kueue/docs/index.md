@@ -65,7 +65,9 @@ new chart is published, without an addon upgrade. That is why the default is an 
 
 `installWith=flux` installs the chart through a Flux `HelmRelease` (Flux 2.3 or later), and `installWith=argo` through
 an Argo CD `Application`. The release keeps its name and namespace whichever installer you pick, so switching between
-them adopts the running release.
+them adopts the running release. Choosing `flux` makes the addon depend on the fluxcd addon 4.0.0 or later, and `argo`
+on the argocd addon 1.0.0 or later (both in the experimental registry for now), which `vela addon enable` installs first
+if they are missing. An older one already enabled is refused: upgrade it first.
 
 Kueue's chart ships its CRDs in `templates/`, with no keep policy of their own, so a Helm uninstall deletes them, and every
 queue and workload record with them, unless something keeps them. What stays, per installer:
@@ -344,10 +346,9 @@ workload.
 ## Known limitations
 
 - **What a parameter needs, you install first.** `certManager=true` needs cert-manager running, such as the
-  [cert-manager addon](/addons/catalog/cert-manager/), and `monitoring=true` needs the Prometheus operator's CRDs. An
-  addon's dependencies apply whatever its parameters say, so it cannot depend on cert-manager for one parameter only;
-  until it can ([kubevela#7778](https://github.com/kubevela/kubevela/issues/7778)), enable them before you turn the
-  parameter on. Without cert-manager, Kueue's webhooks have no certificate and every managed namespace refuses new pods.
+  [cert-manager addon](/addons/catalog/cert-manager/), and `monitoring=true` needs the Prometheus operator's CRDs. The
+  addon doesn't install either, so enable them before you turn the parameter on. Without cert-manager, Kueue's webhooks
+  have no certificate and every managed namespace refuses new pods.
 - **The `kueue/v1alpha1/queued` trait cannot say whether its workload is admitted.** A trait's status sees only what
   the trait creates, so the waiting shows on the component, as in [While a workload waits](#while-a-workload-waits).
 - **VelaUX cannot add these definitions to an application yet.** It lists them by their installed names, such as

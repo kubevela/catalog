@@ -1,7 +1,7 @@
 import "vela/test"
 
 _trait: {
-	definition: "../definitions/kueue-v1alpha1-queued"
+	definition: "../crates/kueue/v1alpha1/definitions/queued"
 	context: name: "train"
 	_workload: *_job | {...}
 	workload: _workload
@@ -101,11 +101,11 @@ _carrying: {
 }
 
 "healthy, naming the queue: the component's own health carries the wait": test.#ComponentStatus & _carrying & {
-	traits: [{definition: "../definitions/kueue-v1alpha1-queued", parameter: queue: "training"}]
-	expect: traits: "kueue-v1alpha1-queued": {healthy: true, message: "Queued through training", details: queue: "training"}
+	traits: [{definition: "../crates/kueue/v1alpha1/definitions/queued", parameter: queue: "training"}]
+	expect: traits: queued: {healthy: true, message: "Queued through training", details: queue: "training"}
 }
 
 "the message and details carry the priority class": test.#ComponentStatus & _carrying & {
-	traits: [{definition: "../definitions/kueue-v1alpha1-queued", parameter: {queue: "training", priorityClass: "high"}}]
-	expect: traits: "kueue-v1alpha1-queued": {healthy: true, message: "Queued through training at priority high", details: {queue: "training", priorityClass: "high"}}
+	traits: [{definition: "../crates/kueue/v1alpha1/definitions/queued", parameter: {queue: "training", priorityClass: "high"}}]
+	expect: traits: queued: {healthy: true, message: "Queued through training at priority high", details: {queue: "training", priorityClass: "high"}}
 }

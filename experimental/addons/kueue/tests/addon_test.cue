@@ -1,10 +1,15 @@
 import "vela/test"
 
+// No component installs the chart.
+_noChart: spec: components: [{type: "helmchart"}] @contains() @not()
+
 // The webhooks' and the controller's selector: every namespace but the system ones.
 _selector: "managedJobsNamespaceSelector:\n  matchExpressions:\n    - key: kubernetes.io/metadata.name\n      operator: NotIn\n      values:\n        - kube-system\n        - kueue-system\n        - vela-system\n"
 
-// A definition of the kueue crate's v1alpha1 line, which Applications name as kueue/v1alpha1/<name>.
+// The identity a crate install stamps on each of the kueue crate's v1alpha1 definitions, which Applications name as
+// kueue/v1alpha1/<name>.
 _crate: {
+	kind:  string
 	_name: string
 	metadata: {
 		name: "kueue-v1alpha1-\(_name)"
@@ -17,6 +22,20 @@ _crate: {
 	}
 	spec: {crate: "kueue", apiVersion: "v1alpha1"}
 }
+
+// The crate's install: an Application holding the v1alpha1 line's definitions.
+_crateDefs: properties: objects: [{
+	kind: "Application"
+	metadata: name: "crate-kueue"
+	spec: components: [{
+		name: "kueue-v1alpha1-defs"
+		properties: objects: [
+			_crate & {kind: "ComponentDefinition", _name: "priority-class"},
+			_crate & {kind: "ComponentDefinition", _name: "queue"},
+			_crate & {kind: "TraitDefinition", _name: "queued"},
+		]
+	}]
+}]
 
 "installs the pinned chart from its OCI repository": test.#AddonRender & {
 	addon: ".."
@@ -33,15 +52,9 @@ _crate: {
 				}
 			}
 		}
-		definitions: {
-			ComponentDefinition: {
-				"kueue-v1alpha1-queue": _crate & {_name: "queue"}
-				"kueue-v1alpha1-priority-class": _crate & {_name: "priority-class"}
-			} @exact()
-			TraitDefinition: {
-				"kueue-v1alpha1-queued": _crate & {_name: "queued"}
-			} @exact()
-		}
+		// The crate component is named for the crate Application it holds.
+		components: "crate-kueue": _crateDefs
+		definitions: {} @exact()
 	}
 }
 
@@ -138,8 +151,8 @@ _crate: {
 	addon: ".."
 	parameter: chartInstall: false
 	expect: {
-		components: kueue?: _|_
-		definitions: TraitDefinition: "kueue-v1alpha1-queued": kind: "TraitDefinition"
+		application: _noChart
+		components: "crate-kueue": _crateDefs
 	}
 }
 
@@ -429,7 +442,7 @@ _crate: {
 "refuses a toleration effect Kubernetes does not have": test.#AddonRender & {
 	addon: ".."
 	parameter: tolerations: [{key: "dedicated", effect: "NoRun"}]
-	expect: error: =~"parameter.tolerations.0.effect: .*empty disjunction"
+	expect: error: =~"parameter tolerations.0.effect: .*conflicting values"
 }
 
 "pulls every image from a mirror with pull secrets": test.#AddonRender & {
