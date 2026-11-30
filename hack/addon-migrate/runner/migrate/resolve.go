@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -47,25 +48,29 @@ func Resolve(ctx context.Context, hc *http.Client, repoURL, chart, target string
 	if strings.HasPrefix(repoURL, "oci://") {
 		return "", fmt.Errorf("version %s is a range, and %s is an OCI repository, which has no index to resolve it from", target, repoURL)
 	}
-	url := strings.TrimSuffix(repoURL, "/") + "/index.yaml"
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	base, err := url.Parse(repoURL)
+	if err != nil {
+		return "", fmt.Errorf("repository %s: %w", repoURL, err)
+	}
+	index := base.JoinPath("index.yaml").String()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, index, nil)
 	if err != nil {
 		return "", err
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("reading %s: %w", url, err)
+		return "", fmt.Errorf("reading %s: %w", index, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("reading %s: %s", url, resp.Status)
+		return "", fmt.Errorf("reading %s: %s", index, resp.Status)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxIndexBytes+1))
 	if err != nil {
-		return "", fmt.Errorf("reading %s: %w", url, err)
+		return "", fmt.Errorf("reading %s: %w", index, err)
 	}
 	if int64(len(body)) > maxIndexBytes {
-		return "", fmt.Errorf("reading %s: the index is larger than %d bytes", url, maxIndexBytes)
+		return "", fmt.Errorf("reading %s: the index is larger than %d bytes", index, maxIndexBytes)
 	}
 	var idx struct {
 		Entries map[string][]struct {
@@ -73,7 +78,7 @@ func Resolve(ctx context.Context, hc *http.Client, repoURL, chart, target string
 		} `json:"entries"`
 	}
 	if err := yaml.Unmarshal(body, &idx); err != nil {
-		return "", fmt.Errorf("reading %s: %w", url, err)
+		return "", fmt.Errorf("reading %s: %w", index, err)
 	}
 	var best *semver.Version
 	bestRaw := ""

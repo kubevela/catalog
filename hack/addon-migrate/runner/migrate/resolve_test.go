@@ -79,6 +79,18 @@ func TestResolve(t *testing.T) {
 	_, err = Resolve(ctx, http.DefaultClient, url+"missing/", "crossplane", "^2")
 	require.ErrorContains(t, err, "404")
 
+	signed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/stable/index.yaml" || r.URL.Query().Get("token") != "t" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(repoIndex))
+	}))
+	t.Cleanup(signed.Close)
+	got, err := Resolve(ctx, http.DefaultClient, signed.URL+"/stable?token=t", "crossplane", "^2")
+	require.NoError(t, err, "index.yaml joins the path, and the query is kept")
+	require.Equal(t, "2.10.1", got)
+
 	limit := maxIndexBytes
 	t.Cleanup(func() { maxIndexBytes = limit })
 	maxIndexBytes = int64(len(repoIndex) - 1)
