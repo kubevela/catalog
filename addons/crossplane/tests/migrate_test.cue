@@ -94,7 +94,8 @@ _from001: {
 			name: "crossplane-install"
 			properties: selector: ["crossplane", "crossplane-migrate"]
 		}] @contains()
-		application: spec: policies: [{type: "read-only"}] @contains() @not()
+		application: spec: policies: [{type: =~"^(read-only|apply-once)$"}] @contains() @not()
+		components: "crossplane-migrate": properties: objects: [{data?: _|_}]
 	}
 }
 
