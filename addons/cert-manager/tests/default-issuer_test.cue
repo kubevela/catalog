@@ -4,7 +4,7 @@ _withCert: components: [{
 	name: "shop"
 	type: "webservice"
 	properties: image: "shop:1.0"
-	traits: [{type: "certificate", properties: dnsNames: ["shop.example.com"]}]
+	traits: [{type: "cert-manager/v1alpha1/certificate", properties: dnsNames: ["shop.example.com"]}]
 }]
 
 _ns: {

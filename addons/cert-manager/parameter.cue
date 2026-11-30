@@ -15,7 +15,7 @@ parameter: {
 	namespaceIssuers: *false | bool
 
 	// 2.x parameters, ignored: vela addon upgrade carries them forward and cannot unset one.
-	// +usage=Ignored since 3.0.0. Create issuers with the issuer component
+	// +usage=Ignored since 3.0.0. Create issuers with the cert-manager/v1alpha1/issuer component
 	// +ui:hidden
 	// +ui:label=DNS01
 	dns01?: {...}

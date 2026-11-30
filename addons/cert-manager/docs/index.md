@@ -3,10 +3,15 @@ title: cert-manager
 ---
 
 The cert-manager addon installs [cert-manager](https://cert-manager.io), which issues and renews TLS certificates from
-Let's Encrypt and other ACME servers, your own CA, or self-signed. It gives application teams two definitions,
-[`issuer`](#issuer) and the [`certificate`](#certificate) trait, and the platform an opt-in policy for
-[choosing issuers per namespace](#a-namespace-chooses-its-issuer). Each has its own reference page, linked from the
-[addon's overview](/addons/catalog/cert-manager/).
+Let's Encrypt and other ACME servers, your own CA, or self-signed. It gives application teams two definitions, the
+[`cert-manager/v1alpha1/issuer`](#issuer) component and the [`cert-manager/v1alpha1/certificate`](#certificate) trait,
+and the platform an opt-in policy for [choosing issuers per namespace](#a-namespace-chooses-its-issuer). Each has its
+own reference page, linked from the [addon's overview](/addons/catalog/cert-manager/).
+
+The two definitions are the `v1alpha1` API line of the `cert-manager` crate, so an Application names each one in full,
+as `cert-manager/v1alpha1/issuer`, which stays on that line when a later one ships beside it. A bare `issuer` is refused,
+naming the full type to use; the installed definition is `cert-manager-v1alpha1-issuer`. See
+[Type rules](/docs/platform-engineers/crate/crate-install#type-rules) for how a crate's definitions are named.
 
 :::info
 Version 3.0.0 of the addon needs KubeVela 1.12 (v1.12.0-alpha.3 or later). It installs cert-manager with the built-in
@@ -119,7 +124,7 @@ chart would install cert-manager without its CRDs.
 
 ## Issuer
 
-An issuer is where certificates come from. The `issuer` component creates an Issuer in the Application's namespace, or
+An issuer is where certificates come from. The `cert-manager/v1alpha1/issuer` component creates an Issuer in the Application's namespace, or
 with `scope: cluster` a ClusterIssuer, which every namespace can sign with. A ClusterIssuer serves the whole cluster, so it
 is usually the platform team's, and is made only when asked for. The component takes exactly one of `acme`,
 `selfSigned` or `ca`.
@@ -135,7 +140,7 @@ metadata:
 spec:
   components:
     - name: letsencrypt
-      type: issuer
+      type: cert-manager/v1alpha1/issuer
       properties:
         scope: cluster
         acme:
@@ -159,7 +164,7 @@ kubectl create secret generic cloudflare -n cert-manager --from-literal=api-toke
 
 ```yaml
     - name: letsencrypt-dns
-      type: issuer
+      type: cert-manager/v1alpha1/issuer
       properties:
         scope: cluster
         acme:
@@ -178,11 +183,11 @@ pod's own AWS credentials (IRSA or EKS Pod Identity).
 
 ```yaml
     - name: selfsigned
-      type: issuer
+      type: cert-manager/v1alpha1/issuer
       properties:
         selfSigned: {}
     - name: internal-ca
-      type: issuer
+      type: cert-manager/v1alpha1/issuer
       properties:
         ca:
           secretName: internal-root-ca   # holds tls.crt and tls.key
@@ -194,7 +199,7 @@ own, such as `Failed to register ACME account`. Its details give the `kind` it m
 
 ## Certificate
 
-The `certificate` trait asks an issuer for a certificate for its component:
+The `cert-manager/v1alpha1/certificate` trait asks an issuer for a certificate for its component:
 
 ```yaml
 apiVersion: core.oam.dev/v1beta1
@@ -208,7 +213,7 @@ spec:
       properties:
         image: shop:1.0
       traits:
-        - type: certificate
+        - type: cert-manager/v1alpha1/certificate
           properties:
             dnsNames: [shop.example.com]
             issuerRef:
@@ -230,7 +235,7 @@ cert-manager's reason and the count of failed attempts, and the details add `las
 
 ## The default issuer
 
-Most teams should not need to know which issuer the platform uses. A `certificate` trait without `issuerRef` uses the
+Most teams should not need to know which issuer the platform uses. A `cert-manager/v1alpha1/certificate` trait without `issuerRef` uses the
 ClusterIssuer named `default`, unless its namespace names another (see
 [A namespace chooses its issuer](#a-namespace-chooses-its-issuer)), so the platform team creates its default issuer
 under that name:
@@ -244,7 +249,7 @@ metadata:
 spec:
   components:
     - name: default
-      type: issuer
+      type: cert-manager/v1alpha1/issuer
       properties:
         scope: cluster
         acme:
@@ -279,7 +284,7 @@ kubectl annotate namespace team-a cert-manager.oam.dev/cluster-issuer=letsencryp
 ```
 
 An Application's own `issuerRef` always wins. The policy reads the namespace once per reconcile, and only for
-Applications that use the `certificate` trait. A namespace with both annotations is refused, since neither can be the
+Applications that use the `cert-manager/v1alpha1/certificate` trait. A namespace with both annotations is refused, since neither can be the
 intended one: its Applications report `namespace <name> sets both cert-manager.oam.dev/issuer and
 cert-manager.oam.dev/cluster-issuer; keep one`.
 
@@ -400,7 +405,7 @@ cert-manager is down until KubeVela installs it again.
 | 2.x | 3.0.0 |
 | --- | --- |
 | Needs the fluxcd addon | Needs nothing else. Disable fluxcd once nothing else uses it. |
-| `dns01` made a `letsencrypt` ClusterIssuer, a Certificate and a token Secret | Those are left running, released from the addon: they are yours now. New issuers are the [`issuer`](#issuer) component's, with credentials in a Secret you create. |
+| `dns01` made a `letsencrypt` ClusterIssuer, a Certificate and a token Secret | Those are left running, released from the addon: they are yours now. New issuers are the [`cert-manager/v1alpha1/issuer`](#issuer) component's, with credentials in a Secret you create. |
 | `dns01.alidns` installed the alidns webhook | The webhook is left running, released from the addon. 3.0.0 does not install it. |
 | `replicas` | Kept, and now sets the webhook and CA injector too. |
 | `staging`, `installCRDs`, `upgradeCRD` | Accepted and ignored. CRDs are always installed and upgraded, and kept unless `keepCRDs=false`. |
@@ -423,6 +428,12 @@ fi
 It reads either form of the Secret: parameters as JSON under `addonParameterDataKey`, or one entry each, as an older
 vela wrote them, and writes them back as the first. The patch runs only once they are read and rewritten, so a failed
 read never empties them.
+
+## Known limitations
+
+- **VelaUX cannot add these definitions to an application yet.** It lists them by their installed names, such as
+  `cert-manager-v1alpha1-issuer`, and writes that name as the type, which KubeVela refuses for a crate's definition.
+  Write the Application in YAML, with the full `cert-manager/v1alpha1/issuer` type, until VelaUX knows crates.
 
 ## Uninstall
 

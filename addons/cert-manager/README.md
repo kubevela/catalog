@@ -6,9 +6,12 @@ definitions to use it:
 
 | Definition | Type | What it does |
 | --- | --- | --- |
-| `issuer` | component | A ClusterIssuer or Issuer: ACME, self-signed, or a CA |
-| `certificate` | trait | A Certificate for a component, written to a Secret its gateway or ingress serves |
+| `cert-manager/v1alpha1/issuer` | component | A ClusterIssuer or Issuer: ACME, self-signed, or a CA |
+| `cert-manager/v1alpha1/certificate` | trait | A Certificate for a component, written to a Secret its gateway or ingress serves |
 | `cert-manager-default-issuer` | global policy, opt-in (`namespaceIssuers=true`) | Lets a namespace choose the issuer its certificates use |
+
+The component and trait are the `v1alpha1` API line of the `cert-manager` crate, so an Application names them in full,
+as `type: cert-manager/v1alpha1/issuer`; a bare `issuer` is refused.
 
 Needs KubeVela 1.12 or later. On 1.11, enable the previous version: `vela addon enable cert-manager --version 2.2.0`.
 
@@ -78,7 +81,7 @@ metadata:
 spec:
   components:
     - name: letsencrypt
-      type: issuer
+      type: cert-manager/v1alpha1/issuer
       properties:
         scope: cluster
         acme:
@@ -97,7 +100,7 @@ spec:
       properties:
         image: shop:1.0
       traits:
-        - type: certificate
+        - type: cert-manager/v1alpha1/certificate
           properties:
             dnsNames: [shop.example.com]
             issuerRef:
@@ -108,8 +111,8 @@ The certificate lands in the Secret `shop-tls`.
 
 ### The default issuer
 
-A `certificate` trait without `issuerRef` uses the ClusterIssuer named `default`, so create the platform's default
-issuer under that name (an `issuer` component called `default`, with `scope: cluster`).
+A `cert-manager/v1alpha1/certificate` trait without `issuerRef` uses the ClusterIssuer named `default`, so create the platform's default
+issuer under that name (an `cert-manager/v1alpha1/issuer` component called `default`, with `scope: cluster`).
 
 With `namespaceIssuers=true` and global policies enabled (`featureGates.enableApplicationScopedPolicies` and
 `featureGates.enableGlobalPolicies` on vela-core), a namespace can choose another with the annotation
