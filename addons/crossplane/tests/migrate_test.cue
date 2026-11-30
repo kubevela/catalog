@@ -1,6 +1,6 @@
 import "vela/test"
 
-"runs the migrations before and after the chart, which takes its release from their record": test.#AddonRender & {
+"runs the migrations before and after the chart, which reads its release from their record in the install step only": test.#AddonRender & {
 	addon: ".."
 	expect: {
 		components: {
@@ -19,7 +19,8 @@ import "vela/test"
 					"release-managed-by-001": =~"template: \\|"
 				}
 			}]
-			"crossplane-migrate": outputs: [{name: "crossplane-release", valueFrom: "output.data.release"}]
+			"crossplane-migrate": outputs?: _|_
+			"crossplane-migrate-release": outputs: [{name: "crossplane-release", valueFrom: "output.data.release"}]
 			crossplane: inputs: [{from: "crossplane-release", parameterKey: "release.name"}]
 		}
 		application: spec: workflow: steps: [
@@ -27,6 +28,13 @@ import "vela/test"
 			{name: "deploy", properties: policies: ["deploy-crossplane", "crossplane-install"]},
 			{name: "migrate-post", properties: policies: ["deploy-crossplane", "crossplane-migrate-post"]},
 		]
+		application: spec: policies: [{
+			name: "crossplane-install"
+			properties: selector: ["crossplane", "crossplane-migrate-release"]
+		}, {
+			type: "read-only"
+			properties: rules: [{selector: componentNames: ["crossplane-migrate-release"]}]
+		}] @contains()
 	}
 }
 
