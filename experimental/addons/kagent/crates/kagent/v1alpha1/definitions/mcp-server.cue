@@ -1,16 +1,14 @@
-"kagent-v1alpha1-mcp-server": {
+"mcp-server": {
 	type:        "component"
 	description: "An MCP server kagent runs in the cluster from an image: a kmcp MCPServer, run as a Deployment and Service, with a stdio server bridged to HTTP for agents to reach."
-	annotations: "definition.oam.dev/crate-full-name": "kagent-v1alpha1-mcp-server"
-	labels: {
-		"definition.oam.dev/crate":             "kagent"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "mcp-server"
-	}
 	attributes: {
-		crate:      "kagent"
-		apiVersion: "v1alpha1"
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "kagent.dev/v1alpha1"
+				kind:       "MCPServer"
+			}
+			type: "mcpservers.kagent.dev"
+		}
 		status: {
 			healthPolicy: #"""
 				_ready: [if context.output.status.conditions != _|_ for c in context.output.status.conditions if c.type == "Ready" {c}]

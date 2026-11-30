@@ -18,8 +18,10 @@ _noAgents: {
 
 // Defaults and installers
 
-// A definition of the kagent crate's v1alpha1 line, which Applications name as kagent/v1alpha1/<name>.
+// The identity a crate install stamps on each of the kagent crate's v1alpha1 definitions, which Applications name as
+// kagent/v1alpha1/<name>.
 _crate: {
+	kind:  string
 	_name: string
 	metadata: {
 		name: "kagent-v1alpha1-\(_name)"
@@ -32,6 +34,26 @@ _crate: {
 	}
 	spec: {crate: "kagent", apiVersion: "v1alpha1"}
 }
+
+// The crate's install: an Application holding the v1alpha1 line's definitions.
+_crateDefs: properties: objects: [{
+	kind: "Application"
+	metadata: name: "crate-kagent"
+	spec: components: [{
+		name: "kagent-v1alpha1-defs"
+		properties: objects: [
+			_crate & {kind: "TraitDefinition", _name: "agent-runtime"},
+			_crate & {kind: "ComponentDefinition", _name: "agent"},
+			_crate & {kind: "ComponentDefinition", _name: "mcp-server"},
+			_crate & {kind: "ComponentDefinition", _name: "model"},
+			_crate & {kind: "ComponentDefinition", _name: "remote-mcp-server"},
+			_crate & {kind: "TraitDefinition", _name: "tool-access"},
+		]
+	}]
+}]
+
+// No component installs the chart.
+_noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 
 "installs the CRDs chart, then kagent, from the OCI repository at the pinned version": test.#AddonRender & _kagent & {
 	expect: {
@@ -61,18 +83,9 @@ _crate: {
 				}
 			}
 		}
-		definitions: {
-			ComponentDefinition: {
-				"kagent-v1alpha1-agent": _crate & {_name: "agent"}
-				"kagent-v1alpha1-model": _crate & {_name: "model"}
-				"kagent-v1alpha1-mcp-server": _crate & {_name: "mcp-server"}
-				"kagent-v1alpha1-remote-mcp-server": _crate & {_name: "remote-mcp-server"}
-			}
-			TraitDefinition: {
-				"kagent-v1alpha1-tool-access": _crate & {_name: "tool-access"}
-				"kagent-v1alpha1-agent-runtime": _crate & {_name: "agent-runtime"}
-			}
-		}
+		// The crate component is named for the crate Application it holds.
+		components: "crate-kagent": _crateDefs
+		definitions: {} @exact()
 	}
 }
 
@@ -164,12 +177,11 @@ _crate: {
 "chartInstall false installs no chart, but still ships the definitions and the topology": test.#AddonRender & _kagent & {
 	parameter: chartInstall: false
 	expect: {
+		application: _noChart
 		components: {
-			"kagent-crds"?: _|_
-			kagent?:        _|_
 			"kagent-resource-topology": type: "k8s-objects"
+			"crate-kagent": _crateDefs
 		}
-		definitions: TraitDefinition: "kagent-v1alpha1-tool-access": kind: "TraitDefinition"
 	}
 }
 

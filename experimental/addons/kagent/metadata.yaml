@@ -9,6 +9,6 @@ tags:
   - Automation & Configuration
 
 system:
-  vela: ">=1.12.0-alpha.3"
+  vela: ">=1.12.0"
   # kagent's CRDs validate with CEL rules, GA in Kubernetes 1.29; kagent states no floor of its own.
   kubernetes: ">=1.29.0"

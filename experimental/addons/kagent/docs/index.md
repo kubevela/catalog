@@ -17,7 +17,7 @@ the full type to use; the installed definition is `kagent-v1alpha1-agent`. See
 :::info
 The addon installs kagent 0.10. kagent 1.x is a different product: agents run in sandboxes on Agent Substrate, under a
 new API group, and it needs Kubernetes feature gates that managed clusters (EKS, GKE, AKS) can't turn on. The addon
-refuses a 1.x `version` until it has definitions for it. It needs KubeVela 1.12 (v1.12.0-alpha.3 or later) and
+refuses a 1.x `version` until it has definitions for it. It needs KubeVela 1.12 or later and
 Kubernetes 1.29 or later.
 :::
 
@@ -110,8 +110,9 @@ vela addon enable kagent installWith=flux
 With Flux, the addon creates an OCI `HelmRepository` and a `HelmRelease` per chart in `vela-system`, the `kagent` one
 waiting for `kagent-crds`; it needs Flux 2.3 or later. With Argo CD, it creates an `Application` per chart in the
 `argocd` namespace, the `kagent` one retrying until the CRDs exist; it needs Argo CD 3.1 or later, which reads each
-chart straight from the OCI registry. The addon can't install either of them for you: see
-[Limitations](#limitations).
+chart straight from the OCI registry. Choosing `flux` makes the addon depend on the fluxcd addon 4.0.0 or later, and
+`argo` on the argocd addon 1.0.0 or later (both in the experimental registry for now), which `vela addon enable`
+installs first if they are missing. An older one already enabled is refused: upgrade it first.
 
 ### Clusters
 
@@ -316,10 +317,8 @@ the bundled one has none, so memory needs `database.external`.
 
 ## Limitations
 
-- **The addon can't install what one setting needs.** An addon's dependencies apply whatever its parameters say, so
-  kagent can't ask for Flux only with `installWith=flux`, Argo CD only with `installWith=argo`, or Prometheus and Grafana
-  only with the `observability` agent. Install those first yourself. Conditional dependencies are proposed in
-  [kubevela/kubevela#7778](https://github.com/kubevela/kubevela/issues/7778).
+- **Prometheus and Grafana are yours to install.** The `observability` agent needs them, and the addon doesn't install
+  them for it.
 - **One grant and one runtime per agent.** KubeVela lets a component carry two traits of one type, and kagent's tool
   list is one list, so `kagent/v1alpha1/tool-access` refuses an agent that already has tools from another, and
   `kagent/v1alpha1/agent-runtime` the same. Put every grant in one trait.

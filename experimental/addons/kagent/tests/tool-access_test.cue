@@ -1,7 +1,7 @@
 import "vela/test"
 
 _access: {
-	definition: "../definitions/kagent-v1alpha1-tool-access"
+	definition: "../crates/kagent/v1alpha1/definitions/tool-access"
 	context: {name: "triage", namespace: "team-a"}
 	workload: {
 		apiVersion: "kagent.dev/v1alpha2"
@@ -89,45 +89,37 @@ _grants: mcpServers: [{
 
 // A trait without outputs has its status read beside its component's.
 _onAgent: {
-	definition: "../definitions/kagent-v1alpha1-agent"
+	definition: "../crates/kagent/v1alpha1/definitions/agent"
 	context: {name: "triage", namespace: "team-a"}
 	parameter: {model: "gpt", systemPrompt: "hi"}
 }
 
 "the message counts the grants": test.#ComponentStatus & _onAgent & {
-	traits: [{definition: "../definitions/kagent-v1alpha1-tool-access", parameter: _grants & {agents: [{name: "k8s-agent", namespace: "kagent"}]}}]
-	expect: traits: "kagent-v1alpha1-tool-access": {
+	traits: [{definition: "../crates/kagent/v1alpha1/definitions/tool-access", parameter: _grants & {agents: [{name: "k8s-agent", namespace: "kagent"}]}}]
+	expect: traits: "tool-access": {
 		message: "Grants 5 tools from 2 servers, and 1 agent"
 		details: servers: "everything: echo, get-sum; kagent/kagent-shared-tool-server: k8s_get_resources, k8s_get_events, k8s_get_pod_logs (approval: k8s_get_pod_logs)"
 	}
 }
 
 "one server, no agents": test.#ComponentStatus & _onAgent & {
-	traits: [{definition: "../definitions/kagent-v1alpha1-tool-access", parameter: mcpServers: [{name: "everything", kind: "MCPServer", tools: ["echo"]}]}]
-	expect: traits: "kagent-v1alpha1-tool-access": {message: "Grants 1 tool from 1 server", details: {servers: "everything: echo", agents?: _|_}}
+	traits: [{definition: "../crates/kagent/v1alpha1/definitions/tool-access", parameter: mcpServers: [{name: "everything", kind: "MCPServer", tools: ["echo"]}]}]
+	expect: traits: "tool-access": {message: "Grants 1 tool from 1 server", details: {servers: "everything: echo", agents?: _|_}}
 }
 
 "agents alone": test.#ComponentStatus & _onAgent & {
-	traits: [{definition: "../definitions/kagent-v1alpha1-tool-access", parameter: agents: [{name: "k8s-agent", namespace: "kagent"}, {name: "researcher"}]}]
-	expect: traits: "kagent-v1alpha1-tool-access": {message: "Grants 2 agents", details: {agents: "kagent/k8s-agent, researcher", servers?: _|_}}
+	traits: [{definition: "../crates/kagent/v1alpha1/definitions/tool-access", parameter: agents: [{name: "k8s-agent", namespace: "kagent"}, {name: "researcher"}]}]
+	expect: traits: "tool-access": {message: "Grants 2 agents", details: {agents: "kagent/k8s-agent, researcher", servers?: _|_}}
 }
 
 "grants and a runtime patch one agent side by side": test.#ComponentRender & _onAgent & {
 	traits: [
-		{definition: "../definitions/kagent-v1alpha1-tool-access", parameter: mcpServers: [{name: "everything", kind: "MCPServer", tools: ["echo"]}]},
-		{definition: "../definitions/kagent-v1alpha1-agent-runtime", parameter: replicas: 2},
+		{definition: "../crates/kagent/v1alpha1/definitions/tool-access", parameter: mcpServers: [{name: "everything", kind: "MCPServer", tools: ["echo"]}]},
+		{definition: "../crates/kagent/v1alpha1/definitions/agent-runtime", parameter: replicas: 2},
 	]
 	expect: output: spec: declarative: {
 		modelConfig: "gpt"
 		tools: [{type: "McpServer", mcpServer: {name: "everything", toolNames: ["echo"]}}]
 		deployment: replicas: 2
 	}
-}
-
-"refuses a component that is not a kagent agent": test.#TraitRender & {
-	definition: "../definitions/kagent-v1alpha1-tool-access"
-	context: {name: "triage", namespace: "team-a"}
-	workload: {apiVersion: "kagent.dev/v1alpha2", kind: "ModelConfig", metadata: name: "gpt", spec: {}}
-	parameter: mcpServers: [{name: "everything", kind: "MCPServer", tools: ["echo"]}]
-	expect: error: =~"kagent/v1alpha1/tool-access grants tools to a kagent/v1alpha1/agent component, and this one renders a ModelConfig"
 }

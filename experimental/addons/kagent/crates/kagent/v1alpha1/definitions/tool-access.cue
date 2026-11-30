@@ -1,19 +1,10 @@
 import "list"
 
-"kagent-v1alpha1-tool-access": {
+"tool-access": {
 	type:        "trait"
 	description: "Grants a kagent agent its tools: each MCP server it may call with every tool named, the ones a person must approve first, and other agents it may hand work to. One trait holds every grant."
-	annotations: "definition.oam.dev/crate-full-name": "kagent-v1alpha1-tool-access"
-	labels: {
-		"definition.oam.dev/crate":             "kagent"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "tool-access"
-	}
 	attributes: {
-		crate:      "kagent"
-		apiVersion: "v1alpha1"
-		// The type kagent/v1alpha1/agent declares (see there); the template refuses any other workload.
-		appliesToWorkloads: ["autodetects.core.oam.dev"]
+		appliesToWorkloads: ["agents.kagent.dev"]
 		podDisruptive: true
 		// A trait's status sees only its own outputs, not the Agent it patches, so the agent's health is on its component.
 		status: {
@@ -48,9 +39,6 @@ template: {
 	_total: len(_servers) + len(_agents)
 
 	errs: [
-		if context.output.kind != "Agent" {
-			"kagent/v1alpha1/tool-access grants tools to a kagent/v1alpha1/agent component, and this one renders a \(context.output.kind)"
-		},
 		if _total == 0 {"grant at least one MCP server or agent"},
 		if _total > 20 {"an agent takes 20 servers and agents at most, and this grants \(_total)"},
 		for s in _servers if s.requireApproval != _|_ for a in s.requireApproval if !list.Contains(s.tools, a) {

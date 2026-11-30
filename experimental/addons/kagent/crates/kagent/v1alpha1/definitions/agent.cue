@@ -1,18 +1,16 @@
-"kagent-v1alpha1-agent": {
+agent: {
 	type:        "component"
 	description: "A kagent agent: a model, a system prompt and, through the kagent/v1alpha1/tool-access trait, the tools it may call. kagent runs it as a Deployment that answers over A2A and in kagent's UI."
-	annotations: "definition.oam.dev/crate-full-name": "kagent-v1alpha1-agent"
-	labels: {
-		"definition.oam.dev/crate":             "kagent"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "agent"
-	}
 	attributes: {
-		crate:      "kagent"
-		apiVersion: "v1alpha1"
 		// Not agents.kagent.dev: the CLI applies an addon's definitions before its chart installs the Agent CRD,
 		// and the definition webhook refuses a workload type it can't resolve.
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "kagent.dev/v1alpha2"
+				kind:       "Agent"
+			}
+			type: "agents.kagent.dev"
+		}
 		status: {
 			healthPolicy: #"""
 				_conditions: *context.output.status.conditions | []

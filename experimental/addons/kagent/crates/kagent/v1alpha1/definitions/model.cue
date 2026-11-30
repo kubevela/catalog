@@ -1,16 +1,14 @@
-"kagent-v1alpha1-model": {
+model: {
 	type:        "component"
 	description: "A model for kagent agents: a ModelConfig naming the provider, the model and the Secret its API key is read from. Agents use the models in their own namespace."
-	annotations: "definition.oam.dev/crate-full-name": "kagent-v1alpha1-model"
-	labels: {
-		"definition.oam.dev/crate":             "kagent"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "model"
-	}
 	attributes: {
-		crate:      "kagent"
-		apiVersion: "v1alpha1"
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "kagent.dev/v1alpha2"
+				kind:       "ModelConfig"
+			}
+			type: "modelconfigs.kagent.dev"
+		}
 		status: {
 			healthPolicy: #"""
 				_accepted: [if context.output.status.conditions != _|_ for c in context.output.status.conditions if c.type == "Accepted" {c}]

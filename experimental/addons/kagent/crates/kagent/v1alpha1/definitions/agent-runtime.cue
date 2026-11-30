@@ -1,17 +1,8 @@
-"kagent-v1alpha1-agent-runtime": {
+"agent-runtime": {
 	type:        "trait"
 	description: "Runs a kagent agent's pods with an identity of their own, environment from Secrets, replicas, resources and node placement."
-	annotations: "definition.oam.dev/crate-full-name": "kagent-v1alpha1-agent-runtime"
-	labels: {
-		"definition.oam.dev/crate":             "kagent"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "agent-runtime"
-	}
 	attributes: {
-		crate:      "kagent"
-		apiVersion: "v1alpha1"
-		// The type kagent/v1alpha1/agent declares (see there); the template refuses any other workload.
-		appliesToWorkloads: ["autodetects.core.oam.dev"]
+		appliesToWorkloads: ["agents.kagent.dev"]
 		podDisruptive: true
 		// A trait's status sees only its own outputs, not the Agent it patches, so the agent's health is on its component.
 		status: {
@@ -41,9 +32,6 @@ template: {
 	_set: [for k in ["replicas", "resources", "nodeSelector", "tolerations", "serviceAccountName", "serviceAccount", "secretEnv", "imagePullSecrets"] if parameter[k] != _|_ {k}]
 
 	errs: [
-		if context.output.kind != "Agent" {
-			"kagent/v1alpha1/agent-runtime runs a kagent/v1alpha1/agent component, and this one renders a \(context.output.kind)"
-		},
 		if len(_set) == 0 {
 			"set at least one of replicas, resources, nodeSelector, tolerations, serviceAccountName, serviceAccount, secretEnv or imagePullSecrets"
 		},

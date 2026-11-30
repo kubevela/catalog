@@ -1,7 +1,7 @@
 import "vela/test"
 
 _runtime: {
-	definition: "../definitions/kagent-v1alpha1-agent-runtime"
+	definition: "../crates/kagent/v1alpha1/definitions/agent-runtime"
 	context: {name: "triage", namespace: "team-a"}
 	workload: {
 		apiVersion: "kagent.dev/v1alpha2"
@@ -75,30 +75,22 @@ _runtime: {
 
 // A trait without outputs has its status read beside its component's.
 _onAgent: {
-	definition: "../definitions/kagent-v1alpha1-agent"
+	definition: "../crates/kagent/v1alpha1/definitions/agent"
 	context: {name: "triage", namespace: "team-a"}
 	parameter: {model: "gpt", systemPrompt: "hi"}
 }
 
 "the message says how the agent runs": test.#ComponentStatus & _onAgent & {
-	traits: [{definition: "../definitions/kagent-v1alpha1-agent-runtime", parameter: {serviceAccountName: "triage-sa", replicas: 2}}]
-	expect: traits: "kagent-v1alpha1-agent-runtime": {message: "Runs with service account triage-sa, 2 replicas", details: serviceAccount: "triage-sa"}
+	traits: [{definition: "../crates/kagent/v1alpha1/definitions/agent-runtime", parameter: {serviceAccountName: "triage-sa", replicas: 2}}]
+	expect: traits: "agent-runtime": {message: "Runs with service account triage-sa, 2 replicas", details: serviceAccount: "triage-sa"}
 }
 
 "an own service account, and one Secret's env": test.#ComponentStatus & _onAgent & {
-	traits: [{definition: "../definitions/kagent-v1alpha1-agent-runtime", parameter: {serviceAccount: annotations: a: "b", secretEnv: [{name: "T", secret: {name: "s", key: "k"}}]}}]
-	expect: traits: "kagent-v1alpha1-agent-runtime": {message: "Runs with its own service account, annotated, 1 env from a Secret", details: serviceAccount: "triage"}
+	traits: [{definition: "../crates/kagent/v1alpha1/definitions/agent-runtime", parameter: {serviceAccount: annotations: a: "b", secretEnv: [{name: "T", secret: {name: "s", key: "k"}}]}}]
+	expect: traits: "agent-runtime": {message: "Runs with its own service account, annotated, 1 env from a Secret", details: serviceAccount: "triage"}
 }
 
 "resources alone": test.#ComponentStatus & _onAgent & {
-	traits: [{definition: "../definitions/kagent-v1alpha1-agent-runtime", parameter: resources: limits: memory: "512Mi"}]
-	expect: traits: "kagent-v1alpha1-agent-runtime": {message: "Runs with resources set", details: serviceAccount: "triage"}
-}
-
-"refuses a component that is not a kagent agent": test.#TraitRender & {
-	definition: "../definitions/kagent-v1alpha1-agent-runtime"
-	context: {name: "triage", namespace: "team-a"}
-	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: "web", spec: {}}
-	parameter: replicas: 2
-	expect: error:       =~"kagent/v1alpha1/agent-runtime runs a kagent/v1alpha1/agent component, and this one renders a Deployment"
+	traits: [{definition: "../crates/kagent/v1alpha1/definitions/agent-runtime", parameter: resources: limits: memory: "512Mi"}]
+	expect: traits: "agent-runtime": {message: "Runs with resources set", details: serviceAccount: "triage"}
 }

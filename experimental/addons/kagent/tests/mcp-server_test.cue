@@ -1,7 +1,7 @@
 import "vela/test"
 
 _mcp: {
-	definition: "../definitions/kagent-v1alpha1-mcp-server"
+	definition: "../crates/kagent/v1alpha1/definitions/mcp-server"
 	context: {name: "everything", namespace: "team-a"}
 }
 

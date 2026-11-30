@@ -1,16 +1,14 @@
-"kagent-v1alpha1-remote-mcp-server": {
+"remote-mcp-server": {
 	type:        "component"
 	description: "An MCP server kagent agents reach over HTTP, running anywhere: a RemoteMCPServer, with any headers it needs read from Secrets or ConfigMaps."
-	annotations: "definition.oam.dev/crate-full-name": "kagent-v1alpha1-remote-mcp-server"
-	labels: {
-		"definition.oam.dev/crate":             "kagent"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "remote-mcp-server"
-	}
 	attributes: {
-		crate:      "kagent"
-		apiVersion: "v1alpha1"
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "kagent.dev/v1alpha2"
+				kind:       "RemoteMCPServer"
+			}
+			type: "remotemcpservers.kagent.dev"
+		}
 		status: {
 			healthPolicy: #"""
 				_accepted: [if context.output.status.conditions != _|_ for c in context.output.status.conditions if c.type == "Accepted" {c}]

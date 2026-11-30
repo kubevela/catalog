@@ -1,7 +1,7 @@
 import "vela/test"
 
 _model: {
-	definition: "../definitions/kagent-v1alpha1-model"
+	definition: "../crates/kagent/v1alpha1/definitions/model"
 	context: {name: "gpt", namespace: "team-a"}
 }
 

@@ -1,7 +1,7 @@
 import "vela/test"
 
 _agent: {
-	definition: "../definitions/kagent-v1alpha1-agent"
+	definition: "../crates/kagent/v1alpha1/definitions/agent"
 	context: {name: "triage", namespace: "team-a"}
 }
 
