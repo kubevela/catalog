@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -76,6 +77,11 @@ func TestResolve(t *testing.T) {
 	require.ErrorContains(t, err, `version latest is not a version or a range`)
 	_, err = Resolve(ctx, http.DefaultClient, "oci://registry.example.com/charts", "crossplane", "^2")
 	require.EqualError(t, err, "version ^2 is a range, and oci://registry.example.com/charts is an OCI repository, which has no index to resolve it from")
+	_, err = Resolve(ctx, http.DefaultClient, "https://user:s3cret@exa mple.com/charts", "crossplane", "^2")
+	require.EqualError(t, err, "repository URL for chart crossplane does not parse")
+	_, err = Resolve(ctx, http.DefaultClient, strings.Replace(url, "://", "://user:s3cret@", 1)+"missing/", "crossplane", "^2")
+	require.ErrorContains(t, err, "404")
+	require.NotContains(t, err.Error(), "s3cret")
 	_, err = Resolve(ctx, http.DefaultClient, url+"missing/", "crossplane", "^2")
 	require.ErrorContains(t, err, "404")
 
