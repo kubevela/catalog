@@ -1,9 +1,41 @@
 import "vela/test"
 
-_xrd: {
+// A definition of the crossplane crate, with the identity a crate install stamps on it.
+_crate: {
+	_line: string
+	_name: string
 	apiVersion: "core.oam.dev/v1beta1"
-	kind:       "ComponentDefinition"
-	metadata: {name: "crossplane-xrd", namespace: "vela-system"}
+	kind:       *"ComponentDefinition" | "TraitDefinition"
+	metadata: {
+		name:      "crossplane-\(_line)-\(_name)"
+		namespace: "vela-system"
+		labels: {
+			"definition.oam.dev/crate":             "crossplane"
+			"definition.oam.dev/crate-api-version": _line
+			"definition.oam.dev/name":              _name
+		}
+		annotations: "definition.oam.dev/crate-full-name": "crossplane-\(_line)-\(_name)"
+	}
+	spec: {crate: "crossplane", apiVersion: _line}
+}
+
+// Each line whole, in the order the addon renders them: every definition a user needs, and on v2 the activation policy.
+_lines: {
+	v1: [
+		_crate & {_line: "v1", _name: "composition"},
+		_crate & {_line: "v1", _name: "function"},
+		_crate & {_line: "v1", _name: "provider"},
+		_crate & {_line: "v1", _name: "runtime-config", kind: "TraitDefinition"},
+		_crate & {_line: "v1", _name: "xrd", spec: schematic: cue: template: =~"apiextensions.crossplane.io/v1"},
+	]
+	v2: [
+		_crate & {_line: "v2", _name: "activation-policy"},
+		_crate & {_line: "v2", _name: "composition"},
+		_crate & {_line: "v2", _name: "function"},
+		_crate & {_line: "v2", _name: "provider"},
+		_crate & {_line: "v2", _name: "runtime-config", kind: "TraitDefinition"},
+		_crate & {_line: "v2", _name: "xrd", spec: schematic: cue: template: =~"apiextensions.crossplane.io/v2"},
+	]
 }
 
 "installs Crossplane 2 by default, on the hub only": test.#AddonRender & {
@@ -19,30 +51,33 @@ _xrd: {
 		application: spec: {
 			policies: [{type: "topology", properties: clusters: ["local"]}] @contains()
 		}
-		definitions: ComponentDefinition: {
-			"crossplane-provider": kind:    "ComponentDefinition"
-			"crossplane-function": kind:    "ComponentDefinition"
-			"crossplane-composition": kind: "ComponentDefinition"
-		}
+		// Every definition is in a line, and the version picks the line.
+		definitions: {} @exact()
 	}
 }
 
-"ships the Crossplane 2 composite resource definition and activation policy": test.#AddonRender & {
+"Crossplane 2 ships the crossplane/v2 line, with the activation policy": test.#AddonRender & {
 	addon: ".."
-	expect: {
-		auxiliaries: [
-			_xrd & {spec: schematic: cue: template: =~"apiextensions.crossplane.io/v2"},
-			{kind: "ComponentDefinition", metadata: name: "crossplane-activation-policy"},
-		] @contains()
-	}
+	expect: auxiliaries: _lines.v2 @contains()
 }
 
-"a Crossplane 1 version installs it, with the v1 composite resource definition under the same name and no activation policy": test.#AddonRender & {
+"Crossplane 2 ships nothing outside the crossplane/v2 line": test.#AddonRender & {
+	addon: ".."
+	expect: auxiliaries: [{metadata: name: !~"^crossplane-v2-"}] @not() @contains()
+}
+
+"Crossplane 1 ships nothing outside the crossplane/v1 line": test.#AddonRender & {
+	addon: ".."
+	parameter: version: "1.20.15"
+	expect: auxiliaries: [{metadata: name: !~"^crossplane-v1-"}] @not() @contains()
+}
+
+"a Crossplane 1 version installs it, with the crossplane/v1 line and no activation policy": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "1.20.15"
 	expect: {
 		components: crossplane: properties: chart: version: "1.20.15"
-		auxiliaries: [_xrd & {spec: schematic: cue: template: =~"apiextensions.crossplane.io/v1"}] @exact()
+		auxiliaries: _lines.v1 @contains()
 	}
 }
 
@@ -51,7 +86,7 @@ _xrd: {
 	parameter: version: "^1.20"
 	expect: {
 		components: crossplane: properties: chart: version: "^1.20"
-		auxiliaries: [_xrd & {spec: schematic: cue: template: =~"apiextensions.crossplane.io/v1"}] @exact()
+		auxiliaries: _lines.v1 @contains()
 	}
 }
 
@@ -133,12 +168,12 @@ _xrd: {
 	expect: error: =~"version \\^2 is a range, and the vela installer pulls an OCI chart by its exact version"
 }
 
-"chartInstall false still ships the definitions for the version's major": test.#AddonRender & {
+"chartInstall false still ships the line for the version's major": test.#AddonRender & {
 	addon: ".."
 	parameter: {chartInstall: false, version: "1.20.15"}
 	expect: {
 		components: crossplane?: _|_
-		auxiliaries: [_xrd & {spec: schematic: cue: template: =~"apiextensions.crossplane.io/v1"}] @exact()
+		auxiliaries: _lines.v1 @contains()
 	}
 }
 

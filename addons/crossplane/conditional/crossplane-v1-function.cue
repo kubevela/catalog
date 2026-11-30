@@ -1,10 +1,19 @@
-"crossplane-provider": {
+// +if parameter.version =~ "^[^0-9]*1([^0-9]|$)"
+// +if-label=Crossplane 1
+// +if-text=version >= 1.0.0, < 2.0.0
+"crossplane-v1-function": {
 	type:        "component"
-	description: "A Crossplane Provider package, installed from its OCI image."
-	annotations: {}
-	labels: {}
+	description: "A Crossplane Function package, installed from its OCI image."
+	annotations: "definition.oam.dev/crate-full-name": "crossplane-v1-function"
+	labels: {
+		"definition.oam.dev/crate":             "crossplane"
+		"definition.oam.dev/crate-api-version": "v1"
+		"definition.oam.dev/name":              "function"
+	}
 	attributes: {
-		// Not providers.pkg.crossplane.io: Crossplane creates its CRDs once it runs, after the CLI has applied the addon's
+		crate:      "crossplane"
+		apiVersion: "v1"
+		// Not functions.pkg.crossplane.io: Crossplane creates its CRDs once it runs, after the CLI has applied the addon's
 		// definitions, and the definition webhook refuses a workload type it can't resolve.
 		workload: type: "autodetects.core.oam.dev"
 		status: {
@@ -48,7 +57,7 @@ template: {
 
 	output: {
 		apiVersion: "pkg.crossplane.io/v1"
-		kind:       "Provider"
+		kind:       "Function"
 		metadata: name: context.name
 		spec: {
 			if len(_package) == 1 {package: _package[0]}
@@ -62,12 +71,12 @@ template: {
 	}
 
 	parameter: {
-		// +usage=Repository of the package on its registry, e.g. crossplane-contrib/provider-aws-s3
-		// +ui:placeholder=crossplane-contrib/provider-aws-s3
+		// +usage=Repository of the package on its registry, e.g. crossplane-contrib/function-patch-and-transform
+		// +ui:placeholder=crossplane-contrib/function-patch-and-transform
 		// +ui:label=Repository
 		repository?: string
-		// +usage=Version of the package, a tag such as v2.10.0
-		// +ui:placeholder=v2.10.0
+		// +usage=Version of the package, a tag such as v0.8.2
+		// +ui:placeholder=v0.8.2
 		// +ui:label=Version
 		version?: string
 		// +usage=Registry the repository is on, or a mirror of it. Default: xpkg.crossplane.io
@@ -75,9 +84,9 @@ template: {
 		// +ui:placeholder=xpkg.crossplane.io
 		// +ui:label=Registry
 		registry?: string
-		// +usage=The whole package reference instead of repository and version, e.g. xpkg.crossplane.io/crossplane-contrib/provider-aws-s3:v2.10.0, or one by digest
+		// +usage=The whole package reference instead of repository and version, e.g. xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform:v0.8.2, or one by digest
 		// +ui:advanced
-		// +ui:placeholder=xpkg.crossplane.io/crossplane-contrib/provider-aws-s3:v2.10.0
+		// +ui:placeholder=xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform:v0.8.2
 		// +ui:label=Package
 		package?: string
 		// +usage=Name of a DeploymentRuntimeConfig for the package's pods

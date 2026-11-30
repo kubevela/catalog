@@ -1,10 +1,19 @@
-"crossplane-runtime-config": {
+// +if parameter.version =~ "^[^0-9]*[2-9]([^0-9]|$)"
+// +if-label=Crossplane 2 or later
+// +if-text=version >= 2.0.0
+"crossplane-v2-runtime-config": {
 	type:        "trait"
 	description: "Runs a Crossplane Provider or Function's pods with its own service account, replicas, resources and flags, through a DeploymentRuntimeConfig made for it."
-	annotations: {}
-	labels: {}
+	annotations: "definition.oam.dev/crate-full-name": "crossplane-v2-runtime-config"
+	labels: {
+		"definition.oam.dev/crate":             "crossplane"
+		"definition.oam.dev/crate-api-version": "v2"
+		"definition.oam.dev/name":              "runtime-config"
+	}
 	attributes: {
-		// The type crossplane-provider and crossplane-function declare (see there); the template refuses any other workload.
+		crate:      "crossplane"
+		apiVersion: "v2"
+		// The type crossplane-v2-provider.cue and crossplane-v2-function.cue declare (see there); the template refuses any other workload.
 		appliesToWorkloads: ["autodetects.core.oam.dev"]
 		podDisruptive: true
 		// A trait's status sees only its own outputs, not the package it patches, so the package's health is on its component.
@@ -25,7 +34,7 @@ template: {
 
 	errs: [
 		if context.output.apiVersion != "pkg.crossplane.io/v1" || (context.output.kind != "Provider" && context.output.kind != "Function") {
-			"crossplane-runtime-config runs a crossplane-provider or crossplane-function component, and this one renders a \(context.output.kind)"
+			"crossplane/v2/runtime-config runs a crossplane/v2/provider or crossplane/v2/function component, and this one renders a \(context.output.kind)"
 		},
 		if context.output.spec.runtimeConfigRef != _|_ {
 			"runtimeConfig names \(context.output.spec.runtimeConfigRef.name) already: drop it, or this trait"
