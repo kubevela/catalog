@@ -3,7 +3,7 @@
 Installs [KServe](https://kserve.github.io/website/) `v0.21.0`, which serves machine learning and generative AI
 models behind a standard inference API, with definitions for the models and the runtimes that serve them. The charts
 install with the built-in `helmchart` component, or through Flux or Argo CD, into the `kserve` namespace on every
-cluster (or those `clusters` names). cert-manager is a dependency, enabled first.
+cluster (or those `clusters` names). cert-manager 3.0.0 or later is a dependency, enabled first.
 
 It's in the catalog's experimental registry, which the first line adds.
 

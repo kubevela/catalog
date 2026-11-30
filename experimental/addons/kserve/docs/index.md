@@ -40,8 +40,8 @@ This installs KServe into the `kserve` namespace, on every cluster KubeVela mana
    webhooks.
 
 The defaults run models in **Standard** mode, a Deployment, a Service and a HorizontalPodAutoscaler per model, reachable
-inside the cluster only. Standard mode needs nothing but cert-manager, which the addon enables first as a dependency,
-on the same clusters. KServe brings its own self-signed issuer for its webhooks, so cert-manager needs no setup.
+inside the cluster only. Standard mode needs nothing but cert-manager 3.0.0 or later, which the addon enables first
+as a dependency, on the same clusters. KServe brings its own self-signed issuer for its webhooks, so cert-manager needs no setup.
 
 Check it is running:
 
@@ -309,7 +309,7 @@ It needs, already running:
 
 - the Gateway API CRDs, and an implementation of them, such as Envoy Gateway, with a Gateway for models to attach to
   (the addon's `gateway` parameter, or a component's `gatewayRef`). On a cluster without the Gateway API, the addon
-  depends on the envoy-gateway addon, which `vela addon enable` installs first; the Gateway is still yours to create;
+  depends on the envoy-gateway addon 1.0.0 or later, which `vela addon enable` installs first; the Gateway is still yours to create;
 - `installWith=flux` or `installWith=argo`, for now (see [Limitations](#limitations)).
 
 The chart brings the Gateway API Inference Extension CRDs (InferencePool) with it. LeaderWorkerSet is needed only
