@@ -217,7 +217,7 @@ import "vela/test"
 	expect: application: spec: {
 		policies: [{
 			name: "demo-install"
-			properties: selector: ["demo-crds", "demo", "demo-migrate"]
+			properties: selector: ["demo-crds", "demo", "demo-migrate-release"]
 		}] @contains()
 	}
 }
