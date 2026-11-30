@@ -393,11 +393,11 @@ template: |
   	stop: builtin.#Fail & {$params: message: "move is off"}
   }
 `
-		cli := setup(t, map[string]string{"guard": needsMove, "move": touch("migration", "pre", "")}, nil)
-		r.NoError(Run(ctx, cli, options(PhasePre, "2.0.8")))
+		entries := map[string]string{"guard": needsMove, "move": touch("migration", "pre", "")}
+		r.NoError(Run(ctx, setup(t, entries, nil), options(PhasePre, "2.0.8")))
 		o := options(PhasePre, "2.0.8")
 		o.Params.Enabled = false
-		r.EqualError(Run(ctx, cli, o), "guard refused: move is off")
+		r.EqualError(Run(ctx, setup(t, entries, nil), o), "guard refused: move is off")
 	})
 
 	t.Run("a step that errors is retried after the backoff, and carries on once it can", func(t *testing.T) {
