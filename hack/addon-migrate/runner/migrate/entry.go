@@ -76,7 +76,8 @@ type Entry struct {
 	To          Constraint `json:"to,omitempty"`
 	// After places a migration just after the entry it names, when that entry is in the same plan.
 	After string `json:"after,omitempty"`
-	// Replaces leaves the named migration out, and records it as run when this one runs.
+	// Replaces leaves the named migration out while this one is enabled and applies, in either phase, and records it
+	// as run when this one runs.
 	Replaces string `json:"replaces,omitempty"`
 	// Template is the step template the entry runs: a workflow step body, with its own parameter.
 	Template string `json:"template"`

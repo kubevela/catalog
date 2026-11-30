@@ -140,11 +140,19 @@ type Selection struct {
 
 // Plan picks the guards and migrations for the selection, in the order they run: the addon's guards, then attached
 // guards, then the addon's migrations, then attached ones; within each, by name. A migration's After moves it to
-// just after the entry it names, if that entry is in the plan, but never ahead of a guard.
+// just after the entry it names, if that entry is in the plan, but never ahead of a guard. A migration's Replaces
+// leaves the one it names out only when the replacement is enabled and applies to this move, or has run already.
 func Plan(entries []Entry, sel Selection) ([]Entry, error) {
 	replaced := map[string]bool{}
 	for _, e := range entries {
-		if e.Kind == KindMigration && e.Replaces != "" {
+		if e.Kind != KindMigration || e.Replaces == "" || !enabled(sel.Params, e.Name) {
+			continue
+		}
+		ok, err := e.applies(sel)
+		if err != nil {
+			return nil, err
+		}
+		if ok || sel.Ran[e.Name] {
 			replaced[e.Replaces] = true
 		}
 	}

@@ -165,6 +165,31 @@ func TestPlan(t *testing.T) {
 		require.Equal(t, []string{"theirs"}, names(got))
 	})
 
+	t.Run("a replacement that doesn't apply leaves the one it names in", func(t *testing.T) {
+		off := false
+		p := on()
+		p.Entries = map[string]EntryParams{"switched-off": {Enabled: &off}}
+		got, err := Plan([]Entry{
+			entry("a", KindMigration, true),
+			entry("b", KindMigration, true),
+			entry("other-version", KindMigration, false, func(e *Entry) { e.Replaces, e.To = "a", Constraint{"major": "9"} }),
+			entry("switched-off", KindMigration, false, func(e *Entry) { e.Replaces = "b" }),
+		}, Selection{Phase: PhasePre, From: from, To: to, Params: p})
+		require.NoError(t, err)
+		require.Equal(t, []string{"a", "b"}, names(got))
+	})
+
+	t.Run("a replacement in the other phase, or already run, still leaves the one it names out", func(t *testing.T) {
+		got, err := Plan([]Entry{
+			entry("a", KindMigration, true),
+			entry("b", KindMigration, true),
+			entry("later", KindMigration, false, func(e *Entry) { e.Replaces, e.Phase = "a", PhasePost }),
+			entry("done", KindMigration, false, func(e *Entry) { e.Replaces = "b" }),
+		}, Selection{Phase: PhasePre, From: from, To: to, Params: on(), Ran: map[string]bool{"done": true}})
+		require.NoError(t, err)
+		require.Empty(t, names(got))
+	})
+
 	t.Run("after moves an entry to just after the one it names", func(t *testing.T) {
 		got, err := Plan([]Entry{
 			entry("a", KindMigration, true),
