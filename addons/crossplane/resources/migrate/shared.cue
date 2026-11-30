@@ -5,8 +5,12 @@
 //
 // A Job does the work, since what a workflow step writes joins the Application's revision, and an addon can't ship
 // a step definition of its own (the CLI applies its definitions after its Application). The addon's template sets
-// _migrate.topology and _migrate.access, and lists _migrate.components, _migrate.policies and _migrate.steps in its
-// Application's.
+// _migrate.topology, _migrate.access and _migrate.from, lists _migrate.components and _migrate.policies in its
+// Application's, and sets its workflow to _migrate.steps when _migrate.run.
+//
+// The runner renders only when context.addon.previousVersion is one of _migrate.from's, or the user attaches
+// migrations. previousVersion is where the last version change came from, so a parameter change after the upgrade
+// renders it again, and the next version change does not.
 package main
 
 import (
@@ -17,7 +21,9 @@ import (
 )
 
 // The vela installer reads the release from the record, where a takeover may have named another.
-_install: releaseFrom: "\(_install.name)-release"
+if _migrate.record {
+	_install: releaseFrom: "\(_install.name)-release"
+}
 
 _migrate: {
 	// topology is the addon's topology policy, which every phase deploys with.
@@ -26,10 +32,40 @@ _migrate: {
 	access: [...{...}]
 	// entries are the <addon>-migrations ConfigMap's data, generated into resources/migrate/migrations.cue.
 	entries: [string]: string
+	// from is the earlier versions of the addon its migrations upgrade from, as {major, minor, patch} constraints on
+	// context.addon.previousVersion, such as {major: 2}.
+	from: {major: int, minor: int, patch: int}
+	// takeover names what an earlier version installed through the fluxcd addon: its version (as the docs name it),
+	// its HelmRelease (<namespace>/<name>) and the Helm release that made. An upgrade from one is refused unless the
+	// addon takes the release over (migration.enabled) or the user did and names it (releaseName).
+	takeover?: {version: string, helmRelease: string, release: string}
 	// image runs the migrations.
 	image: *"ghcr.io/kubevela/addon-migrate:latest" | string
 	if parameter.migration.image != _|_ {
 		image: parameter.migration.image
+	}
+
+	// fromEarlier is whether this render upgrades from one of from's versions.
+	fromEarlier: *false | bool
+	// upgrading is whether it upgrades from any earlier version.
+	upgrading: *false | bool
+	if context.addon.previousVersion != _|_ {
+		upgrading: true
+		if context.addon.previousVersion.major != _|_ {
+			let P = context.addon.previousVersion
+			if (P.major & from.major) != _|_ if (P.minor & from.minor) != _|_ if (P.patch & from.patch) != _|_ {
+				fromEarlier: true
+			}
+		}
+	}
+	// run renders the runner: on an upgrade from one of from's versions, and whenever the user attaches migrations.
+	run: parameter.chartInstall && (fromEarlier || parameter.migration.attach != _|_)
+	// record renders the record on every upgrade, with or without the runner: a release a takeover wrote there stays
+	// the one the chart upgrades.
+	record: parameter.chartInstall && (run || upgrading)
+
+	if takeover != _|_ if fromEarlier if parameter.chartInstall if !parameter.migration.enabled if parameter.releaseName == _|_ {
+		_refuse: "upgrading from \(_install.name) \(takeover.version): its HelmRelease \(takeover.helmRelease) still manages the release \(takeover.release), and the chart would clash with it. Set migration.enabled=true for the addon to take it over, or suspend the HelmRelease yourself and set releaseName=\(takeover.release)": true & false
 	}
 
 	let A = _install.name
@@ -51,7 +87,7 @@ _migrate: {
 			"-addon", A, "-phase", phase, "-target", _install.chart.version,
 			"-repo", _install._chart.repoURL, "-chart", _install.chart.source,
 			"-params", json.Marshal(_params), "-context", json.Marshal(_context),
-			"-defaults", json.Marshal({release: [if parameter.releaseName != _|_ {parameter.releaseName}, A][0]}),
+			"-defaults", json.Marshal({release: Release}),
 		]
 		spec: {
 			type: "task"
@@ -87,7 +123,24 @@ _migrate: {
 	_pre: #Job & {phase: "pre"}
 	_post: #Job & {phase: "post"}
 
-	components: [{
+	let Release = [if parameter.releaseName != _|_ {parameter.releaseName}, A][0]
+
+	_record: {
+		// The runner records what ran here. Owned by the Application, so the runner needs no create and disabling
+		// deletes it. Seeded with the addon's release, which a takeover replaces and the apply-once policy keeps.
+		name: R
+		type: "k8s-objects"
+		properties: objects: [{
+			apiVersion: "v1"
+			kind:       "ConfigMap"
+			metadata: {name: R, namespace: "vela-system"}
+			data: release: Release
+		}]
+		outputs: [{name: "\(A)-release", valueFrom: "output.data.release"}]
+	}
+
+	components: [if record {_record}, if run for c in _runner {c}]
+	_runner: [{
 		name: Access
 		type: "k8s-objects"
 		properties: objects: [{
@@ -145,20 +198,10 @@ _migrate: {
 			}
 			data: entries
 		}]
-	}, {
-		// The runner records what ran here. Owned by the Application, so the runner needs no create and disabling
-		// deletes it. Its release is written by the pre phase's Job, so the migrate-pre step waits on it with the Job.
-		name: R
-		type: "k8s-objects"
-		properties: objects: [{
-			apiVersion: "v1"
-			kind:       "ConfigMap"
-			metadata: {name: R, namespace: "vela-system"}
-		}]
-		outputs: [{name: _install.releaseFrom, valueFrom: "output.data.release"}]
 	}, _pre.component, _post.component]
 
-	policies: [{
+	policies: [if run for p in _runnerPolicies {p}, if record for p in _recordPolicies {p}]
+	_runnerPolicies: [{
 		name: "\(A)-migrate-pre"
 		type: "override"
 		properties: selector: [Access, Entries, R, _pre.name]
@@ -170,6 +213,14 @@ _migrate: {
 		name: "\(A)-migrate-post"
 		type: "override"
 		properties: selector: [_post.name]
+	}]
+	_recordPolicies: [{
+		name: "\(A)-migrate-record"
+		type: "apply-once"
+		properties: {
+			enable: true
+			rules: [{selector: componentNames: [R], strategy: {path: ["data.release"], affect: "always"}}]
+		}
 	}, {
 		// Deleting a Job orphans its pods unless told otherwise. By type, not name: the Job being replaced is an earlier
 		// revision's, under a name this one no longer has.
@@ -178,7 +229,8 @@ _migrate: {
 		properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]
 	}]
 
-	steps: [{
+	steps: [if run for s in _steps {s}]
+	_steps: [{
 		name: "migrate-pre"
 		type: "deploy"
 		properties: policies: [topology, "\(A)-migrate-pre"]
