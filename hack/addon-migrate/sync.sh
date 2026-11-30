@@ -142,7 +142,7 @@ block = "\n".join([
     "\t\t// +usage=ConfigMaps in vela-system holding migrations of your own, labelled addons.oam.dev/migrations-for: %s" % name,
     "\t\t// +ui:label=Your Migrations",
     "\t\tattach?: [...string]",
-    "\t\t// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/workflow-migrate",
+    "\t\t// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/addon-migrate",
     "\t\t// +ui:label=Image",
     "\t\timage?: string",
 ] + params + ["\t}", END])
