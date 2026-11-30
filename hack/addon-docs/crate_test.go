@@ -78,3 +78,41 @@ func TestCrateDefinitionMismatch(t *testing.T) {
 		})
 	}
 }
+
+// A mismatched crate-backed definition keeps the addon's other pages: its own page says it doesn't load, and why.
+func TestCrateDefinitionMismatchPage(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"metadata.yaml":         "name: x\nversion: 1.0.0\n",
+		"definitions/x-a.cue":   `"x-a": {type: "trait", attributes: {crate: "x", apiVersion: "v1alpha1"}}` + "\ntemplate: parameter: {}\n",
+		"definitions/x-app.cue": `"x-app": {type: "component", attributes: {}}` + "\ntemplate: parameter: {}\n",
+	} {
+		if err := writeFile(filepath.Join(dir, name), []byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, err := LoadAddon(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel := &Release{Version: "1.0.0", Tag: "release/x/1.0.0", Path: "addons/x", Minors: []string{"1.12"}, Included: true}
+	out, err := Render(a, Page{Name: "x", Release: rel, History: []*Release{rel}, Latest: true, Config: testConfig(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := out["definitions/x-a.md"]
+	for _, want := range []string{"title: x-a\n", ":::danger Doesn't load", "stored as <crate>-<apiVersion>-<name>"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q:\n%s", want, page)
+		}
+	}
+	if strings.Contains(page, "**Use it as**") {
+		t.Error("a definition that doesn't load has no usage")
+	}
+	if !strings.Contains(out["index.md"], "| [`x-a`](./definitions/x-a) |  | Doesn't load: see its page. |") {
+		t.Errorf("the overview's row says it doesn't load:\n%s", out["index.md"])
+	}
+	if _, ok := out["definitions/x-app.md"]; !ok {
+		t.Error("the addon's other definitions keep their pages")
+	}
+}
