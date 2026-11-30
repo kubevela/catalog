@@ -19,7 +19,7 @@ import "vela/test"
 			{name: "deploy", properties: policies: ["deploy-cert-manager", "cert-manager-install"]},
 			{name: "migrate-post", properties: policies: ["deploy-cert-manager", "cert-manager-migrate-post"]},
 			// The crate's definitions, once the chart serves their kinds.
-			{name: "cert-manager-2", type: "apply-component"},
+			{name: "crate-cert-manager", type: "apply-component"},
 		]
 	}
 }

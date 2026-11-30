@@ -40,8 +40,8 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 				values: {crds: {enabled: true, keep: true}, replicaCount: 1, webhook: replicaCount: 1, cainjector: replicaCount: 1}
 			}
 		}
-		// The crate takes the addon's name when no chart has it, so here it is the second.
-		components: "cert-manager-2": _crateDefs
+		// The crate component is named for the crate Application it holds.
+		components: "crate-cert-manager": _crateDefs
 		definitions: {} @exact()
 	}
 }
@@ -66,7 +66,10 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 	parameter: chartInstall: false
 	expect: {
 		application: _noChart
-		components: "cert-manager": _crateDefs
+		components: {
+			"crate-cert-manager": _crateDefs
+			"cert-manager"?:      _|_
+		}
 	}
 }
 
