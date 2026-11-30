@@ -43,19 +43,18 @@ _install: {
 _migrate: {
 	topology: "deploy-demo"
 	access: []
+	from: major: 0
 }
-
-_migrating: parameter.chartInstall
 
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}, if _migrating for c in _migrate.components {c}]
-		if _migrating {
+		components: [for c in _install.components {c}, for c in _migrate.components {c}]
+		if _migrate.run {
 			workflow: steps: _migrate.steps
 		}
-		policies: [for p in _install.policies {p}, if _migrating for p in _migrate.policies {p}, {
+		policies: [for p in _install.policies {p}, for p in _migrate.policies {p}, {
 			type: "topology"
 			name: "deploy-demo"
 			properties: clusters: ["local"]

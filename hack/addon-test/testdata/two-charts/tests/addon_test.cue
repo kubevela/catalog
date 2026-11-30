@@ -203,7 +203,8 @@ import "vela/test"
 }
 
 "the migrations resolve a range against the addon's main chart": test.#AddonRender & {
-	addon: ".."
+	addon:           ".."
+	previousVersion: "0.1.0"
 	expect: application: spec: {
 		components: [{
 			name: =~"^demo-migrate-pre-"
@@ -213,7 +214,8 @@ import "vela/test"
 }
 
 "the install deploy step deploys every chart": test.#AddonRender & {
-	addon: ".."
+	addon:           ".."
+	previousVersion: "0.1.0"
 	expect: application: spec: {
 		policies: [{
 			name: "demo-install"
