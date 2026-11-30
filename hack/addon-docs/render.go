@@ -165,7 +165,7 @@ func overview(a *Addon, p Page) string {
 			if b := statusBadges(d); b != "" {
 				desc += " " + b
 			}
-			row := fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Name, pageName(g), kind, desc)
+			row := fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Type(), pageName(g), kind, desc)
 			if conditional {
 				row += " " + groupWhen(g) + " |"
 			}
@@ -288,7 +288,7 @@ func groupWhen(g []Definition) string {
 // between them, with the addon's docs/definitions/<name>.md before the parameters or after them.
 func definitionPage(a *Addon, p Page, g []Definition) string {
 	d := g[0]
-	b := lines{"---\ntitle: " + d.Name + "\n---\n", "<!-- Generated from the definition. -->\n"}
+	b := lines{"---\ntitle: " + d.Type() + "\n---\n", "<!-- Generated from the definition. -->\n"}
 	before, after := extraDocs(a.DefinitionDocs[d.Name], p)
 	// Every page reads in one order: what it is and where it's from, when it's installed, then its description; a page
 	// with a section per condition gives the last two in each section.
@@ -302,6 +302,7 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 		if d.Description != "" {
 			b.add(esc(d.Description) + "\n")
 		}
+		b.add(crateUsage(d)...)
 		b.add(before...)
 		b.add(definitionBody(p, d, "##")...)
 		b.add(after...)
@@ -309,6 +310,7 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 	}
 	b.add(fmt.Sprintf("**Type:** %s. **From:** the [%s](/addons/catalog/%s/) addon. The addon installs one of these, "+
 		"depending on how it is enabled.\n", d.Kind, a.Meta.Name, p.Name))
+	b.add(crateUsage(d)...)
 	b.add(before...)
 	for _, v := range g {
 		heading := "With " + strings.Join(pills(v.When), ", ")
@@ -323,6 +325,29 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 	}
 	b.add(after...)
 	return b.String()
+}
+
+// crateUsage tells a crate-backed definition's readers to name it in full, as KubeVela refuses its short and its
+// stored name, with where the type goes in an Application.
+func crateUsage(d Definition) []string {
+	if d.Crate == "" || d.Err != nil {
+		return nil
+	}
+	var example string
+	switch d.Kind {
+	case "trait":
+		example = "traits:\n  - type: " + d.Type()
+	case "policy":
+		example = "policies:\n  - name: " + d.ShortName() + "\n    type: " + d.Type()
+	case "workflow-step":
+		example = "workflow:\n  steps:\n    - name: " + d.ShortName() + "\n      type: " + d.Type()
+	default:
+		example = "components:\n  - name: " + d.ShortName() + "\n    type: " + d.Type()
+	}
+	return []string{fmt.Sprintf("**Use it as** `%s`: the `%s` API line of the `%s` crate. Write the full type in an "+
+		"Application; KubeVela refuses a bare `%s`, and the installed name `%s`. See "+
+		"[Type rules](/docs/next/platform-engineers/crate/crate-install#type-rules).\n", d.Type(), d.APIVersion, d.Crate,
+		d.ShortName(), d.Name), "```yaml\n" + example + "\n```\n"}
 }
 
 // installedFor says when a conditional definition is installed: its pills, then the condition, in its +if-text or as

@@ -22,6 +22,7 @@
     "definitions/sample-app",
     "definitions/sample-policy",
     "definitions/sample-tag",
+    "definitions/sample-v1alpha1-worker",
     "definitions/sample-xrd",
     "parameters",
     "versions"
