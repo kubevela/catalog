@@ -1,18 +1,8 @@
-"kserve-v1alpha1-accelerator": {
+accelerator: {
 	type:        "trait"
 	description: "Gives a KServe model GPUs or other accelerators: the device as a request and limit on the model's container, with the node selector and tolerations of the nodes that have them."
-	annotations: "definition.oam.dev/crate-full-name": "kserve-v1alpha1-accelerator"
-	labels: {
-		"definition.oam.dev/crate":             "kserve"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "accelerator"
-	}
 	attributes: {
-		crate:      "kserve"
-		apiVersion: "v1alpha1"
-		// The type kserve/v1alpha1/inference-service and kserve/v1alpha1/llm-inference-service declare (see
-		// kserve-v1alpha1-inference-service.cue); the template refuses any other workload.
-		appliesToWorkloads: ["autodetects.core.oam.dev"]
+		appliesToWorkloads: ["inferenceservices.serving.kserve.io", "llminferenceservices.serving.kserve.io"]
 		podDisruptive: true
 		// A trait's status sees only its own outputs, not the model it patches, so the model's health is on its component.
 		status: {
@@ -31,11 +21,6 @@
 template: {
 	_devices: {(parameter.resource): parameter.count}
 
-	errs: [
-		if context.output.kind != "InferenceService" && context.output.kind != "LLMInferenceService" {
-			"kserve/v1alpha1/accelerator gives devices to a kserve/v1alpha1/inference-service or kserve/v1alpha1/llm-inference-service component, and this one renders a \(context.output.kind)"
-		},
-	]
 
 	// The model's container sits in a different place in each kind, so the condition stays inside patch: the
 	// definition webhook refuses a top-level one reading context.

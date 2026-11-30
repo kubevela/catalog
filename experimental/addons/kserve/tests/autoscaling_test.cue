@@ -1,7 +1,7 @@
 import "vela/test"
 
 _scale: {
-	definition: "../definitions/kserve-v1alpha1-autoscaling"
+	definition: "../crates/kserve/v1alpha1/definitions/autoscaling"
 	context: {name: "sklearn-iris", namespace: "ml-demo"}
 	workload: {
 		apiVersion: "serving.kserve.io/v1beta1"
@@ -50,33 +50,24 @@ _scale: {
 	parameter: maxReplicas: 0
 	expect: error:          =~"parameter.maxReplicas: invalid value 0"
 }
-
-"refuses a component that is not a kserve inference service": test.#TraitRender & {
-	definition: "../definitions/kserve-v1alpha1-autoscaling"
-	context: name: "sklearn-iris"
-	workload: {apiVersion: "serving.kserve.io/v1alpha2", kind: "LLMInferenceService", metadata: name: "sklearn-iris", spec: {}}
-	parameter: maxReplicas: 3
-	expect: error: =~"kserve/v1alpha1/autoscaling scales a kserve/v1alpha1/inference-service component, and this one renders a LLMInferenceService"
-}
-
 // A trait's status is read with the component it is attached to.
 _served: {
-	definition: "../definitions/kserve-v1alpha1-inference-service"
+	definition: "../crates/kserve/v1alpha1/definitions/inference-service"
 	context: {name: "sklearn-iris", namespace: "ml-demo"}
 	parameter: {modelFormat: "sklearn", storageUri: "gs://kfserving-examples/models/sklearn/1.0/model"}
 }
 
 "names the bounds and the metric": test.#ComponentStatus & _served & {
-	traits: [{definition: "../definitions/kserve-v1alpha1-autoscaling", parameter: {maxReplicas: 3, target: 70}}]
-	expect: traits: "kserve-v1alpha1-autoscaling": {
+	traits: [{definition: "../crates/kserve/v1alpha1/definitions/autoscaling", parameter: {maxReplicas: 3, target: 70}}]
+	expect: traits: autoscaling: {
 		message: "Scales between 1 and 3 replicas on cpu, target 70"
 		details: {minReplicas: "1", maxReplicas: "3", metric: "cpu", target: "70"}
 	}
 }
 
 "leaves the target out when KServe's default applies": test.#ComponentStatus & _served & {
-	traits: [{definition: "../definitions/kserve-v1alpha1-autoscaling", parameter: {minReplicas: 0, maxReplicas: 5, metric: "concurrency"}}]
-	expect: traits: "kserve-v1alpha1-autoscaling": {
+	traits: [{definition: "../crates/kserve/v1alpha1/definitions/autoscaling", parameter: {minReplicas: 0, maxReplicas: 5, metric: "concurrency"}}]
+	expect: traits: autoscaling: {
 		message: "Scales between 0 and 5 replicas on concurrency"
 		details: target?: _|_
 	}

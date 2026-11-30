@@ -1,7 +1,7 @@
 import "vela/test"
 
 _runtime: {
-	definition: "../definitions/kserve-v1alpha1-serving-runtime"
+	definition: "../crates/kserve/v1alpha1/definitions/serving-runtime"
 	context: {name: "team-sklearn", namespace: "ml-demo"}
 }
 

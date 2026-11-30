@@ -2,8 +2,10 @@ import "vela/test"
 
 _repo: "oci://ghcr.io/kserve/charts"
 
-// A definition of the kserve crate's v1alpha1 line, which Applications name as kserve/v1alpha1/<name>.
+// The identity a crate install stamps on each of the kserve crate's v1alpha1 definitions, which Applications name as
+// kserve/v1alpha1/<name>.
 _crate: {
+	kind:  string
 	_name: string
 	metadata: {
 		name: "kserve-v1alpha1-\(_name)"
@@ -16,6 +18,28 @@ _crate: {
 	}
 	spec: {crate: "kserve", apiVersion: "v1alpha1"}
 }
+
+// The crate's install: an Application holding the v1alpha1 line's definitions, the LLM one only in the llm scenario.
+_crateDefs: {
+	_llm: *false | bool
+	properties: objects: [{
+		kind: "Application"
+		metadata: name: "crate-kserve"
+		spec: components: [{
+			name: "kserve-v1alpha1-defs"
+			properties: objects: [
+				_crate & {kind: "TraitDefinition", _name: "accelerator"},
+				_crate & {kind: "TraitDefinition", _name: "autoscaling"},
+				_crate & {kind: "ComponentDefinition", _name: "inference-service"},
+				if _llm {_crate & {kind: "ComponentDefinition", _name: "llm-inference-service"}},
+				_crate & {kind: "ComponentDefinition", _name: "serving-runtime"},
+			]
+		}]
+	}]
+}
+
+// No component installs a chart.
+_noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 
 // Install: the charts, in order, per installer.
 
@@ -95,17 +119,9 @@ _crate: {
 "ships the definitions, and not the LLM one unless llm is set": test.#AddonRender & {
 	addon: ".."
 	expect: {
-		definitions: {
-			ComponentDefinition: {
-				"kserve-v1alpha1-inference-service": _crate & {_name: "inference-service"}
-				"kserve-v1alpha1-serving-runtime": _crate & {_name: "serving-runtime"}
-			} @exact()
-			TraitDefinition: {
-				"kserve-v1alpha1-autoscaling": _crate & {_name: "autoscaling"}
-				"kserve-v1alpha1-accelerator": _crate & {_name: "accelerator"}
-			} @exact()
-		}
-		auxiliaries: [{metadata: name: "kserve-v1alpha1-llm-inference-service"}] @contains() @not()
+		components: "crate-kserve": _crateDefs
+		definitions: {} @exact()
+		plan: definitions: "kserve/v1alpha1/llm-inference-service": false
 	}
 }
 
@@ -159,6 +175,10 @@ _crate: {
 			name: "deploy-hub"
 			type: "deploy"
 			properties: policies: ["deploy-kserve-hub", "kserve-hub"]
+		}, {
+			// The crate's definitions, on the hub after the charts.
+			name: "crate-kserve"
+			type: "apply-component"
 		}]
 	}
 }
@@ -205,13 +225,12 @@ _crate: {
 	addon: ".."
 	parameter: chartInstall: false
 	expect: {
+		application: _noChart
 		components: {
-			"kserve-crd"?:       _|_
-			"kserve-resources"?: _|_
 			"kserve-topology": type: "k8s-objects"
+			"crate-kserve": _crateDefs
 		}
-		definitions: ComponentDefinition: "kserve-v1alpha1-inference-service": kind: "ComponentDefinition"
-		application: spec: workflow: steps: [{name: "deploy-hub"}]
+		application: spec: workflow: steps: [{name: "deploy-hub"}, {name: "crate-kserve", type: "apply-component"}]
 	}
 }
 
@@ -219,7 +238,7 @@ _crate: {
 	addon: ".."
 	parameter: {chartInstall: false, llm: true}
 	expect: {
-		auxiliaries: [{kind: "ComponentDefinition", metadata: name: "kserve-v1alpha1-llm-inference-service"}] @contains()
+		components: "crate-kserve": _crateDefs & {_llm: true}
 	}
 }
 
@@ -234,7 +253,7 @@ _crate: {
 "refuses a deployment mode KServe does not have": test.#AddonRender & {
 	addon: ".."
 	parameter: deploymentMode: "Serverless"
-	expect: error:             =~"parameter.deploymentMode: .*empty disjunction"
+	expect: error:             =~"parameter deploymentMode: .*conflicting values"
 }
 
 "runtimes false leaves out the runtime chart": test.#AddonRender & {
@@ -305,7 +324,8 @@ _crate: {
 	addon: ".."
 	parameter: {installWith: "flux", llm: true}
 	expect: {
-		auxiliaries: [_crate & {_name: "llm-inference-service", kind: "ComponentDefinition"}] @contains()
+		components: "crate-kserve": _crateDefs & {_llm: true}
+		plan: definitions: "kserve/v1alpha1/llm-inference-service": true
 	}
 }
 
@@ -393,7 +413,7 @@ _crate: {
 "refuses a URL scheme other than http or https": test.#AddonRender & {
 	addon: ".."
 	parameter: urlScheme: "grpc"
-	expect: error:        =~"parameter.urlScheme: .*empty disjunction"
+	expect: error:        =~"parameter urlScheme: .*conflicting values"
 }
 
 // Models and storage.
@@ -510,13 +530,13 @@ _crate: {
 "refuses a toleration operator Kubernetes does not have": test.#AddonRender & {
 	addon: ".."
 	parameter: tolerations: [{key: "dedicated", operator: "Equals"}]
-	expect: error: =~"parameter.tolerations.0.operator: .*empty disjunction"
+	expect: error: =~"parameter tolerations.0.operator: .*conflicting values"
 }
 
 "refuses cpu that is not a quantity": test.#AddonRender & {
 	addon: ".."
 	parameter: resources: requests: cpu: "lots"
-	expect: error: =~"parameter.resources.requests.cpu: .*empty disjunction"
+	expect: error: =~"parameter resources.requests.cpu: .*conflicting values"
 }
 
 // values.

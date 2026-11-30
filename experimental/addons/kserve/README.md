@@ -28,8 +28,8 @@ The addon installs several charts in order: `kserve-crd`, `kserve-resources`, th
 `template.cue`, which the shared install in `resources/install.cue` (synced from `hack/addon-install`) reads. The `vela`
 installer takes `kserve-crd-minimal` under the release name `kserve-crd` and refuses `llm=true` (the guide's
 Limitations say why); Flux and Argo CD take the full CRDs.
-`kserve-v1alpha1-llm-inference-service.cue` lives in `conditional/`, with its `// +if parameter.llm` line, and
-`hack/addon-optional/sync.sh` renders it into `resources/conditional.cue`.
+`metadata.cue` installs `kserve/v1alpha1/llm-inference-service` only in its `llm` scenario, and adds the envoy-gateway
+addon as a dependency when `llm=true` finds no Gateway API on the cluster.
 
 Needs KubeVela 1.12 or later and Kubernetes 1.33 or later. For the `model-serving` addon, which runs Seldon Core and
 has no upgrade path into KServe, see the guide's "Moving from model-serving".

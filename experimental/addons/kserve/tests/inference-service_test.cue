@@ -1,7 +1,7 @@
 import "vela/test"
 
 _isvc: {
-	definition: "../definitions/kserve-v1alpha1-inference-service"
+	definition: "../crates/kserve/v1alpha1/definitions/inference-service"
 	context: {name: "sklearn-iris", namespace: "ml-demo"}
 }
 

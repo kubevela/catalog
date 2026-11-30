@@ -13,6 +13,6 @@ dependencies:
     version: ">=3.0.0"
 
 system:
-  vela: ">=1.12.0-alpha.3"
+  vela: ">=1.12.0"
   # cert-manager 3.0.0's floor, which KServe depends on; KServe publishes no support matrix of its own.
   kubernetes: ">=1.33.0"

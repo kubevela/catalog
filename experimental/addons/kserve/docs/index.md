@@ -17,7 +17,7 @@ The definitions are the `v1alpha1` API line of the `kserve` crate, so an Applica
 a crate's definitions are named.
 
 :::info
-Version 1.0.0 of the addon installs KServe `v0.21.0` and needs KubeVela 1.12 (v1.12.0-alpha.3 or later) and
+Version 1.0.0 of the addon installs KServe `v0.21.0` and needs KubeVela 1.12 or later and
 Kubernetes 1.33 or later. Coming from the `model-serving` addon, which runs Seldon Core? See
 [Moving from model-serving](#moving-from-model-serving).
 :::
@@ -82,9 +82,13 @@ Flux or Argo CD, the addon can hand KServe to them instead:
 | `installWith` | The addon creates | CRDs | Needs |
 | --- | --- | --- | --- |
 | `vela` (default) | A Helm release per chart, through `helmchart` | Minimal (`kserve-crd-minimal`) | Nothing else |
-| `flux` | A `HelmRepository` (OCI) and a `HelmRelease` per chart in `vela-system`, each waiting for the one before | Full (`kserve-crd`) | Flux 2.3 or later |
-| `argo` | An Argo CD `Application` per chart in `argocd`, retrying until the charts before it have applied | Full (`kserve-crd`) | Argo CD |
+| `flux` | A `HelmRepository` (OCI) and a `HelmRelease` per chart in `vela-system`, each waiting for the one before | Full (`kserve-crd`) | The fluxcd addon 4.0.0 or later (Flux 2.3 or later) |
+| `argo` | An Argo CD `Application` per chart in `argocd`, retrying until the charts before it have applied | Full (`kserve-crd`) | The argocd addon 1.0.0 or later (Argo CD 3.1 or later) |
 | `chartInstall=false` | No chart: the definitions only, beside a KServe you install yourself | Yours | KServe `v0.21.0` or later |
+
+Choosing `flux` makes the addon depend on the fluxcd addon 4.0.0 or later, and `argo` on the argocd addon 1.0.0 or later
+(both in the experimental registry for now), which `vela addon enable` installs first if they are missing. An older one
+already enabled is refused: upgrade it first.
 
 ```shell
 vela addon enable kserve installWith=flux
@@ -304,7 +308,8 @@ OpenAI-compatible endpoint on a Gateway API gateway.
 It needs, already running:
 
 - the Gateway API CRDs, and an implementation of them, such as Envoy Gateway, with a Gateway for models to attach to
-  (the addon's `gateway` parameter, or a component's `gatewayRef`);
+  (the addon's `gateway` parameter, or a component's `gatewayRef`). On a cluster without the Gateway API, the addon
+  depends on the envoy-gateway addon, which `vela addon enable` installs first; the Gateway is still yours to create;
 - `installWith=flux` or `installWith=argo`, for now (see [Limitations](#limitations)).
 
 The chart brings the Gateway API Inference Extension CRDs (InferencePool) with it. LeaderWorkerSet is needed only
@@ -412,9 +417,8 @@ later version of the addon.
   each CRD on every reconcile, and the LLMInferenceService CRDs are 880 KB each, with a conversion webhook whose CA
   bundle cert-manager injects: each rewrite empties it until cert-manager puts it back. So `llm=true` with
   `installWith=vela` is refused.
-- **Prerequisites for a mode aren't checked.** An addon's dependencies can't depend on its parameters
-  ([kubevela#7778](https://github.com/kubevela/kubevela/issues/7778)), so the Gateway API and its implementation for
-  `llm=true` or `ingress=gateway`, and Knative and Istio for `deploymentMode=Knative`, are yours to install first.
+- **Prerequisites for a mode aren't checked.** The Gateway for `llm=true`, the Gateway API and its implementation for
+  `ingress=gateway`, and Knative and Istio for `deploymentMode=Knative`, are yours to install first.
   Without them, enabling works but models never become ready, and their status says why.
 - **Nothing keeps the Inference Extension CRDs on Argo CD.** `kserve-llmisvc-resources` ships them beside the
   controller, not in a CRD chart, so its Application keeps its `resources-finalizer`. Argo CD 3.1 and 3.6 left other

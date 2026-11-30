@@ -1,7 +1,7 @@
 import "vela/test"
 
 _llm: {
-	definition: "../conditional/kserve-v1alpha1-llm-inference-service"
+	definition: "../crates/kserve/v1alpha1/definitions/llm-inference-service"
 	context: {name: "qwen", namespace: "ml-demo"}
 }
 

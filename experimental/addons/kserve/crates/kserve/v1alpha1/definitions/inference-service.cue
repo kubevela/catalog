@@ -1,18 +1,16 @@
-"kserve-v1alpha1-inference-service": {
+"inference-service": {
 	type:        "component"
 	description: "A model served by KServe from a storage URI: an InferenceService whose predictor loads the model with a serving runtime for its format."
-	annotations: "definition.oam.dev/crate-full-name": "kserve-v1alpha1-inference-service"
-	labels: {
-		"definition.oam.dev/crate":             "kserve"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "inference-service"
-	}
 	attributes: {
-		crate:      "kserve"
-		apiVersion: "v1alpha1"
 		// Not inferenceservices.serving.kserve.io: the CLI applies an addon's definitions before its charts install
 		// KServe's CRDs, and the definition webhook refuses a workload type it can't resolve.
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "serving.kserve.io/v1beta1"
+				kind:       "InferenceService"
+			}
+			type: "inferenceservices.serving.kserve.io"
+		}
 		status: {
 			// A stopped model is in the state asked for.
 			healthPolicy: #"""

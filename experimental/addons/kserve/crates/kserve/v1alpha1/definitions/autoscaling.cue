@@ -1,18 +1,8 @@
-"kserve-v1alpha1-autoscaling": {
+autoscaling: {
 	type:        "trait"
 	description: "Scales a KServe model between a minimum and a maximum number of replicas on a metric: cpu or memory in Standard mode, concurrency or requests per second, and down to zero, in Knative mode."
-	annotations: "definition.oam.dev/crate-full-name": "kserve-v1alpha1-autoscaling"
-	labels: {
-		"definition.oam.dev/crate":             "kserve"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "autoscaling"
-	}
 	attributes: {
-		crate:      "kserve"
-		apiVersion: "v1alpha1"
-		// The type kserve/v1alpha1/inference-service declares (see kserve-v1alpha1-inference-service.cue); the template
-		// refuses any other workload.
-		appliesToWorkloads: ["autodetects.core.oam.dev"]
+		appliesToWorkloads: ["inferenceservices.serving.kserve.io"]
 		podDisruptive: false
 		// A trait's status sees only its own outputs, not the model it scales, so the replicas running are on its component.
 		status: {
@@ -35,9 +25,6 @@
 
 template: {
 	errs: [
-		if context.output.kind != "InferenceService" {
-			"kserve/v1alpha1/autoscaling scales a kserve/v1alpha1/inference-service component, and this one renders a \(context.output.kind)"
-		},
 		if parameter.minReplicas > parameter.maxReplicas {
 			"minReplicas \(parameter.minReplicas) is more than maxReplicas \(parameter.maxReplicas)"
 		},

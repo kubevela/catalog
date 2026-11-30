@@ -1,7 +1,7 @@
 import "vela/test"
 
 _gpuIsvc: {
-	definition: "../definitions/kserve-v1alpha1-accelerator"
+	definition: "../crates/kserve/v1alpha1/definitions/accelerator"
 	context: {name: "qwen", namespace: "ml-demo"}
 	workload: {
 		apiVersion: "serving.kserve.io/v1beta1"
@@ -20,7 +20,7 @@ _gpuIsvc: {
 }
 
 _gpuLlm: {
-	definition: "../definitions/kserve-v1alpha1-accelerator"
+	definition: "../crates/kserve/v1alpha1/definitions/accelerator"
 	context: {name: "qwen", namespace: "ml-demo"}
 	workload: {
 		apiVersion: "serving.kserve.io/v1alpha2"
@@ -68,7 +68,7 @@ _gpuLlm: {
 }
 
 "on an LLMInferenceService with no container of its own, the main one is added": test.#TraitRender & {
-	definition: "../definitions/kserve-v1alpha1-accelerator"
+	definition: "../crates/kserve/v1alpha1/definitions/accelerator"
 	context: {name: "qwen", namespace: "ml-demo"}
 	workload: {
 		apiVersion: "serving.kserve.io/v1alpha2"
@@ -91,7 +91,7 @@ _gpuLlm: {
 }
 
 "tolerations join the model's own, by key": test.#TraitRender & {
-	definition: "../definitions/kserve-v1alpha1-accelerator"
+	definition: "../crates/kserve/v1alpha1/definitions/accelerator"
 	context: {name: "qwen", namespace: "ml-demo"}
 	workload: {
 		apiVersion: "serving.kserve.io/v1beta1"
@@ -108,27 +108,19 @@ _gpuLlm: {
 		{key: "nvidia.com/gpu", operator: "Exists", effect: "NoSchedule"},
 	]
 }
-
-"refuses a component that is not a kserve model": test.#TraitRender & {
-	definition: "../definitions/kserve-v1alpha1-accelerator"
-	context: name: "web"
-	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: "web", spec: {}}
-	expect: error: =~"kserve/v1alpha1/accelerator gives devices to a kserve/v1alpha1/inference-service or kserve/v1alpha1/llm-inference-service component, and this one renders a Deployment"
-}
-
 // A trait's status is read with the component it is attached to.
 _served: {
-	definition: "../definitions/kserve-v1alpha1-inference-service"
+	definition: "../crates/kserve/v1alpha1/definitions/inference-service"
 	context: {name: "qwen", namespace: "ml-demo"}
 	parameter: {modelFormat: "huggingface", storageUri: "hf://Qwen/Qwen2.5-0.5B-Instruct"}
 }
 
 "names the devices it gives the model": test.#ComponentStatus & _served & {
-	traits: [{definition: "../definitions/kserve-v1alpha1-accelerator", parameter: {count: 2, resource: "amd.com/gpu"}}]
-	expect: traits: "kserve-v1alpha1-accelerator": {message: "2 amd.com/gpu per replica", details: {resource: "amd.com/gpu", count: "2"}}
+	traits: [{definition: "../crates/kserve/v1alpha1/definitions/accelerator", parameter: {count: 2, resource: "amd.com/gpu"}}]
+	expect: traits: accelerator: {message: "2 amd.com/gpu per replica", details: {resource: "amd.com/gpu", count: "2"}}
 }
 
 "names one NVIDIA GPU by default": test.#ComponentStatus & _served & {
-	traits: [{definition: "../definitions/kserve-v1alpha1-accelerator", parameter: {}}]
-	expect: traits: "kserve-v1alpha1-accelerator": {message: "1 nvidia.com/gpu per replica", details: {resource: "nvidia.com/gpu", count: "1"}}
+	traits: [{definition: "../crates/kserve/v1alpha1/definitions/accelerator", parameter: {}}]
+	expect: traits: accelerator: {message: "1 nvidia.com/gpu per replica", details: {resource: "nvidia.com/gpu", count: "1"}}
 }

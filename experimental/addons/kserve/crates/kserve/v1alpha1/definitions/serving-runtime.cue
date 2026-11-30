@@ -1,15 +1,7 @@
-"kserve-v1alpha1-serving-runtime": {
+"serving-runtime": {
 	type:        "component"
 	description: "A KServe serving runtime: the model server image that models of the formats it declares are served with, in the Application's namespace or for the whole cluster."
-	annotations: "definition.oam.dev/crate-full-name": "kserve-v1alpha1-serving-runtime"
-	labels: {
-		"definition.oam.dev/crate":             "kserve"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "serving-runtime"
-	}
 	attributes: {
-		crate:      "kserve"
-		apiVersion: "v1alpha1"
 		workload: type: "autodetects.core.oam.dev"
 		// KServe writes no status on a runtime, so there is no health to read: a message and details only.
 		status: {

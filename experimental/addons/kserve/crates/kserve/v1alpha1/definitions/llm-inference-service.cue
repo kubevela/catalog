@@ -1,19 +1,14 @@
-// +if parameter.llm
-// +if-label=LLM serving
-// +if-text=llm=true
-"kserve-v1alpha1-llm-inference-service": {
+"llm-inference-service": {
 	type:        "component"
 	description: "A large language model served by KServe's LLMInferenceService on llm-d, with an OpenAI-compatible endpoint behind a Gateway API gateway and inference-aware routing. The v1alpha2 API is alpha upstream."
-	annotations: "definition.oam.dev/crate-full-name": "kserve-v1alpha1-llm-inference-service"
-	labels: {
-		"definition.oam.dev/crate":             "kserve"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "llm-inference-service"
-	}
 	attributes: {
-		crate:      "kserve"
-		apiVersion: "v1alpha1"
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "serving.kserve.io/v1alpha2"
+				kind:       "LLMInferenceService"
+			}
+			type: "llminferenceservices.serving.kserve.io"
+		}
 		status: {
 			healthPolicy: #"""
 				_conditions: *context.output.status.conditions | []
