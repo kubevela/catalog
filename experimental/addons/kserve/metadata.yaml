@@ -1,0 +1,18 @@
+name: kserve
+version: 1.0.0
+description: KServe serves machine learning and generative AI models on Kubernetes, from scikit-learn to Hugging Face LLMs, behind a standard inference API.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kserve/icon/color/k-serve-icon-color.svg
+url: https://kserve.github.io/website/
+
+tags:
+  - Incubating
+  - Framework
+
+dependencies:
+  - name: cert-manager
+    version: ">=3.0.0"
+
+system:
+  vela: ">=1.12.0-alpha.3"
+  # cert-manager 3.0.0's floor, which KServe depends on; KServe publishes no support matrix of its own.
+  kubernetes: ">=1.33.0"
