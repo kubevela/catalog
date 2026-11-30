@@ -1,0 +1,41 @@
+# Flux (experimental)
+
+Installs [Flux](https://fluxcd.io) from the Flux community's `flux2` chart with the built-in `helmchart` component, on
+every cluster, or the ones `clusters` names. Other addons need it when they are set to `installWith=flux`, which asks
+for Flux 2.3 or later; this addon installs Flux 2.10.
+
+It's in the catalog's experimental registry, which the first line adds.
+
+```shell
+vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
+vela addon enable fluxcd                            # Flux 2.10.0 (chart 2.20.0)
+vela addon enable fluxcd onlyHelmComponents=true    # the source and helm controllers alone
+```
+
+| Definition | Type | What it is |
+| --- | --- | --- |
+| `fluxcd/v1alpha1/helm-release` | Component | A HelmRelease, from a chart repository or OCI registry it adds a source for, or a source you have |
+| `fluxcd/v1alpha1/kustomization` | Component | A Kustomization, from a Git repository or OCI artifact it adds a source for, or a source you have |
+| `fluxcd/v1alpha1/git-repository` | Component | A GitRepository to share by `sourceRef` |
+| `fluxcd/v1alpha1/oci-repository` | Component | An OCIRepository to share by `sourceRef` |
+| `helm`, `kustomize` | Component | The verified fluxcd addon's, unchanged in their parameters |
+| `helm-labels`, `kustomize-patch`, `kustomize-json-patch`, `kustomize-strategy-merge` | Trait | The same |
+
+The new definitions are the `v1alpha1` API line of the `fluxcd` crate, so an Application names them in full, as
+`type: fluxcd/v1alpha1/helm-release`. The verified addon's definitions keep their names, so Applications and addons
+using `type: helm` carry on.
+
+**This addon shares its name with the verified fluxcd addon (3.x).** Its version, 4.0.0, is above every 3.x, so with
+the experimental registry added, `vela addon upgrade fluxcd` and an addon depending on fluxcd take it. Moving a running
+3.x install onto it is not supported yet: see [the docs](docs/index.md#coming-from-the-verified-fluxcd-addon).
+
+Needs KubeVela 1.12 or later and Kubernetes 1.35.2 or later, the oldest Flux 2.10 supports. Flux installs with the
+`vela` installer only: `installWith=flux` or `argo` is refused.
+
+`version` is an exact `flux2` chart version, at `2.17.0` (Flux 2.7) or later, or a range within one major.
+
+## Tests
+
+```shell
+vela def test experimental/addons/fluxcd/tests
+```
