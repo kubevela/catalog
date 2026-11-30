@@ -77,6 +77,13 @@ _install: {
 
 _migrate: {
 	topology: "deploy-cert-manager"
+	// The migrations are for an upgrade from 2.x, which installed the chart through the fluxcd addon.
+	from: major: 2
+	takeover: {
+		version:     "2.x"
+		helmRelease: "\(parameter.namespace)/cert-manager"
+		release:     "\(parameter.namespace)-cert-manager"
+	}
 	// The 2.x addon's HelmRelease, in the namespace it installed into.
 	access: [{
 		apiGroups: ["helm.toolkit.fluxcd.io"]
@@ -86,18 +93,15 @@ _migrate: {
 	}]
 }
 
-// Migrations run around the chart; with no chart there is nothing to move.
-_migrating: parameter.chartInstall
-
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}, if _migrating for c in _migrate.components {c}]
-		if _migrating {
+		components: [for c in _install.components {c}, for c in _migrate.components {c}]
+		if _migrate.run {
 			workflow: steps: _migrate.steps
 		}
-		policies: [for p in _install.policies {p}, if _migrating for p in _migrate.policies {p}, {
+		policies: [for p in _install.policies {p}, for p in _migrate.policies {p}, {
 			// 2.x made an Issuer, Certificate and token Secret from dns01, and an alidns webhook release,
 			// as these components. 3.0.0 has none of them: leave what an upgrade finds running.
 			// Orphan, not strategy never: a strategy is fixed when a resource is dispatched, so only
