@@ -38,7 +38,7 @@ import "vela/test"
 			name: =~"^crossplane-migrate-pre-[0-9a-f]{10}$"
 			type: "task"
 			properties: {
-				image: "ghcr.io/kubevela/workflow-migrate:latest"
+				image: "ghcr.io/kubevela/addon-migrate:latest"
 				cmd: ["/migrate", "-addon", "crossplane", "-phase", "pre", "-target", "^2",
 					"-repo", "https://charts.crossplane.io/stable", "-chart", "crossplane",
 					"-params", #"{"enabled":false}"#,
@@ -75,7 +75,7 @@ import "vela/test"
 	parameter: migration: {
 		enabled: true
 		attach: ["team-a"]
-		image: "registry.example.com/workflow-migrate:latest"
+		image: "registry.example.com/addon-migrate:latest"
 		"takeover-001": enabled: false
 	}
 	expect: components: "crossplane-migrate-access": properties: {
@@ -88,7 +88,7 @@ import "vela/test"
 		components: [{
 			name: =~"^crossplane-migrate-pre-"
 			properties: {
-				image: "registry.example.com/workflow-migrate:latest"
+				image: "registry.example.com/addon-migrate:latest"
 				cmd: [_, _, _, _, _, _, _, _, _, _, _, "-params", #"{"enabled":true,"attach":["team-a"],"takeover-001":{"enabled":false}}"#, _, _, _, _]
 			}
 		}] @contains()

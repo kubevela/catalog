@@ -1,5 +1,5 @@
 // Runs an addon's migrations around its chart, on each cluster it deploys to: guards and migrations before the
-// chart (migrate-pre), and migrations after it (migrate-post), each phase a Job of the workflow-engine runner over
+// chart (migrate-pre), and migrations after it (migrate-post), each phase a Job of hack/addon-migrate/runner over
 // the <addon>-migrations ConfigMap, generated from the addon's migrations/.
 // Synced into addons/<addon>/resources/migrate/shared.cue by hack/addon-migrate/sync.sh: edit hack/addon-migrate/shared.cue.
 //
@@ -27,7 +27,7 @@ _migrate: {
 	// entries are the <addon>-migrations ConfigMap's data, generated into resources/migrate/migrations.cue.
 	entries: [string]: string
 	// image runs the migrations.
-	image: *"ghcr.io/kubevela/workflow-migrate:latest" | string
+	image: *"ghcr.io/kubevela/addon-migrate:latest" | string
 	if parameter.migration.image != _|_ {
 		image: parameter.migration.image
 	}
