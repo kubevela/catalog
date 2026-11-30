@@ -1,7 +1,7 @@
 import "vela/test"
 
 _queue: {
-	definition: "../definitions/kueue-v1alpha1-queue"
+	definition: "../crates/kueue/v1alpha1/definitions/queue"
 	context: {name: "ml-team", namespace: "platform"}
 }
 

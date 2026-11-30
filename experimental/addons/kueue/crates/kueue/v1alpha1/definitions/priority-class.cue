@@ -1,18 +1,14 @@
-"kueue-v1alpha1-priority-class": {
+"priority-class": {
 	type:        "component"
 	description: "A Kueue WorkloadPriorityClass, the priority a queued workload takes for queueing and preemption, apart from its pods' priority."
-	annotations: "definition.oam.dev/crate-full-name": "kueue-v1alpha1-priority-class"
-	labels: {
-		"definition.oam.dev/crate":             "kueue"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "priority-class"
-	}
 	attributes: {
-		crate:      "kueue"
-		apiVersion: "v1alpha1"
-		// The admission webhook resolves a workload kind through the API server, and the chart's CRDs arrive after the
-		// addon's definitions, so the kind is autodetected from what the template renders.
-		workload: type: "autodetects.core.oam.dev"
+		workload: {
+			definition: {
+				apiVersion: "kueue.x-k8s.io/v1beta2"
+				kind:       "WorkloadPriorityClass"
+			}
+			type: "workloadpriorityclasses.kueue.x-k8s.io"
+		}
 		status: customStatus: #"""
 			message: "Priority \(context.output.value)"
 			"""#
