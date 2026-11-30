@@ -68,6 +68,13 @@ _install: {
 
 _migrate: {
 	topology: "deploy-crossplane"
+	// The migrations are for an upgrade from 0.0.1, which installed the chart through the fluxcd addon.
+	from: major: 0
+	takeover: {
+		version:     "0.0.1"
+		helmRelease: "vela-system/crossplane"
+		release:     "vela-system-crossplane"
+	}
 	// The 0.0.1 addon's HelmRelease.
 	access: [{
 		apiGroups: ["helm.toolkit.fluxcd.io"]
@@ -77,19 +84,16 @@ _migrate: {
 	}]
 }
 
-// Migrations run around the chart; with no chart there is nothing to move.
-_migrating: parameter.chartInstall
-
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}, if _migrating for c in _migrate.components {c}]
-		if _migrating {
+		components: [for c in _install.components {c}, for c in _migrate.components {c}]
+		if _migrate.run {
 			workflow: steps: _migrate.steps
 		}
 		// Crossplane is the hub's control plane: it runs where KubeVela does.
-		policies: [for p in _install.policies {p}, if _migrating for p in _migrate.policies {p}, {
+		policies: [for p in _install.policies {p}, for p in _migrate.policies {p}, {
 			type: "topology"
 			name: "deploy-crossplane"
 			properties: clusters: ["local"]

@@ -1,7 +1,68 @@
 import "vela/test"
 
-"runs the migrations before and after the chart, which reads its release from their record": test.#AddonRender & {
+// An upgrade from 0.0.1 that takes over its release, as the docs give it.
+_from001: {
+	addon:           ".."
+	previousVersion: "0.0.1"
+	parameter: {version: "1.20.15", namespace: "vela-system", migration: enabled: true}
+}
+
+"a fresh install runs no migrations, and the chart takes the addon's own release": test.#AddonRender & {
 	addon: ".."
+	expect: {
+		components: {
+			"crossplane-migrate-access"?: _|_
+			"crossplane-migrations"?:     _|_
+			"crossplane-migrate"?:        _|_
+			crossplane: {
+				properties: release: name: "crossplane"
+				inputs?: _|_
+			}
+		}
+		application: spec: {
+			components: [{name: =~"^crossplane-migrate"}] @contains() @not()
+			workflow: steps: [{name: =~"^migrate-"}] @contains() @not()
+			policies: [{name: =~"^crossplane-(migrate|install$)"}] @contains() @not()
+		}
+	}
+}
+
+"an upgrade within 1.x runs no migrations, and the chart keeps reading its release from the record": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "1.0.0"
+	expect: {
+		components: {
+			"crossplane-migrate-access"?: _|_
+			"crossplane-migrations"?:     _|_
+			"crossplane-migrate": {
+				properties: objects: [{kind: "ConfigMap", metadata: name: "crossplane-migrate", data: release: "crossplane"}]
+				outputs: [{name: "crossplane-release", valueFrom: "output.data.release"}]
+			}
+			crossplane: inputs: [{from: "crossplane-release", parameterKey: "release.name"}]
+		}
+		application: spec: {
+			components: [{name: =~"^crossplane-migrate-(pre|post)-"}] @contains() @not()
+			workflow: steps: [{name: =~"^migrate-"}] @contains() @not()
+			policies: [{name: "crossplane-migrate-record", type: "apply-once"}] @contains()
+		}
+	}
+}
+
+"an upgrade from 0.0.1 without migration.enabled is refused, naming it and why": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "0.0.1"
+	parameter: {version: "1.20.15", namespace: "vela-system"}
+	expect: error: =~"upgrading from crossplane 0.0.1: its HelmRelease vela-system/crossplane still manages the release vela-system-crossplane.*Set migration.enabled=true.*or suspend the HelmRelease yourself and set releaseName=vela-system-crossplane"
+}
+
+"an upgrade from 0.0.1 naming the release it took over itself is not refused, and its checks still run": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "0.0.1"
+	parameter: {version: "1.20.15", namespace: "vela-system", releaseName: "vela-system-crossplane"}
+	expect: application: spec: workflow: steps: [{name: "migrate-pre"}] @contains()
+}
+
+"an upgrade from 0.0.1 runs the migrations before and after the chart, which reads its release from their record": _from001 & test.#AddonRender & {
 	expect: {
 		components: {
 			"crossplane-migrate-access": type: "k8s-objects"
@@ -39,7 +100,7 @@ import "vela/test"
 
 "each phase's Job runs the runner on the target, with the migration parameter, the context and the release default": test.#AddonRender & {
 	addon: ".."
-	parameter: version: "^2"
+	parameter: {version: "^2", migration: attach: ["team-a"]}
 	expect: application: spec: {
 		components: [{
 			name: =~"^crossplane-migrate-pre-[0-9a-f]{10}$"
@@ -48,7 +109,7 @@ import "vela/test"
 				image: "ghcr.io/kubevela/addon-migrate:latest"
 				cmd: ["/migrate", "-addon", "crossplane", "-phase", "pre", "-target", "^2",
 					"-repo", "https://charts.crossplane.io/stable", "-chart", "crossplane",
-					"-params", #"{"enabled":false}"#,
+					"-params", #"{"enabled":false,"attach":["team-a"]}"#,
 					"-context", #"{"namespace":"crossplane-system","installWith":"vela","record":{"name":"crossplane-migrate","namespace":"vela-system"}}"#,
 					"-defaults", #"{"release":"crossplane"}"#]
 			}
@@ -60,8 +121,7 @@ import "vela/test"
 	}
 }
 
-"a release the user names is the chart's and the record's default, and nothing is read back": test.#AddonRender & {
-	addon: ".."
+"a release the user names is the chart's and the record's default, and nothing is read back": _from001 & test.#AddonRender & {
 	parameter: releaseName: "vela-system-crossplane"
 	expect: components: {
 		crossplane: {
@@ -111,16 +171,14 @@ import "vela/test"
 	}
 }
 
-"replacing a Job deletes its pods, whichever revision named it": test.#AddonRender & {
-	addon: ".."
+"replacing a Job deletes its pods, whichever revision named it": _from001 & test.#AddonRender & {
 	expect: application: spec: policies: [{
 		name: "crossplane-migrate-clean-up"
 		properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]
 	}] @contains()
 }
 
-"a Job runs as non-root, retrying in its own pod": test.#AddonRender & {
-	addon: ".."
+"a Job runs as non-root, retrying in its own pod": _from001 & test.#AddonRender & {
 	expect: application: spec: components: [{
 		name: =~"^crossplane-migrate-pre-"
 		properties: restart: "OnFailure"
