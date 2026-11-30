@@ -23,9 +23,11 @@ scenarios: {
 // The Crossplane 2 chart needs Kubernetes 1.31 or later.
 system: conditional: [{kubernetes: ">=1.31.0", scenario: "crossplane-2-chart"}]
 
+// fluxcd 4.0.0 is the first to run Flux 2.3 or later (HelmRelease v2), argocd 1.0.0 the first to run Argo CD 3.1 or
+// later (OCI sources, server-side apply).
 dependencies: [
-	{name: "fluxcd", scenario: "flux"},
-	{name: "argocd", scenario: "argo"},
+	{name: "fluxcd", version: ">=4.0.0", scenario: "flux"},
+	{name: "argocd", version: ">=1.0.0", scenario: "argo"},
 ]
 
 // Lines version our definitions' contract, not Crossplane's majors.
