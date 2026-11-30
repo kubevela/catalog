@@ -61,7 +61,7 @@ values?: {...}
 		// +usage=ConfigMaps in vela-system holding migrations of your own, labelled addons.oam.dev/migrations-for: two-charts
 		// +ui:label=Your Migrations
 		attach?: [...string]
-		// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/workflow-migrate
+		// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/addon-migrate
 		// +ui:label=Image
 		image?: string
 	}
