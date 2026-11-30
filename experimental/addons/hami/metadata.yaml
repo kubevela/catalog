@@ -1,0 +1,14 @@
+name: hami
+version: 1.0.0
+description: Share GPUs between workloads, giving each a slice of a card's memory and compute without changing its image.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/hami/icon/color/hami-icon-color.svg
+url: https://github.com/Project-HAMi/HAMi
+
+tags:
+  - Incubating
+  - Scheduling & Orchestration
+
+system:
+  vela: ">=1.12.0-alpha.3"
+  # The oldest Kubernetes the pinned HAMi chart supports.
+  kubernetes: ">=1.23.0"
