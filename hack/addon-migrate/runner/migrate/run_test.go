@@ -97,9 +97,8 @@ func setup(t *testing.T, data map[string]string, record map[string]string) clien
 		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "crossplane-migrate", Namespace: "vela-system"}, Data: record},
 		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "touched", Namespace: "vela-system"}},
 	)
-	orig := singleton.KubeClient.Get()
+	// Each test sets the singleton itself: reading it first would build a client from the kubeconfig.
 	singleton.KubeClient.Set(cli)
-	t.Cleanup(func() { singleton.KubeClient.Set(orig) })
 	return cli
 }
 
