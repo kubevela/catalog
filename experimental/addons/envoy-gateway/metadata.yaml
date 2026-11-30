@@ -1,15 +1,14 @@
 name: envoy-gateway
-version: v0.1.0
-description: Manages Envoy Proxy as a standalone or Kubernetes-based application gateway.
-icon: https://raw.githubusercontent.com/envoyproxy/envoy-website/main/img/envoy-icon.svg
+version: 1.0.0
+description: Envoy Gateway runs Envoy as the Kubernetes Gateway API's implementation, so Gateways and HTTPRoutes route traffic into the cluster.
+icon: https://raw.githubusercontent.com/envoyproxy/gateway/main/site/assets/icons/logo.svg
 url: https://gateway.envoyproxy.io/
 
 tags:
-  - Gateway
-
-deployTo:
-  runtimeCluster: true
+  - Graduated
+  - API Gateway
 
 system:
-  vela: ">=v1.5.0"
-  kubernetes: ">=v1.24"
+  vela: ">=1.12.0"
+  # The oldest Kubernetes the pinned Envoy Gateway release supports.
+  kubernetes: ">=1.34.0"
