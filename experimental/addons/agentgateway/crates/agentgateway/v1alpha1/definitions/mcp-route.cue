@@ -1,0 +1,104 @@
+"mcp-route": {
+	type:        "trait"
+	description: "Serves the component, which must be an MCP server with a Service, as an MCP endpoint on a gateway."
+	attributes: {
+		podDisruptive: false
+		appliesToWorkloads: ["*"]
+		status: {
+			healthPolicy: #"""
+				accepted: *false | bool
+				if context.outputs.backend.status != _|_ if context.outputs.backend.status.conditions != _|_ {
+					for c in context.outputs.backend.status.conditions if c.type == "Accepted" && c.status == "True" {
+						accepted: true
+					}
+				}
+				routed: *false | bool
+				if context.outputs.route.status != _|_ if context.outputs.route.status.parents != _|_ {
+					for p in context.outputs.route.status.parents if p.conditions != _|_ {
+						for c in p.conditions if c.type == "Accepted" && c.status == "True" {
+							routed: true
+						}
+					}
+				}
+				isHealth: accepted && routed
+				"""#
+			customStatus: #"""
+				routed: *false | bool
+				if context.outputs.route.status != _|_ if context.outputs.route.status.parents != _|_ {
+					for p in context.outputs.route.status.parents if p.conditions != _|_ {
+						for c in p.conditions if c.type == "Accepted" && c.status == "True" {
+							routed: true
+						}
+					}
+				}
+				if routed {
+					message: "Served at \(context.outputs.route.spec.rules[0].matches[0].path.value) on gateway \(parameter.gateway.name)"
+				}
+				if !routed {
+					message: "Gateway \(parameter.gateway.name) has not accepted the route. Check that the gateway exists and allows routes from this namespace"
+				}
+				"""#
+		}
+	}
+}
+
+template: {
+	outputs: backend: {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayBackend"
+		metadata: name: context.name
+		spec: mcp: targets: [{
+			name: context.name
+			static: {
+				backendRef: name: parameter.service
+				port:     parameter.port
+				protocol: parameter.protocol
+				if parameter.serverPath != _|_ {
+					path: parameter.serverPath
+				}
+			}
+		}]
+	}
+
+	outputs: route: {
+		apiVersion: "gateway.networking.k8s.io/v1"
+		kind:       "HTTPRoute"
+		metadata: name: context.name
+		spec: {
+			parentRefs: [{
+				name: parameter.gateway.name
+				if parameter.gateway.namespace != _|_ {
+					namespace: parameter.gateway.namespace
+				}
+			}]
+			rules: [{
+				matches: [{path: {type: "PathPrefix", value: parameter.path}}]
+				backendRefs: [{
+					group: "agentgateway.dev"
+					kind:  "AgentgatewayBackend"
+					name:  context.name
+				}]
+			}]
+		}
+	}
+
+	parameter: {
+		// +usage=The gateway that serves this endpoint
+		gateway: {
+			// +usage=Name of the Gateway
+			name: string
+			// +usage=Namespace of the Gateway, when it is not the application's own
+			namespace?: string
+		}
+		// +usage=URL path the endpoint is served on. /mcp/ and the component's name when not set, so endpoints on one gateway do not collide
+		path: *"/mcp/\(context.name)" | string
+		// +usage=Port of the component's Service that serves MCP
+		port: int
+		// +usage=How the gateway talks to the component
+		protocol: *"StreamableHTTP" | "SSE"
+		// +usage=Name of the component's Service. The component's own name when not set
+		service: *context.name | string
+		// +usage=URL path of the MCP endpoint on the component, when it is not the protocol's usual one
+		serverPath?: string
+	}
+}

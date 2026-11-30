@@ -1,0 +1,26 @@
+# A gateway, and an MCP server served on it with two of its tools allowed.
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: tools
+spec:
+  components:
+    - name: ai-gateway
+      type: agentgateway/v1alpha1/gateway
+    - name: everything
+      type: webservice
+      properties:
+        image: node:22-alpine
+        cmd: ["npx", "-y", "@modelcontextprotocol/server-everything", "streamableHttp"]
+        ports:
+          - port: 3001
+            expose: true
+      traits:
+        - type: agentgateway/v1alpha1/mcp-route
+          properties:
+            gateway:
+              name: ai-gateway
+            port: 3001
+        - type: agentgateway/v1alpha1/tool-access
+          properties:
+            allow: ["echo", "get-sum"]
