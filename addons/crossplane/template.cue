@@ -2,8 +2,9 @@ package main
 
 import "regexp"
 
-// The oldest chart of each major the addon has definitions for. The version's major, its first number, picks the
-// definitions too: the +if lines in conditional/ read it the same way.
+// The oldest chart of each major the addon supports; majors refuses any other. The version's major, its first number,
+// also picks the line of definitions: the +if lines in conditional/ read it the same way, 1 for crossplane/v1 and 2 or
+// later for crossplane/v2, so a new major that keeps the v2 contract only needs adding here.
 _majors: {
 	"1": minVersion: "1.20.0"
 	"2": minVersion: "2.0.0"

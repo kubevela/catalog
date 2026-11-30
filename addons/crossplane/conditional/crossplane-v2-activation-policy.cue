@@ -1,12 +1,18 @@
-// +if parameter.version =~ "^[^0-9]*2([^0-9]|$)"
-// +if-label=Crossplane 2
-// +if-text=version >= 2.0.0, < 3.0.0
-"crossplane-activation-policy": {
+// +if parameter.version =~ "^[^0-9]*[2-9]([^0-9]|$)"
+// +if-label=Crossplane 2 or later
+// +if-text=version >= 2.0.0
+"crossplane-v2-activation-policy": {
 	type:        "component"
 	description: "A Crossplane 2 ManagedResourceActivationPolicy: which providers' managed resources are switched on."
-	annotations: {}
-	labels: {}
+	annotations: "definition.oam.dev/crate-full-name": "crossplane-v2-activation-policy"
+	labels: {
+		"definition.oam.dev/crate":             "crossplane"
+		"definition.oam.dev/crate-api-version": "v2"
+		"definition.oam.dev/name":              "activation-policy"
+	}
 	attributes: {
+		crate:      "crossplane"
+		apiVersion: "v2"
 		workload: type: "autodetects.core.oam.dev"
 		status: {
 			healthPolicy: #"""
