@@ -132,11 +132,12 @@ vela addon upgrade cert-manager migration.enabled=true
 
 Before the chart, on every cluster 2.x deployed to, the `takeover-2x` migration suspends the 2.x HelmRelease, so Flux
 leaves the release alone when the upgrade removes it, and records the release for the chart to upgrade. Without
-`migration.enabled=true` the upgrade changes nothing and waits, saying why. To do it yourself instead, suspend the
-HelmRelease on each cluster first, then upgrade with `releaseName=<namespace>-cert-manager`.
+`migration.enabled=true` the upgrade is refused before anything changes, saying why. To do it yourself instead, suspend
+the HelmRelease on each cluster first, then upgrade with `releaseName=<namespace>-cert-manager`.
 
 An upgrade to an older `version` is refused before anything changes; the rule is `upgrades:` in `metadata.cue`. The
-check for a 2.x release still managed runs on every upgrade. It and the migrations are declared in `migrations/`, and
+checks and migrations run only on an upgrade from 2.x (`_migrate.from` in `template.cue`) or with migrations of your
+own attached: a fresh install and an upgrade within 3.x run none. They are declared in `migrations/`, and
 `hack/addon-migrate/sync.sh` generates them into `resources/migrate/`.
 
 The 2.x parameters are accepted and ignored, and what `dns01` created (the `letsencrypt` ClusterIssuer, its Certificate
