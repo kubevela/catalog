@@ -329,8 +329,9 @@ The release is upgraded in place, and the addon swaps the `crossplane/v1alpha1` 
 
 Until it moves, an Application keeps working: a `crossplane/v1alpha1` definition still in use stays installed, marked
 deprecated, and an update to the Application is admitted with a warning. A new Application is refused one unless it
-opts in with the `app.oam.dev/allow-deprecated` annotation, naming the definition. Once nothing uses a `v1alpha1`
-definition, it is yours to delete. `crossplane/v2alpha1/xrd` requires `scope`, since an
+opts in with the `app.oam.dev/allow-deprecated` annotation, naming the definition. Once nothing uses the `v1alpha1`
+line, the next `vela addon upgrade` removes it; until then `vela addon status crossplane` lists who still uses it.
+`crossplane/v2alpha1/xrd` requires `scope`, since an
 XRD's scope cannot be changed, so a component moved without `scope: LegacyCluster` fails the same way, naming
 `parameter.scope`, and its XRD is left as it is until you add it.
 
