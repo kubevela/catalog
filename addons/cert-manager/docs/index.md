@@ -60,15 +60,23 @@ dashboards:
 | `installWith` | The addon creates | Needs |
 | --- | --- | --- |
 | `vela` (default) | The Helm release, through `helmchart` | Nothing else |
-| `flux` | A `HelmRepository` and a `HelmRelease` in `vela-system` | The fluxcd addon, running Flux 2.3 or later: its source and helm controllers |
-| `argo` | An Argo CD `Application` in the `argocd` namespace, syncing automatically | The argocd addon |
+| `flux` | A `HelmRepository` and a `HelmRelease` in `vela-system` | The fluxcd addon 4.0.0 or later (Flux 2.3 or later, for HelmRelease v2): its source and helm controllers |
+| `argo` | An Argo CD `Application` in the `argocd` namespace, syncing automatically | The argocd addon 1.0.0 or later (Argo CD 3.1 or later) |
 
 ```shell
 vela addon enable cert-manager installWith=flux
 ```
 
-Choosing `flux` makes the addon depend on the fluxcd addon, and `argo` on the argocd addon, which `vela addon enable`
-installs first if they are missing. Otherwise the addon depends on neither. Every installer keeps the Helm release in the target namespace under the same name: `cert-manager`,
+Choosing `flux` makes the addon depend on the fluxcd addon 4.0.0 or later, and `argo` on the argocd addon 1.0.0 or
+later, which `vela addon enable` installs first if they are missing. Otherwise the addon depends on neither. Both
+versions are in the experimental registry for now, so add it first:
+
+```shell
+vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
+```
+
+With an older fluxcd or argocd already enabled, enabling is refused rather than handing the chart to a Flux or Argo CD
+that cannot apply it: upgrade that addon first. Every installer keeps the Helm release in the target namespace under the same name: `cert-manager`,
 or `releaseName` if you set it.
 
 #### Switching installer

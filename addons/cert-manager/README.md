@@ -36,8 +36,12 @@ Flux or Argo CD, have the addon hand cert-manager to them instead:
 | `installWith` | The addon creates | Needs |
 | --- | --- | --- |
 | `vela` (default) | the Helm release, through `helmchart` | nothing else |
-| `flux` | a HelmRepository and HelmRelease in `vela-system` | the fluxcd addon, running Flux 2.3 or later |
-| `argo` | an Argo CD Application in `argocd` | the argocd addon |
+| `flux` | a HelmRepository and HelmRelease in `vela-system` | the fluxcd addon 4.0.0 or later (Flux 2.3 or later) |
+| `argo` | an Argo CD Application in `argocd` | the argocd addon 1.0.0 or later (Argo CD 3.1 or later) |
+
+Both are in the experimental registry for now (`vela addon registry add experimental --type helm
+--endpoint=https://kubevela.github.io/catalog/experimental/`), and an older one already enabled is refused: upgrade it
+first.
 
 Flux adopts an existing release in place. Moving from Flux to Argo CD reinstalls cert-manager (a few seconds down; certificates and CRDs kept), and from Argo CD back to `vela` is not supported yet.
 
