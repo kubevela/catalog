@@ -1,0 +1,54 @@
+import "vela/test"
+
+_llm: {
+	definition: "usage-limit"
+	context: name: "openai"
+	workload: {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayBackend"
+		metadata: name: "openai"
+	}
+}
+
+"a token cap per minute on the component's route": test.#TraitRender & _llm & {
+	parameter: tokens: 100000
+	expect: outputs: "usage-limit": {
+		kind: "AgentgatewayPolicy"
+		metadata: name: "openai-usage-limit"
+		spec: {
+			targetRefs: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: "openai"}]
+			traffic: rateLimit: local: [{tokens: 100000, unit: "Minutes", key?: _|_, requests?: _|_}]
+		}
+	}
+}
+
+"tokens and requests are two limits, each per caller": test.#TraitRender & _llm & {
+	parameter: {
+		tokens:    5000
+		requests:  60
+		burst:     10
+		per:       "Hours"
+		perCaller: "jwt.sub"
+		route:     "other"
+	}
+	expect: outputs: "usage-limit": spec: {
+		targetRefs: [{name: "other"}]
+		traffic: rateLimit: local: [
+			{tokens: 5000, unit: "Hours", key: "jwt.sub"},
+			{requests: 60, burst: 10, unit: "Hours", key: "jwt.sub"},
+		]
+	}
+}
+
+"healthy once the gateway has attached the limit": test.#TraitStatus & _llm & {
+	parameter: tokens: 100000
+	observed: outputs: "usage-limit": status: ancestors: [{
+		ancestorRef: {group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}
+		controllerName: "agentgateway.dev/agentgateway"
+		conditions: [{type: "Attached", status: "True", reason: "Attached", message: "", lastTransitionTime: "2026-11-30T00:00:00Z"}]
+	}]
+	expect: {
+		healthy: true
+		message: "1 limit(s) in force"
+	}
+}

@@ -1,23 +1,47 @@
 # agentgateway
 
-[agentgateway](https://agentgateway.dev) is a gateway for AI traffic. It routes requests to LLM providers, MCP tool servers and agents, and applies access rules to them. It is configured through the Kubernetes Gateway API.
+[agentgateway](https://agentgateway.dev) is a gateway for AI traffic. It sits between your agents and the things they call: MCP tool servers, LLM providers and other agents. It is configured through the Kubernetes Gateway API.
 
-This addon installs agentgateway 1.7.0 and a crate of definitions for using it from an Application.
+This addon installs agentgateway 1.7.0 and a crate of definitions, so you can run and control all of that from a KubeVela Application.
 
-- [Before you install](#before-you-install)
-- [Install](#install)
+## Why you would want it
+
+Without a gateway, every agent and every app talks to tools and models directly. That causes the same problems on every team:
+
+| Problem | What the gateway does about it |
+| --- | --- |
+| Each agent is configured with a different list of MCP server addresses | One address. Every MCP server is a path on it |
+| An MCP server exposes twenty tools, and an agent should use three | Hides the rest, and refuses calls to them |
+| Every app holds its own copy of the model provider's API key | The key lives in one Secret. Apps call the gateway and never see it |
+| Nobody knows, or limits, how many tokens are being spent | Caps tokens or requests per period, for everyone or per caller |
+| Prompts carry data that must not leave the company | Refuses prompts that match a pattern or contain personal data |
+| Nobody can say which tool or model was called, by whom | One place that logs and traces every call |
+
+## What you get
+
+| Definition | Kind | In one line |
+| --- | --- | --- |
+| [`gateway`](#gateway) | component | The entry point agents and apps talk to |
+| [`mcp-route`](#mcp-route) | trait | Puts an MCP server you run on a gateway |
+| [`mcp-backend`](#mcp-backend) | component | One endpoint in front of MCP servers that already exist, inside or outside the cluster |
+| [`tool-access`](#tool-access) | trait | Chooses which MCP tools are visible |
+| [`llm-backend`](#llm-backend) | component | An LLM provider on a gateway, with its key kept in a Secret |
+| [`usage-limit`](#usage-limit) | trait | Caps tokens or requests to a model per period: the cost control |
+| [`prompt-guard`](#prompt-guard) | trait | Refuses or masks sensitive content going to and from a model |
+| [`vela-mcp`](#vela-mcp) | component | KubeVela's own MCP server, so agents can inspect Applications |
+
+Everything except `vela-mcp` is generic: it works with any MCP server and any supported provider.
+
+**Contents**
+
+- [Before you install](#before-you-install) and [Install](#install)
 - [How the pieces fit](#how-the-pieces-fit)
-- [Using the definitions](#using-the-definitions)
-  - [gateway](#gateway): an entry point for AI traffic
-  - [mcp-route](#mcp-route): put your own MCP server on a gateway
-  - [mcp-backend](#mcp-backend): one endpoint in front of existing MCP servers
-  - [tool-access](#tool-access): limit which tools clients can use
-  - [llm-backend](#llm-backend): an LLM provider behind a gateway
-  - [vela-mcp](#vela-mcp): KubeVela's own MCP server
+- [Golden paths](#golden-paths)
+- [The levers](#the-levers)
+- [Reference](#reference), one section per definition
 - [Connecting a client](#connecting-a-client)
 - [Checking that it works](#checking-that-it-works)
-- [Good to know](#good-to-know)
-- [Not covered yet](#not-covered-yet)
+- [Good to know](#good-to-know) and [Not covered yet](#not-covered-yet)
 
 ## Before you install
 
@@ -73,18 +97,193 @@ flowchart LR
     M --> S2["vela-mcp"]
     L --> P["LLM provider"]
     T["tool-access"] -. "hides tools" .-> M
+    U["usage-limit"] -. "caps tokens" .-> L
+    PG["prompt-guard"] -. "checks content" .-> L
 ```
 
 - A **gateway** is the one address clients talk to.
 - An **MCP endpoint** on it is made by `mcp-route` or `mcp-backend`.
 - A **model endpoint** on it is made by `llm-backend`.
-- **tool-access** sits on an MCP endpoint and decides which tools are visible.
+- The **traits** are the controls. You add them to an endpoint.
 
 The crate is `agentgateway`, and its API line is `v1alpha1`, the same as agentgateway's own API. Use a definition as `agentgateway/v1alpha1/<name>`.
 
-## Using the definitions
+## Golden paths
+
+Each path is the short, supported way to do one common job. They build on each other: path 1 is done once by the platform team, and the rest are done by application teams.
+
+### 1. Platform team: one shared gateway
+
+Do this once per cluster, or once per environment. `allowRoutesFrom: All` lets every namespace attach endpoints to it.
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: ai-gateway
+  namespace: platform
+spec:
+  components:
+    - name: ai-gateway
+      type: agentgateway/v1alpha1/gateway
+      properties:
+        allowRoutesFrom: All
+```
+
+Teams then refer to it as `gateway: {name: ai-gateway, namespace: platform}`. A team that wants its own gateway adds the same component to its own Application and leaves `allowRoutesFrom` at its default.
+
+### 2. You run an MCP server: put it on the gateway
+
+Your server is a normal component. Two traits put it on the gateway and choose its tools.
+
+```yaml
+components:
+  - name: docs-search
+    type: webservice
+    properties:
+      image: acme/docs-mcp:1.4
+      ports:
+        - port: 8080
+          expose: true
+    traits:
+      - type: agentgateway/v1alpha1/mcp-route
+        properties:
+          gateway: {name: ai-gateway, namespace: platform}
+          port: 8080
+      - type: agentgateway/v1alpha1/tool-access
+        properties:
+          allow: ["search", "get_page"]
+```
+
+Agents connect to `/mcp/docs-search` on the gateway. The server ships, scales and rolls back with the rest of your Application.
+
+### 3. The MCP server already exists: front it
+
+Use `mcp-backend` when you do not deploy the server yourself. It covers three cases.
+
+**A Service already in the cluster:**
+
+```yaml
+  - name: tickets
+    type: agentgateway/v1alpha1/mcp-backend
+    properties:
+      gateway: {name: ai-gateway, namespace: platform}
+      servers:
+        - name: tickets
+          service: tickets-mcp
+          port: 8080
+```
+
+**A server hosted outside the cluster**, such as a vendor's:
+
+```yaml
+      servers:
+        - name: issues
+          host: mcp.issues.example.com
+          port: 443
+```
+
+**Several servers behind one address**, so an agent is configured once and sees every tool:
+
+```yaml
+  - name: tools
+    type: agentgateway/v1alpha1/mcp-backend
+    properties:
+      gateway: {name: ai-gateway, namespace: platform}
+      servers:
+        - {name: docs, service: docs-search, port: 8080}
+        - {name: tickets, service: tickets-mcp, port: 8080}
+        - {name: issues, host: mcp.issues.example.com, port: 443}
+    traits:
+      - type: agentgateway/v1alpha1/tool-access
+        properties:
+          allow: ["search"]
+          expressions:
+            - 'mcp.tool.target == "issues" && mcp.tool.name == "create"'
+```
+
+Agents connect to `/mcp/tools` and see each tool as `<server>_<tool>`.
+
+### 4. A model for your apps: key in one place, spend capped, prompts checked
+
+Create the Secret once. The key must be under `Authorization`:
+
+```shell
+kubectl create secret generic openai-key --from-literal=Authorization=<your key>
+```
+
+```yaml
+components:
+  - name: openai
+    type: agentgateway/v1alpha1/llm-backend
+    properties:
+      gateway: {name: ai-gateway, namespace: platform}
+      provider: openai
+      apiKeySecret: openai-key
+    traits:
+      - type: agentgateway/v1alpha1/usage-limit
+        properties:
+          tokens: 200000
+          per: Hours
+      - type: agentgateway/v1alpha1/prompt-guard
+        properties:
+          refusePersonalData: ["CreditCard", "Ssn"]
+          refuse: ["(?i)project-atlas"]
+```
+
+Apps send OpenAI chat requests to `/llm/openai` on the gateway. They hold no key, they cannot spend past the cap, and guarded prompts never reach the provider.
+
+For a model you host yourself, set `host` and `port` in place of `apiKeySecret`; see [llm-backend](#llm-backend).
+
+### 5. Let agents inspect KubeVela itself
+
+`vela-mcp` runs KubeVela's own MCP server. Add the same two traits as any other MCP server, and allow only the tools that read:
+
+```yaml
+components:
+  - name: kubevela
+    type: agentgateway/v1alpha1/vela-mcp
+    properties:
+      serviceAccount: vela-mcp
+    traits:
+      - type: agentgateway/v1alpha1/mcp-route
+        properties:
+          gateway: {name: ai-gateway, namespace: platform}
+          port: 3000
+      - type: agentgateway/v1alpha1/tool-access
+        properties:
+          allow: ["list_applications", "get_application", "explain_application", "diagnose_application"]
+```
+
+An agent can then ask "why is the orders app unhealthy?" and get KubeVela's own answer.
+
+## The levers
+
+What you can control, and where.
+
+| You want to | Use | Set |
+| --- | --- | --- |
+| **Cap what a model costs** | `usage-limit` on an `llm-backend` | `tokens` and `per` |
+| Give each team or user its own cap | `usage-limit` | `perCaller`, such as `jwt.sub` or `request.headers["x-team"]` |
+| Cap how many calls a model gets | `usage-limit` on an `llm-backend` | `requests`, `burst` and `per` |
+| Make every app use a cheaper model | `llm-backend` | `model`, which overrides what the client asks for |
+| Keep provider keys out of apps | `llm-backend` | `apiKeySecret` |
+| Use your own hosted model | `llm-backend` | `host`, `port`, `apiPath` |
+| Choose which tools an agent sees | `tool-access` | `allow` |
+| Different tools for different servers or users | `tool-access` | `expressions` |
+| Keep sensitive data out of prompts | `prompt-guard` | `refuse`, `refusePersonalData` |
+| Mask personal data in replies | `prompt-guard` | `maskInReplies` |
+| Share one gateway, or give a team its own | `gateway` | `allowRoutesFrom` |
+| Serve HTTPS | `gateway` | `tlsSecret` |
+
+**How the token cap behaves.** The gateway learns how many tokens a call used only when the reply comes back. So the call that crosses the cap is served, and the calls after it are refused with `429` until the period ends. Treat the cap as a ceiling you will slightly overshoot, not an exact budget.
+
+**What is not a lever here.** Budgets in money, per-model price tracking and virtual keys are agentgateway features that these definitions do not expose yet. See [Not covered yet](#not-covered-yet).
+
+## Reference
 
 Each definition reports health, and `vela status` shows a message that says where it is served or what it is waiting for.
+
 
 ### gateway
 
@@ -260,6 +459,63 @@ curl http://localhost:8080/llm/openai \
       port: 8000
 ```
 
+### usage-limit
+
+**What it is for.** Caps how much a model endpoint is used. Cap tokens to control cost, requests to control load, or both.
+
+Add it to an `llm-backend`:
+
+```yaml
+    traits:
+      - type: agentgateway/v1alpha1/usage-limit
+        properties:
+          tokens: 200000
+          per: Hours
+          perCaller: jwt.sub
+```
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `tokens` | | LLM tokens allowed in each period. Set this, `requests`, or both |
+| `requests` | | Requests allowed in each period |
+| `per` | `Minutes` | The period: `Seconds`, `Minutes` or `Hours` |
+| `burst` | | Extra requests allowed in a short burst above the `requests` cap |
+| `perCaller` | | CEL expression that names the caller, such as `jwt.sub` or `request.headers["x-team"]`. Each caller then gets the caps separately. Everyone shares them when not set |
+| `route` | the component's name | Name of the HTTPRoute to limit, when it is not the one this component created |
+
+**Status.** `1 limit(s) in force`.
+
+**What callers see.** `429 rate limit exceeded` until the period ends.
+
+**Model endpoints only.** On an MCP endpoint the limit is accepted but agentgateway 1.7.0 does not enforce it, so this trait is for `llm-backend`.
+
+### prompt-guard
+
+**What it is for.** Checks what goes to a model and what comes back. Use it to keep secrets and personal data from leaving, and to mask personal data in replies.
+
+Add it to an `llm-backend`:
+
+```yaml
+    traits:
+      - type: agentgateway/v1alpha1/prompt-guard
+        properties:
+          refuse: ["(?i)project-atlas"]
+          refusePersonalData: ["CreditCard", "Ssn"]
+          maskInReplies: ["Email"]
+```
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `refuse` | `[]` | Regular expressions. A prompt that matches any of them is refused |
+| `refusePersonalData` | `[]` | Kinds of personal data. A prompt that contains any of them is refused: `CreditCard`, `Email`, `PhoneNumber`, `Ssn`, `CaSin` |
+| `maskInReplies` | `[]` | Kinds of personal data to mask in the provider's replies |
+| `message` | `The request was refused by the gateway's prompt guard` | What a refused caller is told |
+| `backend` | the component's name | Name of the backend to guard, when it is not the one this component created |
+
+**Status.** `Prompts and replies are being checked`.
+
+**What callers see.** `403` with the message. The prompt is not sent to the provider.
+
 ### vela-mcp
 
 **What it is for.** KubeVela has its own MCP server, `vela mcp`, which lets an agent list, explain and diagnose Applications. It speaks MCP over stdio only. This component runs it in a pod and serves it over HTTP, so it can go on a gateway like any other MCP server.
@@ -329,7 +585,7 @@ shows each component and trait with its message. The common ones:
 | `Served at ... on gateway ...` | The endpoint is live |
 | `Gateway ... has not accepted the route` | The gateway does not exist, or does not allow routes from this namespace. Set `allowRoutesFrom: All` on it, or fix the name |
 | `The agentgateway controller has not accepted the backend` | The backend's settings are invalid. `kubectl describe agentgatewaybackend <name>` says why |
-| `The rule is not in force yet` | The backend the rule names does not exist, or is not on a gateway |
+| `The rule is not in force yet`, `The limit is not in force yet`, `The guard is not in force yet` | The endpoint the trait names does not exist, or is not on a gateway |
 | `Waiting for the agentgateway controller to start the proxy` | The gateway is new, or the addon is not installed |
 
 ## Good to know
@@ -343,8 +599,10 @@ shows each component and trait with its message. The common ones:
 agentgateway does more than these definitions expose. For the rest, use its own resources directly, with the `k8s-objects` component:
 
 - **Sign-in for clients**, with JWT, OIDC or API keys.
+- **Rate limits on MCP endpoints.** `usage-limit` only takes effect on model endpoints.
 - **Agent-to-agent traffic.**
-- **Budgets, rate limits and guardrails** for models.
+- **Budgets in money, per-model prices and virtual keys.** `usage-limit` caps tokens and requests only.
+- **Guardrail services**, such as OpenAI moderation, Bedrock Guardrails and Model Armor. `prompt-guard` covers patterns and built-in personal data kinds.
 - **More providers**, such as Bedrock, Vertex AI and Azure.
 
 ## Examples
@@ -356,7 +614,7 @@ Complete manifests are in [`examples/`](examples):
 | `install.yaml` | Installing the addon |
 | `mcp-server.yaml` | A gateway, and an MCP server on it with two tools allowed |
 | `mcp-hub.yaml` | One endpoint in front of two MCP servers |
-| `llm.yaml` | An LLM provider |
+| `llm.yaml` | An LLM provider, with a token cap and a prompt guard |
 | `vela-mcp.yaml` | KubeVela's MCP server, with a read-only account |
 
 ## Tests

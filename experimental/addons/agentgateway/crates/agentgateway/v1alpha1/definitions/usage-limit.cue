@@ -1,0 +1,91 @@
+"usage-limit": {
+	type:        "trait"
+	description: "Caps how much a model endpoint can be used: LLM tokens or requests per second, minute or hour, for everyone together or for each caller. Requests over the cap are refused until the period ends."
+	attributes: {
+		podDisruptive: false
+		appliesToWorkloads: ["*"]
+		status: {
+			healthPolicy: #"""
+				attached: *false | bool
+				if context.outputs["usage-limit"].status != _|_ if context.outputs["usage-limit"].status.ancestors != _|_ {
+					for a in context.outputs["usage-limit"].status.ancestors if a.conditions != _|_ {
+						for c in a.conditions if c.type == "Attached" && c.status == "True" {
+							attached: true
+						}
+					}
+				}
+				isHealth: attached
+				"""#
+			customStatus: #"""
+				attached: *false | bool
+				if context.outputs["usage-limit"].status != _|_ if context.outputs["usage-limit"].status.ancestors != _|_ {
+					for a in context.outputs["usage-limit"].status.ancestors if a.conditions != _|_ {
+						for c in a.conditions if c.type == "Attached" && c.status == "True" {
+							attached: true
+						}
+					}
+				}
+				limits: len(context.outputs["usage-limit"].spec.traffic.rateLimit.local)
+				if attached {
+					message: "\(limits) limit(s) in force"
+				}
+				if !attached {
+					message: "The limit is not in force yet. Check that the endpoint it names exists and is on a gateway"
+				}
+				"""#
+		}
+	}
+}
+
+template: {
+	outputs: "usage-limit": {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayPolicy"
+		metadata: name: "\(context.name)-usage-limit"
+		spec: {
+			targetRefs: [{
+				group: "gateway.networking.k8s.io"
+				kind:  "HTTPRoute"
+				name:  parameter.route
+			}]
+			traffic: rateLimit: local: [
+				if parameter.tokens != _|_ {
+					{
+						tokens: parameter.tokens
+						unit:   parameter.per
+						if parameter.perCaller != _|_ {
+							key: parameter.perCaller
+						}
+					}
+				},
+				if parameter.requests != _|_ {
+					{
+						requests: parameter.requests
+						unit:     parameter.per
+						if parameter.burst != _|_ {
+							burst: parameter.burst
+						}
+						if parameter.perCaller != _|_ {
+							key: parameter.perCaller
+						}
+					}
+				},
+			]
+		}
+	}
+
+	parameter: {
+		// +usage=LLM tokens allowed in each period. Set this, requests, or both
+		tokens?: int
+		// +usage=Requests allowed in each period. Set this, tokens, or both
+		requests?: int
+		// +usage=The period the caps apply to
+		per: *"Minutes" | "Seconds" | "Hours"
+		// +usage=Extra requests allowed in a short burst above the requests cap
+		burst?: int
+		// +usage=CEL expression that names the caller, such as jwt.sub or request.headers["x-team"]. Each caller then gets the caps separately. Everyone shares them when not set
+		perCaller?: string
+		// +usage=Name of the HTTPRoute to limit. The component's own name when not set, which is what llm-backend creates
+		route: *context.name | string
+	}
+}

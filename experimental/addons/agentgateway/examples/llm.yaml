@@ -1,5 +1,6 @@
-# An LLM provider on the gateway of mcp-server.yaml. Clients send OpenAI chat
-# requests to /llm/openai and the gateway adds the key. Create the Secret first:
+# An LLM provider on the gateway of mcp-server.yaml, with a token cap and a prompt
+# guard. Clients send OpenAI chat requests to /llm/openai and the gateway adds the
+# key. Create the Secret first:
 #
 #   kubectl create secret generic openai-key --from-literal=Authorization=<your key>
 apiVersion: core.oam.dev/v1beta1
@@ -15,3 +16,11 @@ spec:
           name: ai-gateway
         provider: openai
         apiKeySecret: openai-key
+      traits:
+        - type: agentgateway/v1alpha1/usage-limit
+          properties:
+            tokens: 200000
+            per: Hours
+        - type: agentgateway/v1alpha1/prompt-guard
+          properties:
+            refusePersonalData: ["CreditCard", "Ssn"]
