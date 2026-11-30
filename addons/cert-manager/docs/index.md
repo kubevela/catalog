@@ -301,9 +301,11 @@ Setting `namespaceIssuers=false` later removes the policy.
 
 ## Checks and migrations
 
-Each time the chart version or the addon version changes, the addon runs its checks and migrations on every cluster it
-deploys to: before the chart (the `migrate-pre` step) and after it (`migrate-post`), each a Job in `vela-system`. What
-ran, and the version installed, are recorded in the `cert-manager-migrate` ConfigMap there.
+The addon runs its checks and migrations only when they have something to do: on an upgrade from 2.x, and whenever you
+attach [your own](#your-own-migrations). They run on every cluster the addon deploys to, before the chart (the
+`migrate-pre` step) and after it (`migrate-post`), each a Job in `vela-system`. A fresh install and an upgrade within
+3.x run no Job and pull no image. What ran is recorded in the `cert-manager-migrate` ConfigMap there, with the release
+the chart upgrades, which stays after the upgrade from 2.x so later upgrades keep finding the release it took over.
 
 | Kind | Runs | Does |
 | --- | --- | --- |
@@ -380,12 +382,17 @@ it, and records the release's name for the chart to upgrade. `vela addon upgrade
 `clusters` parameters, so it looks where 2.x installed. With `installWith=flux` or `argo`, which don't read the record,
 name the release too: `releaseName=cert-manager-cert-manager`.
 
-Without `migration.enabled=true` nothing changes, and the upgrade waits at `migrate-pre`:
+Without `migration.enabled=true`, or a `releaseName` of your own (below), the upgrade is refused before anything
+changes, since the 2.x `HelmRelease` still manages the release and the chart would clash with it:
 
 ```
-release-managed-by-2x refused: the 2.x addon's HelmRelease cert-manager/cert-manager still manages this release: set
-migration.enabled=true for the addon to take it over, or take it over yourself first
+upgrading from cert-manager 2.x: its HelmRelease cert-manager/cert-manager still manages the release
+cert-manager-cert-manager, and the chart would clash with it. Set migration.enabled=true for the addon to take it
+over, or suspend the HelmRelease yourself and set releaseName=cert-manager-cert-manager
 ```
+
+The `release-managed-by-2x` check runs as well, on each cluster, so an upgrade naming the release while its
+`HelmRelease` still manages it waits at `migrate-pre` until you suspend it.
 
 ### Taking it over yourself
 
