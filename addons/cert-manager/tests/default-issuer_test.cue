@@ -13,7 +13,7 @@ _ns: {
 }
 
 _policy: {
-	definition: "../optional/namespaceIssuers/cert-manager-default-issuer"
+	definition: "../definitions/cert-manager-default-issuer"
 	context: namespace: "shop"
 }
 

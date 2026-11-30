@@ -11,7 +11,8 @@ permissions:
   contents: read
 
 env:
-  # vela def test and the addon test helpers (test.#AddonRender and the rest) arrived in 1.12.
+  # vela def test, the addon test helpers (test.#AddonRender and the rest), and addons' metadata.cue and crates/,
+  # need 1.12.0.
   VELA_VERSION: v1.12.0
 
 jobs:
@@ -54,7 +55,6 @@ jobs:
           # Each addon's copy of the shared install and its generated resources are in step, and
           # its metadata, icon, docs and tests are there.
           hack/addon-install/sync.sh --check
-          hack/addon-optional/sync.sh --check
           hack/addon-migrate/sync.sh --check
           hack/addon-check/check.sh
 

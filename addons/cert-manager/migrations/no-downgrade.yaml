@@ -1,2 +1,0 @@
-kind: guard
-description: Refuses a version older than the one running, since cert-manager can't be downgraded

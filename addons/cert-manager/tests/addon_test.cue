@@ -2,6 +2,7 @@ import "vela/test"
 
 // The identity a crate install stamps on each of the cert-manager crate's v1alpha1 definitions.
 _crate: {
+	kind: string
 	_name: string
 	metadata: {
 		name: "cert-manager-v1alpha1-\(_name)"
@@ -15,6 +16,19 @@ _crate: {
 	spec: {crate: "cert-manager", apiVersion: "v1alpha1"}
 }
 
+// The crate's install: an Application holding the v1alpha1 line's definitions.
+_crateDefs: properties: objects: [{
+	kind: "Application"
+	metadata: name: "crate-cert-manager"
+	spec: components: [{
+		name: "cert-manager-v1alpha1-defs"
+		properties: objects: [_crate & {kind: "TraitDefinition", _name: "certificate"}, _crate & {kind: "ComponentDefinition", _name: "issuer"}]
+	}]
+}]
+
+// No component installs the chart.
+_noChart: spec: components: [{type: "helmchart"}] @contains() @not()
+
 "installs the pinned chart": test.#AddonRender & {
 	addon: ".."
 	expect: {
@@ -26,15 +40,9 @@ _crate: {
 				values: {crds: {enabled: true, keep: true}, replicaCount: 1, webhook: replicaCount: 1, cainjector: replicaCount: 1}
 			}
 		}
-		definitions: {
-			ComponentDefinition: {
-				"cert-manager-v1alpha1-issuer": _crate & {_name: "issuer"}
-			} @exact()
-			TraitDefinition: {
-				"cert-manager-v1alpha1-certificate": _crate & {_name: "certificate"}
-			} @exact()
-			PolicyDefinition?: _|_
-		}
+		// The crate takes the addon's name when no chart has it, so here it is the second.
+		components: "cert-manager-2": _crateDefs
+		definitions: {} @exact()
 	}
 }
 
@@ -57,8 +65,8 @@ _crate: {
 	addon: ".."
 	parameter: chartInstall: false
 	expect: {
-		components: "cert-manager"?: _|_
-		definitions: TraitDefinition: "cert-manager-v1alpha1-certificate": kind: "TraitDefinition"
+		application: _noChart
+		components: "cert-manager": _crateDefs
 	}
 }
 
@@ -178,19 +186,22 @@ _v2: {
 
 "ships no global policy unless asked": test.#AddonRender & {
 	addon: ".."
-	expect: auxiliaries?: []
+	expect: {
+		plan: {scenarios: "namespace-issuers": false, definitions: "cert-manager-default-issuer": false}
+		definitions: {} @exact()
+	}
 }
 
 "namespaceIssuers adds the global policy that lets a namespace choose its issuer": test.#AddonRender & {
 	addon: ".."
 	parameter: namespaceIssuers: true
-	expect: auxiliaries: [{
-		apiVersion: "core.oam.dev/v1beta1"
-		kind:       "PolicyDefinition"
-		metadata: {name: "cert-manager-default-issuer", namespace: "vela-system"}
-		// A range, not 100: the harness hands auxiliaries back with numbers as floats (1e+2).
-		spec: {global: true, priority: >=100 & <=100, schematic: cue: template: =~"cert-manager.oam.dev/cluster-issuer"}
-	}]
+	expect: {
+		plan: scenarios: "namespace-issuers": true
+		definitions: PolicyDefinition: "cert-manager-default-issuer": {
+			metadata: namespace: "vela-system"
+			spec: {global: true, priority: 100, schematic: cue: template: =~"cert-manager.oam.dev/cluster-issuer"}
+		}
+	}
 }
 
 "never garbage-collects the chart's CRDs, so disabling keeps every certificate": test.#AddonRender & {
@@ -333,7 +344,7 @@ _v2: {
 "applies no floor when it installs no chart": test.#AddonRender & {
 	addon: ".."
 	parameter: {chartInstall: false, version: "v1.14.7"}
-	expect: components: "cert-manager"?: _|_
+	expect: application: _noChart
 }
 
 "refuses a version with anything after it but a pre-release or build": test.#AddonRender & {
@@ -415,7 +426,7 @@ _v2: {
 "refuses a toleration effect Kubernetes does not have": test.#AddonRender & {
 	addon: ".."
 	parameter: tolerations: [{key: "dedicated", effect: "NoRun"}]
-	expect: error: =~"parameter.tolerations.0.effect: .*empty disjunction"
+	expect: error: =~"tolerations.0.effect: conflicting values .*\"NoRun\""
 }
 
 "pulls images from a mirror with pull secrets": test.#AddonRender & {
@@ -515,7 +526,7 @@ _v2: {
 	parameter: affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSelectorTerms: [{
 		matchExpressions: [{key: "pool", operator: "Equals", values: ["system"]}]
 	}]
-	expect: error: =~"matchExpressions.0.operator: .*empty disjunction"
+	expect: error: =~"matchExpressions.0.operator: conflicting values .*\"Equals\""
 }
 
 "accepts cpu and memory as Kubernetes quantities": test.#AddonRender & {
@@ -527,7 +538,7 @@ _v2: {
 "refuses cpu that is not a quantity": test.#AddonRender & {
 	addon: ".."
 	parameter: resources: requests: cpu: "lots"
-	expect: error: =~"parameter.resources.requests.cpu: .*empty disjunction"
+	expect: error: =~"resources.requests.cpu: conflicting values \"lots\""
 }
 
 "refuses memory that is not a quantity": test.#AddonRender & {
@@ -539,7 +550,7 @@ _v2: {
 "installWith defaults to vela, and vela without chartInstall installs nothing": test.#AddonRender & {
 	addon: ".."
 	parameter: {chartInstall: false, installWith: "vela"}
-	expect: components: "cert-manager"?: _|_
+	expect: application: _noChart
 }
 
 "accepts a dotted releaseName": test.#AddonRender & {

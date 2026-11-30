@@ -1,7 +1,7 @@
 import "vela/test"
 
 _cert: {
-	definition: "../definitions/cert-manager-v1alpha1-certificate"
+	definition: "../crates/cert-manager/v1alpha1/definitions/certificate"
 	context: {name: "shop", namespace: "shop"}
 	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: "shop"}
 }

@@ -15,8 +15,6 @@ as `type: cert-manager/v1alpha1/issuer`; a bare `issuer` is refused.
 
 Needs KubeVela 1.12 or later. On 1.11, enable the previous version: `vela addon enable cert-manager --version 2.2.0`.
 
-Requires KubeVela 1.12 (v1.12.0-alpha.3 or later).
-
 ## Enable
 
 ```shell
@@ -38,8 +36,8 @@ Flux or Argo CD, have the addon hand cert-manager to them instead:
 | `installWith` | The addon creates | Needs |
 | --- | --- | --- |
 | `vela` (default) | the Helm release, through `helmchart` | nothing else |
-| `flux` | a HelmRepository and HelmRelease in `vela-system` | Flux 2.3 or later |
-| `argo` | an Argo CD Application in `argocd` | Argo CD |
+| `flux` | a HelmRepository and HelmRelease in `vela-system` | the fluxcd addon, running Flux 2.3 or later |
+| `argo` | an Argo CD Application in `argocd` | the argocd addon |
 
 Flux adopts an existing release in place. Moving from Flux to Argo CD reinstalls cert-manager (a few seconds down; certificates and CRDs kept), and from Argo CD back to `vela` is not supported yet.
 
@@ -117,8 +115,7 @@ issuer under that name (an `cert-manager/v1alpha1/issuer` component called `defa
 With `namespaceIssuers=true` and global policies enabled (`featureGates.enableApplicationScopedPolicies` and
 `featureGates.enableGlobalPolicies` on vela-core), a namespace can choose another with the annotation
 `cert-manager.oam.dev/cluster-issuer: <name>`, or `cert-manager.oam.dev/issuer: <name>` for an Issuer in that namespace.
-The policy runs for every Application on the cluster, which is why it is opt-in. Turning it off later leaves it in place:
-`kubectl -n vela-system delete policydefinition cert-manager-default-issuer`.
+The policy runs for every Application on the cluster, which is why it is opt-in. Turning it off later removes it.
 
 ## Upgrading from 2.x
 
@@ -133,8 +130,9 @@ leaves the release alone when the upgrade removes it, and records the release fo
 `migration.enabled=true` the upgrade changes nothing and waits, saying why. To do it yourself instead, suspend the
 HelmRelease on each cluster first, then upgrade with `releaseName=<namespace>-cert-manager`.
 
-The addon's checks (no downgrade, and no clash with a 2.x release still managed) run on every upgrade. They and the
-migrations are declared in `migrations/`, and `hack/addon-migrate/sync.sh` generates them into `resources/migrate/`.
+An upgrade to an older `version` is refused before anything changes; the rule is `upgrades:` in `metadata.cue`. The
+check for a 2.x release still managed runs on every upgrade. It and the migrations are declared in `migrations/`, and
+`hack/addon-migrate/sync.sh` generates them into `resources/migrate/`.
 
 The 2.x parameters are accepted and ignored, and what `dns01` created (the `letsencrypt` ClusterIssuer, its Certificate
 and token Secret, the alidns webhook) is left running as your own. The fluxcd addon is no longer needed.
