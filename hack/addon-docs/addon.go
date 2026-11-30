@@ -65,14 +65,15 @@ type Field struct {
 	Children  []*Field
 }
 
-// Definition is one file in an addon's definitions/ or conditional/.
+// Definition is one file in an addon's definitions/, conditional/ or a crate line's definitions/.
 type Definition struct {
 	File string // its name without .cue
 	Name string
-	// When is the CUE expression over the addon's parameters it is installed under, from the file's "// +if <expr>"
-	// line; "" when it always is.
+	// When is the CUE expression over the addon's parameters it is installed under, from its metadata.cue scenario or
+	// the file's "// +if <expr>" line; "" when it always is.
 	When string
-	// Label names the condition for readers ("Crossplane 2"), from the file's "// +if-label=<text>" line.
+	// Label names the condition for readers ("Crossplane 2"), from its scenario's label or the file's
+	// "// +if-label=<text>" line.
 	Label string
 	// Text states the condition for readers ("version >= 2.0.0, < 3.0.0"), from the file's "// +if-text=<text>" line.
 	Text string
@@ -117,6 +118,8 @@ type Addon struct {
 	Docs        map[string]string // docs/*.md by file name
 	// DefinitionDocs is docs/definitions/<name>.md, by definition name: extra prose for that definition's page.
 	DefinitionDocs map[string]string
+	// Conditions is metadata.cue: what installs in which scenario, and how upgrades may move. Nil without one.
+	Conditions *Conditions
 }
 
 // LoadAddon reads the addon in dir. A parameter.cue that doesn't compile is an error; a definition that doesn't
@@ -151,6 +154,9 @@ func LoadAddon(dir string) (*Addon, error) {
 	if err := noVariants(dir); err != nil {
 		return nil, err
 	}
+	if a.Conditions, err = readConditions(dir); err != nil {
+		return nil, err
+	}
 	for _, f := range append(defs, conditional...) {
 		if strings.HasSuffix(f, "_test.cue") {
 			continue
@@ -176,6 +182,36 @@ func LoadAddon(dir string) (*Addon, error) {
 			d.Text = ifText(src)
 		}
 		a.Definitions = append(a.Definitions, d)
+	}
+	// A crate's lines, crates/<crate>/<apiVersion>/definitions/<name>.cue, take their identity from the folders.
+	lines, _ := filepath.Glob(filepath.Join(dir, "crates", "*", "*", "definitions", "*.cue"))
+	sort.Strings(lines)
+	for _, f := range lines {
+		if strings.HasSuffix(f, "_test.cue") {
+			continue
+		}
+		apiVersion := filepath.Base(filepath.Dir(filepath.Dir(f)))
+		crate := filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(f))))
+		name := crate + "-" + apiVersion + "-" + strings.TrimSuffix(filepath.Base(f), ".cue")
+		d, err := loadDefinition(f)
+		if err != nil {
+			d = Definition{Err: err}
+		}
+		d.File, d.Name, d.Crate, d.APIVersion = name, name, crate, apiVersion
+		if src, err := os.ReadFile(f); err == nil { // #nosec G304
+			rel, _ := filepath.Rel(dir, f)
+			if err := metadataLines(filepath.ToSlash(rel), src); err != nil {
+				return nil, err
+			}
+		}
+		a.Definitions = append(a.Definitions, d)
+	}
+	if c := a.Conditions; c != nil {
+		for i, d := range a.Definitions {
+			if s := c.scenario(c.definitionScenario(d)); s != nil && d.When == "" {
+				a.Definitions[i].When, a.Definitions[i].Label = s.When, s.Label
+			}
+		}
 	}
 
 	extra, _ := filepath.Glob(filepath.Join(dir, "docs", "definitions", "*.md"))
@@ -244,16 +280,18 @@ func ifTag(src []byte) string {
 	return ""
 }
 
-// meta is a definition label or annotation, written either way a definition's CUE may: as the key itself, or under
-// KubeVela's custom.definition.oam.dev/ prefix.
+// meta is a definition label or annotation, written any way a definition's CUE may: as the key itself, or under
+// KubeVela's custom.definition.oam.dev/ or definition.oam.dev/ prefix.
 func meta(m map[string]string, key string) string {
-	if v, ok := m[key]; ok {
-		return v
+	for _, k := range []string{key, "custom.definition.oam.dev/" + key, "definition.oam.dev/" + key} {
+		if v, ok := m[k]; ok {
+			return v
+		}
 	}
-	return m["custom.definition.oam.dev/"+key]
+	return ""
 }
 
-var metaLine = regexp.MustCompile(`"(?:custom\.definition\.oam\.dev/)?(deprecated|ui-hidden|definition\.oam\.dev/example-url)"\s*:\s*"([^"]*)"`)
+var metaLine = regexp.MustCompile(`"(?:custom\.definition\.oam\.dev/|definition\.oam\.dev/)?(deprecated|ui-hidden|definition\.oam\.dev/example-url)"\s*:\s*"([^"]*)"`)
 
 // metadataLines checks the definition metadata the docs show: deprecated and ui-hidden are "true" or "false", and an
 // example-url is https, since the page links to it.

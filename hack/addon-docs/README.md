@@ -53,6 +53,16 @@ overview name it as Applications must, `kueue/v1alpha1/queued`, and say so; the 
 `docs/definitions/<file>.md` keep the stored name. The pinned KubeVela predates crates, so the two attributes are read
 here and taken out before KubeVela parses the definition.
 
+An addon for KubeVela 1.12.0 or later keeps its crate's lines in `crates/<crate>/<apiVersion>/definitions/<name>.cue`,
+each keyed by its short name, and says what installs when in `metadata.cue`. The folders give a line's definitions
+their identity, stored as `<crate>-<apiVersion>-<name>` as above. Each definition takes the label of the scenario
+`metadata.cue` installs it in, through its `definitions` entry or its crate line, as its pill. The overview gains a
+"What it installs" section: an "Always" line, then a section per visible scenario with its example parameters, what
+it installs and what it needs; a hidden scenario is a line under the visible scenario whose condition is one of its
+`&&` terms, or under "Always" when none is. `upgrades` becomes an "Upgrading" section: the moves refused by default,
+then the allow, deny and breaking rules. Conditions are shown as written, never evaluated. `deprecated` is read under
+`definition.oam.dev/` as well as `custom.definition.oam.dev/`.
+
 An addon's `docs/_intro.md` joins its overview; `docs/index.md` is its guide; any other `docs/*.md` is a page of its
 own; a docs page can't share a name with a generated one (`parameters.md`, `versions.md`). Links in `docs/` should be
 absolute site paths (`/docs/...`, `/addons/...`); they're published as written.

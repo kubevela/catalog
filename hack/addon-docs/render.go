@@ -172,6 +172,8 @@ func overview(a *Addon, p Page) string {
 			b.add(row)
 		}
 	}
+	b.add(scenariosSection(a)...)
+	b.add(upgradingSection(a)...)
 	b.add("", "## More\n")
 	if a.HasParams {
 		b.add("- [Parameters](./parameters): everything `vela addon enable` takes.")
