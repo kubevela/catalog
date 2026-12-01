@@ -106,7 +106,7 @@ _crateDefs: properties: objects: [{
 	parameter: keepCRDs: false
 	expect: {
 		components: argocd: properties: values: crds: keep: false
-		application: spec: policies: [{type: "garbage-collect"}] @contains() @not()
+		application: spec: policies: [{name: "argocd-keep-crds"}] @contains() @not()
 	}
 }
 
