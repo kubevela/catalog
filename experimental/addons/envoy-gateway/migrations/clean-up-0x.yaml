@@ -1,0 +1,4 @@
+kind: migration
+phase: post
+description: Deletes what v0.1.0 applied that the chart has no use for and that holds no state, the gateway-system namespace and its admission server included. Leaves the Gateway API CRDs, v0.1.0's two Envoy CRDs and the install namespace
+from: {major: 0}

@@ -1,0 +1,2 @@
+kind: detect
+description: Reports 0.1.0 while the envoy-gateway Deployment is still the v0.1.0 addon's, as v0.1.0 installed no chart to read a version from

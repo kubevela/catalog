@@ -1,0 +1,3 @@
+kind: migration
+description: Deletes v0.1.0's gateway-api-admission webhook, which refuses every Gateway, GatewayClass and HTTPRoute write once its server goes
+from: {major: 0}
