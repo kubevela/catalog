@@ -296,7 +296,7 @@ A queue for two 24 GiB cards, with HAMi splitting each into 10 slots:
             name: training
 ```
 
-and a job on part of one, with the `gpu-share` trait from the HAMi addon:
+and a job on part of one, with the `hami/v1alpha1/gpu-share` trait from the HAMi addon:
 
 ```yaml
     - name: fine-tune
@@ -309,7 +309,7 @@ and a job on part of one, with the `gpu-share` trait from the HAMi addon:
         - type: kueue/v1alpha1/queued
           properties:
             queue: training
-        - type: gpu-share
+        - type: hami/v1alpha1/gpu-share
           properties:
             memory: 16384
             cores: 60
