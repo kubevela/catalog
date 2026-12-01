@@ -309,7 +309,7 @@ _v2: {
 "refuses a version it cannot read": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "latest"
-	expect: error: =~"version latest is not a chart version or a range"
+	expect: error: =~"parameter.version: \"latest\" is not a version or a version range"
 }
 
 "takes a range within the major, passed to the installer as written": test.#AddonRender & {
@@ -353,7 +353,7 @@ _v2: {
 "refuses a version with anything after it but a pre-release or build": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "v1.21.3foo"
-	expect: error: =~"version v1.21.3foo is not a chart version or a range"
+	expect: error: =~"parameter.version: \"v1.21.3foo\" is not a version or a version range"
 }
 
 "refuses a release name Helm cannot use": test.#AddonRender & {
