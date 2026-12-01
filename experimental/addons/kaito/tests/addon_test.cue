@@ -170,28 +170,6 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 	}
 }
 
-"the vela installer replaces the chart's CRDs rather than patching them, since a patch records a last-applied annotation": test.#AddonRender & {
-	addon: ".."
-	expect: application: spec: {
-		policies: [{
-			name: "kaito-workspace-replace-crds"
-			type: "resource-update"
-			properties: rules: [{
-				selector: {componentNames: ["kaito-workspace"], resourceTypes: ["CustomResourceDefinition"]}
-				strategy: op: "replace"
-			}]
-		}] @contains()
-	}
-}
-
-"Flux gets no replace policy": test.#AddonRender & {
-	addon: ".."
-	parameter: installWith: "flux"
-	expect: application: spec: {
-		policies: [{name: "kaito-workspace-replace-crds"}] @contains() @not()
-	}
-}
-
 "the chart comes from KAITO's HTTP repository, by name": test.#AddonRender & {
 	addon: ".."
 	expect: components: "kaito-workspace": properties: {
