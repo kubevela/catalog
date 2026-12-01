@@ -14,16 +14,51 @@ import (
 
 // Page is what one version of an addon is rendered with, besides its files.
 type Page struct {
-	Name     string
-	Release  *Release   // the version rendered
-	History  []*Release // every release, newest first; the latest renders the versions page from it
-	Latest   bool
+	Name    string
+	Release *Release   // the version rendered
+	History []*Release // every release, newest first; the landing release renders the versions page from it
+	Latest  bool       // it is the release the addon's own pages show, its landing release
+
 	Config   Config
 	Logo     string // the logo's file name beside the pages, if any
 	Category string
 }
 
-func (p Page) experimental() bool { return strings.HasPrefix(p.Release.Path, "experimental/") }
+func (p Page) experimental() bool { return p.Release.experimental() }
+
+func (r *Release) experimental() bool { return strings.HasPrefix(r.Path, "experimental/") }
+
+// landing is the release the addon's own pages show: its newest verified release with pages, as vela addon enable
+// installs from the default registry, or its newest release when it has no verified one.
+func landing(history []*Release) *Release {
+	var first *Release
+	for _, r := range history {
+		if !r.Included {
+			continue
+		}
+		if !r.experimental() {
+			return r
+		}
+		if first == nil {
+			first = r
+		}
+	}
+	return first
+}
+
+// newerExperimental is the newest experimental release ahead of the one the addon's pages land on, or nil.
+func (p Page) newerExperimental() *Release {
+	land := landing(p.History)
+	for _, r := range p.History {
+		if r == land {
+			return nil
+		}
+		if r.Included && r.experimental() {
+			return r
+		}
+	}
+	return nil
+}
 
 // offSidebar: older versions and experimental addons aren't in the sidebar, so their pages name the one they show.
 func (p Page) offSidebar() bool { return !p.Latest || p.experimental() }
@@ -121,6 +156,10 @@ func overview(a *Addon, p Page) string {
 	}
 	if p.experimental() {
 		b.add(experimentalNote)
+	}
+	if n := p.newerExperimental(); n != nil && p.Latest {
+		b.add(fmt.Sprintf(":::info\n%s %s is in the experimental registry: [its pages](/addons/catalog/%s/%s/).\n:::\n",
+			p.Name, n.Version, p.Name, n.Version))
 	}
 	if intro := strings.TrimRight(m.Description, "."); intro != "" {
 		b.add(esc(capitalise(intro)) + ".\n")
@@ -663,16 +702,20 @@ func absolute(md string, p Page) string {
 func versionsPage(p Page) string {
 	b := lines{"---\ntitle: Versions\nsidebar_position: 30\n---\n", "<!-- Generated from the release/<addon>/<version> tags. -->\n",
 		"Every release of the addon, newest first.\n", "| Addon | For KubeVela | Released | Source |", "| --- | --- | --- | --- |"}
-	for i, r := range p.History {
+	land := landing(p.History)
+	for _, r := range p.History {
 		v := r.Version
 		switch {
-		case i == 0:
+		case r == land:
 			v = fmt.Sprintf("[%s](/addons/catalog/%s/)", r.Version, p.Name)
 		case r.Included:
 			v = fmt.Sprintf("[%s](/addons/catalog/%s/%s/)", r.Version, p.Name, r.Version)
 		}
 		if r.Deprecated && r.Included {
 			v += " (deprecated)"
+		}
+		if r.experimental() {
+			v += " (experimental)"
 		}
 		var ms []string
 		for _, m := range r.Minors {
@@ -701,11 +744,12 @@ func withPicker(s string, p Page, key string) string {
 // VersionsJSON is versions.json, which the site's catalog page, sidebar and version picker read.
 func VersionsJSON(a *Addon, p Page, pages map[string][]string) ([]byte, error) {
 	type ver struct {
-		Version    string   `json:"version"`
-		For        []string `json:"for"`
-		Deprecated bool     `json:"deprecated"`
-		Released   string   `json:"released"`
-		Pages      []string `json:"pages"`
+		Version      string   `json:"version"`
+		For          []string `json:"for"`
+		Deprecated   bool     `json:"deprecated"`
+		Experimental bool     `json:"experimental"`
+		Released     string   `json:"released"`
+		Pages        []string `json:"pages"`
 	}
 	data := struct {
 		Name         string   `json:"name"`
@@ -727,7 +771,7 @@ func VersionsJSON(a *Addon, p Page, pages map[string][]string) ([]byte, error) {
 			if ms == nil {
 				ms = []string{}
 			}
-			data.Versions = append(data.Versions, ver{r.Version, ms, r.Deprecated, r.Date, pages[r.Version]})
+			data.Versions = append(data.Versions, ver{r.Version, ms, r.Deprecated, r.experimental(), r.Date, pages[r.Version]})
 		}
 	}
 	return json.MarshalIndent(data, "", " ")

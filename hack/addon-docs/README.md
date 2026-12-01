@@ -67,6 +67,11 @@ rules. Conditions are shown as written, never evaluated. `deprecated` is read un
 `custom.definition.oam.dev/`. `-check` also runs KubeVela's lint of `metadata.cue` (`LintAddon`, as `vela def test`
 and `vela addon package` do), and fails on its errors.
 
+An addon's pages land on its newest verified release (`addons/`), the one `vela addon enable` installs from the
+default registry, or on its newest release when it is only in `experimental/addons/`. A newer experimental release
+gets its own pages, marked experimental, and the landing overview points at them; versions.json marks each version's
+registry so the picker can say so.
+
 An addon with `migrations/` (the steps `hack/addon-migrate` runs on an upgrade) or a `docs/upgrading.md` gets an
 Upgrading page: `docs/upgrading.md`, the place for "Upgrading from 3.x" prose, then "What an upgrade runs", generated
 from each `migrations/<name>.yaml`: the checks (detect and guard), then the migrations before the chart and after it,

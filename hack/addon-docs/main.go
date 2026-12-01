@@ -199,10 +199,12 @@ func (g *generator) addon(name string) (int, error) {
 	var latest *Addon
 	var latestPage Page
 	n := 0
-	for i, r := range rels {
+	land := landing(rels)
+	for _, r := range rels {
 		if !r.Included {
 			continue
 		}
+		isLanding := r == land
 		src, err := g.extract(r, filepath.Join(work, r.Version))
 		if err != nil {
 			return n, err
@@ -212,13 +214,13 @@ func (g *generator) addon(name string) (int, error) {
 			return n, fmt.Errorf("%s: %w", r.Version, err)
 		}
 		for _, d := range a.Definitions {
-			if d.Err != nil && i == 0 {
+			if d.Err != nil && isLanding {
 				fmt.Fprintf(os.Stderr, "%s: %s: definitions/%s.cue doesn't load: %v\n", name, r.Version, d.File, d.Err)
 			}
 		}
-		p := Page{Name: name, Release: r, History: rels, Latest: i == 0, Config: g.cfg, Category: ov.Category}
+		p := Page{Name: name, Release: r, History: rels, Latest: isLanding, Config: g.cfg, Category: ov.Category}
 		target := dir
-		if i == 0 {
+		if isLanding {
 			latest = a
 			if g.logos {
 				p.Logo = fetchLogo(firstNonEmpty(ov.Logo, a.Meta.Icon), dir, name, ov.LogoCrop == "square")
@@ -237,7 +239,7 @@ func (g *generator) addon(name string) (int, error) {
 			n++
 		}
 		pages[r.Version] = PageKeys(rendered)
-		if i == 0 {
+		if isLanding {
 			latestPage = p
 		}
 	}
