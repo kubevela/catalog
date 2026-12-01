@@ -15,7 +15,6 @@ import (
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/format"
-	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/cue/token"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/yaml"
@@ -121,6 +120,15 @@ type Addon struct {
 	DefinitionDocs map[string]string
 	// Conditions is metadata.cue: what installs in which scenario, and how upgrades may move. Nil without one.
 	Conditions *Conditions
+	// Lines are the API lines of the crates the addon ships under crates/, as KubeVela reads them.
+	Lines []CrateLine
+}
+
+// CrateLine is one API line of a crate the addon ships, and what it needs wherever it installs.
+type CrateLine struct {
+	Crate, APIVersion string
+	Vela, Kubernetes  string
+	FeatureGates      []string
 }
 
 // LoadAddon reads the addon in dir. A parameter.cue that doesn't compile is an error; a definition that doesn't
@@ -184,28 +192,8 @@ func LoadAddon(dir string) (*Addon, error) {
 		}
 		a.Definitions = append(a.Definitions, d)
 	}
-	// A crate's lines, crates/<crate>/<apiVersion>/definitions/<name>.cue, take their identity from the folders.
-	lines, _ := filepath.Glob(filepath.Join(dir, "crates", "*", "*", "definitions", "*.cue"))
-	sort.Strings(lines)
-	for _, f := range lines {
-		if strings.HasSuffix(f, "_test.cue") {
-			continue
-		}
-		apiVersion := filepath.Base(filepath.Dir(filepath.Dir(f)))
-		crate := filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(f))))
-		name := crate + "-" + apiVersion + "-" + strings.TrimSuffix(filepath.Base(f), ".cue")
-		d, err := loadDefinition(f)
-		if err != nil {
-			d = Definition{Err: err}
-		}
-		d.File, d.Name, d.Crate, d.APIVersion = name, name, crate, apiVersion
-		if src, err := os.ReadFile(f); err == nil { // #nosec G304
-			rel, _ := filepath.Rel(dir, f)
-			if err := metadataLines(filepath.ToSlash(rel), src); err != nil {
-				return nil, err
-			}
-		}
-		a.Definitions = append(a.Definitions, d)
+	if err := a.readCrates(dir); err != nil {
+		return nil, err
 	}
 	if c := a.Conditions; c != nil {
 		for i, d := range a.Definitions {
@@ -428,28 +416,41 @@ func loadDefinition(path string) (Definition, error) {
 	if err != nil {
 		return Definition{}, err
 	}
-	src, crate, apiVersion, err := withoutCrate(path, src)
-	if err != nil {
-		return Definition{}, err
-	}
 	def := pkgdef.Definition{Unstructured: unstructured.Unstructured{Object: map[string]interface{}{}}}
 	if err := def.FromCUEString(string(src), nil); err != nil {
 		return Definition{}, err
 	}
+	d, err := definitionOf(def.Unstructured)
+	if err != nil {
+		return Definition{}, err
+	}
+	d.File = strings.TrimSuffix(filepath.Base(path), ".cue")
+	crate, _, _ := unstructured.NestedString(def.Object, "spec", "crate")
+	apiVersion, _, _ := unstructured.NestedString(def.Object, "spec", "apiVersion")
+	switch {
+	case (crate == "") != (apiVersion == ""):
+		return Definition{}, fmt.Errorf("attributes.crate and attributes.apiVersion go together; it sets %q and %q",
+			crate, apiVersion)
+	case crate != "":
+		prefix := crate + "-" + apiVersion + "-"
+		if short := def.GetLabels()["definition.oam.dev/name"]; strings.HasPrefix(short, prefix) {
+			return Definition{}, fmt.Errorf("it is keyed by its full name, %q; key it by its short name, %q, "+
+				"and KubeVela names it %s<name>", short, strings.TrimPrefix(short, prefix), prefix)
+		}
+		d.Crate, d.APIVersion = crate, apiVersion
+	}
+	return d, nil
+}
+
+// definitionOf is a definition object as its page shows it: its name, kind, metadata and parameters.
+func definitionOf(def unstructured.Unstructured) (Definition, error) {
 	d := Definition{
-		File:        strings.TrimSuffix(filepath.Base(path), ".cue"),
 		Name:        def.GetName(),
 		Kind:        defKinds[def.GetKind()],
 		Description: def.GetAnnotations()["definition.oam.dev/description"],
 		Deprecated:  meta(def.GetLabels(), "deprecated") == "true",
 		Hidden:      meta(def.GetLabels(), "ui-hidden") == "true",
 		Alias:       meta(def.GetAnnotations(), "definition.oam.dev/alias"),
-		Crate:       crate,
-		APIVersion:  apiVersion,
-	}
-	if crate != "" && (!strings.HasPrefix(d.Name, crate+"-"+apiVersion+"-") || d.ShortName() == "") {
-		return Definition{}, fmt.Errorf("a crate-backed definition is stored as <crate>-<apiVersion>-<name>, "+
-			"here %s-%s-<name>; this one is named %q", crate, apiVersion, d.Name)
 	}
 	if u := meta(def.GetAnnotations(), "definition.oam.dev/example-url"); strings.HasPrefix(u, "https://") {
 		d.ExampleURL = u
@@ -467,71 +468,6 @@ func loadDefinition(path string) (Definition, error) {
 	}
 	d.Fields = fields(v)
 	return d, nil
-}
-
-// withoutCrate takes a crate-backed definition's crate and apiVersion out of its attributes, returning them and the
-// source without them; any other definition's source comes back as it is. The pinned KubeVela predates KEP-2.20 and
-// refuses both as unknown spec fields, while the 1.12 controller that installs the addon accepts them.
-func withoutCrate(path string, src []byte) ([]byte, string, string, error) {
-	f, err := parser.ParseFile(path, src, parser.ParseComments)
-	if err != nil {
-		return src, "", "", nil // FromCUEString reports it
-	}
-	found := map[string]string{}
-	for _, decl := range f.Decls {
-		def, ok := decl.(*ast.Field)
-		if !ok {
-			continue
-		}
-		if name, _, _ := ast.LabelName(def.Label); name == "template" {
-			continue
-		}
-		body, ok := def.Value.(*ast.StructLit)
-		if !ok {
-			continue
-		}
-		for _, e := range body.Elts {
-			attrs, ok := e.(*ast.Field)
-			if !ok {
-				continue
-			}
-			if name, _, _ := ast.LabelName(attrs.Label); name != "attributes" {
-				continue
-			}
-			s, ok := attrs.Value.(*ast.StructLit)
-			if !ok {
-				continue
-			}
-			var keep []ast.Decl
-			for _, a := range s.Elts {
-				if af, ok := a.(*ast.Field); ok {
-					name, _, _ := ast.LabelName(af.Label)
-					if lit, ok := af.Value.(*ast.BasicLit); ok && lit.Kind == token.STRING && (name == "crate" || name == "apiVersion") {
-						v, err := strconv.Unquote(lit.Value)
-						if err != nil {
-							return nil, "", "", fmt.Errorf("attributes.%s: %w", name, err)
-						}
-						found[name] = v
-						continue
-					}
-				}
-				keep = append(keep, a)
-			}
-			s.Elts = keep
-		}
-	}
-	switch {
-	case len(found) == 0:
-		return src, "", "", nil
-	case found["crate"] == "" || found["apiVersion"] == "":
-		return nil, "", "", fmt.Errorf("attributes.crate and attributes.apiVersion go together; it sets %q and %q",
-			found["crate"], found["apiVersion"])
-	}
-	out, err := format.Node(f)
-	if err != nil {
-		return nil, "", "", err
-	}
-	return out, found["crate"], found["apiVersion"], nil
 }
 
 // fields lists a struct's fields in the order they are declared, with the comment markers kubevela's docgen reads

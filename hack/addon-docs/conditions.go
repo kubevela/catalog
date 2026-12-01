@@ -272,10 +272,16 @@ func (c *Conditions) definitionScenario(d Definition) string {
 		}
 	}
 	if d.Crate != "" {
-		for _, e := range c.Lines {
-			if e.Name == d.Crate+"/"+d.APIVersion {
-				return e.Scenario
-			}
+		return c.lineScenario(d.Crate + "/" + d.APIVersion)
+	}
+	return ""
+}
+
+// lineScenario is the scenario a crate line, <crate>/<apiVersion>, is installed in; "" when it always is.
+func (c *Conditions) lineScenario(line string) string {
+	for _, e := range c.Lines {
+		if e.Name == line {
+			return e.Scenario
 		}
 	}
 	return ""

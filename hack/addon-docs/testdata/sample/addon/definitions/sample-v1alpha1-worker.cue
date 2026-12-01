@@ -1,12 +1,6 @@
-"sample-v1alpha1-worker": {
+worker: {
 	type:        "component"
 	description: "Runs a sample worker as a Job."
-	annotations: "definition.oam.dev/crate-full-name": "sample-v1alpha1-worker"
-	labels: {
-		"definition.oam.dev/crate":             "sample"
-		"definition.oam.dev/crate-api-version": "v1alpha1"
-		"definition.oam.dev/name":              "worker"
-	}
 	attributes: {
 		crate:      "sample"
 		apiVersion: "v1alpha1"

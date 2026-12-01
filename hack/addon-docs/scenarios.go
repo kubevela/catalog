@@ -22,6 +22,11 @@ func scenariosSection(a *Addon) []string {
 	for _, d := range a.Meta.Dependencies {
 		alwaysNeeds = append(alwaysNeeds, addonLink(d.Name, d.Version))
 	}
+	for _, l := range a.Lines {
+		if c.lineScenario(l.Crate+"/"+l.APIVersion) == "" {
+			alwaysNeeds = append(alwaysNeeds, requirementNeeds(l.Vela, l.Kubernetes, l.FeatureGates)...)
+		}
+	}
 	line := "**Always:** "
 	switch {
 	case len(always) > 0 && len(alwaysNeeds) > 0:
@@ -106,28 +111,39 @@ func contributes(a *Addon, scenario string) (installs, needs []string) {
 		}
 	}
 	for _, r := range c.Requirements {
-		if r.Scenario != scenario {
-			continue
+		if r.Scenario == scenario {
+			needs = append(needs, requirementNeeds(r.Vela, r.Kubernetes, r.FeatureGates)...)
 		}
-		if r.Kubernetes != "" {
-			needs = append(needs, "Kubernetes `"+r.Kubernetes+"`")
-		}
-		if r.Vela != "" {
-			needs = append(needs, "KubeVela `"+r.Vela+"`")
-		}
-		if len(r.FeatureGates) > 0 {
-			gates := make([]string, len(r.FeatureGates))
-			for i, g := range r.FeatureGates {
-				gates[i] = "`" + g + "`"
-			}
-			noun := "feature gate"
-			if len(gates) > 1 {
-				noun += "s"
-			}
-			needs = append(needs, "the "+joinAnd(gates)+" "+noun+" on vela-core")
+	}
+	for _, l := range a.Lines {
+		if c.lineScenario(l.Crate+"/"+l.APIVersion) == scenario {
+			needs = append(needs, requirementNeeds(l.Vela, l.Kubernetes, l.FeatureGates)...)
 		}
 	}
 	return installs, needs
+}
+
+// requirementNeeds is a version floor and feature gates as the needs a sentence lists.
+func requirementNeeds(vela, kubernetes string, featureGates []string) []string {
+	var needs []string
+	if kubernetes != "" {
+		needs = append(needs, "Kubernetes `"+kubernetes+"`")
+	}
+	if vela != "" {
+		needs = append(needs, "KubeVela `"+vela+"`")
+	}
+	if len(featureGates) > 0 {
+		gates := make([]string, len(featureGates))
+		for i, g := range featureGates {
+			gates[i] = "`" + g + "`"
+		}
+		noun := "feature gate"
+		if len(gates) > 1 {
+			noun += "s"
+		}
+		needs = append(needs, "the "+joinAnd(gates)+" "+noun+" on vela-core")
+	}
+	return needs
 }
 
 // addonLink is "the <name> addon", linked to its catalog page, with the version range it needs when there is one.

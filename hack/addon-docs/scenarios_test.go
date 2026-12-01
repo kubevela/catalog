@@ -71,7 +71,7 @@ func TestScenariosSection(t *testing.T) {
 		"Unless gatewayAPI is existing, it needs the [envoy-gateway](/addons/catalog/envoy-gateway/) addon.\n",
 		"### Installed with Flux\n\nFor example, `installWith=flux`. Needs the [fluxcd](/addons/catalog/fluxcd/) addon `>=4.0.0`.\n",
 		"### Demo 1\n\nFor example, `version=1.0.0`. Installs `demo/v1alpha1/worker`.\n",
-		"### Demo 2\n\nThe second line. For example, `version=2.0.0`. Installs `demo/v2alpha1/worker`.\n\n" +
+		"### Demo 2\n\nThe second line. For example, `version=2.0.0`. Installs `demo/v2alpha1/worker`. Needs KubeVela `>=1.12.0`.\n\n" +
 			"With Flux too, it needs Kubernetes `>=1.31.0`.\n",
 		"### Extras\n\nFor example, `extras=true`. Installs `demo-extra`. Needs the `EnableGlobalPolicies` feature gate on vela-core.\n",
 	} {

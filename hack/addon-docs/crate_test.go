@@ -7,8 +7,9 @@ import (
 	"testing"
 )
 
-// A crate-backed definition (KEP-2.20) is stored as <crate>-<apiVersion>-<name> and referenced as
-// <crate>/<apiVersion>/<name>: it loads, its page and the overview name it that way, and the page says to.
+// A crate-backed definition (KEP-2.20) in definitions/ is keyed by its short name, with its crate and apiVersion in
+// its attributes; KubeVela stores it as <crate>-<apiVersion>-<name> and it is referenced as <crate>/<apiVersion>/<name>:
+// it loads, its page and the overview name it that way, and the page says to.
 func TestCrateDefinition(t *testing.T) {
 	a, err := LoadAddon(filepath.Join("testdata", "sample", "addon"))
 	if err != nil {
@@ -58,14 +59,13 @@ func TestCrateDefinition(t *testing.T) {
 	}
 }
 
-// A definition that sets one of crate and apiVersion, or isn't stored under the name they give, is refused: KubeVela
-// would refuse it too, so its page says it doesn't load.
+// A definition that sets one of crate and apiVersion, or is keyed by its full name rather than its short one, is
+// refused: it would install under the wrong name, so its page says it doesn't load.
 func TestCrateDefinitionMismatch(t *testing.T) {
 	for _, c := range []struct{ name, attrs, want string }{
-		{"crate without apiVersion", `"x-v1alpha1-a": {type: "trait", attributes: {crate: "x"}}`, "go together"},
-		{"apiVersion without crate", `"x-v1alpha1-a": {type: "trait", attributes: {apiVersion: "v1alpha1"}}`, "go together"},
-		{"stored under another name", `"x-a": {type: "trait", attributes: {crate: "x", apiVersion: "v1alpha1"}}`, "stored as"},
-		{"no name in the line", `"x-v1alpha1-": {type: "trait", attributes: {crate: "x", apiVersion: "v1alpha1"}}`, "stored as"},
+		{"crate without apiVersion", `a: {type: "trait", attributes: {crate: "x"}}`, "go together"},
+		{"apiVersion without crate", `a: {type: "trait", attributes: {apiVersion: "v1alpha1"}}`, "go together"},
+		{"keyed by its full name", `"x-v1alpha1-a": {type: "trait", attributes: {crate: "x", apiVersion: "v1alpha1"}}`, "short name"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := filepath.Join(t.TempDir(), "d.cue")
@@ -84,7 +84,7 @@ func TestCrateDefinitionMismatchPage(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
 		"metadata.yaml":         "name: x\nversion: 1.0.0\n",
-		"definitions/x-a.cue":   `"x-a": {type: "trait", attributes: {crate: "x", apiVersion: "v1alpha1"}}` + "\ntemplate: parameter: {}\n",
+		"definitions/x-a.cue":   `"x-v1alpha1-a": {type: "trait", attributes: {crate: "x", apiVersion: "v1alpha1"}}` + "\ntemplate: parameter: {}\n",
 		"definitions/x-app.cue": `"x-app": {type: "component", attributes: {}}` + "\ntemplate: parameter: {}\n",
 	} {
 		if err := writeFile(filepath.Join(dir, name), []byte(body)); err != nil {
@@ -101,7 +101,7 @@ func TestCrateDefinitionMismatchPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := out["definitions/x-a.md"]
-	for _, want := range []string{"title: x-a\n", ":::danger Doesn't load", "stored as <crate>-<apiVersion>-<name>"} {
+	for _, want := range []string{"title: x-a\n", ":::danger Doesn't load", "key it by its short name"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q:\n%s", want, page)
 		}
