@@ -46,6 +46,8 @@ _install: {
 		after: *[] | [...string]
 		// crds marks a chart of CRDs alone, whose Argo CD Application keepCRDs leaves without the deleting finalizer.
 		crds: *false | bool
+		// skipCRDs installs the chart without its crds/ folder, on every installer, for CRDs the addon applies itself.
+		skipCRDs: *false | bool
 		// health is the vela installer's helmchart healthStatus, so a chart waiting for this one waits for it.
 		health?: [...{...}]
 	}
@@ -76,7 +78,7 @@ _install: {
 
 	// _charts are the charts to install, in order, each with the values and release it gets.
 	_charts: [
-		if charts == _|_ {name: N, source: chart.source, values: _values, after: [], crds: false, release: R},
+		if charts == _|_ {name: N, source: chart.source, values: _values, after: [], crds: false, skipCRDs: false, release: R},
 		if charts != _|_ for c in charts {
 			name:   c.name
 			source: c.source
@@ -84,8 +86,9 @@ _install: {
 			if parameter.values != _|_ if parameter.values[c.name] != _|_ {
 				values: parameter.values[c.name]
 			}
-			after: c.after
-			crds:  c.crds
+			after:    c.after
+			crds:     c.crds
+			skipCRDs: c.skipCRDs
 			if c.health != _|_ {health: c.health}
 			release: [if len(charts) == 1 if parameter.releaseName != _|_ {parameter.releaseName}, c.name][0]
 		},
@@ -198,6 +201,7 @@ _install: {
 				release: {name: c.release, namespace: NS}
 				values: c.values
 				if c.health != _|_ {healthStatus: c.health}
+				if c.skipCRDs {options: includeCRDs: false}
 			}
 			// The record names one release, so it renames a single chart's alone.
 			if releaseFrom != _|_ if parameter.releaseName == _|_ if len(_charts) == 1 {
@@ -232,8 +236,8 @@ _install: {
 					}
 					// Flux installs a release once those it depends on are Ready.
 					if len(c.after) > 0 {dependsOn: [for a in c.after {name: a, namespace: "vela-system"}]}
-					install: {createNamespace: true, crds: "CreateReplace"}
-					upgrade: crds: "CreateReplace"
+					install: {createNamespace: true, crds: [if c.skipCRDs {"Skip"}, "CreateReplace"][0]}
+					upgrade: crds: [if c.skipCRDs {"Skip"}, "CreateReplace"][0]
 					values: c.values
 					// Helm leaves a resource carrying this policy at uninstall, and deletes a chart's templates/ CRDs
 					// otherwise (it never deletes crds/). The patch touches CustomResourceDefinitions alone.
@@ -280,7 +284,11 @@ _install: {
 							chart:   c.source
 						}
 						targetRevision: _chart.version
-						helm: {releaseName: c.release, values: yaml.Marshal(c.values)}
+						helm: {
+							releaseName: c.release
+							values:      yaml.Marshal(c.values)
+							if c.skipCRDs {skipCrds: true}
+						}
 					}
 					destination: {server: "https://kubernetes.default.svc", namespace: NS}
 					syncPolicy: {
