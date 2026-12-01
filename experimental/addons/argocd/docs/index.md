@@ -94,10 +94,21 @@ deployed to:
    chart changes and Kubernetes can't, so the chart creates them again.
 
 After the chart, `clean-up-0x` deletes what 0.1.0 applied that 1.0.0 has no use for and that holds no state: its
-NetworkPolicies, the `argocd-metrics` Service, and Redis's ServiceAccount and RoleBinding. It also deletes 0.1.0's
-definitions (`argo-app`, `helm`, `argocd-cluster-credential`, `argocd-repository-credential`, `argocd-project`), except
-any an Application still uses: 0.1.0's `helm` clashes with the fluxcd addon's, and `argocd-project` never applied on
-KubeVela 1.12. The `argocd` namespace and the `default` AppProject are left in place, released from the addon.
+NetworkPolicies, the `argocd-metrics` Service, and Redis's ServiceAccount and RoleBinding. The `argocd` namespace and
+the `default` AppProject are left in place, released from the addon.
+
+It also deletes 0.1.0's definitions. 1.0.0 replaces them like this:
+
+| 0.1.0 definition | In 1.0.0 |
+| --- | --- |
+| `argo-app` | `argocd/v1alpha1/application` |
+| `helm` | `argocd/v1alpha1/application`, with `chart` and `repoURL`. 0.1.0's `helm` also clashed with the fluxcd addon's definition of the same name. |
+| `argocd-cluster-credential` | None. Write the cluster Secret Argo CD reads yourself. |
+| `argocd-repository-credential` | None. Write the repository Secret Argo CD reads yourself. |
+| `argocd-project` | None. It never applied on KubeVela 1.12; write the AppProject yourself. |
+
+A 0.1.0 definition an Application still uses is kept until the Application moves off it, so the upgrade breaks
+nothing. It still belongs to the addon, so disabling argocd deletes it.
 
 Argo CD stops syncing between the recreate and the chart's new controller starting, usually under a minute. What it
 deployed keeps running: nothing is deleted, only not reconciled until the new controller catches up.
@@ -132,9 +143,9 @@ and enable this version fresh
 ### If it fails part-way
 
 A failure after the takeover started (the chart failing to install, say) leaves the CRDs, the Argo CD Applications and
-what they deployed in place. Fix the cause and run the upgrade again: the takeover picks up where it stopped. Going
-back by enabling 0.1.0 brings its workloads back, but if the chart got as far as writing `argocd-cm`, Argo CD 2.3.3
-refuses its newer settings and its application controller crash-loops, so going forward is the way out.
+what they deployed in place. Fix the cause and run the upgrade again: the takeover picks up where it stopped. Don't go
+back: once the chart has started, re-enabling 0.1.0 leaves its application controller crash-looping, as Argo CD 2.3.3
+refuses the settings the chart wrote into `argocd-cm`.
 
 ## Delivering with Argo CD
 
