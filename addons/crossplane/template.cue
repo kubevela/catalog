@@ -73,7 +73,7 @@ _migrate: {
 	takeover: {
 		version:     "0.0.1"
 		helmRelease: "vela-system/crossplane"
-		release:     "vela-system-crossplane"
+		release:     "crossplane"
 	}
 	// The 0.0.1 addon's HelmRelease.
 	access: [{

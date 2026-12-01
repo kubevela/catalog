@@ -52,13 +52,13 @@ _from001: {
 	addon:           ".."
 	previousVersion: "0.0.1"
 	parameter: {version: "1.20.15", namespace: "vela-system"}
-	expect: error: =~"upgrading from crossplane 0.0.1: its HelmRelease vela-system/crossplane still manages the release vela-system-crossplane.*Set migration.enabled=true.*or suspend the HelmRelease yourself and set releaseName=vela-system-crossplane"
+	expect: error: =~"upgrading from crossplane 0.0.1: its HelmRelease vela-system/crossplane still manages the release crossplane, .*Set migration.enabled=true.*or suspend the HelmRelease yourself and set releaseName=crossplane[^-]"
 }
 
 "an upgrade from 0.0.1 naming the release it took over itself is not refused, and its checks still run": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "0.0.1"
-	parameter: {version: "1.20.15", namespace: "vela-system", releaseName: "vela-system-crossplane"}
+	parameter: {version: "1.20.15", namespace: "vela-system", releaseName: "crossplane"}
 	expect: application: spec: workflow: steps: [{name: "migrate-pre"}] @contains()
 }
 

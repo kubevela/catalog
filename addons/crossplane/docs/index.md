@@ -340,7 +340,7 @@ addon does not support a Crossplane 1 `version` on a cluster that has run Crossp
 
 ### From the 0.0.1 experimental addon
 
-The 0.0.1 addon installed Crossplane 1.8.1 through Flux, as the Helm release `vela-system-crossplane` in `vela-system`.
+The 0.0.1 addon installed Crossplane 1.8.1 through Flux, as the Helm release `crossplane` in `vela-system`.
 Crossplane upgrades one minor version at a time, so it cannot move straight to either pinned version: upgrade it to
 1.20 by its own path first, raising the `HelmRelease`'s `spec.chart.spec.version` a minor at a time. Then upgrade the
 addon, in the namespace 0.0.1 installed into:
@@ -359,7 +359,7 @@ yourself instead, suspend the `HelmRelease` and name the release:
 
 ```shell
 kubectl -n vela-system patch helmrelease crossplane --type=merge -p '{"spec":{"suspend":true}}'
-vela addon upgrade crossplane version=1.20.15 namespace=vela-system releaseName=vela-system-crossplane
+vela addon upgrade crossplane version=1.20.15 namespace=vela-system releaseName=crossplane
 ```
 
 ## Checks and migrations
