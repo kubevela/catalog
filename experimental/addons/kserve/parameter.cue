@@ -31,16 +31,21 @@ parameter: {
 	// +ui:section=Exposure
 	// +ui:label=Expose With
 	ingress: *"none" | "ingress" | "gateway"
-	// +usage=Ingress class for each model's Ingress, with ingress=ingress, such as traefik or nginx. Default: istio
-	// +ui:section=Exposure
-	// +ui:label=Ingress Class
-	// +ui:placeholder=istio
-	ingressClassName?: string
-	// +usage=Gateway API gateway each model's HTTPRoute attaches to, as namespace/name, with ingress=gateway. The gateway must already exist
-	// +ui:section=Exposure
-	// +ui:label=Gateway
-	// +ui:placeholder=envoy-gateway-system/kserve
-	gateway?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+	// Each shows in VelaUX only for its own choice of ingress.
+	if ingress == "ingress" {
+		// +usage=Ingress class for each model's Ingress, such as traefik or nginx. Default: istio
+		// +ui:section=Exposure
+		// +ui:label=Ingress Class
+		// +ui:placeholder=istio
+		ingressClassName?: string
+	}
+	if ingress == "gateway" {
+		// +usage=Gateway API gateway each model's HTTPRoute attaches to, as namespace/name. The gateway must already exist
+		// +ui:section=Exposure
+		// +ui:label=Gateway
+		// +ui:placeholder=envoy-gateway-system/kserve
+		gateway?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+	}
 	// +usage=Domain each model's host name is made under: sklearn-iris in ml-demo becomes sklearn-iris-ml-demo.example.com
 	// +ui:section=Exposure
 	// +ui:label=Domain
