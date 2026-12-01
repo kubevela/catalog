@@ -199,7 +199,7 @@ _all: ["sourceController", "helmController", "kustomizeController", "notificatio
 	parameter: keepCRDs: false
 	expect: {
 		components: fluxcd: properties: values: crds?: _|_
-		application: spec: policies: [{type: "garbage-collect"}] @contains() @not()
+		application: spec: policies: [{name: "fluxcd-keep-crds"}] @contains() @not()
 	}
 }
 

@@ -101,7 +101,7 @@ _hops: name: =~"^fluxcd-crd-hops-[0-9a-f]{10}$"
 		dependsOn: ["fluxcd-crd-hops-access"]
 		properties: {
 			image: =~"^alpine/k8s:[0-9.]+@sha256:[0-9a-f]{64}$"
-			cmd: ["sh", "-c", =~"(?s)source-controller@v1[.]6[.]2.*helm-controller@v1[.]3[.]0.*image-automation-controller@v0[.]41[.]2.*source-controller@v1[.]7[.]4.*helm-controller@v1[.]4[.]5.*image-automation-controller@v1[.]0[.]4.*migrate --yes"]
+			cmd: ["sh", "-c", =~"(?s)/work/flux migrate --yes.*source-controller@v1[.]6[.]2.*helm-controller@v1[.]3[.]0.*image-automation-controller@v0[.]41[.]2.*source-controller@v1[.]7[.]4.*helm-controller@v1[.]4[.]5.*image-automation-controller@v1[.]0[.]4.*hop flux-2[.]6\\s+hop flux-2[.]7"]
 			env: [{name: "URL", value: "https://github.com/fluxcd"}] @contains()
 		}
 		traits: [{type: "json-patch", properties: operations: [
@@ -138,8 +138,9 @@ _hops: name: =~"^fluxcd-crd-hops-[0-9a-f]{10}$"
 	expect: components: "fluxcd-migrate-access": properties: objects: [{
 		kind: "ClusterRole"
 		rules: [
-			{apiGroups: ["apps"], resources: ["deployments"], resourceNames: ["fluxcd-helm-controller", "fluxcd-image-automation-controller", "fluxcd-image-reflector-controller", "fluxcd-kustomize-controller", "fluxcd-source-controller"], verbs: ["get", "patch", "delete"]},
+			{apiGroups: ["apps"], resources: ["deployments"], resourceNames: ["fluxcd-helm-controller", "fluxcd-image-automation-controller", "fluxcd-image-reflector-controller", "fluxcd-kustomize-controller", "fluxcd-source-controller"], verbs: ["get", "delete"]},
 			{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterrolebindings"], resourceNames: ["cluster-reconciler"], verbs: ["get", "patch"]},
+			{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterroles"], resourceNames: ["cluster-admin"], verbs: ["bind"]},
 			{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterroles"], resourceNames: ["flux-system:sa-helm-controller", "flux-system:sa-image-automation-controller", "flux-system:sa-image-reflector-controller", "flux-system:sa-kustomize-controller", "flux-system:sa-source-controller"], verbs: ["get", "delete"]},
 		] @contains()
 	}] @contains()
