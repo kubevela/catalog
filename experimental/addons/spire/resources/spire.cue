@@ -58,6 +58,11 @@ _values: {
 			}
 		}
 	}
+	if _tornjakAuth {
+		// The NetworkPolicy that guards the Tornjak backend finds the server's
+		// pods by this name, so an extra value must not give them another.
+		"spire-server": nameOverride: "server"
+	}
 	if parameter.values != _|_ {
 		parameter.values
 	}

@@ -510,3 +510,28 @@ _partner: {
 	}
 	expect: error: =~"bundleEndpointURL"
 }
+
+// The policy that keeps everything but the proxy from the backend selects the
+// server's pods by name; renaming them would leave it selecting nothing.
+"auth: an extra value cannot rename the server's pods": test.#AddonRender & {
+	addon: ".."
+	parameter: _okta & {
+		values: "spire-server": nameOverride: "identity-server"
+	}
+	expect: error: =~"nameOverride"
+}
+
+"auth: the server's pods keep the name the policy selects": test.#AddonRender & {
+	addon: ".."
+	parameter: _okta
+	expect: components: {
+		spire: properties: values: "spire-server": nameOverride: "server"
+		"tornjak-policy": properties: objects: [{spec: podSelector: matchLabels: "app.kubernetes.io/name": "server"}]
+	}
+}
+
+"without auth the server can be renamed": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "spire-server": nameOverride: "identity-server"
+	expect: components: spire: properties: values: "spire-server": nameOverride: "identity-server"
+}
