@@ -58,7 +58,6 @@ _all: ["sourceController", "helmController", "kustomizeController", "notificatio
 		components: "crate-fluxcd": _crateDefs
 		application: spec: policies: [
 			{type: "garbage-collect", name: "fluxcd-keep-crds", properties: rules: [{selector: {componentNames: ["fluxcd"], resourceTypes: ["CustomResourceDefinition"]}, strategy: "never"}]},
-			{type: "resource-update", name: "fluxcd-replace-crds"},
 			{type: "topology", name: "deploy-fluxcd", properties: clusterLabelSelector: {}},
 		] @contains()
 	}
