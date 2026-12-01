@@ -47,7 +47,7 @@ template: {
 		kind:       "Certificate"
 		metadata: name: context.name
 		spec: {
-			secretName: parameter.secretName
+			secretName: [if parameter.secretName != _|_ {parameter.secretName}, "\(context.name)-tls"][0]
 			dnsNames:   parameter.dnsNames
 			issuerRef: {group: "cert-manager.io", kind: _issuerRef.kind, name: _issuerRef.name}
 			if parameter.duration != _|_ {duration: parameter.duration}
@@ -59,9 +59,9 @@ template: {
 		// +usage=Host names the certificate covers
 		// +ui:label=DNS Names
 		dnsNames: [string, ...string]
-		// +usage=Secret the certificate and key are written to
+		// +usage=Secret the certificate and key are written to. Default: the component's name with -tls after it
 		// +ui:label=Secret Name
-		secretName: *"\(context.name)-tls" | string
+		secretName?: string
 		// +usage=Issuer to use. Leave it out for the namespace's issuer, or else the ClusterIssuer named default
 		// +ui:label=Issuer Ref
 		issuerRef?: {
