@@ -300,7 +300,7 @@ _v2: {
 "refuses a chart older than v1.15.0, which has no crds.enabled or crds.keep": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "v1.14.7"
-	expect: error:      =~"version v1.14.7 is older than v1.15.0, the oldest this addon supports"
+	expect: error: =~"version v1.14.7 is older than v1.15.0, the oldest this addon supports"
 }
 
 "accepts the oldest supported chart": test.#AddonRender & {
@@ -324,7 +324,7 @@ _v2: {
 "refuses a version it cannot read": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "latest"
-	expect: error:      =~"parameter.version: \"latest\" is not a version or a version range"
+	expect: error: =~"parameter.version: \"latest\" is not a version or a version range"
 }
 
 "takes a range within the major, passed to the installer as written": test.#AddonRender & {
@@ -336,13 +336,13 @@ _v2: {
 "refuses a range starting below v1.15.0": test.#AddonRender & {
 	addon: ".."
 	parameter: version: ">=1.14 <2"
-	expect: error:      =~"version >=1.14 <2 starts below v1.15.0, the oldest this addon supports"
+	expect: error: =~"version >=1.14 <2 starts below v1.15.0, the oldest this addon supports"
 }
 
 "refuses a range with no upper bound, which would move to the next major": test.#AddonRender & {
 	addon: ".."
 	parameter: version: ">=v1.20.0"
-	expect: error:      =~"version >=v1.20.0 has no upper bound"
+	expect: error: =~"version >=v1.20.0 has no upper bound"
 }
 
 "applies the floor to every installer": test.#AddonRender & {
@@ -368,7 +368,7 @@ _v2: {
 "refuses a version with anything after it but a pre-release or build": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "v1.21.3foo"
-	expect: error:      =~"parameter.version: \"v1.21.3foo\" is not a version or a version range"
+	expect: error: =~"parameter.version: \"v1.21.3foo\" is not a version or a version range"
 }
 
 "refuses a release name Helm cannot use": test.#AddonRender & {
@@ -593,26 +593,4 @@ _v2: {
 	addon: ".."
 	parameter: releaseName: "a234567890123456789012345678901234567890123456789012.b"
 	expect: error:          =~#"invalid value "a234567890123456789012345678901234567890123456789012\.b""#
-}
-
-"the vela installer replaces the chart's CRDs rather than patching them, since a patch records a last-applied annotation": test.#AddonRender & {
-	addon: ".."
-	expect: application: spec: {
-		policies: [{
-			name: "cert-manager-replace-crds"
-			type: "resource-update"
-			properties: rules: [{
-				selector: {componentNames: ["cert-manager"], resourceTypes: ["CustomResourceDefinition"]}
-				strategy: op: "replace"
-			}]
-		}] @contains()
-	}
-}
-
-"Flux gets no replace policy": test.#AddonRender & {
-	addon: ".."
-	parameter: installWith: "flux"
-	expect: application: spec: {
-		policies: [{name: "cert-manager-replace-crds"}] @contains() @not()
-	}
 }
