@@ -56,3 +56,23 @@ func TestCheckNotACatalog(t *testing.T) {
 		t.Fatal("want a problem for a directory with no addons/")
 	}
 }
+
+// -check lints metadata.cue as vela def test and vela addon package do: a scenario without an example fails it.
+func TestCheckLintsConditions(t *testing.T) {
+	repo := t.TempDir()
+	for f, body := range map[string]string{
+		"addons/demo/metadata.yaml":              "name: demo\nversion: 1.0.0\ndescription: Demo\nsystem:\n  vela: \">=1.12.0-alpha.3\"\n",
+		"addons/demo/parameter.cue":              "parameter: {\n\textras: *false | bool\n}\n",
+		"addons/demo/metadata.cue":               "scenarios: extras: {label: \"Extras\", when: parameter.extras}\ndefinitions: [{name: \"demo-extra\", scenario: \"extras\"}]\n",
+		"addons/demo/definitions/demo-extra.cue": "\"demo-extra\": {type: \"trait\", attributes: {}}\ntemplate: parameter: {}\n",
+	} {
+		if err := writeFile(filepath.Join(repo, f), []byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	problems, _ := checkConditions(repo)
+	got := strings.Join(problems, "\n")
+	if !strings.Contains(got, "addons/demo/metadata.cue: scenarios.extras") || !strings.Contains(got, "example is required") {
+		t.Errorf("want the missing example reported against metadata.cue, got:\n%s", got)
+	}
+}

@@ -47,21 +47,24 @@ another name and `definition.oam.dev/example-url` (https only) links an example.
 `ui-hidden` that isn't `"true"` or `"false"`, and an `example-url` that isn't https. Its pages show the label (or, without one, the condition, `major=2`) as a pill
 and state the condition as written; a name under more than one condition gets one page with a section each.
 
-A crate-backed definition (KEP-2.20) sets `crate` and `apiVersion` in its attributes and is stored as
-`<crate>-<apiVersion>-<name>`, its file named the same: `kueue-v1alpha1-queued.cue`. Its page and its row in the
-overview name it as Applications must, `kueue/v1alpha1/queued`, and say so; the page and its
-`docs/definitions/<file>.md` keep the stored name. The pinned KubeVela predates crates, so the two attributes are read
-here and taken out before KubeVela parses the definition.
+A crate-backed definition (KEP-2.20) in `definitions/` is keyed by its short name and sets `crate` and `apiVersion` in
+its attributes; KubeVela stores it as `<crate>-<apiVersion>-<name>`. Its page and its row in the overview name it as
+Applications must, `kueue/v1alpha1/queued`, and say so; the page and its `docs/definitions/<crate>-<apiVersion>-<name>.md`
+keep the stored name. One keyed by its full name, or setting only one of the two attributes, doesn't load.
 
 An addon for KubeVela 1.12.0 or later keeps its crate's lines in `crates/<crate>/<apiVersion>/definitions/<name>.cue`,
-each keyed by its short name, and says what installs when in `metadata.cue`. The folders give a line's definitions
-their identity, stored as `<crate>-<apiVersion>-<name>` as above. Each definition takes the label of the scenario
-`metadata.cue` installs it in, through its `definitions` entry or its crate line, as its pill. The overview gains a
-"What it installs" section: an "Always" line, then a section per visible scenario with its example parameters, what
-it installs and what it needs; a hidden scenario is a line under the visible scenario whose condition is one of its
-`&&` terms, or under "Always" when none is. `upgrades` becomes an "Upgrading" section: the moves refused by default,
-then the allow, deny and breaking rules. Conditions are shown as written, never evaluated. `deprecated` is read under
-`definition.oam.dev/` as well as `custom.definition.oam.dev/`.
+each keyed by its short name, and says what installs when in `metadata.cue`. Both are read with KubeVela's own
+loaders (`pkg/addon`'s `LoadLocalInstallPackage` and `ParseConditions`), so the pages show what `vela addon enable`
+plans from: the crate's name comes from its `_crate.cue`, and a line's definitions are the ones KubeVela renders for
+it. Each definition takes the label of the scenario `metadata.cue` installs it in, through its `definitions` entry or
+its crate line, as its pill. The overview gains a "What it installs" section: an "Always" line, then a section per
+visible scenario with its example parameters, what it installs and what it needs (other addons and their version
+ranges, Kubernetes and KubeVela versions, vela-core feature gates, and the `system` block of each line it installs); a
+hidden scenario is a line under the visible scenario whose condition is one of its `&&` terms, or under "Always" when
+none is. `upgrades` becomes an "Upgrading" section: the moves refused by default, then the allow, deny and breaking
+rules. Conditions are shown as written, never evaluated. `deprecated` is read under `definition.oam.dev/` as well as
+`custom.definition.oam.dev/`. `-check` also runs KubeVela's lint of `metadata.cue` (`LintAddon`, as `vela def test`
+and `vela addon package` do), and fails on its errors.
 
 An addon's `docs/_intro.md` joins its overview; `docs/index.md` is its guide; any other `docs/*.md` is a page of its
 own; a docs page can't share a name with a generated one (`parameters.md`, `versions.md`). Links in `docs/` should be
