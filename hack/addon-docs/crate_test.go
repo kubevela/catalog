@@ -63,8 +63,8 @@ func TestCrateDefinition(t *testing.T) {
 // refused: it would install under the wrong name, so its page says it doesn't load.
 func TestCrateDefinitionMismatch(t *testing.T) {
 	for _, c := range []struct{ name, attrs, want string }{
-		{"crate without apiVersion", `a: {type: "trait", attributes: {crate: "x"}}`, "go together"},
-		{"apiVersion without crate", `a: {type: "trait", attributes: {apiVersion: "v1alpha1"}}`, "go together"},
+		{"crate without apiVersion", `a: {type: "trait", attributes: {crate: "x"}}`, "set both or neither"},
+		{"apiVersion without crate", `a: {type: "trait", attributes: {apiVersion: "v1alpha1"}}`, "set both or neither"},
 		{"keyed by its full name", `"x-v1alpha1-a": {type: "trait", attributes: {crate: "x", apiVersion: "v1alpha1"}}`, "short name"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -101,7 +101,7 @@ func TestCrateDefinitionMismatchPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := out["definitions/x-a.md"]
-	for _, want := range []string{"title: x-a\n", ":::danger Doesn't load", "key it by its short name"} {
+	for _, want := range []string{"title: x-a\n", ":::danger Doesn't load", "key the definition by its short name"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q:\n%s", want, page)
 		}

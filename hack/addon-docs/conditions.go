@@ -14,7 +14,8 @@ import (
 
 // Scenario is one of metadata.cue's scenarios: a named condition over the addon's parameters and the cluster.
 type Scenario struct {
-	Name        string
+	Name string
+	// Label names a listed scenario; for a hidden one it is its qualifier, what it adds to the scenario it folds into.
 	Label       string
 	Description string
 	// When is the condition as written, such as parameter.installWith == "flux".
@@ -108,8 +109,12 @@ func readConditions(dir, name string) (*Conditions, error) {
 		if s.Example != nil {
 			example = assignments("", s.Example.Parameter)
 		}
+		label := s.Label
+		if s.Hidden {
+			label = s.Qualifier
+		}
 		c.Scenarios = append(c.Scenarios, Scenario{
-			Name: n, Label: s.Label, Description: s.Description, When: s.When, Hidden: s.Hidden, Example: example,
+			Name: n, Label: label, Description: s.Description, When: s.When, Hidden: s.Hidden, Example: example,
 		})
 	}
 	for _, d := range kc.Dependencies {

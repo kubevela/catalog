@@ -282,4 +282,4 @@ replace (
 )
 
 // #7790 (KEP-2.33 conditions) is on the fork until it merges; swap for the release that carries it.
-replace github.com/oam-dev/kubevela => github.com/briankane/kubevela v0.0.0-20261201150346-ed77762a4018
+replace github.com/oam-dev/kubevela => github.com/briankane/kubevela v0.0.0-20261201170001-dc6f67edb327

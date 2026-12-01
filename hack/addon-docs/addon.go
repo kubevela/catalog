@@ -430,20 +430,9 @@ func loadDefinition(path string) (Definition, error) {
 		return Definition{}, err
 	}
 	d.File = strings.TrimSuffix(filepath.Base(path), ".cue")
-	crate, _, _ := unstructured.NestedString(def.Object, "spec", "crate")
-	apiVersion, _, _ := unstructured.NestedString(def.Object, "spec", "apiVersion")
-	switch {
-	case (crate == "") != (apiVersion == ""):
-		return Definition{}, fmt.Errorf("attributes.crate and attributes.apiVersion go together; it sets %q and %q",
-			crate, apiVersion)
-	case crate != "":
-		prefix := crate + "-" + apiVersion + "-"
-		if short := def.GetLabels()["definition.oam.dev/name"]; strings.HasPrefix(short, prefix) {
-			return Definition{}, fmt.Errorf("it is keyed by its full name, %q; key it by its short name, %q, "+
-				"and KubeVela names it %s<name>", short, strings.TrimPrefix(short, prefix), prefix)
-		}
-		d.Crate, d.APIVersion = crate, apiVersion
-	}
+	// KubeVela refuses a crate without its apiVersion, and a definition keyed by its full name.
+	d.Crate, _, _ = unstructured.NestedString(def.Object, "spec", "crate")
+	d.APIVersion, _, _ = unstructured.NestedString(def.Object, "spec", "apiVersion")
 	return d, nil
 }
 
