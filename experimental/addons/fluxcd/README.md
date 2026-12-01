@@ -26,8 +26,9 @@ The new definitions are the `v1alpha1` API line of the `fluxcd` crate, so an App
 using `type: helm` carry on.
 
 **This addon shares its name with the verified fluxcd addon (3.x).** Its version, 4.0.0, is above every 3.x, so with
-the experimental registry added, `vela addon upgrade fluxcd` and an addon depending on fluxcd take it. Moving a running
-3.x install onto it is not supported yet: see [the docs](docs/index.md#coming-from-the-verified-fluxcd-addon).
+the experimental registry added, `vela addon upgrade fluxcd` and an addon depending on fluxcd take it. With
+`migration.enabled=true` an upgrade takes a running 3.x install over in place: see
+[the docs](docs/index.md#upgrading-from-3x).
 
 Needs KubeVela 1.12 or later and Kubernetes 1.35.2 or later, the oldest Flux 2.10 supports. Flux installs with the
 `vela` installer only: `installWith=flux` or `argo` is refused.

@@ -124,12 +124,82 @@ traits, along with the `helm-repository` config template. They write the APIs Fl
 them, and the addons that install through `type: helm`, carry on unchanged. New Applications are better served by the
 `fluxcd/v1alpha1` definitions, which name their parameters more plainly and report Flux's own status.
 
-## Coming from the verified fluxcd addon
+## Upgrading from 3.x
 
 This addon has the same name as the verified fluxcd addon, 3.x, and a higher version, 4.0.0. With the experimental
 registry added, `vela addon upgrade fluxcd`, and any addon that depends on fluxcd, take 4.0.0.
 
-Moving a running 3.x install onto it in place is not supported. 3.x applied Flux 2.1's CRDs and controllers itself,
-storing objects at API versions Flux 2.10 no longer serves, and the chart can't take those CRDs over. Disable 3.x, which
-leaves the CRDs and every Flux object, then follow [Flux's upgrade guide](https://fluxcd.io/flux/installation/upgrade/)
-for the stored versions before enabling this addon.
+3.x applied Flux 2.1's CRDs and controllers itself, with no chart, and stored most of Flux's objects at beta API
+versions Flux 2.10 no longer serves. 4.0.0 takes that install over and upgrades it in place, so the CRDs, every
+HelmRelease, Kustomization, source and image object, and what they deployed stay where they are throughout:
+
+```shell
+vela addon upgrade fluxcd migration.enabled=true
+```
+
+In VelaUX, switch on **Run Migrations** under **Upgrade** and choose **Upgrade**. Before the chart, on every cluster 3.x
+deployed to:
+
+1. `installed-by-3x` checks the install is as 3.x made it, and refuses otherwise (below).
+2. `stop-3x` deletes 3.x's controllers. They run without leader election under other names than the chart's, so they
+   would reconcile beside the new ones, and they stop working once the CRDs no longer serve their APIs.
+3. `takeover-3x` marks 3.x's CRDs and its `cluster-reconciler` binding as the `fluxcd` Helm release's, so the chart
+   adopts them rather than refusing them.
+
+Then a Job, `fluxcd-crd-hops-<hash>` in `vela-system`, moves the objects to the versions today's CRDs store. No one Flux
+release serves both 3.x's versions and today's, so it goes in two hops: it applies Flux 2.6's CRDs and runs
+`flux migrate`, which stores every object again at the CRD's storage version, then does the same with Flux 2.7's. Only
+then does the chart install, with Flux 2.10's CRDs and controllers. Each hop applies a CRD only where the cluster has
+it, so an install with `onlyHelmComponents` gets no image CRDs.
+
+The Job downloads each controller's CRDs from its GitHub release, pinned to the versions in the flux2 charts 2.16.4
+and 2.17.2. Where clusters can't reach GitHub, put a mirror behind `fluxReleasesURL`, laid out as
+`<fluxReleasesURL>/<controller>/releases/download/<version>/<controller>.crds.yaml`. It takes `flux` from the
+`ghcr.io/fluxcd/flux-cli` image, pinned by digest, which `imageRegistry` moves with Flux's other images. It may only
+read CRDs, patch Flux's own, and read and rewrite Flux's objects.
+
+After the chart, `clean-up-3x` deletes what 3.x applied that 4.0.0 has no use for and that holds no state: its
+controllers' ServiceAccounts, ClusterRoles and bindings, and the `fluxcd-source-controller` Service. The namespace and
+the CRDs are left in place. The new helm controller picks up each HelmRelease from its Helm release history, and the
+new source controller serves each source's artifact again once it has reconciled it.
+
+Nothing reconciles Flux's objects from `stop-3x` until the chart's controllers start, usually a few minutes. What Flux
+deployed keeps running: nothing is deleted, only not reconciled until the new controllers catch up.
+
+4.0.0's `helm`, `kustomize` and the other verified definitions write Flux 2.10's APIs. They are applied when the
+upgrade starts, so an Application using them that reconciles before the first hop is done fails to apply and retries.
+
+The steps run as Jobs of `ghcr.io/kubevela/addon-migrate`. Where clusters can't pull from ghcr.io, point
+`migration.image` at a mirror's copy.
+
+### When the upgrade is refused
+
+Without `migration.enabled=true` the upgrade is refused before anything changes:
+
+```
+upgrading from fluxcd 3.x, which applied Flux's manifests itself: the chart can't install over them. Set
+migration.enabled=true for the addon to take them over in place, moving Flux's objects to the API versions it serves
+today, or disable 3.x first and enable this version fresh
+```
+
+When the install doesn't look as 3.x made it, `installed-by-3x` stops the upgrade at `migrate-pre`, changing nothing,
+and names what it found. `vela status addon-fluxcd -n vela-system` shows the step as not healthy; the reason is in the
+Job's log:
+
+```shell
+kubectl -n vela-system logs -l app.oam.dev/name=addon-fluxcd,batch.kubernetes.io/job-name --tail=3 --prefix
+```
+
+```
+installed-by-3x refused: fluxcd 3.x's install in flux-system isn't as the addon made it, so the chart can't take it
+over safely: CustomResourceDefinition helmreleases.helm.toolkit.fluxcd.io is not the 3.x addon's. Re-enable 3.x to put
+them back and upgrade again, or disable 3.x and enable this version fresh
+```
+
+### If it fails part-way
+
+A failure after the takeover started (the chart failing to install, say) leaves the CRDs, every Flux object and what
+they deployed in place, with no Flux controller running. Fix the cause and run the upgrade again: the takeover picks up
+where it stopped, and the CRD hops, once done, aren't repeated. Don't go back: once the CRD hops have run,
+re-enabling 3.x brings back controllers that crash-loop, since the CRDs no longer serve their APIs.
+
