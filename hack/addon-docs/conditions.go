@@ -272,7 +272,7 @@ func (c *Conditions) parent(s Scenario) *Scenario {
 // line's; "" when it always is.
 func (c *Conditions) definitionScenario(d Definition) string {
 	for _, e := range c.Definitions {
-		if e.Name == d.Name || e.Name == d.Type() {
+		if e.Name == d.Name || e.Name == d.Type() || (d.Crate != "" && e.Name == d.Crate+"/*/"+d.ShortName()) {
 			return e.Scenario
 		}
 	}

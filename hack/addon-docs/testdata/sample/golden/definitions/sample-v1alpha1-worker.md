@@ -13,7 +13,7 @@ import versions from '@site/addons/catalog/sample/versions.json';
 
 Runs a sample worker as a Job.
 
-**Use it as** `sample/v1alpha1/worker`: the `v1alpha1` API line of the `sample` crate. Write the full type in an Application; KubeVela refuses a bare `worker`, and the installed name `sample-v1alpha1-worker`. See [Type rules](/docs/next/platform-engineers/crate/crate-install#type-rules).
+**Use it as** `sample/v1alpha1/worker`: a member of the [`sample/v1alpha1`](../api/sample-v1alpha1.md) API line of the `sample` crate. Write the full type in an Application; KubeVela refuses a bare `worker`, and the installed name `sample-v1alpha1-worker`. See [Type rules](/docs/next/platform-engineers/crate/crate-install#type-rules).
 
 ```yaml
 components:

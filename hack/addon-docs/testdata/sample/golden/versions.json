@@ -20,6 +20,7 @@
    "released": "2026-11-27",
    "pages": [
     "",
+    "api/sample-v1alpha1",
     "definitions/sample-app",
     "definitions/sample-policy",
     "definitions/sample-tag",

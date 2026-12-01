@@ -108,6 +108,10 @@ func Render(a *Addon, p Page) (map[string]string, error) {
 	if a.hasUpgradingPage() {
 		out["upgrading.md"] = upgradingPage(a, p)
 	}
+	all := a.APILines()
+	for _, l := range all {
+		out[l.page()] = apiLinePage(a, l, all)
+	}
 	for name, body := range gs {
 		if _, taken := out[name]; taken || name == "versions.md" {
 			return nil, fmt.Errorf("docs/%s: the generated %s page has that name; rename it", name, name)
@@ -214,6 +218,7 @@ func overview(a *Addon, p Page) string {
 			b.add(row)
 		}
 	}
+	b.add(apiLinesSection(a)...)
 	b.add(scenariosSection(a)...)
 	b.add(upgradingSection(a)...)
 	b.add("", "## More\n")
@@ -391,9 +396,9 @@ func crateUsage(d Definition) []string {
 	default:
 		example = "components:\n  - name: " + d.ShortName() + "\n    type: " + d.Type()
 	}
-	return []string{fmt.Sprintf("**Use it as** `%s`: the `%s` API line of the `%s` crate. Write the full type in an "+
+	return []string{fmt.Sprintf("**Use it as** `%s`: a member of the [`%s/%s`](../api/%s-%s.md) API line of the `%s` crate. Write the full type in an "+
 		"Application; KubeVela refuses a bare `%s`, and the installed name `%s`. See "+
-		"[Type rules](/docs/next/platform-engineers/crate/crate-install#type-rules).\n", d.Type(), d.APIVersion, d.Crate,
+		"[Type rules](/docs/next/platform-engineers/crate/crate-install#type-rules).\n", d.Type(), d.Crate, d.APIVersion, d.Crate, d.APIVersion, d.Crate,
 		d.ShortName(), d.Name), "```yaml\n" + example + "\n```\n"}
 }
 

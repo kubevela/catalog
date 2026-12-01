@@ -34,6 +34,10 @@ func (a *Addon) readCrates(dir string) error {
 			line := CrateLine{
 				Crate: c.Name, APIVersion: v,
 				Vela: l.Requirements.Vela, Kubernetes: l.Requirements.Kubernetes, FeatureGates: l.Requirements.FeatureGates,
+				Placement: l.Placement,
+			}
+			if l.Condition != nil {
+				line.Enabled = lineEnabled(dir, c.Name, v)
 			}
 			a.Lines = append(a.Lines, line)
 			for _, obj := range l.Definitions {

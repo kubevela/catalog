@@ -72,6 +72,13 @@ default registry, or on its newest release when it is only in `experimental/addo
 gets its own pages, marked experimental, and the landing overview points at them; versions.json marks each version's
 registry so the picker can say so.
 
+Each crate API line, from `crates/` or from crate-backed definitions in `definitions/`, gets a page of its own,
+`api/<crate>-<line>.md`, read like an API reference: its stability (from the line's name, as Kubernetes reads an API
+version), when the addon installs it (the scenario `metadata.cue` selects it in, and its own `enabled`), what it
+needs (that scenario's requirements and dependencies, the line's `system` block, and any hidden scenario narrowing it),
+its members, and what happens when a line is left out. The overview lists the lines and each member's page links its
+line. A `definitions` entry may name a member as `<crate>/<line>/<name>` or `<crate>/*/<name>`.
+
 An addon with `migrations/` (the steps `hack/addon-migrate` runs on an upgrade) or a `docs/upgrading.md` gets an
 Upgrading page: `docs/upgrading.md`, the place for "Upgrading from 3.x" prose, then "What an upgrade runs", generated
 from each `migrations/<name>.yaml`: the checks (detect and guard), then the migrations before the chart and after it,

@@ -108,6 +108,14 @@ spec:
 | [`sample/v1alpha1/worker`](./definitions/sample-v1alpha1-worker) | Component | Runs a sample worker as a Job. | Always |
 | [`sample-policy`](./definitions/sample-policy) | Component | Activates only the APIs you list. | <span className="badge badge--info">Sample 2</span> |
 | [`sample-xrd`](./definitions/sample-xrd) | Component | Defines a composite API for major 2. | <span className="badge badge--info">Sample 1</span> <span className="badge badge--info">Sample 2</span> |
+
+## API lines
+
+Applications name a crate-backed definition with its API line, `<crate>/<line>/<name>`, so a new line never changes the Applications using another. Each line is a page of its own.
+
+| Line | Stability | Installed | Members |
+| --- | --- | --- | --- |
+| [`sample/v1alpha1`](./api/sample-v1alpha1.md) | alpha | always | 1 |
 ## More
 
 - [Parameters](./parameters): everything `vela addon enable` takes.

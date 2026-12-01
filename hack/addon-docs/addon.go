@@ -131,6 +131,8 @@ type CrateLine struct {
 	Crate, APIVersion string
 	Vela, Kubernetes  string
 	FeatureGates      []string
+	// Enabled is the line's enabled in its _version.cue when it is an expression, as written; Placement its placement.
+	Enabled, Placement string
 }
 
 // LoadAddon reads the addon in dir. A parameter.cue that doesn't compile is an error; a definition that doesn't
