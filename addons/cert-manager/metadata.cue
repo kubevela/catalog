@@ -18,7 +18,7 @@ dependencies: [
 ]
 
 // The default issuer is a global Application-scoped policy, which vela-core runs only with both gates on.
-system: conditional: [{featureGates: ["EnableApplicationScopedPolicies", "EnableGlobalPolicies"], scenario: "namespace-issuers"}]
+requirements: [{featureGates: ["EnableApplicationScopedPolicies", "EnableGlobalPolicies"], scenario: "namespace-issuers"}]
 
 // A plain definition is named by its object name.
 definitions: [{name: "cert-manager-default-issuer", scenario: "namespace-issuers"}]
