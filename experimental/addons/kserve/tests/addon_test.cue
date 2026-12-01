@@ -284,7 +284,7 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 "refuses llm on the vela installer, whose apply cannot take the LLM CRDs yet": test.#AddonRender & {
 	addon: ".."
 	parameter: llm: true
-	expect: error:  =~"llm needs installWith flux or argo: the LLMInferenceService CRDs are over the 256 KiB annotation limit the vela installer hits \\(kubevela#7782\\)"
+	expect: error:  =~"llm needs installWith flux or argo: with its five charts the vela installer runs past the admission check's timeout"
 }
 
 "llm with Flux adds the LLM charts, sharing the controller's resources, and the presets": test.#AddonRender & {

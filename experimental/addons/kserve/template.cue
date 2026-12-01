@@ -115,7 +115,7 @@ _install: {
 
 _problems: [
 	if parameter.llm && parameter.chartInstall && parameter.installWith == "vela" {
-		"llm needs installWith flux or argo: the LLMInferenceService CRDs are over the 256 KiB annotation limit the vela installer hits (kubevela#7782)"
+		"llm needs installWith flux or argo: with its five charts the vela installer runs past the admission check's timeout, and its rewrite of the LLMInferenceService CRDs on each reconcile empties their conversion webhook's CA bundle"
 	},
 	if parameter.gateway != _|_ && parameter.ingress != "gateway" {
 		"gateway is used only with ingress=gateway: set that, or drop gateway"
