@@ -111,6 +111,8 @@ _crds: {
 		traits: [{type: "service-account", properties: name: SA}, {
 			type: "json-patch"
 			properties: operations: [
+				// A Job past its backoffLimit stays failed under the same name, so the chart would wait on it for good.
+				{op: "add", path: "/spec/backoffLimit", value: 1000},
 				{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}},
 				{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
 					allowPrivilegeEscalation: false
@@ -170,6 +172,8 @@ _crds: {
 
 _migrate: {
 	topology: "deploy-envoy-gateway"
+	// The chart waits on the CRDs Job, so the deploy step applies it, its access and the GatewayClass too.
+	deploy: [for c in _install.components {c.name}, if parameter.chartInstall for c in _crds.components {c.name}, if parameter.chartInstall {_gatewayClass.name}]
 	// The migrations take over what v0.1.0 applied as raw manifests, with no chart.
 	from: major: 0
 	if _migrate.fromEarlier if parameter.chartInstall if !parameter.migration.enabled {
@@ -227,19 +231,9 @@ output: {
 			for c in _migrate.components {c},
 		]
 		if _migrate.run {
-			// The shared deploy step selects only the chart's components, so this one adds the CRDs Job they wait on and
-			// the GatewayClass.
-			workflow: steps: [for s in _migrate.steps {[if s.name == "deploy" {
-				name: "deploy"
-				type: "deploy"
-				properties: policies: [_migrate.topology, "envoy-gateway-deploy"]
-			}, s][0]}]
+			workflow: steps: _migrate.steps
 		}
-		policies: [for p in _install.policies {p}, if parameter.chartInstall for p in _crds.policies {p}, for p in _migrate.policies {p}, if _migrate.run {
-			name: "envoy-gateway-deploy"
-			type: "override"
-			properties: selector: [for c in _install.components {c.name}, "envoy-gateway-migrate", for c in _crds.components {c.name}, _gatewayClass.name]
-		}, {
+		policies: [for p in _install.policies {p}, if parameter.chartInstall for p in _crds.policies {p}, for p in _migrate.policies {p}, {
 			// v0.1.0 applied everything as this component. The chart takes over what it renders under the same names; the
 			// rest, the Gateway API CRDs and envoy-gateway-system included, must outlive the old revision. Orphan, not
 			// strategy never: a strategy is fixed when a resource is dispatched, so only propagation is read at deletion.
