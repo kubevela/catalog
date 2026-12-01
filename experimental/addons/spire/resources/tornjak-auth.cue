@@ -5,6 +5,8 @@ package main
 // one host and lets only signed-in users through, and a NetworkPolicy keeps
 // everything but the proxy away from the backend.
 
+_tornjakAuth: parameter.tornjak.enabled && parameter.tornjak.auth != _|_
+
 _authName: "tornjak-auth"
 _authLabels: "app.kubernetes.io/name": _authName
 _authPort: 4180
@@ -134,6 +136,18 @@ tornjakAuth: {
 				}]
 			}
 		},
+	]
+}
+
+// Applied before the chart, so that the backend is never reachable without
+// it: a NetworkPolicy takes effect on pods created after it.
+tornjakPolicy: {
+	name: "tornjak-policy"
+	type: "k8s-objects"
+	if parameter.createNamespace {
+		dependsOn: ["spire-ns"]
+	}
+	properties: objects: [
 		{
 			// A NetworkPolicy can only allow, so this allows every port of
 			// the SPIRE server pod to everyone except the backend's, which
@@ -153,7 +167,7 @@ tornjakAuth: {
 				ingress: [
 					{
 						ports: [
-							{protocol: "TCP", port: 1, endPort:     9999},
+							{protocol: "TCP", port: 1, endPort: 9999},
 							{protocol: "TCP", port: 10001, endPort: 10442},
 							{protocol: "TCP", port: 10444, endPort: 65535},
 						]

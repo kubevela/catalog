@@ -84,7 +84,12 @@ spireCRDs: {
 spire: {
 	name: "spire"
 	type: "helmchart"
-	dependsOn: ["spire-crds"]
+	if _tornjakAuth {
+		dependsOn: ["spire-crds", "tornjak-policy"]
+	}
+	if !_tornjakAuth {
+		dependsOn: ["spire-crds"]
+	}
 	properties: {
 		chart: {
 			source:  "spire"

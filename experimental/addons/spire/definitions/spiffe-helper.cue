@@ -34,6 +34,14 @@ template: {
 		if parameter.jwtBundleFileName != _|_ {
 			"jwt_bundle_file_name = \"\(parameter.jwtBundleFileName)\""
 		},
+		// The helper writes both as 0600 unless told otherwise, which a
+		// component running as another user could not read.
+		if parameter.jwtBundleFileName != _|_ {
+			"jwt_bundle_file_mode = \(parameter.certFileMode)"
+		},
+		if parameter.jwtSVIDs != _|_ {
+			"jwt_svid_file_mode = \(parameter.keyFileMode)"
+		},
 		if parameter.jwtSVIDs != _|_ {
 			"jwt_svids = [" + strings.Join([for j in parameter.jwtSVIDs {
 				"{jwt_audience = \"\(j.audience)\", jwt_svid_file_name = \"\(j.fileName)\"}"
@@ -150,9 +158,9 @@ template: {
 		}]
 		// +usage=File name to write the JWT bundle (JWKS) to. Not written by default.
 		jwtBundleFileName?: string
-		// +usage=Mode of the certificate and bundle files, octal.
+		// +usage=Mode of the certificate, bundle and JWT bundle files, octal.
 		certFileMode: *"0644" | string
-		// +usage=Mode of the private key file, octal. The default lets a container running as any user read it; the volume is in memory and only the containers named above mount it. Tighten it when the helper and the component run as the same user.
+		// +usage=Mode of the private key file and of JWT SVID files, octal. The default lets a container running as any user read it; the volume is in memory and only the containers named above mount it. Tighten it when the helper and the component run as the same user.
 		keyFileMode: *"0644" | string
 		// +usage=The spiffe-helper image.
 		image: *"ghcr.io/spiffe/spiffe-helper:0.12.4" | string

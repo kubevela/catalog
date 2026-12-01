@@ -9,8 +9,11 @@ output: {
 				spireNamespace
 			},
 			spireCRDs,
+			if _tornjakAuth {
+				tornjakPolicy
+			},
 			spire,
-			if parameter.tornjak.enabled && parameter.tornjak.auth != _|_ {
+			if _tornjakAuth {
 				tornjakAuth
 			},
 		]

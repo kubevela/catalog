@@ -237,6 +237,8 @@ _helper: _deployment & {definition: "../definitions/spiffe-helper"}
 		key_file_mode = 0600
 		include_federated_domains = true
 		jwt_bundle_file_name = "jwks.json"
+		jwt_bundle_file_mode = 0644
+		jwt_svid_file_mode = 0600
 		jwt_svids = [{jwt_audience = "sts.amazonaws.com", jwt_svid_file_name = "aws.jwt"}, {jwt_audience = "vault", jwt_svid_file_name = "vault.jwt"}]
 
 		"""

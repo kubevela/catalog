@@ -190,10 +190,14 @@ _okta: tornjak: {
 	}
 }
 
-"tornjak without auth gets no proxy": test.#AddonRender & {
+"tornjak without auth gets no proxy and no policy": test.#AddonRender & {
 	addon: ".."
 	parameter: tornjak: enabled: true
-	expect: components: "tornjak-auth"?: _|_
+	expect: components: {
+		"tornjak-auth"?:   _|_
+		"tornjak-policy"?: _|_
+		spire: dependsOn: ["spire-crds"]
+	}
 }
 
 "auth settings alone install nothing": test.#AddonRender & {
@@ -213,6 +217,32 @@ _okta: tornjak: {
 			"spire-server": tornjak: enabled: true
 			// The browser calls the backend on the host it loaded the frontend from.
 			"tornjak-frontend": apiServerURL: "https://tornjak.acme.io"
+		}
+		// The policy is in place before the chart creates the backend.
+		spire: dependsOn: ["spire-crds", "tornjak-policy"]
+		"tornjak-policy": {
+			type: "k8s-objects"
+			dependsOn: ["spire-ns"]
+			properties: objects: [
+				{
+					kind: "NetworkPolicy"
+					spec: {
+						podSelector: matchLabels: {"app.kubernetes.io/name": "server", "app.kubernetes.io/instance": "spire"}
+						ingress: [
+							// Everything but the backend's ports, from anywhere.
+							{
+								from?: _|_
+								ports: [{port: 1, endPort: 9999}, {port: 10001, endPort: 10442}, {port: 10444, endPort: 65535}]
+							},
+							// The backend's ports, from the proxy only.
+							{
+								from: [{podSelector: matchLabels: "app.kubernetes.io/name": "tornjak-auth"}]
+								ports: [{port: 10000}, {port: 10443}]
+							},
+						]
+					}
+				},
+			]
 		}
 		"tornjak-auth": {
 			type: "k8s-objects"
@@ -250,24 +280,6 @@ _okta: tornjak: {
 						ingressClassName?: _|_
 						tls?:              _|_
 						rules: [{host: "tornjak.acme.io", http: paths: [{backend: service: name: "tornjak-auth"}]}]
-					}
-				},
-				{
-					kind: "NetworkPolicy"
-					spec: {
-						podSelector: matchLabels: {"app.kubernetes.io/name": "server", "app.kubernetes.io/instance": "spire"}
-						ingress: [
-							// Everything but the backend's ports, from anywhere.
-							{
-								from?: _|_
-								ports: [{port: 1, endPort: 9999}, {port: 10001, endPort: 10442}, {port: 10444, endPort: 65535}]
-							},
-							// The backend's ports, from the proxy only.
-							{
-								from: [{podSelector: matchLabels: "app.kubernetes.io/name": "tornjak-auth"}]
-								ports: [{port: 10000}, {port: 10443}]
-							},
-						]
 					}
 				},
 			]
@@ -308,7 +320,6 @@ _okta: tornjak: {
 			ingressClassName: "nginx"
 			tls: [{hosts: ["tornjak.acme.io"], secretName: "tornjak-tls"}]
 		}},
-		{},
 	]
 }
 
@@ -340,6 +351,15 @@ _okta: tornjak: {
 	parameter: _okta & {tornjak: auth: image: "registry.acme.io/oauth2-proxy:v7.15.6"}
 	expect: components: "tornjak-auth": properties: objects: [
 		{spec: template: spec: containers: [{image: "registry.acme.io/oauth2-proxy:v7.15.6"}]},
-		{}, {}, {},
+		{}, {},
 	]
+}
+
+"auth in an existing namespace: the policy waits for nothing": test.#AddonRender & {
+	addon: ".."
+	parameter: _okta & {createNamespace: false}
+	expect: components: {
+		"tornjak-policy": dependsOn?: _|_
+		spire: dependsOn: ["spire-crds", "tornjak-policy"]
+	}
 }
