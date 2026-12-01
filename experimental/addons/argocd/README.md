@@ -21,7 +21,7 @@ The definition is the `v1alpha1` API line of the `argocd` crate, so an Applicati
 
 This replaces the experimental argocd 0.1.0, which applied Argo CD 2.3's manifests as raw resources and shipped
 definitions of its own; none of them carries over. An upgrade from 0.1.0 takes its install over in place with
-`migration.enabled=true`, keeping the CRDs and every Argo CD Application: see Upgrading from 0.1.0 in `docs/index.md`.
+`migration.enabled=true`, keeping the CRDs and every Argo CD Application: see Upgrading from 0.1.0 in `docs/upgrading.md`.
 
 Needs KubeVela 1.12 or later and Kubernetes 1.34 or later, the oldest Argo CD 3.6 is tested on. Argo CD installs with
 the `vela` installer only: `installWith=flux` or `argo` is refused.
