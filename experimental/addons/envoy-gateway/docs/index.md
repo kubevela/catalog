@@ -60,6 +60,17 @@ non-root user with a ServiceAccount that may only read and write CustomResourceD
 Disabling the addon never deletes the CRDs, whichever installer, so every Gateway and route stays in place, with no
 proxies until a controller takes them again.
 
+It also leaves what the chart makes through its Helm hooks, which Helm never tracks: the certgen ServiceAccount and
+Role, the Secrets certgen made (`envoy`, `envoy-gateway`, `envoy-oidc-hmac` and `envoy-rate-limit`), the namespace, and
+a cluster-wide MutatingWebhookConfiguration, `envoy-gateway-topology-injector.<namespace>`. The webhook fails open, so
+it does no harm, but it points at a Service that's gone. Once nothing else of yours is in the namespace, clear them on
+each cluster the addon ran on:
+
+```shell
+kubectl delete mutatingwebhookconfiguration envoy-gateway-topology-injector.envoy-gateway-system
+kubectl delete namespace envoy-gateway-system
+```
+
 ### Installing with Flux or Argo CD
 
 `installWith=flux` installs the chart as a Flux HelmRelease, and needs the fluxcd addon 4.0.0 or later; `installWith=argo`
