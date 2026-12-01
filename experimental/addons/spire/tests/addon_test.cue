@@ -55,7 +55,10 @@ import "vela/test"
 						}
 						"spire-server": controllerManager: {
 							className: "vela-spire"
-							identities: clusterSPIFFEIDs: default: enabled: true
+							identities: clusterSPIFFEIDs: default: {
+								enabled:           true
+								spiffeIDTemplate?: _|_
+							}
 						}
 						"spiffe-oidc-discovery-provider": enabled: false
 						"tornjak-frontend"?: _|_
@@ -65,11 +68,13 @@ import "vela/test"
 		}
 		definitions: {
 			TraitDefinition: {
-				"spiffe-id": kind:           "TraitDefinition"
 				"spiffe-workload-api": kind: "TraitDefinition"
 				"spiffe-helper": kind:       "TraitDefinition"
+				// Generated from the parameters: see the auxiliaries.
+				"spiffe-id"?: _|_
 			}
-			ComponentDefinition: "spire-federation": kind: "ComponentDefinition"
+			// Federation is an addon parameter, not something an application adds.
+			ComponentDefinition?: _|_
 		}
 	}
 }
@@ -362,4 +367,146 @@ _okta: tornjak: {
 		"tornjak-policy": dependsOn?: _|_
 		spire: dependsOn: ["spire-crds", "tornjak-policy"]
 	}
+}
+
+// The spiffe-id trait is generated, so that it hands out IDs in the format
+// the addon was enabled with.
+"spiffe-id: without a format of the platform's, an ID per component in the pod's namespace": test.#AddonRender & {
+	addon: ".."
+	expect: auxiliaries: [{
+		apiVersion: "core.oam.dev/v1beta1"
+		kind:       "TraitDefinition"
+		metadata: {name: "spiffe-id", namespace: "vela-system"}
+		spec: {
+			appliesToWorkloads: ["deployments.apps", "statefulsets.apps", "daemonsets.apps", "jobs.batch", "cronjobs.batch"]
+			podDisruptive: false
+			schematic: cue: template: =~#"spiffeIDTemplate: "spiffe://\{\{ \.TrustDomain \}\}/ns/\{\{ \.PodMeta\.Namespace \}\}/app/\\\(context\.appName\)/component/\\\(context\.name\)"\n"#
+			status: {
+				customStatus: =~"pods selected"
+				healthPolicy: =~"isHealth"
+			}
+		}
+	}]
+}
+
+_format: #"spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/app/{{ or (index .PodMeta.Labels "identity.acme.io/app") (index .PodMeta.Labels "acme.io/app-name") }}"#
+
+"one format, set by the platform, for the default identity and the trait": test.#AddonRender & {
+	addon: ".."
+	parameter: identityTemplate: _format
+	expect: {
+		components: spire: properties: values: "spire-server": controllerManager: identities: clusterSPIFFEIDs: default: {
+			enabled:          true
+			spiffeIDTemplate: _format
+		}
+		auxiliaries: [{
+			kind: "TraitDefinition"
+			metadata: name: "spiffe-id"
+			// The format, quoted as a string: nothing of the application's is in it.
+			spec: schematic: cue: template: =~#"spiffeIDTemplate: "spiffe://\{\{ \.TrustDomain \}\}/ns/\{\{ \.PodMeta\.Namespace \}\}/app/\{\{ or \(index \.PodMeta\.Labels \\"identity\.acme\.io/app\\"\) \(index \.PodMeta\.Labels \\"acme\.io/app-name\\"\) \}\}"\n"#
+		}]
+	}
+}
+
+// Whoever writes the application does not get to say what its workload is
+// called, which pods the identity reaches, or which names its certificate
+// carries: the trait has no parameter for any of them.
+"spiffe-id: the ID, its reach, its class and its DNS names are not parameters": test.#AddonRender & {
+	addon: ".."
+	expect: auxiliaries: [{spec: schematic: cue: template: {
+		!~"parameter\\.spiffeIDTemplate"
+		!~"parameter\\.namespaces"
+		!~"parameter\\.className"
+		!~"parameter\\.dnsNames"
+		=~#"className: "vela-spire""#
+		=~#"values: \[context\.namespace\]"#
+	}}]
+}
+
+"without federation nothing is federated": test.#AddonRender & {
+	addon: ".."
+	expect: components: "spire-federation"?: _|_
+}
+
+_partner: {
+	trustDomain:       "partner.example"
+	bundleEndpointURL: "https://spire.partner.example:8443"
+	...
+}
+
+"federation: https_spiffe carries the endpoint's ID and the first bundle": test.#AddonRender & {
+	addon: ".."
+	parameter: federation: partner: _partner & {
+		endpointSPIFFEID:  "spiffe://partner.example/spire/server"
+		trustDomainBundle: "{\"keys\":[]}"
+	}
+	expect: components: "spire-federation": {
+		type: "k8s-objects"
+		dependsOn: ["spire"]
+		properties: objects: [{
+			apiVersion: "spire.spiffe.io/v1alpha1"
+			kind:       "ClusterFederatedTrustDomain"
+			metadata: name: "partner"
+			spec: {
+				className:         "vela-spire"
+				trustDomain:       "partner.example"
+				bundleEndpointURL: "https://spire.partner.example:8443"
+				bundleEndpointProfile: {
+					type:             "https_spiffe"
+					endpointSPIFFEID: "spiffe://partner.example/spire/server"
+				}
+				trustDomainBundle: "{\"keys\":[]}"
+			}
+		}]
+	}
+}
+
+"federation: https_web needs neither": test.#AddonRender & {
+	addon: ".."
+	parameter: federation: partner: _partner & {profile: "https_web"}
+	expect: components: "spire-federation": properties: objects: [{spec: {
+		bundleEndpointProfile: {
+			type:              "https_web"
+			endpointSPIFFEID?: _|_
+		}
+		trustDomainBundle?: _|_
+	}}]
+}
+
+"federation: each trust domain gets a resource": test.#AddonRender & {
+	addon: ".."
+	parameter: federation: {
+		partner: _partner & {profile: "https_web"}
+		supplier: {
+			trustDomain:       "supplier.example"
+			bundleEndpointURL: "https://spire.supplier.example/bundle"
+			profile:           "https_web"
+		}
+	}
+	expect: components: "spire-federation": properties: objects: [
+		{metadata: name: "partner", spec: trustDomain:  "partner.example"},
+		{metadata: name: "supplier", spec: trustDomain: "supplier.example"},
+	]
+}
+
+"federation: rejects an unknown profile": test.#AddonRender & {
+	addon: ".."
+	parameter: federation: partner: _partner & {profile: "http"}
+	expect: error: =~"profile"
+}
+
+"federation: https_spiffe without the endpoint's ID is rejected": test.#AddonRender & {
+	addon: ".."
+	parameter: federation: partner: _partner
+	expect: error: =~"endpointSPIFFEID"
+}
+
+"federation: the bundle endpoint has to be HTTPS": test.#AddonRender & {
+	addon: ".."
+	parameter: federation: partner: {
+		trustDomain:       "partner.example"
+		profile:           "https_web"
+		bundleEndpointURL: "http://spire.partner.example/bundle"
+	}
+	expect: error: =~"bundleEndpointURL"
 }

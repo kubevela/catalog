@@ -33,8 +33,8 @@ without anyone writing SPIRE resources by hand.
 | SPIRE | server, agent, SPIFFE CSI driver and controller manager, on each cluster |
 | `spiffe-helper` trait | the certificate, key and trust bundle as files, kept renewed, for software that knows nothing about SPIFFE |
 | `spiffe-workload-api` trait | the Workload API socket, for software that speaks SPIFFE itself |
-| `spiffe-id` trait | a SPIFFE ID of the component's own, with DNS names, lifetimes and federation |
-| `spire-federation` component | trust in another trust domain |
+| `spiffe-id` trait | an identity of the component's own, in the format the platform set, with its own lifetimes and federation |
+| Federation | trust in other trust domains, set when the addon is enabled |
 | Optional | the OIDC discovery provider; Tornjak, a web UI, behind your identity provider |
 
 ## Prerequisites
@@ -86,6 +86,8 @@ kubectl -n spire-system get pods     # spire-server-0, and a spire-agent and spi
 | `createNamespace` | `true` | Create that namespace. Turn it off when the namespace is provisioned another way. |
 | `clusters` | all | Clusters to install on. |
 | `defaultIdentity` | `true` | Give pods without an identity of their own `spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>`. |
+| `identityTemplate` | | One format of your own for every ID on the cluster. See [Who decides the identity](#who-decides-the-identity). |
+| `federation` | none | Trust domains to federate with. See [Trusting another trust domain](#trusting-another-trust-domain). |
 | `oidcDiscoveryProvider` | `false` | Install the OIDC discovery provider. |
 | `jwtIssuer` | `https://oidc-discovery.<trustDomain>` | Issuer URL in JWT-SVIDs. |
 | `tornjak.enabled`, `tornjak.auth` | off | Tornjak, and its sign-in. See [Tornjak](#a-web-ui-tornjak). |
@@ -132,6 +134,9 @@ That covers the SPIRE images. The two other images are parameters where they are
 A component needs `spiffe-helper` or `spiffe-workload-api` to receive an identity, depending on how its software
 consumes it. `spiffe-id` is optional on top: without it the component gets the cluster-wide default ID.
 
+Neither the default ID nor the one `spiffe-id` gives is written by the application's author. See
+[Who decides the identity](#who-decides-the-identity).
+
 ### Mutual TLS between two components, without changing them
 
 Use this when the software reads a certificate and key from files, which is most of it: nginx, Envoy with file
@@ -165,10 +170,8 @@ spec:
       traits:
         - type: spiffe-id
           properties:
-            # The names clients reach it by, so that they can verify its certificate.
-            dnsNames:
-              - ledger
-              - ledger.{{ .PodMeta.Namespace }}.svc.cluster.local
+            # Put its Service's names in the certificate, so that clients can verify it.
+            autoPopulateDNSNames: true
         - type: spiffe-helper
         - type: storage
           properties:
@@ -244,35 +247,132 @@ CLI. They get rotation and peer ID checks for free, and need only the socket.
     - type: spiffe-workload-api
     - type: spiffe-id
       properties:
-        spiffeIDTemplate: spiffe://{{ .TrustDomain }}/demo/whoami
         ttl: 10m
 ```
 
 ```shell
 $ vela logs whoami
-SPIFFE ID:		spiffe://prod.acme.io/demo/whoami
+SPIFFE ID:		spiffe://prod.acme.io/ns/default/app/whoami/component/whoami
 SVID Valid Until:	...
 ```
 
-### Deciding what identity a component gets
+### Who decides the identity
 
-`spiffe-id` creates a `ClusterSPIFFEID` for the component's pods.
+A SPIFFE ID is what other services check before they trust a caller, so it is worth only as much as the rule
+that hands it out. In this addon that rule belongs to whoever enables the addon. Someone who can write an
+Application can ask for an identity, and cannot choose it.
+
+Without a format of your own, a pod gets:
+
+| ID | When |
+| --- | --- |
+| `spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>` | it has no identity of its own, and `defaultIdentity` is on |
+| `spiffe://<trustDomain>/ns/<namespace>/app/<application>/component/<component>` | its component has the `spiffe-id` trait |
+
+Both take the namespace from the pod itself, so the namespace part of an ID always says where the workload
+really runs. Who may deploy into a namespace is then who may hold its identities, which Kubernetes access
+control already decides. Within their own namespace an author still picks the application and component names.
+
+#### One format of your own
+
+Set `identityTemplate` when enabling, and every ID on the cluster has that format: the default identity uses
+it, and so does the `spiffe-id` trait. A component then gets the same ID with or without the trait, and the
+trait only tunes it.
+
+```shell
+vela addon enable experimental/spire trustDomain=prod.acme.io \
+  'identityTemplate=spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/app/{{ or (index .PodMeta.Labels "acme.io/app") .PodSpec.ServiceAccountName }}'
+```
+
+That one gives `spiffe://prod.acme.io/ns/<namespace>/app/<value of the pod's acme.io/app label>`, and falls
+back to the service account for a pod without the label.
+
+How it works: SPIRE fills the template in for each pod when the pod starts, from what the cluster reports
+about that pod. Nobody registers an application, and nothing is reviewed per application.
+
+For example, two components in the namespace `finance`, each labelling its pods `acme.io/app`:
+
+```yaml
+components:
+  - name: billing
+    type: webservice
+    properties:
+      image: acme/billing:1.4
+      labels:
+        acme.io/app: billing
+    traits:
+      - type: spiffe-workload-api
+  - name: ledger
+    type: webservice
+    properties:
+      image: acme/ledger:2.0
+      labels:
+        acme.io/app: ledger
+    traits:
+      - type: spiffe-workload-api
+      - type: spiffe-id
+        properties:
+          ttl: 10m
+```
+
+| Component | `spiffe-id` trait | ID |
+| --- | --- | --- |
+| `billing` | no | `spiffe://prod.acme.io/ns/finance/app/billing` |
+| `ledger` | yes, for a 10-minute lifetime | `spiffe://prod.acme.io/ns/finance/app/ledger` |
+
+The trait changed `ledger`'s certificate lifetime and left the shape of its ID alone. Had another team in the
+namespace `sales` labelled its pods `acme.io/app: ledger`, it would have received
+`spiffe://prod.acme.io/ns/sales/app/ledger`, a different identity.
+
+Rules for the format:
+
+- It is a Go template over what the cluster says about the pod: `.TrustDomain`, `.ClusterName`, `.PodMeta`
+  (name, namespace, labels, annotations), `.PodSpec`, `.NodeMeta` and `.NodeSpec`. Nothing else is visible to
+  it: not the Deployment, not namespace labels, not a registry of applications.
+- **Keep the pod's namespace in it.** An author sets their own pod's labels, so a format built from labels
+  alone lets any namespace claim any ID.
+- **It has to give every pod a valid ID.** A label that is missing renders as nothing and the pod gets no
+  identity, which shows as a render failure in the status of the `ClusterSPIFFEID`. Give it a fallback, as above.
+- **Choose it before workloads depend on it.** Changing it changes every ID. A running application takes the
+  new format from the trait the next time it is changed and deployed, not at once.
+
+Trade-offs of handing out identities this way:
+
+- **An application cannot name itself.** There is no property for the ID, and an old manifest that still sets
+  one is accepted and the property ignored. A workload that needs a particular ID goes through the platform
+  team.
+- **The format decides how fine-grained identities are.** One built from a label gives every pod with that
+  label in a namespace the same ID, whichever component it belongs to. That can be what you want, as with
+  several components that act as one service, but it is the format's choice and not the application's.
+- **Labels are the author's.** Within their own namespace, an author can give a pod any label the format
+  reads. The namespace is the boundary an ID guarantees; inside it, teams that share a namespace share trust.
+- **A workload that moves namespace gets a new ID**, and so does one deployed to a second cluster with another
+  trust domain. Services that authorise by ID have to expect that.
+- **The trait reaches the application's own namespace only.** A component that a topology policy deploys to
+  another namespace gets the default identity there, in the same format but without the trait's settings.
+
+#### What the trait is for
+
+`spiffe-id` creates a `ClusterSPIFFEID` for the component's pods. It finds them by the `app.oam.dev/name` and
+`app.oam.dev/component` labels, which KubeVela's built-in component types put on them, in the application's
+namespace only. Its properties tune the identity and do not rename it:
 
 | Property | |
 | --- | --- |
-| `spiffeIDTemplate` | The ID. Defaults to `spiffe://<trustDomain>/ns/<namespace>/app/<application>/component/<component>`. A Go template: `.TrustDomain`, `.ClusterName`, `.PodMeta`, `.PodSpec`, `.NodeMeta`. |
-| `dnsNames` | DNS names in the certificate, also templates. A server needs the names its clients call it by. |
-| `autoPopulateDNSNames` | Add the names of the Services that select the pod. |
+| `autoPopulateDNSNames` | Add the names of the Services that select the pod to the certificate. A server needs the names its clients call it by. |
 | `ttl`, `jwtTTL` | Longest lifetime of the X.509 and JWT SVIDs. |
-| `federatesWith` | Trust domains whose bundles the component also receives. |
+| `federatesWith` | Trust domains whose bundles the component also receives. Each has to be one the addon federates with. |
 | `workloadSelectors` | Extra SPIRE selectors, such as `k8s:container-name:app`, to give the identity to some of the pod's containers only. |
-| `namespaces` | Namespaces the pods run in, when a topology policy deploys the component somewhere other than the application's namespace. |
-
-It finds the pods by the `app.oam.dev/name` and `app.oam.dev/component` labels, which KubeVela's built-in
-component types put on them.
 
 `vela status <app>` shows how many pods the identity selected, and reports the trait unhealthy when SPIRE
 rejects an entry.
+
+The trait's definition is generated when the addon is enabled, so that it carries the format you set.
+`vela show spiffe-id` shows it as installed.
+
+A workload that needs an ID outside the format, such as a fixed name a partner already expects, is a case for
+the platform team: they write that one `ClusterSPIFFEID` by hand, as shown under
+[Workloads that are not KubeVela applications](#workloads-that-are-not-kubevela-applications).
 
 ### Authenticating to a cloud provider or Vault
 
@@ -310,20 +410,29 @@ against SPIRE's OIDC discovery document and returns short-lived credentials.
 Use this when workloads in two trust domains, such as two organisations or two clusters with separate SPIRE
 servers, have to verify each other.
 
-A `spire-federation` component tells the SPIRE server where the other domain publishes its bundle. A component
-that lists the domain in `federatesWith` receives that bundle, and `includeFederatedDomains` adds it to `ca.crt`:
+Which domains to trust is decided for the whole SPIRE server, so it is a parameter of the addon and not
+something an application can add. Each domain goes under a name of your choosing, here `partner`:
+
+```shell
+vela addon enable experimental/spire trustDomain=prod.acme.io \
+  federation.partner.trustDomain=partner.example \
+  federation.partner.bundleEndpointURL=https://spire.partner.example/bundle \
+  federation.partner.profile=https_web
+```
+
+| | |
+| --- | --- |
+| `trustDomain` | The trust domain to federate with. |
+| `bundleEndpointURL` | HTTPS URL where it publishes its bundle. |
+| `profile` | `https_spiffe` (the default): the endpoint is verified by its SVID, and needs `endpointSPIFFEID`, usually `spiffe://<trustDomain>/spire/server`, and `trustDomainBundle`, the domain's bundle as JSON, for the first contact. `https_web`: the endpoint is verified by a certificate from a public CA. |
+
+A component that lists the domain in `federatesWith` then receives its bundle, and `includeFederatedDomains`
+adds it to `ca.crt`:
 
 ```yaml
 components:
-  - name: partner
-    type: spire-federation
-    properties:
-      trustDomain: partner.example
-      bundleEndpointURL: https://spire.partner.example/bundle
-      profile: https_web        # or https_spiffe, with endpointSPIFFEID and trustDomainBundle
   - name: gateway
     type: webservice
-    dependsOn: [partner]
     properties:
       image: nginx:1.27-alpine
     traits:
@@ -392,7 +501,7 @@ spec:
             readOnly: true
 ```
 
-For an identity of its own, create the `ClusterSPIFFEID` that the `spiffe-id` trait would have. **It has to
+For an identity of its own, a cluster administrator creates a `ClusterSPIFFEID`. **It has to
 carry the class `vela-spire`**: the controller manager this addon installs ignores a resource without it, and
 nothing reports that it was ignored.
 
@@ -503,10 +612,13 @@ kubectl -n spire-system port-forward svc/spire-tornjak-frontend 3000:3000
 
 ## Limits
 
-- `ClusterSPIFFEID` and `ClusterFederatedTrustDomain` are cluster-scoped. Whoever may create Applications with
-  these definitions can mint identities in the trust domain, so restrict that as you would the CRDs themselves.
-- The definitions use the controller manager class `vela-spire`, which this addon sets. To use them with a SPIRE
-  installed another way, pass its class as `className`.
+- `ClusterSPIFFEID` and `ClusterFederatedTrustDomain` are cluster-scoped, and whoever may create them directly
+  can mint any identity in the trust domain or add a trusted one. Keep that to cluster administrators. The
+  definitions here do not hand it on: an application's author cannot set the ID or add a trust domain.
+- An ID from `spiffe-id` reaches pods in the application's own namespace. A component that a topology policy
+  deploys to another namespace gets the default ID there.
+- The definitions use the controller manager class `vela-spire`, which this addon sets, so they work only with
+  the SPIRE this addon installs.
 - The server runs as one replica with an embedded database. For high availability, give it an external
   database and more replicas through `values`.
 

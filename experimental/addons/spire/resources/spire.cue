@@ -37,7 +37,12 @@ _values: {
 	}
 	"spire-server": controllerManager: {
 		className: _className
-		identities: clusterSPIFFEIDs: default: enabled: parameter.defaultIdentity
+		identities: clusterSPIFFEIDs: default: {
+			enabled: parameter.defaultIdentity
+			if parameter.identityTemplate != _|_ {
+				spiffeIDTemplate: parameter.identityTemplate
+			}
+		}
 	}
 	"spiffe-oidc-discovery-provider": enabled: parameter.oidcDiscoveryProvider
 	if parameter.tornjak.enabled {
@@ -103,4 +108,39 @@ spire: {
 		options: createNamespace: false
 		values: _values
 	}
+}
+
+_federates: len(parameter.federation) > 0
+
+// Federation is set when the addon is enabled, not by applications: a trust
+// domain added here is trusted by the whole SPIRE server.
+spireFederation: {
+	name: "spire-federation"
+	type: "k8s-objects"
+	// The controller manager validates these, so it has to be running.
+	dependsOn: ["spire"]
+	properties: objects: [for name, f in parameter.federation {
+		apiVersion: "spire.spiffe.io/v1alpha1"
+		kind:       "ClusterFederatedTrustDomain"
+		metadata: "name": name
+		spec: {
+			className:         _className
+			trustDomain:       f.trustDomain
+			bundleEndpointURL: f.bundleEndpointURL
+			bundleEndpointProfile: {
+				type: f.profile
+				// Required with https_spiffe: referring to it unguarded makes
+				// the render fail when it is missing.
+				if f.profile == "https_spiffe" {
+					endpointSPIFFEID: f.endpointSPIFFEID
+				}
+				if f.profile != "https_spiffe" && f.endpointSPIFFEID != _|_ {
+					endpointSPIFFEID: f.endpointSPIFFEID
+				}
+			}
+			if f.trustDomainBundle != _|_ {
+				trustDomainBundle: f.trustDomainBundle
+			}
+		}
+	}]
 }

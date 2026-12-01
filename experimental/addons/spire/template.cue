@@ -1,5 +1,8 @@
 package main
 
+// Objects applied beside the Application, on the control plane.
+outputs: "spiffe-id": spiffeIDTrait
+
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
@@ -15,6 +18,9 @@ output: {
 			spire,
 			if _tornjakAuth {
 				tornjakAuth
+			},
+			if _federates {
+				spireFederation
 			},
 		]
 		policies: [

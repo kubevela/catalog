@@ -4,7 +4,7 @@
 # present no certificate from the trust domain. `teller` is curl, calling it
 # every few seconds with its own SVID. Neither image has a SPIFFE library:
 # the spiffe-helper trait writes the certificate, key and trust bundle to
-# files, and the spiffe-id trait decides what the certificate says.
+# files, and the spiffe-id trait gives each component an ID of its own.
 #
 #   vela up -f mtls.yaml
 #   vela logs payments --component teller
@@ -31,12 +31,9 @@ spec:
       traits:
         - type: spiffe-id
           properties:
-            # The names teller reaches ledger by, so that curl can verify
-            # the certificate against the URL it called.
-            dnsNames:
-              - ledger
-              - ledger.{{ .PodMeta.Namespace }}.svc
-              - ledger.{{ .PodMeta.Namespace }}.svc.cluster.local
+            # Put the names of ledger's Service in the certificate, so that
+            # curl can verify it against the URL it called.
+            autoPopulateDNSNames: true
         - type: spiffe-helper
         - type: storage
           properties:
