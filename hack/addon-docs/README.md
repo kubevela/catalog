@@ -67,6 +67,11 @@ rules. Conditions are shown as written, never evaluated. `deprecated` is read un
 `custom.definition.oam.dev/`. `-check` also runs KubeVela's lint of `metadata.cue` (`LintAddon`, as `vela def test`
 and `vela addon package` do), and fails on its errors.
 
+An addon with `migrations/` (the steps `hack/addon-migrate` runs on an upgrade) or a `docs/upgrading.md` gets an
+Upgrading page: `docs/upgrading.md`, the place for "Upgrading from 3.x" prose, then "What an upgrade runs", generated
+from each `migrations/<name>.yaml`: the checks (detect and guard), then the migrations before the chart and after it,
+in the order the runner plans them, each with the versions it runs from and its description.
+
 An addon's `docs/_intro.md` joins its overview; `docs/index.md` is its guide; any other `docs/*.md` is a page of its
 own; a docs page can't share a name with a generated one (`parameters.md`, `versions.md`). Links in `docs/` should be
 absolute site paths (`/docs/...`, `/addons/...`); they're published as written.

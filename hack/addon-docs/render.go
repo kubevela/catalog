@@ -70,6 +70,9 @@ func Render(a *Addon, p Page) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	if a.hasUpgradingPage() {
+		out["upgrading.md"] = upgradingPage(a, p)
+	}
 	for name, body := range gs {
 		if _, taken := out[name]; taken || name == "versions.md" {
 			return nil, fmt.Errorf("docs/%s: the generated %s page has that name; rename it", name, name)
@@ -180,6 +183,9 @@ func overview(a *Addon, p Page) string {
 	}
 	for _, g := range guideLinks(a) {
 		b.add(g)
+	}
+	if a.hasUpgradingPage() {
+		b.add("- [Upgrading](./upgrading): moving from an earlier version, and what an upgrade runs.")
 	}
 	n := len(p.History)
 	b.add(fmt.Sprintf("- [Versions](/addons/catalog/%s/versions): %d release%s of the addon and what each needs.",
@@ -533,7 +539,7 @@ func guides(a *Addon, p Page) (map[string]string, error) {
 		}
 	}
 	for name, src := range a.Docs {
-		if name == "_intro.md" {
+		if name == "_intro.md" || name == "upgrading.md" {
 			continue
 		}
 		page := name
@@ -569,7 +575,7 @@ func guideLinks(a *Addon) []string {
 	sort.Strings(names)
 	for _, n := range names {
 		switch n {
-		case "_intro.md":
+		case "_intro.md", "upgrading.md":
 		case "index.md":
 			out = append(out, "- [Guide](./guide): how to use the addon.")
 		default:

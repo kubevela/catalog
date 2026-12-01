@@ -122,6 +122,8 @@ type Addon struct {
 	Conditions *Conditions
 	// Lines are the API lines of the crates the addon ships under crates/, as KubeVela reads them.
 	Lines []CrateLine
+	// Migrations are the steps an upgrade runs, from migrations/.
+	Migrations []Migration
 }
 
 // CrateLine is one API line of a crate the addon ships, and what it needs wherever it installs.
@@ -224,6 +226,9 @@ func LoadAddon(dir string) (*Addon, error) {
 	for _, f := range docs {
 		b, _ := os.ReadFile(f) // #nosec G304
 		a.Docs[filepath.Base(f)] = string(b)
+	}
+	if a.Migrations, err = readMigrations(dir); err != nil {
+		return nil, err
 	}
 	return a, nil
 }
