@@ -307,7 +307,7 @@ parameter: {
 	// +ui:section=Controllers
 	// +ui:label=Image Automation Controller Arguments
 	imageAutomationControllerOptions?: [...string]
-	// +usage=Where an upgrade from 3.x downloads the CRDs of Flux 2.6 and 2.7, which 3.x's objects pass through to reach the storage versions today's CRDs serve, as this URL, then /<controller>/releases/download/<version>/<controller>.crds.yaml. Default: GitHub releases. Set a mirror holding the same layout where clusters can't reach GitHub
+	// +usage=Where an upgrade from 3.x downloads the CRDs of Flux 2.6 and 2.7, which 3.x's objects pass through to reach the storage versions today's CRDs serve, as this URL, then /CONTROLLER/releases/download/VERSION/CONTROLLER.crds.yaml. Default: GitHub releases. Set a mirror holding the same layout where clusters can't reach GitHub
 	// +ui:advanced
 	// +ui:section=Upgrade
 	// +ui:label=Flux Releases URL
