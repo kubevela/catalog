@@ -4,15 +4,14 @@ scenarios: {
 	"demo-2": {label: "Demo 2", description: "The second line.", when: parameter.version =~ "^2", example: parameter: version: "2.0.0"}
 	"demo-2-flux": {hidden: true, label: "with Flux too", when: parameter.installWith == "flux" && parameter.version =~ "^2"}
 	extras: {label: "Extras", when: parameter.extras, example: parameter: extras: true}
-	"no-gateway": {hidden: true, label: "if the cluster has no Gateway API", when: !system.apis.gateway}
+	"envoy-gateway": {hidden: true, label: "unless gatewayAPI is existing", when: parameter.gatewayAPI == "envoy-gateway"}
 }
 
-system: apis: gateway: {group: "gateway.networking.k8s.io", kind: "Gateway"}
 system: conditional: [{kubernetes: ">=1.31.0", scenario: "demo-2-flux"}]
 
 dependencies: [
 	{name: "fluxcd", scenario: "flux"},
-	{name: "envoy-gateway", scenario: "no-gateway"},
+	{name: "envoy-gateway", scenario: "envoy-gateway"},
 ]
 
 definitions: [{name: "demo-extra", scenario: "extras"}]

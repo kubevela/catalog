@@ -67,7 +67,7 @@ func TestScenariosSection(t *testing.T) {
 	for _, want := range []string{
 		"## What it installs\n",
 		"**Always:** `demo-base`.\n",
-		"If the cluster has no Gateway API, it needs the [envoy-gateway](/addons/catalog/envoy-gateway/) addon.\n",
+		"Unless gatewayAPI is existing, it needs the [envoy-gateway](/addons/catalog/envoy-gateway/) addon.\n",
 		"### Installed with Flux\n\nFor example, `installWith=flux`. Needs the [fluxcd](/addons/catalog/fluxcd/) addon.\n",
 		"### Demo 1\n\nFor example, `version=1.0.0`. Installs `demo/v1alpha1/worker`.\n",
 		"### Demo 2\n\nThe second line. For example, `version=2.0.0`. Installs `demo/v2alpha1/worker`.\n\n" +

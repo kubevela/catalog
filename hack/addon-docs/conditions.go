@@ -74,8 +74,8 @@ var moveNames = []struct{ kind, text string }{
 	{"patch", "a patch upgrade"},
 }
 
-// readConditions reads metadata.cue, or returns nil without one. Its conditions name the addon's parameters and the
-// cluster, so they are kept as written, not evaluated.
+// readConditions reads metadata.cue, or returns nil without one. Its conditions name the addon's parameters, so they
+// are kept as written, not evaluated.
 func readConditions(dir string) (*Conditions, error) {
 	src, err := os.ReadFile(filepath.Join(dir, "metadata.cue")) // #nosec G304
 	if os.IsNotExist(err) {
@@ -87,8 +87,6 @@ func readConditions(dir string) (*Conditions, error) {
 	if _, err := parser.ParseFile("metadata.cue", src); err != nil {
 		return nil, err
 	}
-	// A condition reading system.apis sees a bool where metadata.cue declares the API, so evaluating it fails here;
-	// every field the pages read is concrete without it.
 	v := cuecontext.New().CompileString("parameter: _\n" + string(src))
 	c := &Conditions{}
 	str := func(v cue.Value, path string) string {
