@@ -29,7 +29,7 @@ The addon installs several charts in order: `kserve-crd`, `kserve-resources`, th
 installer takes `kserve-crd-minimal` under the release name `kserve-crd` and refuses `llm=true` (the guide's
 Limitations say why); Flux and Argo CD take the full CRDs.
 `metadata.cue` installs `kserve/v1alpha1/llm-inference-service` only in its `llm` scenario, and adds the envoy-gateway
-addon as a dependency when `llm=true` finds no Gateway API on the cluster.
+addon as a dependency when `llm=true`, unless `gatewayAPI=existing` says the cluster already runs the Gateway API.
 
 Needs KubeVela 1.12 or later and Kubernetes 1.33 or later. For the `model-serving` addon, which runs Seldon Core and
 has no upgrade path into KServe, see the guide's "Moving from model-serving".

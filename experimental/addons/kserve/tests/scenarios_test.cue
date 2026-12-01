@@ -23,23 +23,21 @@ import "vela/test"
 	expect: plan: dependencies: [{name: "cert-manager", version: ">=3.0.0", from: "metadata.yaml"}]
 }
 
-"llm on a cluster without the Gateway API needs the envoy-gateway addon, 1.0.0 or later, the first installed with helmchart": test.#AddonRender & {
+"llm by default needs the envoy-gateway addon, 1.0.0 or later, the first installed with helmchart": test.#AddonRender & {
 	addon: ".."
 	parameter: {llm: true, installWith: "flux"}
-	apis: gateway: false
 	expect: plan: {
-		scenarios: {llm: true, "llm-without-gateway": true}
-		dependencies: [{name: "cert-manager"}, {name: "fluxcd"}, {name: "envoy-gateway", version: ">=1.0.0", scenarios: ["llm-without-gateway"]}]
+		scenarios: {llm: true, "llm-envoy-gateway": true}
+		dependencies: [{name: "cert-manager"}, {name: "fluxcd"}, {name: "envoy-gateway", version: ">=1.0.0", scenarios: ["llm-envoy-gateway"]}]
 		definitions: "kserve/v1alpha1/llm-inference-service": true
 	}
 }
 
-"llm on a cluster with the Gateway API uses it": test.#AddonRender & {
+"llm with gatewayAPI=existing uses the cluster's own Gateway API": test.#AddonRender & {
 	addon: ".."
-	parameter: {llm: true, installWith: "flux"}
-	apis: gateway: true
+	parameter: {llm: true, installWith: "flux", gatewayAPI: "existing"}
 	expect: plan: {
-		scenarios: {llm: true, "llm-without-gateway": false}
+		scenarios: {llm: true, "llm-envoy-gateway": false}
 		dependencies: [{name: "cert-manager"}, {name: "fluxcd"}]
 	}
 }

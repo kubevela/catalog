@@ -308,8 +308,9 @@ OpenAI-compatible endpoint on a Gateway API gateway.
 It needs, already running:
 
 - the Gateway API CRDs, and an implementation of them, such as Envoy Gateway, with a Gateway for models to attach to
-  (the addon's `gateway` parameter, or a component's `gatewayRef`). On a cluster without the Gateway API, the addon
-  depends on the envoy-gateway addon 1.0.0 or later, which `vela addon enable` installs first; the Gateway is still yours to create;
+  (the addon's `gateway` parameter, or a component's `gatewayRef`). By default (`gatewayAPI=envoy-gateway`) the addon
+  depends on the envoy-gateway addon 1.0.0 or later, which `vela addon enable` installs first; with `gatewayAPI=existing`
+  it uses the implementation the cluster already runs. The Gateway is yours to create either way;
 - `installWith=flux` or `installWith=argo`, for now (see [Limitations](#limitations)).
 
 The chart brings the Gateway API Inference Extension CRDs (InferencePool) with it. LeaderWorkerSet is needed only

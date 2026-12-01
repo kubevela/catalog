@@ -6,24 +6,22 @@ scenarios: {
 		label:       "LLM serving"
 		description: "LLMInferenceService for Hugging Face LLMs, behind the Gateway API"
 		when:        parameter.llm
-		example:     {parameter: {llm: true, installWith: "flux"}, apis: gateway: true}
+		example:     parameter: {llm: true, installWith: "flux", gatewayAPI: "existing"}
 	}
-	"llm-without-gateway": {
+	"llm-envoy-gateway": {
 		hidden:  true
-		label:   "if the cluster has no Gateway API"
-		when:    parameter.llm && !system.apis.gateway
-		example: {parameter: {llm: true, installWith: "flux"}, apis: gateway: false}
+		label:   "unless gatewayAPI is existing"
+		when:    parameter.llm && parameter.gatewayAPI == "envoy-gateway"
+		example: parameter: {llm: true, installWith: "flux"}
 	}
 }
-
-system: apis: gateway: {group: "gateway.networking.k8s.io", kind: "Gateway"}
 
 // fluxcd 4.0.0 is the first to run Flux 2.3 or later (HelmRelease v2), argocd 1.0.0 the first to run Argo CD 3.1 or
 // later (OCI sources, server-side apply), envoy-gateway 1.0.0 the first to install with helmchart, on every cluster.
 dependencies: [
 	{name: "fluxcd", version: ">=4.0.0", scenario: "flux"},
 	{name: "argocd", version: ">=1.0.0", scenario: "argo"},
-	{name: "envoy-gateway", version: ">=1.0.0", scenario: "llm-without-gateway"},
+	{name: "envoy-gateway", version: ">=1.0.0", scenario: "llm-envoy-gateway"},
 ]
 
 definitions: [{name: "kserve/v1alpha1/llm-inference-service", scenario: "llm"}]

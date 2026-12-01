@@ -13,9 +13,12 @@ parameter: {
 	// +usage=Install KServe's serving runtimes for scikit-learn, XGBoost, LightGBM, TensorFlow, PyTorch, ONNX and Triton, Hugging Face, MLflow and more, so a model needs only its format
 	// +ui:label=Serving Runtimes
 	runtimes: *true | bool
-	// +usage=Install the LLMInferenceService controller (llm-d) and its presets, and the kserve/v1alpha1/llm-inference-service component. Needs a Gateway API implementation and a Gateway; on a cluster without the Gateway API, the addon depends on the envoy-gateway addon. Needs installWith flux or argo for now
+	// +usage=Install the LLMInferenceService controller (llm-d) and its presets, and the kserve/v1alpha1/llm-inference-service component. Needs a Gateway API implementation (see gatewayAPI) and a Gateway. Needs installWith flux or argo for now
 	// +ui:label=LLM Serving
 	llm: *false | bool
+	// +usage=Where the Gateway API comes from, with llm. envoy-gateway: the addon depends on the envoy-gateway addon, which brings the Gateway API CRDs and an implementation. existing: the cluster already runs one, such as k3s's Traefik or Istio
+	// +ui:label=Gateway API
+	gatewayAPI: *"envoy-gateway" | "existing"
 	// +usage=Add Prometheus scrape annotations to each model's pods, with the model server's and KServe's metrics aggregated on one port
 	// +ui:label=Monitoring
 	monitoring: *false | bool
