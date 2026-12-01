@@ -314,3 +314,17 @@ import "vela/test"
 		spec: source: helm: skipCrds: true
 	}]
 }
+
+// Both names are pinned: a change to the Job's spec moves both, and they must still differ.
+"the pre Job's name hashes its spec, the migrations and the version": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "0.1.0"
+	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, _, "demo-migrate-pre-cae79be618"]}, ...]
+}
+
+"a changed migration renames the pre Job, so an upgrade at the same version runs it": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "0.1.0"
+	parameter: fault: "entry"
+	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, _, "demo-migrate-pre-b94b4a7d27"]}, ...]
+}

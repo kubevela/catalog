@@ -52,6 +52,10 @@ _class: {
 
 _migrate: {
 	topology: "deploy-demo"
+	// A changed migration, as a fix between two upgrade attempts at one version would make.
+	if parameter.fault == "entry" {
+		entries: "zz-changed.yaml": "kind: migration\ndescription: changed\n"
+	}
 	access: []
 	from: major: 0
 	deploy: [for c in _install.components {c.name}, _class.name]
