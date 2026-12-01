@@ -53,14 +53,22 @@ without anyone writing SPIRE resources by hand.
 
 Only for some features:
 
-- Tornjak behind a sign-in: an ingress controller, an OIDC application at your identity provider, and a network
+- Tornjak behind a sign-in: Kubernetes 1.22 or later, an ingress controller, an OIDC application at your identity provider, and a network
   plugin that enforces NetworkPolicies.
 - Federation: a bundle endpoint the other side can reach, and theirs reachable from your SPIRE server.
 
 ## Install
 
+The addon is in the experimental registry. Add it once:
+
 ```shell
-vela addon enable spire trustDomain=prod.acme.io clusterName=prod-eu
+vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental
+```
+
+Then enable the addon:
+
+```shell
+vela addon enable experimental/spire trustDomain=prod.acme.io clusterName=prod-eu
 ```
 
 Check it:
@@ -87,7 +95,7 @@ kubectl -n spire-system get pods     # spire-server-0, and a spire-agent and spi
 its default, and enabling fails if it contradicts a parameter you set:
 
 ```shell
-vela addon enable spire trustDomain=prod.acme.io values.spire-server.replicaCount=3
+vela addon enable experimental/spire trustDomain=prod.acme.io values.spire-server.replicaCount=3
 ```
 
 ### What gets installed
@@ -107,13 +115,13 @@ If something else provisions your namespaces, create the namespace there, make s
 and tell the addon to leave it alone:
 
 ```shell
-vela addon enable spire trustDomain=prod.acme.io namespace=identity createNamespace=false
+vela addon enable experimental/spire trustDomain=prod.acme.io namespace=identity createNamespace=false
 ```
 
 ### Using a private registry
 
 ```shell
-vela addon enable spire trustDomain=prod.acme.io values.global.spire.image.registry=registry.acme.io
+vela addon enable experimental/spire trustDomain=prod.acme.io values.global.spire.image.registry=registry.acme.io
 ```
 
 That covers the SPIRE images. The two other images are parameters where they are used: `image` on the
@@ -215,6 +223,8 @@ Things to know:
   To accept only `teller`, the server has to check the client's SPIFFE ID, which is in the certificate's URI
   name. Envoy and the SPIFFE libraries do that; plain nginx cannot.
 - Pick which containers get the files with `containers`, and where with `mountPath`.
+- **Not for Jobs.** The helper keeps running to renew the files, so a Job's pod would never complete. A Job that
+  needs an identity can use `spiffe-workload-api` and fetch it itself.
 
 ### A component that speaks SPIFFE itself
 
@@ -272,7 +282,7 @@ against SPIRE's OIDC discovery document and returns short-lived credentials.
 1. Install with the discovery provider, and an issuer URL the cloud can reach over HTTPS:
 
    ```shell
-   vela addon enable spire trustDomain=prod.acme.io \
+   vela addon enable experimental/spire trustDomain=prod.acme.io \
      oidcDiscoveryProvider=true jwtIssuer=https://oidc.prod.acme.io
    ```
 
@@ -369,7 +379,7 @@ hostname to signed-in users only, and a NetworkPolicy lets nothing but the proxy
 3. Enable:
 
    ```shell
-   vela addon enable spire trustDomain=prod.acme.io \
+   vela addon enable experimental/spire trustDomain=prod.acme.io \
      tornjak.enabled=true \
      tornjak.auth.issuerURL=https://acme.okta.com/oauth2/default \
      tornjak.auth.clientID=0oa1b2c3d4 \
@@ -396,6 +406,10 @@ they may do. Keep that set small with `allowedGroups` and `emailDomains`.
 The NetworkPolicy protects the backend only if the cluster's network plugin enforces NetworkPolicies. Check that
 it does: from any other pod, `curl -m 5 http://spire-tornjak-backend.spire-system:10000/` should time out.
 
+The policy recognises the proxy by a pod label, so a pod in SPIRE's namespace carrying that label would be let
+through too. Allow only platform administrators to create pods in that namespace, which its privileged Pod
+Security level calls for anyway.
+
 #### Without a sign-in
 
 Without `tornjak.auth`, nothing is exposed outside the cluster and nothing protects the backend inside it:
@@ -412,7 +426,7 @@ kubectl -n spire-system port-forward svc/spire-tornjak-frontend 3000:3000
 - **See what was issued:** `kubectl get clusterspiffeids` lists identities with the pods each selected.
 - **A pod is stuck in `Init` with `spiffe-helper-init`:** SPIRE has no identity for it. Check
   `vela status <app>`, then `kubectl logs -n spire-system spire-server-0 -c spire-controller-manager`.
-- **Upgrade or change parameters:** `vela addon upgrade spire <parameters>`.
+- **Upgrade or change parameters:** `vela addon upgrade experimental/spire <parameters>`.
 - **Disable:** `vela addon disable spire`. It is refused while applications use the definitions. Workloads stop
   receiving identities, and the namespace is kept. The CRDs go too, and with them every `ClusterSPIFFEID`.
 

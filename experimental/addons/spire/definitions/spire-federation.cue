@@ -16,14 +16,21 @@ template: {
 	output: {
 		apiVersion: "spire.spiffe.io/v1alpha1"
 		kind:       "ClusterFederatedTrustDomain"
-		metadata: name: context.name
+		// Cluster-scoped: named as spiffe-id names its ClusterSPIFFEID, so
+		// that applications with a component of the same name do not share it.
+		metadata: name: "\(context.namespace).\(context.appName).\(context.name)"
 		spec: {
 			className:         parameter.className
 			trustDomain:       parameter.trustDomain
 			bundleEndpointURL: parameter.bundleEndpointURL
 			bundleEndpointProfile: {
 				type: parameter.profile
-				if parameter.endpointSPIFFEID != _|_ {
+				// Required with https_spiffe: referring to it unguarded makes
+				// the render fail when it is missing.
+				if parameter.profile == "https_spiffe" {
+					endpointSPIFFEID: parameter.endpointSPIFFEID
+				}
+				if parameter.profile != "https_spiffe" && parameter.endpointSPIFFEID != _|_ {
 					endpointSPIFFEID: parameter.endpointSPIFFEID
 				}
 			}
@@ -37,7 +44,7 @@ template: {
 		// +usage=The trust domain to federate with, such as partner.example.
 		trustDomain: string
 		// +usage=HTTPS URL of that trust domain's bundle endpoint.
-		bundleEndpointURL: string
+		bundleEndpointURL: string & =~"^https://"
 		// +usage=How the endpoint is authenticated: https_spiffe by its SVID, https_web by a certificate from a public CA.
 		profile: *"https_spiffe" | "https_web"
 		// +usage=SPIFFE ID the endpoint presents. Required with https_spiffe, usually spiffe://<trustDomain>/spire/server.

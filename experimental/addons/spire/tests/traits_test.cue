@@ -72,7 +72,7 @@ _id: _deployment & {definition: "../definitions/spiffe-id"}
 		outputs: "spiffe-id": {
 			apiVersion: "spire.spiffe.io/v1alpha1"
 			kind:       "ClusterSPIFFEID"
-			metadata: name: "prod-shop-api"
+			metadata: name: "prod.shop.api"
 			spec: {
 				className:        "vela-spire"
 				spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/app/shop/component/api"
@@ -124,7 +124,7 @@ _id: _deployment & {definition: "../definitions/spiffe-id"}
 "spiffe-id: healthy before the controller has reported": test.#TraitStatus & _id & {
 	expect: {
 		healthy: true
-		message: "0 pods selected, 0 entry failures"
+		message: "0 pods selected, 0 entry failures, 0 render failures"
 	}
 }
 
@@ -132,7 +132,7 @@ _id: _deployment & {definition: "../definitions/spiffe-id"}
 	observed: outputs: "spiffe-id": status: stats: {podsSelected: 3, entryFailures: 0, podEntryRenderFailures: 0}
 	expect: {
 		healthy: true
-		message: "3 pods selected, 0 entry failures"
+		message: "3 pods selected, 0 entry failures, 0 render failures"
 	}
 }
 
@@ -140,13 +140,16 @@ _id: _deployment & {definition: "../definitions/spiffe-id"}
 	observed: outputs: "spiffe-id": status: stats: {podsSelected: 3, entryFailures: 2}
 	expect: {
 		healthy: false
-		message: "3 pods selected, 2 entry failures"
+		message: "3 pods selected, 2 entry failures, 0 render failures"
 	}
 }
 
 "spiffe-id: unhealthy when a template does not render": test.#TraitStatus & _id & {
 	observed: outputs: "spiffe-id": status: stats: {podsSelected: 1, podEntryRenderFailures: 1}
-	expect: healthy: false
+	expect: {
+		healthy: false
+		message: "1 pods selected, 0 entry failures, 1 render failures"
+	}
 }
 
 // spiffe-helper

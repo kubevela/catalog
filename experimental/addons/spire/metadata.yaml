@@ -13,6 +13,6 @@ tags:
 
 system:
   vela: ">=v1.11.0"
-  kubernetes: ">=1.21.0"
+  kubernetes: ">=1.22.0"
 
 invisible: false

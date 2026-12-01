@@ -27,15 +27,6 @@ spireNamespace: {
 _crdsVersion:  "0.6.1"
 _chartVersion: "0.31.1"
 
-// The namespace component exists only when the addon creates the namespace.
-_afterNamespace: [...string]
-if parameter.createNamespace {
-	_afterNamespace: ["spire-ns"]
-}
-if !parameter.createNamespace {
-	_afterNamespace: []
-}
-
 _values: {
 	global: spire: {
 		trustDomain: parameter.trustDomain
@@ -70,9 +61,12 @@ _values: {
 // The charts are installed by KubeVela's helmchart component, so the addon
 // needs nothing but KubeVela itself.
 spireCRDs: {
-	name:      "spire-crds"
-	type:      "helmchart"
-	dependsOn: _afterNamespace
+	name: "spire-crds"
+	type: "helmchart"
+	// The namespace component exists only when the addon creates the namespace.
+	if parameter.createNamespace {
+		dependsOn: ["spire-ns"]
+	}
 	properties: {
 		chart: {
 			source:  "spire-crds"

@@ -12,7 +12,8 @@ import (
 	description: "Write the component's X.509 SVID, private key and trust bundle to files and keep them renewed, for software that reads certificates from disk rather than speaking the SPIFFE Workload API."
 	attributes: {
 		podDisruptive: true
-		appliesToWorkloads: ["deployments.apps", "statefulsets.apps", "daemonsets.apps", "jobs.batch"]
+		// Not Jobs: the helper sidecar never exits, so the pod would never complete.
+		appliesToWorkloads: ["deployments.apps", "statefulsets.apps", "daemonsets.apps"]
 	}
 }
 template: {
@@ -130,7 +131,7 @@ template: {
 	parameter: {
 		// +usage=Directory the files are mounted in, read-only, in the component's containers.
 		mountPath: *"/var/run/secrets/spiffe" | string
-		// +usage=Names of the containers that get the files. Defaults to the component's first container.
+		// +usage=Names of the containers that get the files. Each has to be a container of the component. Defaults to the component's first container.
 		containers?: [...string]
 		// +usage=File name of the X.509 SVID: the certificate and its intermediates, PEM.
 		certFileName: *"tls.crt" | string

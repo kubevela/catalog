@@ -13,7 +13,8 @@
 				stats: *context.outputs["spiffe-id"].status.stats | {}
 				selected: *stats.podsSelected | 0
 				failures: *stats.entryFailures | 0
-				message: "\(selected) pods selected, \(failures) entry failures"
+				renderFailures: *stats.podEntryRenderFailures | 0
+				message: "\(selected) pods selected, \(failures) entry failures, \(renderFailures) render failures"
 				"""#
 			healthPolicy: #"""
 				stats: *context.outputs["spiffe-id"].status.stats | {}
@@ -27,8 +28,10 @@ template: {
 		apiVersion: "spire.spiffe.io/v1alpha1"
 		kind:       "ClusterSPIFFEID"
 		// ClusterSPIFFEID is cluster-scoped, so its name carries the
-		// namespace to stay unique.
-		metadata: name: "\(context.namespace)-\(context.appName)-\(context.name)"
+		// namespace and application to stay unique. The parts are joined
+		// with dots, which none of them can contain, so that two different
+		// components can never render the same name.
+		metadata: name: "\(context.namespace).\(context.appName).\(context.name)"
 		spec: {
 			className: parameter.className
 			if parameter.spiffeIDTemplate != _|_ {
