@@ -374,6 +374,10 @@ InferenceService and LLMInferenceService in them. Each installer keeps them its 
 
 With `keepCRDs=false` the CRDs go with the addon, and every model with them.
 
+Either way, the `kserve` namespace stays, with the webhook certificates cert-manager issued for it
+(`kserve-webhook-server-cert` and `llmisvc-webhook-server-cert`): cert-manager leaves the Secrets it makes. Delete the
+namespace once you're done with KServe, on each cluster it ran on.
+
 KubeVela refuses to disable an addon while an Application uses its definitions. Delete those Applications first, or
 disable with `--force`, which leaves them and their models: with the CRDs kept, the models go on serving, though
 nothing updates them until the addon is back.
