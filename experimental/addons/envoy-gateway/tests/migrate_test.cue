@@ -77,19 +77,19 @@ _from0x: {
 		application: spec: workflow: {
 			steps: [
 				{name: "migrate-pre", properties: policies: ["deploy-envoy-gateway", "envoy-gateway-migrate-pre"]},
-				{name: "deploy", properties: policies: ["deploy-envoy-gateway", "envoy-gateway-deploy"]},
+				{name: "deploy", properties: policies: ["deploy-envoy-gateway", "envoy-gateway-install"]},
 				{name: "migrate-post", properties: policies: ["deploy-envoy-gateway", "envoy-gateway-migrate-post"]},
 			] @contains()
 		}
 	}
 }
 
-// The shared deploy step selects only the chart's components, and the chart waits on the CRDs Job.
+// The chart waits on the CRDs Job, so the deploy step must apply it.
 "the deploy step of an upgrade from v0.1.0 runs the CRDs Job and the GatewayClass too": _from0x & test.#AddonRender & {
 	expect: application: spec: policies: [{
-		name: "envoy-gateway-deploy"
+		name: "envoy-gateway-install"
 		type: "override"
-		properties: selector: ["envoy-gateway", "envoy-gateway-migrate", "envoy-gateway-crds-access", =~"^envoy-gateway-crds-[0-9a-f]{10}$", "envoy-gateway-class"]
+		properties: selector: ["envoy-gateway", "envoy-gateway-crds-access", =~"^envoy-gateway-crds-[0-9a-f]{10}$", "envoy-gateway-class", "envoy-gateway-migrate"]
 	}] @contains()
 }
 
@@ -143,5 +143,13 @@ _from0x: {
 			selector: componentNames: ["envoy-gateway-resources"]
 			propagation: "orphan"
 		}]
+	}] @contains()
+}
+
+"the CRDs Job retries until it succeeds, rather than failing under a name it keeps": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: components: [{
+		name: =~"^envoy-gateway-crds-[0-9a-f]{10}$"
+		traits: [{type: "json-patch", properties: operations: [{op: "add", path: "/spec/backoffLimit", value: 1000}] @contains()}] @contains()
 	}] @contains()
 }
