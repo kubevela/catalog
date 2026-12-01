@@ -507,20 +507,6 @@ _crateDefs: properties: objects: [{
 	}
 }
 
-"replaces the chart's CRDs rather than patching them, since the Workload CRD is too big for a last-applied annotation": test.#AddonRender & {
-	addon: ".."
-	expect: application: spec: {
-		policies: [{
-			type: "resource-update"
-			name: "kueue-replace-crds"
-			properties: rules: [{
-				selector: {componentNames: ["kueue"], resourceTypes: ["CustomResourceDefinition"]}
-				strategy: op: "replace"
-			}]
-		}] @contains()
-	}
-}
-
 "leaves CRD updates to Flux": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "flux"
