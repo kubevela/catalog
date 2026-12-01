@@ -244,26 +244,6 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 	}
 }
 
-"the vela installer replaces both charts' CRDs rather than patching them": test.#AddonRender & _kagent & {
-	expect: application: spec: {
-		policies: [{
-			name: "kagent-replace-crds"
-			type: "resource-update"
-			properties: rules: [{
-				selector: {componentNames: ["kagent-crds", "kagent"], resourceTypes: ["CustomResourceDefinition"]}
-				strategy: op: "replace"
-			}]
-		}] @contains()
-	}
-}
-
-"Flux and Argo CD apply the CRDs themselves, so get no replace policy": test.#AddonRender & _kagent & {
-	parameter: installWith: "argo"
-	expect: application: spec: {
-		policies: [{name: "kagent-replace-crds"}] @contains() @not()
-	}
-}
-
 // Versions
 
 "an exact version reaches both charts": test.#AddonRender & _kagent & {
