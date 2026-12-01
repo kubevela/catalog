@@ -49,7 +49,6 @@ _crateDefs: properties: objects: [{
 		components: "crate-argocd": _crateDefs
 		application: spec: policies: [
 			{type: "garbage-collect", name: "argocd-keep-crds"},
-			{type: "resource-update", name: "argocd-replace-crds"},
 			{type: "topology", name: "deploy-argocd", properties: clusterLabelSelector: {}},
 		] @contains()
 	}
