@@ -6,12 +6,12 @@ scenarios: {
 		label:       "LLM serving"
 		description: "LLMInferenceService for Hugging Face LLMs, behind the Gateway API"
 		when:        parameter.llm
-		example:     parameter: {llm: true, installWith: "flux", gatewayAPI: "existing"}
+		example: parameter: {llm: true, installWith: "flux", gatewayAPI: "existing"}
 	}
 	"llm-envoy-gateway": {
-		hidden:  true
-		label:   "unless gatewayAPI is existing"
-		when:    parameter.llm && parameter.gatewayAPI == "envoy-gateway"
+		hidden:    true
+		qualifier: "unless gatewayAPI is existing"
+		when:      parameter.llm && parameter.gatewayAPI == "envoy-gateway"
 		example: parameter: {llm: true, installWith: "flux"}
 	}
 }
