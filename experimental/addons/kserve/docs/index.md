@@ -19,7 +19,7 @@ a crate's definitions are named.
 :::info
 Version 1.0.0 of the addon installs KServe `v0.21.0` and needs KubeVela 1.12 or later and
 Kubernetes 1.33 or later. Coming from the `model-serving` addon, which runs Seldon Core? See
-[Moving from model-serving](#moving-from-model-serving).
+[Moving from model-serving](/addons/catalog/kserve/upgrading#moving-from-model-serving).
 :::
 
 ## Install
@@ -373,39 +373,6 @@ KubeVela refuses to disable an addon while an Application uses its definitions. 
 disable with `--force`, which leaves them and their models: with the CRDs kept, the models go on serving, though
 nothing updates them until the addon is back.
 
-## Moving from model-serving
-
-The `model-serving` addon runs Seldon Core v1 with Ambassador. It doesn't install on any Kubernetes a KubeVela 1.12 hub
-runs on, and Seldon's `SeldonDeployment` has no KServe equivalent to upgrade into, so there is no upgrade path: KServe
-is a new addon, and the two can run side by side while you move, since their CRDs differ.
-
-A `model-serving` component:
-
-```yaml
-    - name: iris
-      type: model-serving
-      properties:
-        predictors:
-          - name: default
-            graph:
-              name: classifier
-              implementation: sklearn
-              modelUri: s3://models/iris
-```
-
-becomes:
-
-```yaml
-    - name: iris
-      type: kserve/v1alpha1/inference-service
-      properties:
-        modelFormat: sklearn
-        storageUri: s3://models/iris
-```
-
-A Seldon inference graph of several steps has no one-component equivalent; KServe's InferenceGraph is planned for a
-later version of the addon.
-
 ## Limitations
 
 - **LLM serving needs `installWith=flux` or `argo`.** With `llm=true` the `vela` installer has five charts, and
@@ -427,8 +394,3 @@ later version of the addon.
   `kserve-v1alpha1-inference-service`, and writes that name as the type, which KubeVela refuses for a crate's
   definition. Write the Application in YAML, with the full `kserve/v1alpha1/inference-service` type, until VelaUX
   knows crates.
-
-## Upgrading
-
-This is the addon's first version, so there is nothing to upgrade from. Later versions that pin a new KServe add a
-check here, refusing a downgrade below the version you run.

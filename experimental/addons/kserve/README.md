@@ -31,7 +31,7 @@ installer refuses `llm=true` (the guide's Limitations say why).
 addon as a dependency when `llm=true`, unless `gatewayAPI=existing` says the cluster already runs the Gateway API.
 
 Needs KubeVela 1.12 or later and Kubernetes 1.33 or later. For the `model-serving` addon, which runs Seldon Core and
-has no upgrade path into KServe, see the guide's "Moving from model-serving".
+has no upgrade path into KServe, see "Moving from model-serving" in `docs/upgrading.md`.
 
 ## Tests
 
