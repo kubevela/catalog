@@ -1,0 +1,32 @@
+# A component that speaks the SPIFFE Workload API itself.
+#
+# The spiffe-workload-api trait mounts the agent's socket and sets
+# SPIFFE_ENDPOINT_SOCKET, which is all a SPIFFE library (go-spiffe,
+# java-spiffe, py-spiffe), Envoy's SDS or, as here, the spire-agent CLI needs.
+# The component prints its SVID each time SPIRE renews it.
+#
+#   vela up -f workload-api.yaml
+#   vela logs whoami
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: whoami
+  namespace: default
+spec:
+  components:
+    - name: whoami
+      type: worker
+      properties:
+        image: ghcr.io/spiffe/spire-agent:1.16.0
+        cmd:
+          - /opt/spire/bin/spire-agent
+          - api
+          - watch
+          - -socketPath
+          - /spiffe-workload-api/spire-agent.sock
+      traits:
+        - type: spiffe-workload-api
+        - type: spiffe-id
+          properties:
+            spiffeIDTemplate: spiffe://{{ .TrustDomain }}/demo/whoami
+            ttl: 10m

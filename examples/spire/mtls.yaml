@@ -1,0 +1,74 @@
+# Mutual TLS between two components that know nothing about SPIFFE.
+#
+# `ledger` is nginx, serving HTTPS with its SVID and refusing clients that
+# present no certificate from the trust domain. `teller` is curl, calling it
+# every few seconds with its own SVID. Neither image has a SPIFFE library:
+# the spiffe-helper trait writes the certificate, key and trust bundle to
+# files, and the spiffe-id trait decides what the certificate says.
+#
+#   vela up -f mtls.yaml
+#   vela logs payments --component teller
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: payments
+  namespace: default
+spec:
+  components:
+    - name: ledger
+      type: webservice
+      properties:
+        image: nginx:1.27-alpine
+        # nginx reads certificates when it starts or reloads, and SVIDs are
+        # short-lived, so reload it now and then to pick up the renewed one.
+        cmd:
+          - sh
+          - -c
+          - (while sleep 600; do nginx -s reload; done) & exec nginx -g 'daemon off;'
+        ports:
+          - port: 8443
+            expose: true
+      traits:
+        - type: spiffe-id
+          properties:
+            # The names teller reaches ledger by, so that curl can verify
+            # the certificate against the URL it called.
+            dnsNames:
+              - ledger
+              - ledger.{{ .PodMeta.Namespace }}.svc
+              - ledger.{{ .PodMeta.Namespace }}.svc.cluster.local
+        - type: spiffe-helper
+        - type: storage
+          properties:
+            configMap:
+              - name: ledger-nginx
+                mountPath: /etc/nginx/conf.d
+                data:
+                  default.conf: |
+                    server {
+                      listen 8443 ssl;
+                      ssl_certificate         /var/run/secrets/spiffe/tls.crt;
+                      ssl_certificate_key     /var/run/secrets/spiffe/tls.key;
+                      ssl_client_certificate  /var/run/secrets/spiffe/ca.crt;
+                      ssl_verify_client       on;
+                      location / {
+                        return 200 "ledger: balance 42 (client certificate $ssl_client_verify)\n";
+                      }
+                    }
+
+    - name: teller
+      type: worker
+      properties:
+        image: curlimages/curl:8.10.1
+        cmd:
+          - sh
+          - -c
+          - |
+            cd /var/run/secrets/spiffe
+            while true; do
+              curl -sS --cert tls.crt --key tls.key --cacert ca.crt https://ledger:8443/
+              sleep 5
+            done
+      traits:
+        - type: spiffe-id
+        - type: spiffe-helper

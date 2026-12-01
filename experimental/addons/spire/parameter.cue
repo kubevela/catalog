@@ -1,0 +1,52 @@
+parameter: {
+	// +usage=Deploy to specified clusters. Leave empty to deploy to all clusters.
+	clusters?: [...string]
+	// +usage=Namespace to install SPIRE into.
+	namespace: *"spire-system" | string
+	// +usage=Create that namespace, with the privileged Pod Security level the SPIRE agent and the SPIFFE CSI driver need. Turn it off when the namespace is provisioned another way; it then has to exist, and allow privileged pods, before the addon is enabled.
+	createNamespace: *true | bool
+	// +usage=The SPIFFE trust domain SPIRE issues identities for, the host part of every SPIFFE ID (spiffe://<trustDomain>/...). Choose it before workloads depend on it; changing it later reissues every identity.
+	trustDomain: *"example.org" | string
+	// +usage=Name of this cluster as SPIRE knows it. Agents attest to the server with it, and it is available to SPIFFE ID templates as .ClusterName.
+	clusterName: *"example-cluster" | string
+	// +usage=Give every pod that has no identity of its own the ID spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>. It is a fallback: a component with the spiffe-id trait gets that trait's ID instead.
+	defaultIdentity: *true | bool
+	// +usage=Install the SPIFFE OIDC discovery provider, which lets systems outside the cluster (cloud IAM, Vault) verify JWT-SVIDs.
+	oidcDiscoveryProvider: *false | bool
+	// +usage=Issuer URL put in JWT-SVIDs. Defaults to https://oidc-discovery.<trustDomain>.
+	jwtIssuer?: string
+	// +usage=Tornjak, a web UI for the SPIRE server: browse agents and identities, and create registration entries.
+	tornjak: {
+		// +usage=Install Tornjak: its backend beside the SPIRE server and its frontend, on every cluster SPIRE is installed on. The backend has no access control: anything that can reach it, including every pod in the cluster, can read and change what SPIRE issues. Use it to explore, not in production.
+		enabled: *false | bool
+		// +usage=URL the browser reaches the Tornjak backend at. The default suits a port-forward of the backend to local port 10000.
+		apiServerURL: *"http://localhost:10000" | string
+		// +usage=Put Tornjak behind a sign-in with an OIDC provider such as Okta, Keycloak, Entra ID or Dex. An oauth2-proxy then serves the frontend and the backend on one host to signed-in users only, and a NetworkPolicy lets nothing else in the cluster reach the backend. Without it, Tornjak is open to whatever can reach it.
+		auth?: {
+			// +usage=Issuer URL of the OIDC provider. For Okta, https://<org>.okta.com or https://<org>.okta.com/oauth2/default.
+			issuerURL: string
+			// +usage=Client ID of the web application registered with the provider. Its redirect URI is https://<host>/oauth2/callback.
+			clientID: string
+			// +usage=Name of a Secret, in the namespace SPIRE is installed in, with the keys client-secret (the application's client secret) and cookie-secret (16, 24 or 32 random bytes that encrypt the session cookie). Create it before enabling.
+			secretName: string
+			// +usage=Hostname Tornjak is served at, such as tornjak.acme.io. An Ingress is created for it.
+			host: string
+			// +usage=Class of that Ingress. Defaults to the cluster's default class.
+			ingressClassName?: string
+			// +usage=Name of a TLS Secret for the host, in the same namespace. Without it the ingress controller's default certificate is served.
+			tlsSecretName?: string
+			// +usage=Email domains allowed to sign in. The default allows every user the provider authenticates.
+			emailDomains: *["*"] | [...string]
+			// +usage=Groups allowed to sign in; a user needs one of them. The provider has to put a groups claim in the ID token, which with Okta means a groups claim on the application and groups in scope.
+			allowedGroups?: [...string]
+			// +usage=OIDC scopes requested at sign-in.
+			scope: *"openid email profile" | string
+			// +usage=Extra oauth2-proxy flags, such as --oidc-groups-claim=roles.
+			extraArgs?: [...string]
+			// +usage=The oauth2-proxy image. Point it at your own registry if the cluster cannot pull from quay.io.
+			image: *"quay.io/oauth2-proxy/oauth2-proxy:v7.15.6" | string
+		}
+	}
+	// +usage=Extra values for the spire Helm chart (https://github.com/spiffe/helm-charts-hardened/tree/main/charts/spire). They are merged with the values the parameters above produce: a value here replaces one from a parameter left at its default, and enabling fails if it contradicts a parameter that was set.
+	values?: {...}
+}

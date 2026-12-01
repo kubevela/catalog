@@ -1,0 +1,40 @@
+# Trusting workloads of another trust domain.
+#
+# `partner` tells the SPIRE server where partner.example publishes its bundle.
+# `gateway` federates with it: its trust bundle file then also holds
+# partner.example's CA certificates, so it accepts their SVIDs.
+#
+# Replace the trust domain and URL with a real bundle endpoint before applying.
+# The one here does not exist: SPIRE cannot fetch its bundle, so it refuses to
+# issue `gateway` an identity that federates with it, the spiffe-id trait
+# reports an entry failure, and the pod waits in its init container.
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: partner-gateway
+  namespace: default
+spec:
+  components:
+    - name: partner
+      type: spire-federation
+      properties:
+        trustDomain: partner.example
+        bundleEndpointURL: https://spire.partner.example/bundle
+        profile: https_web
+
+    - name: gateway
+      type: webservice
+      dependsOn:
+        - partner
+      properties:
+        image: nginx:1.27-alpine
+        ports:
+          - port: 80
+      traits:
+        - type: spiffe-id
+          properties:
+            federatesWith:
+              - partner.example
+        - type: spiffe-helper
+          properties:
+            includeFederatedDomains: true
