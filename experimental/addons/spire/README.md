@@ -374,7 +374,7 @@ Rules for the format:
   (name, namespace, labels, annotations), `.PodSpec`, `.NodeMeta` and `.NodeSpec`. Nothing else is visible to
   it: not the Deployment, not namespace labels, not a registry of applications.
 - **Keep the pod's namespace in it.** An author sets their own pod's labels, so a format built from labels
-  alone lets any namespace claim any ID.
+  alone lets any namespace claim any ID. Enabling fails for a format without `.PodMeta.Namespace`.
 - **It has to give every pod a valid ID.** A label that is missing renders as nothing and the pod gets no
   identity, which shows as a render failure in the status of the `ClusterSPIFFEID`. Give it a fallback, as above.
 - **Choose it before workloads depend on it.** Changing it changes every ID. A running application takes the
@@ -455,7 +455,8 @@ Use this when workloads in two trust domains, such as two organisations or two c
 servers, have to verify each other.
 
 Which domains to trust is decided for the whole SPIRE server, so it is a parameter of the addon and not
-something an application can add. Each domain goes under a name of your choosing, here `partner`:
+something an application can add. Each domain goes under a name of your choosing, here `partner`, made of
+lowercase letters, digits, hyphens and dots:
 
 ```shell
 vela addon enable experimental/spire trustDomain=prod.acme.io \

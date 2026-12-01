@@ -640,3 +640,24 @@ _partner: {
 		}, ...]
 	}
 }
+
+// Without the pod's namespace in it, pods in different namespaces could be
+// given the same ID.
+"the format has to keep the pod's namespace": test.#AddonRender & {
+	addon: ".."
+	parameter: identityTemplate: #"spiffe://{{ .TrustDomain }}/app/{{ index .PodMeta.Labels "acme.io/app" }}"#
+	expect: error: =~"identityTemplate"
+}
+
+"the format has to be a SPIFFE ID": test.#AddonRender & {
+	addon: ".."
+	parameter: identityTemplate: "{{ .PodMeta.Namespace }}"
+	expect: error: =~"identityTemplate"
+}
+
+// The name becomes the name of a cluster-scoped resource.
+"federation: a name Kubernetes would refuse is refused at enable time": test.#AddonRender & {
+	addon: ".."
+	parameter: federation: Partner_1: _partner & {profile: "https_web"}
+	expect: error: =~"Partner_1|federation"
+}

@@ -57,9 +57,11 @@ spiffeIDTrait: {
 					// The class of the controller manager this addon installs.
 					className: "vela-spire"
 					// Not a parameter: whoever writes an Application must not be able
-					// to name its workload as someone else's. The format is the one
-					// the addon was enabled with, and the selectors below keep the
-					// identity to pods of this component in the application's namespace.
+					// to take an identity from another namespace. The format is the
+					// one the addon was enabled with, and the selectors below keep the
+					// identity to the application's namespace. Within that namespace,
+					// any pod carrying the component's labels gets it: those who may
+					// deploy into a namespace share its identities.
 					spiffeIDTemplate: \#(_traitID)
 					podSelector: matchLabels: {
 						"app.oam.dev/name":      context.appName

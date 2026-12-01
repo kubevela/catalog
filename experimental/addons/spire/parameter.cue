@@ -14,9 +14,9 @@ parameter: {
 	// +usage=Give every pod that has no identity of its own the ID spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>, or one in the format of identityTemplate. It is a fallback: a component with the spiffe-id trait gets its identity from the trait instead.
 	defaultIdentity: *true | bool
 	// +usage=One format for every SPIFFE ID on the cluster: the default identity and the spiffe-id trait both use it. Go template syntax, with .TrustDomain, .ClusterName, .PodMeta, .PodSpec, .NodeMeta and .NodeSpec. Keep the pod's namespace in it, so that nobody can take an ID from another namespace by what they write in a manifest. Without it the default identity is spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount> and the trait's is spiffe://<trustDomain>/ns/<namespace>/app/<application>/component/<component>.
-	identityTemplate?: string
-	// +usage=Trust domains SPIRE federates with, each under a name of your choosing. Workloads then receive their bundles on request and can verify their identities. Trusting another domain is a decision for the whole SPIRE server, so it is made here and not in an application.
-	federation: [string]: {
+	identityTemplate?: string & =~"^spiffe://" & =~"\\.PodMeta\\.Namespace"
+	// +usage=Trust domains SPIRE federates with, each under a name of your choosing, of lowercase letters, digits, hyphens and dots. Workloads then receive their bundles on request and can verify their identities. Trusting another domain is a decision for the whole SPIRE server, so it is made here and not in an application.
+	federation: close({[=~"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$"]: {
 		// +usage=The trust domain to federate with, such as partner.example.
 		trustDomain: string
 		// +usage=HTTPS URL of that trust domain's bundle endpoint.
@@ -27,7 +27,7 @@ parameter: {
 		endpointSPIFFEID?: string
 		// +usage=That trust domain's bundle, as SPIFFE bundle JSON, to verify the endpoint the first time. Needed with https_spiffe unless the bundle is loaded another way.
 		trustDomainBundle?: string
-	}
+	}})
 	// +usage=Install the SPIFFE OIDC discovery provider, which lets systems outside the cluster (cloud IAM, Vault) verify JWT-SVIDs.
 	oidcDiscoveryProvider: *false | bool
 	// +usage=Issuer URL put in JWT-SVIDs. Defaults to https://oidc-discovery.<trustDomain>.
