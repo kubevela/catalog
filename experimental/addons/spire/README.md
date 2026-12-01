@@ -350,6 +350,74 @@ or give each cluster its own trust domain and federate them as above.
 
 Enable the addon per cluster with its own `clusterName`, using `clusters` to pick the cluster.
 
+### Workloads that are not KubeVela applications
+
+What the addon installs is an ordinary SPIRE, so any pod on the cluster can use it: a Deployment applied with
+`kubectl`, a Helm chart, an operator's pods. Only the traits need KubeVela; without them you write the few lines
+they would have rendered.
+
+With `defaultIdentity` on, every pod is already entitled to
+`spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>`. To receive it, the pod mounts the Workload API
+socket, which is all the `spiffe-workload-api` trait does:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: shop
+spec:
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: registry.acme.io/shop/api:1.0
+          env:
+            - name: SPIFFE_ENDPOINT_SOCKET
+              value: unix:///spiffe-workload-api/spire-agent.sock
+          volumeMounts:
+            - name: spiffe-workload-api
+              mountPath: /spiffe-workload-api
+              readOnly: true
+      volumes:
+        - name: spiffe-workload-api
+          csi:
+            driver: csi.spiffe.io
+            readOnly: true
+```
+
+For an identity of its own, create the `ClusterSPIFFEID` that the `spiffe-id` trait would have. **It has to
+carry the class `vela-spire`**: the controller manager this addon installs ignores a resource without it, and
+nothing reports that it was ignored.
+
+```yaml
+apiVersion: spire.spiffe.io/v1alpha1
+kind: ClusterSPIFFEID
+metadata:
+  name: shop-api
+spec:
+  className: vela-spire
+  spiffeIDTemplate: spiffe://{{ .TrustDomain }}/shop/api
+  podSelector:
+    matchLabels:
+      app: api
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: shop
+```
+
+The same goes for a `ClusterFederatedTrustDomain` written by hand.
+
+Software that needs certificate files rather than the socket needs the [spiffe-helper](https://github.com/spiffe/spiffe-helper)
+init container, sidecar and configuration added to the pod. That is the part the `spiffe-helper` trait saves the
+most work on; `vela dry-run` on an application that uses it shows exactly what to add.
+
 ### A web UI: Tornjak
 
 [Tornjak](https://github.com/spiffe/tornjak) shows a SPIRE server's agents and identities, and can create
