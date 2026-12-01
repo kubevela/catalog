@@ -453,4 +453,6 @@ read never empties them.
 vela addon disable cert-manager
 ```
 
-cert-manager's CRDs, and every Certificate, Issuer and Secret, stay unless `keepCRDs` was `false`.
+cert-manager's CRDs, and every Certificate, Issuer and Secret, stay unless `keepCRDs` was `false`. So does the
+namespace the addon installed into, with `cert-manager-webhook-ca` in it, the CA the webhook makes for itself at
+runtime. Delete the namespace once nothing else of yours is in it, on each cluster the addon ran on.
