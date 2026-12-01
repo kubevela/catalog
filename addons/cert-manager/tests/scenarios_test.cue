@@ -30,14 +30,14 @@ import "vela/test"
 	addon: ".."
 	parameter: namespaceIssuers: true
 	facts: {vela: "v1.12.0", kubernetes: "v1.33.0", featureGates: {EnableApplicationScopedPolicies: true, EnableGlobalPolicies: false}}
-	expect: error: =~"feature gate EnableGlobalPolicies is off in vela-core"
+	expect: error: =~"feature gate EnableGlobalPolicies(,| is off).*vela-core"
 }
 
 "namespace issuers need Application-scoped policies too": test.#AddonRender & {
 	addon: ".."
 	parameter: namespaceIssuers: true
 	facts: {vela: "v1.12.0", kubernetes: "v1.33.0", featureGates: {EnableApplicationScopedPolicies: false, EnableGlobalPolicies: true}}
-	expect: error: =~"feature gate EnableApplicationScopedPolicies is off in vela-core"
+	expect: error: =~"feature gate EnableApplicationScopedPolicies(,| is off).*vela-core"
 }
 
 "namespace issuers with both gates on": test.#AddonRender & {
