@@ -213,13 +213,13 @@ import "vela/test"
 	}
 }
 
-"the install deploy step deploys every chart": test.#AddonRender & {
+"the install deploy step deploys every chart, and the addon's own components beside them": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "0.1.0"
 	expect: application: spec: {
 		policies: [{
 			name: "demo-install"
-			properties: selector: ["demo-crds", "demo", "demo-migrate"]
+			properties: selector: ["demo-crds", "demo", "demo-class", "demo-migrate"]
 		}] @contains()
 	}
 }

@@ -42,17 +42,26 @@ _install: {
 	}
 }
 
+// A component of the addon's own beside the charts, which the deploy step must apply too.
+_class: {
+	name: "demo-class"
+	type: "k8s-objects"
+	properties: objects: [{apiVersion: "demo.example.com/v1", kind: "DemoClass", metadata: name: "demo"}]
+	dependsOn: ["demo"]
+}
+
 _migrate: {
 	topology: "deploy-demo"
 	access: []
 	from: major: 0
+	deploy: [for c in _install.components {c.name}, _class.name]
 }
 
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}, for c in _migrate.components {c}]
+		components: [for c in _install.components {c}, _class, for c in _migrate.components {c}]
 		if _migrate.run {
 			workflow: steps: _migrate.steps
 		}
