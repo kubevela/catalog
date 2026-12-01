@@ -143,5 +143,5 @@ own attached: a fresh install and an upgrade within 3.x run none. They are decla
 The 2.x parameters are accepted and ignored, and what `dns01` created (the `letsencrypt` ClusterIssuer, its Certificate
 and token Secret, the alidns webhook) is left running as your own. The fluxcd addon is no longer needed.
 
-See the [cert-manager addon docs](https://kubevela.io/docs/reference/addons/cert-manager#upgrading-from-2x) for what
+See the [cert-manager addon docs](https://kubevela.io/addons/catalog/cert-manager/upgrading#upgrading-from-2x) for what
 changes and how to remove the stored token.
