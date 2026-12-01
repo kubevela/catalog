@@ -22,7 +22,7 @@ The definitions are the `v1alpha1` API line of the `envoy-gateway` crate, so an 
 
 This replaces the experimental envoy-gateway 0.1.0, which applied Envoy Gateway 0.2's manifests as raw resources.
 An upgrade from 0.1.0 takes its install over in place with `migration.enabled=true`, keeping the Gateway API CRDs and
-every Gateway and route: see Upgrading from v0.1.0 in `docs/index.md`.
+every Gateway and route: see Upgrading from v0.1.0 in `docs/upgrading.md`.
 
 Needs KubeVela 1.12 or later and Kubernetes 1.34 or later. `version` is an exact Envoy Gateway version, at `1.4.0` or
 later. The CRDs come from that release on GitHub, applied by a Job before the chart on every install and upgrade, so each
