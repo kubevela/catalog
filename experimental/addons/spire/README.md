@@ -406,6 +406,9 @@ they may do. Keep that set small with `allowedGroups` and `emailDomains`.
 The NetworkPolicy protects the backend only if the cluster's network plugin enforces NetworkPolicies. Check that
 it does: from any other pod, `curl -m 5 http://spire-tornjak-backend.spire-system:10000/` should time out.
 
+NetworkPolicies add up: if another policy selects the SPIRE server pods and allows ports 10000 or 10443, that
+traffic is allowed as well. Do not add one that does.
+
 The policy recognises the proxy by a pod label, so a pod in SPIRE's namespace carrying that label would be let
 through too. Allow only platform administrators to create pods in that namespace, which its privileged Pod
 Security level calls for anyway.
