@@ -1,9 +1,11 @@
 parameter: {
 	// +usage=Deploy to specified clusters. Leave empty to deploy to all clusters.
 	clusters?: [...string]
-	// +usage=Namespace to install SPIRE into.
+	// +usage=Namespace of the parts that run on every node and need access to it: the SPIRE agent and the SPIFFE CSI driver. It has to allow privileged pods.
 	namespace: *"spire-system" | string
-	// +usage=Create that namespace, with the privileged Pod Security level the SPIRE agent and the SPIFFE CSI driver need. Turn it off when the namespace is provisioned another way; it then has to exist, and allow privileged pods, before the addon is enabled.
+	// +usage=Namespace of everything else: the SPIRE server with its signing keys, the controller manager, the OIDC discovery provider and Tornjak. Nothing in it needs access to the node, so it is kept apart from the privileged namespace and held to the restricted Pod Security level. Name the same namespace as namespace to install everything into one, which then has to allow privileged pods.
+	serverNamespace: *"spire-server" | string
+	// +usage=Create the two namespaces, namespace with the privileged Pod Security level and serverNamespace with the restricted one. Turn it off when they are provisioned another way; they then have to exist, with namespace allowing privileged pods, before the addon is enabled.
 	createNamespace: *true | bool
 	// +usage=The SPIFFE trust domain SPIRE issues identities for, the host part of every SPIFFE ID (spiffe://<trustDomain>/...). Choose it before workloads depend on it; changing it later reissues every identity.
 	trustDomain: *"example.org" | string
@@ -42,7 +44,7 @@ parameter: {
 			issuerURL: string
 			// +usage=Client ID of the web application registered with the provider. Its redirect URI is https://<host>/oauth2/callback.
 			clientID: string
-			// +usage=Name of a Secret, in the namespace SPIRE is installed in, with the keys client-secret (the application's client secret) and cookie-secret (16, 24 or 32 random bytes that encrypt the session cookie). Create it before enabling.
+			// +usage=Name of a Secret, in serverNamespace, with the keys client-secret (the application's client secret) and cookie-secret (16, 24 or 32 random bytes that encrypt the session cookie). Create it before enabling.
 			secretName: string
 			// +usage=Hostname Tornjak is served at, such as tornjak.acme.io. An Ingress is created for it.
 			host: string

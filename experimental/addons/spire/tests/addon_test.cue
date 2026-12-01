@@ -23,6 +23,9 @@ import "vela/test"
 						name: "spire-system"
 						labels: "pod-security.kubernetes.io/enforce": "privileged"
 					}
+				}, {
+					kind: "Namespace"
+					metadata: name: "spire-server"
 				}]
 			}
 			"spire-crds": {
@@ -34,7 +37,7 @@ import "vela/test"
 						repoURL: "https://spiffe.github.io/helm-charts-hardened/"
 						version: "0.6.1"
 					}
-					release: {name: "spire-crds", namespace: "spire-system"}
+					release: {name: "spire-crds", namespace: "spire-server"}
 				}
 			}
 			spire: {
@@ -46,7 +49,7 @@ import "vela/test"
 						repoURL: "https://spiffe.github.io/helm-charts-hardened/"
 						version: "0.31.1"
 					}
-					release: {name: "spire", namespace: "spire-system"}
+					release: {name: "spire", namespace: "spire-server"}
 					values: {
 						global: spire: {
 							trustDomain: "example.org"
@@ -82,7 +85,8 @@ import "vela/test"
 "parameters reach the chart": test.#AddonRender & {
 	addon: ".."
 	parameter: {
-		namespace:             "identity"
+		namespace:             "identity-nodes"
+		serverNamespace:       "identity"
 		trustDomain:           "prod.acme.io"
 		clusterName:           "prod-eu"
 		defaultIdentity:       false
@@ -100,7 +104,7 @@ import "vela/test"
 			{}, {}, {},
 		]
 		components: {
-			"spire-ns": properties: objects: [{metadata: name: "identity"}]
+			"spire-ns": properties: objects: [{metadata: name: "identity-nodes"}, {metadata: name: "identity"}]
 			"spire-crds": properties: release: namespace: "identity"
 			spire: properties: {
 				release: namespace: "identity"
@@ -278,7 +282,7 @@ _okta: tornjak: {
 						]
 					}]
 				},
-				{kind: "Service", metadata: namespace: "spire-system", spec: ports: [{port: 80, targetPort: "http"}]},
+				{kind: "Service", metadata: namespace: "spire-server", spec: ports: [{port: 80, targetPort: "http"}]},
 				{
 					kind: "Ingress"
 					spec: {
@@ -336,7 +340,7 @@ _okta: tornjak: {
 
 "an existing namespace is left alone": test.#AddonRender & {
 	addon: ".."
-	parameter: {namespace: "identity", createNamespace: false}
+	parameter: {namespace: "identity-nodes", serverNamespace: "identity", createNamespace: false}
 	expect: components: {
 		"spire-ns"?: _|_
 		"spire-crds": {
@@ -534,4 +538,105 @@ _partner: {
 	addon: ".."
 	parameter: values: "spire-server": nameOverride: "identity-server"
 	expect: components: spire: properties: values: "spire-server": nameOverride: "identity-server"
+}
+
+// Only the agent and the CSI driver need the node, so the server and its
+// keys stay out of the namespace that has to allow privileged pods.
+"the server is kept out of the privileged namespace": test.#AddonRender & {
+	addon: ".."
+	expect: components: {
+		"spire-ns": properties: objects: [{
+			kind: "Namespace"
+			metadata: {
+				name: "spire-system"
+				labels: {
+					"pod-security.kubernetes.io/enforce": "privileged"
+					"pod-security.kubernetes.io/audit":   "privileged"
+					"pod-security.kubernetes.io/warn":    "privileged"
+				}
+			}
+		}, {
+			kind: "Namespace"
+			metadata: {
+				name: "spire-server"
+				labels: {
+					"pod-security.kubernetes.io/enforce": "restricted"
+					"pod-security.kubernetes.io/audit":   "restricted"
+					"pod-security.kubernetes.io/warn":    "restricted"
+				}
+			}
+		}]
+		spire: properties: values: global: spire: {
+			recommendations: {
+				enabled:           true
+				namespaceLayout:   true
+				namespacePSS:      false
+				securityContexts:  true
+				priorityClassName: false
+				strictMode:        false
+				prometheus:        false
+			}
+			namespaces: {
+				system: name: "spire-system"
+				server: name: "spire-server"
+			}
+		}
+	}
+}
+
+"one namespace for everything has to be the privileged one": test.#AddonRender & {
+	addon: ".."
+	parameter: {namespace: "identity", serverNamespace: "identity"}
+	expect: components: {
+		"spire-ns": properties: objects: [{
+			metadata: {
+				name: "identity"
+				labels: "pod-security.kubernetes.io/enforce": "privileged"
+			}
+		}]
+		spire: properties: {
+			release: namespace: "identity"
+			values: global: spire: namespaces: {
+				system: name: "identity"
+				server: name: "identity"
+			}
+		}
+	}
+}
+
+"the chart's other recommendations can be turned on": test.#AddonRender & {
+	addon: ".."
+	parameter: values: global: spire: recommendations: prometheus: true
+	expect: components: spire: properties: values: global: spire: recommendations: {
+		enabled:    true
+		prometheus: true
+	}
+}
+
+"the namespace layout cannot be turned off": test.#AddonRender & {
+	addon: ".."
+	parameter: values: global: spire: recommendations: enabled: false
+	expect: error: =~"enabled"
+}
+
+"auth: the proxy runs where the server does, and meets the restricted level": test.#AddonRender & {
+	addon: ".."
+	parameter: _okta
+	expect: components: {
+		"tornjak-policy": properties: objects: [{metadata: namespace: "spire-server"}]
+		"tornjak-auth": properties: objects: [{
+			kind: "Deployment"
+			metadata: namespace: "spire-server"
+			spec: template: spec: {
+				securityContext: {
+					runAsNonRoot: true
+					seccompProfile: type: "RuntimeDefault"
+				}
+				containers: [{securityContext: {
+					allowPrivilegeEscalation: false
+					capabilities: drop: ["ALL"]
+				}}]
+			}
+		}, ...]
+	}
 }

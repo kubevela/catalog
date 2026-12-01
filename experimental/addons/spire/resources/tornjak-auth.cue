@@ -24,7 +24,7 @@ tornjakAuth: {
 			kind:       "Deployment"
 			metadata: {
 				name:      _authName
-				namespace: parameter.namespace
+				namespace: parameter.serverNamespace
 				labels:    _authLabels
 			}
 			spec: {
@@ -34,7 +34,10 @@ tornjakAuth: {
 					metadata: labels: _authLabels
 					spec: {
 						automountServiceAccountToken: false
-						securityContext: runAsNonRoot: true
+						securityContext: {
+							runAsNonRoot: true
+							seccompProfile: type: "RuntimeDefault"
+						}
 						containers: [{
 							name:  "oauth2-proxy"
 							image: parameter.tornjak.auth.image
@@ -97,7 +100,7 @@ tornjakAuth: {
 			kind:       "Service"
 			metadata: {
 				name:      _authName
-				namespace: parameter.namespace
+				namespace: parameter.serverNamespace
 				labels:    _authLabels
 			}
 			spec: {
@@ -110,7 +113,7 @@ tornjakAuth: {
 			kind:       "Ingress"
 			metadata: {
 				name:      _authName
-				namespace: parameter.namespace
+				namespace: parameter.serverNamespace
 				labels:    _authLabels
 			}
 			spec: {
@@ -156,7 +159,7 @@ tornjakPolicy: {
 			kind:       "NetworkPolicy"
 			metadata: {
 				name:      "tornjak-backend"
-				namespace: parameter.namespace
+				namespace: parameter.serverNamespace
 			}
 			spec: {
 				podSelector: matchLabels: {

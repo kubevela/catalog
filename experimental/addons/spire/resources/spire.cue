@@ -7,21 +7,35 @@ _chartRepo: "https://spiffe.github.io/helm-charts-hardened/"
 // rather than left to the chart, which derives it from the release.
 _className: "vela-spire"
 
+// Only the agent and the CSI driver need access to the node, so they get a
+// namespace of their own and the server, with its signing keys, is kept out
+// of the one namespace that has to allow privileged pods.
+_oneNamespace: parameter.serverNamespace == parameter.namespace
+
+#namespace: {
+	#name:  string
+	#level: string
+	apiVersion: "v1"
+	kind:       "Namespace"
+	metadata: {
+		name: #name
+		labels: {
+			"pod-security.kubernetes.io/enforce": #level
+			"pod-security.kubernetes.io/audit":   #level
+			"pod-security.kubernetes.io/warn":    #level
+		}
+	}
+}
+
 spireNamespace: {
 	name: "spire-ns"
 	type: "k8s-objects"
-	properties: objects: [{
-		apiVersion: "v1"
-		kind:       "Namespace"
-		metadata: {
-			name: parameter.namespace
-			labels: {
-				"pod-security.kubernetes.io/enforce": "privileged"
-				"pod-security.kubernetes.io/audit":   "privileged"
-				"pod-security.kubernetes.io/warn":    "privileged"
-			}
-		}
-	}]
+	properties: objects: [
+		#namespace & {#name: parameter.namespace, #level: "privileged"},
+		if !_oneNamespace {
+			#namespace & {#name: parameter.serverNamespace, #level: "restricted"}
+		},
+	]
 }
 
 _crdsVersion:  "0.6.1"
@@ -31,6 +45,23 @@ _values: {
 	global: spire: {
 		trustDomain: parameter.trustDomain
 		clusterName: parameter.clusterName
+		// The chart's layout of a namespace for the server and one for the
+		// parts on the node, with the security contexts the restricted
+		// level asks for. The addon creates the namespaces itself, and
+		// leaves the chart's other recommendations as they are without it.
+		recommendations: {
+			enabled:           true
+			namespaceLayout:   true
+			namespacePSS:      false
+			securityContexts:  *true | bool
+			priorityClassName: *false | bool
+			strictMode:        *false | bool
+			prometheus:        *false | bool
+		}
+		namespaces: {
+			system: name: parameter.namespace
+			server: name: parameter.serverNamespace
+		}
 		if parameter.jwtIssuer != _|_ {
 			jwtIssuer: parameter.jwtIssuer
 		}
@@ -85,7 +116,7 @@ spireCRDs: {
 		}
 		release: {
 			name:      "spire-crds"
-			namespace: parameter.namespace
+			namespace: parameter.serverNamespace
 		}
 		options: createNamespace: false
 	}
@@ -108,7 +139,7 @@ spire: {
 		}
 		release: {
 			name:      "spire"
-			namespace: parameter.namespace
+			namespace: parameter.serverNamespace
 		}
 		options: createNamespace: false
 		values: _values

@@ -40,9 +40,9 @@ without anyone writing SPIRE resources by hand.
 ## Prerequisites
 
 - **KubeVela 1.11 or later.**
-- **Nodes that allow privileged host access.** The SPIRE agent and the CSI driver run on every node and mount
-  host paths. The addon creates its namespace with the `privileged` Pod Security level. If your cluster restricts
-  that with an admission policy, exempt the namespace.
+- **One namespace that allows privileged pods**, for the two parts that run on every node. No SPIRE install
+  can do without it, and the addon keeps it to those two. See
+  [Namespaces and host access](#namespaces-and-host-access).
 - **A default StorageClass.** The server keeps its data on a 1Gi volume. Set another class through `values`
   (`values.global.spire.persistence.storageClass`).
 - **Access to the images**, or a mirror of them: the SPIRE images on `ghcr.io`, and, for the features that use
@@ -75,15 +75,17 @@ Check it:
 
 ```shell
 vela addon status spire
-kubectl -n spire-system get pods     # spire-server-0, and a spire-agent and spiffe-csi-driver pod per node
+kubectl -n spire-server get pods     # spire-server-0
+kubectl -n spire-system get pods     # a spire-agent and a spiffe-csi-driver pod per node
 ```
 
 | Parameter | Default | |
 | --- | --- | --- |
 | `trustDomain` | `example.org` | The host part of every SPIFFE ID. |
 | `clusterName` | `example-cluster` | Name of this cluster as SPIRE knows it. |
-| `namespace` | `spire-system` | Namespace SPIRE is installed in. |
-| `createNamespace` | `true` | Create that namespace. Turn it off when the namespace is provisioned another way. |
+| `namespace` | `spire-system` | Namespace of the agent and the CSI driver. It has to allow privileged pods. |
+| `serverNamespace` | `spire-server` | Namespace of everything else: the server, the controller manager, the OIDC discovery provider, Tornjak. |
+| `createNamespace` | `true` | Create both namespaces. Turn it off when they are provisioned another way. |
 | `clusters` | all | Clusters to install on. |
 | `defaultIdentity` | `true` | Give pods without an identity of their own `spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>`. |
 | `identityTemplate` | | One format of your own for every ID on the cluster. See [Who decides the identity](#who-decides-the-identity). |
@@ -102,23 +104,65 @@ vela addon enable experimental/spire trustDomain=prod.acme.io values.spire-serve
 
 ### What gets installed
 
-In `namespace`, on each cluster, from the [SPIFFE Helm charts](https://github.com/spiffe/helm-charts-hardened):
+On each cluster, from the [SPIFFE Helm charts](https://github.com/spiffe/helm-charts-hardened):
 
 - `spire-crds` 0.6.1: the `ClusterSPIFFEID`, `ClusterFederatedTrustDomain` and `ClusterStaticEntry` CRDs
-- `spire` 0.31.1 (SPIRE 1.16.0): the server with its controller manager, and the agent and CSI driver on every node
+- `spire` 0.31.1 (SPIRE 1.16.0): the server with its controller manager in `serverNamespace`, and the agent and
+  CSI driver on every node in `namespace`
 
-On the control plane: the four definitions.
+On the control plane: the three trait definitions.
 
 The charts are installed by KubeVela's built-in `helmchart` component, so the addon depends on no other addon.
 
-### Into an existing namespace
+### Namespaces and host access
 
-If something else provisions your namespaces, create the namespace there, make sure it allows privileged pods,
-and tell the addon to leave it alone:
+Two parts of SPIRE have to reach into the node they run on. Nothing else does, so the addon puts those two in
+a namespace of their own and holds the rest to the strictest Pod Security level.
+
+| Namespace | What runs there | Pod Security level | Access to the node |
+| --- | --- | --- | --- |
+| `spire-system` (`namespace`) | SPIRE agent, SPIFFE CSI driver | `privileged` | see below |
+| `spire-server` (`serverNamespace`) | SPIRE server and its signing keys, controller manager, OIDC discovery provider, Tornjak and its sign-in proxy | `restricted` | none |
+
+Why the two need it:
+
+- **The agent** has to find out which pod is calling it. It reads the caller's process from the node's process
+  table (`hostPID`), asks the node's kubelet about it over the node's network (`hostNetwork`), and keeps its
+  socket in a directory of the node (`hostPath`) so that the CSI driver can hand it on.
+- **The CSI driver** mounts that socket into the pods that ask for it. Kubernetes lets only a privileged
+  container make a mount that other pods on the node can see.
+
+This is how SPIRE works on Kubernetes, not a choice of this addon. The alternative to the CSI driver is for
+every workload to mount the node's directory itself, which moves the host access from one namespace of yours
+into every application namespace.
+
+What it means for you:
+
+- If an admission policy of your cluster (Kyverno, Gatekeeper, a Pod Security exemption list) forbids
+  privileged pods, exempt `spire-system`, and only that.
+- Let only platform administrators create pods in either namespace. A pod in `spire-system` may ask for the
+  node; a pod in `spire-server` sits next to the signing keys.
+- The server is no longer in a namespace where a privileged pod can be created, which is the point of the
+  split.
+
+To keep everything in one namespace, name the same one twice. It then has to be privileged, and the server
+shares it:
 
 ```shell
-vela addon enable experimental/spire trustDomain=prod.acme.io namespace=identity createNamespace=false
+vela addon enable experimental/spire trustDomain=prod.acme.io namespace=identity serverNamespace=identity
 ```
+
+### Into existing namespaces
+
+If something else provisions your namespaces, create both there, make sure the one for `namespace` allows
+privileged pods, and tell the addon to leave them alone:
+
+```shell
+vela addon enable experimental/spire trustDomain=prod.acme.io \
+  namespace=identity-nodes serverNamespace=identity createNamespace=false
+```
+
+The one for `serverNamespace` can be held to the `restricted` level; what the addon installs there meets it.
 
 ### Using a private registry
 
@@ -545,11 +589,11 @@ hostname to signed-in users only, and a NetworkPolicy lets nothing but the proxy
 1. Register a web application with the provider. Its sign-in redirect URI is `https://<host>/oauth2/callback`.
    With Okta that is an OIDC "Web Application" integration; the issuer is `https://<org>.okta.com`, or
    `https://<org>.okta.com/oauth2/default` with the default authorization server.
-2. Put its client secret, and a random cookie secret, in a Secret in SPIRE's namespace. If the namespace does
-   not exist yet, enable the addon once without Tornjak first.
+2. Put its client secret, and a random cookie secret, in a Secret in the server's namespace. If the namespace
+   does not exist yet, enable the addon once without Tornjak first.
 
    ```shell
-   kubectl -n spire-system create secret generic tornjak-oidc \
+   kubectl -n spire-server create secret generic tornjak-oidc \
      --from-literal=client-secret=<client secret> \
      --from-literal=cookie-secret=$(openssl rand -hex 16)
    ```
@@ -581,14 +625,13 @@ Everyone who may sign in gets all of Tornjak, including creating entries: the pr
 they may do. Keep that set small with `allowedGroups` and `emailDomains`.
 
 The NetworkPolicy protects the backend only if the cluster's network plugin enforces NetworkPolicies. Check that
-it does: from any other pod, `curl -m 5 http://spire-tornjak-backend.spire-system:10000/` should time out.
+it does: from any other pod, `curl -m 5 http://spire-tornjak-backend.spire-server:10000/` should fail to connect.
 
 NetworkPolicies add up: if another policy selects the SPIRE server pods and allows ports 10000 or 10443, that
 traffic is allowed as well. Do not add one that does.
 
-The policy recognises the proxy by a pod label, so a pod in SPIRE's namespace carrying that label would be let
-through too. Allow only platform administrators to create pods in that namespace, which its privileged Pod
-Security level calls for anyway.
+The policy recognises the proxy by a pod label, so a pod in the server's namespace carrying that label would be
+let through too. Allow only platform administrators to create pods in that namespace.
 
 #### Without a sign-in
 
@@ -597,18 +640,18 @@ Without `tornjak.auth`, nothing is exposed outside the cluster and nothing prote
 http://localhost:3000:
 
 ```shell
-kubectl -n spire-system port-forward svc/spire-tornjak-backend 10000:10000 &
-kubectl -n spire-system port-forward svc/spire-tornjak-frontend 3000:3000
+kubectl -n spire-server port-forward svc/spire-tornjak-backend 10000:10000 &
+kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
 ```
 
 ## Operating it
 
 - **See what was issued:** `kubectl get clusterspiffeids` lists identities with the pods each selected.
 - **A pod is stuck in `Init` with `spiffe-helper-init`:** SPIRE has no identity for it. Check
-  `vela status <app>`, then `kubectl logs -n spire-system spire-server-0 -c spire-controller-manager`.
+  `vela status <app>`, then `kubectl logs -n spire-server spire-server-0 -c spire-controller-manager`.
 - **Upgrade or change parameters:** `vela addon upgrade experimental/spire <parameters>`.
 - **Disable:** `vela addon disable spire`. It is refused while applications use the definitions. Workloads stop
-  receiving identities, and the namespace is kept. The CRDs go too, and with them every `ClusterSPIFFEID`.
+  receiving identities, and the namespaces are kept. The CRDs go too, and with them every `ClusterSPIFFEID`.
 
 ## Limits
 
