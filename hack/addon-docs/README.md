@@ -8,9 +8,10 @@ it builds.
 
 It is a Go module of its own because it reads definitions with KubeVela's own parsers; the catalog's other tooling
 doesn't need KubeVela. It builds on KubeVela's newest release (no alphas, betas or release candidates):
-`pin-kubevela.sh` finds it from kubevela/kubevela's tags and rewrites `go.mod` with it and its replace block. The
-publish job runs it before every generation; run it here to move the checked-in pin, which the tests use, and
-`pin-kubevela.sh --check` to see whether it is behind.
+`pin-kubevela.sh` finds it from kubevela/kubevela's tags and rewrites `go.mod` with it and its replace block. It never
+moves the pin back, so a pin to the pre-release that first carries what the generator needs (1.12's `metadata.cue`
+parser) holds until a later release is out. The publish job runs it before every generation; run it here to move the
+checked-in pin, which the tests use, and `pin-kubevela.sh --check` to see whether it is behind.
 
 ## Run it
 
