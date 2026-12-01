@@ -26,6 +26,8 @@ _install: {
 	}, if parameter.extra {
 		name: "demo-extra"
 		after: ["demo"]
+		// Its CRDs come from the addon, not the chart.
+		skipCRDs: true
 		values: enabled: *true | _
 	}, if parameter.fault == "after" {
 		name: "demo-early"

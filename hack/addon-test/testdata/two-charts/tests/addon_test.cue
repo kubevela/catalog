@@ -303,3 +303,37 @@ import "vela/test"
 		policies: [{name: "demo-replace-crds"}] @contains() @not()
 	}
 }
+
+"skipCRDs installs that chart without its crds/ with the vela installer, and only that chart": test.#AddonRender & {
+	addon: ".."
+	parameter: extra: true
+	expect: components: {
+		"demo-extra": properties: options: includeCRDs: false
+		demo: properties: options?:       _|_
+		"demo-crds": properties: options?: _|_
+	}
+}
+
+"skipCRDs has Flux skip that chart's CRDs on install and upgrade": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "flux", extra: true}
+	expect: components: demo: properties: objects: [_, {
+		metadata: name: "demo-crds"
+		spec: {install: crds: "CreateReplace", upgrade: crds: "CreateReplace"}
+	}, _, {
+		metadata: name: "demo-extra"
+		spec: {install: crds: "Skip", upgrade: crds: "Skip"}
+	}]
+}
+
+"skipCRDs has Argo CD skip that chart's CRDs": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "argo", extra: true}
+	expect: components: demo: properties: objects: [{
+		metadata: name: "demo-crds"
+		spec: source: helm: skipCrds?: _|_
+	}, _, {
+		metadata: name: "demo-extra"
+		spec: source: helm: skipCrds: true
+	}]
+}
