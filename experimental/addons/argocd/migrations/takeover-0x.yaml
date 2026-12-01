@@ -1,0 +1,3 @@
+kind: migration
+description: Stamps Helm's ownership on what 0.1.0 applied and the chart renders under the same names, so the chart's install adopts them in place
+from: {major: 0}

@@ -73,12 +73,55 @@ _install: {
 	}
 }
 
+_migrate: {
+	topology: "deploy-argocd"
+	// The migrations take over what 0.1.0 applied as raw manifests, with no chart.
+	from: major: 0
+	if _migrate.fromEarlier if parameter.chartInstall if !parameter.migration.enabled {
+		_refuse: "upgrading from argocd 0.1.0, which applied Argo CD's manifests itself: the chart can't install over them. Set migration.enabled=true for the addon to take them over in place, recreating the application controller and repo server, or disable 0.1.0 first and enable this version fresh": true & false
+	}
+
+	// The objects the takeover stamps for the chart, recreates and cleans up, by name.
+	let ConfigMaps = ["argocd-cm", "argocd-cmd-params-cm", "argocd-gpg-keys-cm", "argocd-rbac-cm", "argocd-ssh-known-hosts-cm", "argocd-tls-certs-cm"]
+	access: [
+		{apiGroups: [""], resources: ["configmaps"], resourceNames: ConfigMaps, verbs: ["get", "patch"]},
+		{apiGroups: [""], resources: ["secrets"], resourceNames: ["argocd-secret"], verbs: ["get", "patch"]},
+		{apiGroups: [""], resources: ["services"], resourceNames: ["argocd-redis", "argocd-repo-server", "argocd-metrics"], verbs: ["get", "patch", "delete"]},
+		{apiGroups: [""], resources: ["serviceaccounts"], resourceNames: ["argocd-application-controller", "argocd-redis"], verbs: ["get", "patch", "delete"]},
+		{apiGroups: ["apps"], resources: ["deployments"], resourceNames: ["argocd-redis", "argocd-repo-server"], verbs: ["get", "patch", "delete"]},
+		{apiGroups: ["apps"], resources: ["statefulsets"], resourceNames: ["argocd-application-controller"], verbs: ["get", "delete"]},
+		{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], resourceNames: ["applications.argoproj.io", "appprojects.argoproj.io"], verbs: ["get", "patch"]},
+		// Stamping a role or binding means holding what it grants: escalate and bind, on these names only.
+		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterroles"], resourceNames: ["argocd-application-controller"], verbs: ["get", "patch", "escalate", "bind"]},
+		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterrolebindings"], resourceNames: ["argocd-application-controller"], verbs: ["get", "patch"]},
+		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["roles"], resourceNames: ["argocd-application-controller"], verbs: ["get", "patch", "escalate", "bind"]},
+		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["rolebindings"], resourceNames: ["argocd-application-controller", "argocd-redis"], verbs: ["get", "patch", "delete"]},
+		{apiGroups: ["networking.k8s.io"], resources: ["networkpolicies"], resourceNames: ["argocd-application-controller-network-policy", "argocd-redis-network-policy", "argocd-repo-server-network-policy"], verbs: ["get", "delete"]},
+		{apiGroups: ["core.oam.dev"], resources: ["componentdefinitions"], resourceNames: ["argo-app", "argocd-cluster-credential", "argocd-project", "argocd-repository-credential", "helm"], verbs: ["get", "delete"]},
+		// The clean-up leaves a 0.1.0 definition any Application still names.
+		{apiGroups: ["core.oam.dev"], resources: ["applications"], verbs: ["list"]},
+	]
+}
+
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}]
-		policies: [for p in _install.policies {p}, {
+		components: [for c in _install.components {c}, for c in _migrate.components {c}]
+		if _migrate.run {
+			workflow: steps: _migrate.steps
+		}
+		policies: [for p in _install.policies {p}, for p in _migrate.policies {p}, {
+			// 0.1.0 applied these components. The chart takes over what it renders under the same names; the rest,
+			// the argocd Namespace and AppProject default included, must outlive the old revision. Orphan, not strategy
+			// never: a strategy is fixed when a resource is dispatched, so only propagation is read at deletion.
+			type: "garbage-collect"
+			name: "argocd-keep-0x"
+			properties: rules: [{
+				selector: componentNames: ["argocd-namespace", "argocd-resources", "appProject"]
+				propagation: "orphan"
+			}]
+		}, {
 			type: "topology"
 			name: "deploy-argocd"
 			properties: {

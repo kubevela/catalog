@@ -1,0 +1,4 @@
+kind: migration
+phase: post
+description: Deletes what 0.1.0 applied that the chart has no use for and that holds no state, and 0.1.0's definitions that no Application uses. Leaves the argocd Namespace and AppProject default
+from: {major: 0}

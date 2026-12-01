@@ -1,0 +1,2 @@
+kind: detect
+description: Reports 0.1.0 while argocd-cm is still the 0.1.0 addon's, as 0.1.0 installed no chart to read a version from
