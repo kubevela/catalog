@@ -5,4 +5,6 @@ parameter: {
 	installWith: *"vela" | "flux"
 	// +usage=Extras
 	extras: *false | bool
+	// +usage=Which Gateway API implementation to install
+	gatewayAPI: *"existing" | "envoy-gateway"
 }

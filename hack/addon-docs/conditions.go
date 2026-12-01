@@ -4,13 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
-	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
-	"cuelang.org/go/cue/cuecontext"
-	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/parser"
+	pkgaddon "github.com/oam-dev/kubevela/pkg/addon"
 )
 
 // Scenario is one of metadata.cue's scenarios: a named condition over the addon's parameters and the cluster.
@@ -25,16 +24,19 @@ type Scenario struct {
 	Example []string
 }
 
-// Entry ties something the addon installs or needs to the scenario it holds in; Scenario "" is always.
+// Entry ties something the addon installs or needs to the scenario it holds in; Scenario "" is always. Version is a
+// dependency's version range.
 type Entry struct {
 	Name     string
+	Version  string
 	Scenario string
 }
 
-// Requirement is a version floor or an API that holds only in a scenario, from metadata.cue's system.conditional.
+// Requirement is a version floor or feature gates that hold only in a scenario, from metadata.cue's system.conditional.
 type Requirement struct {
-	Vela, Kubernetes, API string
-	Scenario              string
+	Vela, Kubernetes string
+	FeatureGates     []string
+	Scenario         string
 }
 
 // Upgrades is metadata.cue's upgrades: which version changes an upgrade may make.
@@ -74,9 +76,9 @@ var moveNames = []struct{ kind, text string }{
 	{"patch", "a patch upgrade"},
 }
 
-// readConditions reads metadata.cue, or returns nil without one. Its conditions name the addon's parameters, so they
-// are kept as written, not evaluated.
-func readConditions(dir string) (*Conditions, error) {
+// readConditions reads metadata.cue with KubeVela's own parser, so a page shows what vela addon enable plans from, or
+// returns nil without one. Conditions name the addon's parameters, so they are shown as written, not evaluated.
+func readConditions(dir, name string) (*Conditions, error) {
 	src, err := os.ReadFile(filepath.Join(dir, "metadata.cue")) // #nosec G304
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -84,114 +86,143 @@ func readConditions(dir string) (*Conditions, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := parser.ParseFile("metadata.cue", src); err != nil {
+	params, err := os.ReadFile(filepath.Join(dir, "parameter.cue")) // #nosec G304
+	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	v := cuecontext.New().CompileString("parameter: _\n" + string(src))
-	c := &Conditions{}
-	str := func(v cue.Value, path string) string {
-		s, _ := v.LookupPath(cue.ParsePath(path)).String()
-		return s
+	kc, err := pkgaddon.ParseConditions(name, string(src), string(params))
+	if err != nil {
+		return nil, err
 	}
-
-	it, _ := v.LookupPath(cue.ParsePath("scenarios")).Fields()
-	for it != nil && it.Next() {
-		s := it.Value()
-		hidden, _ := s.LookupPath(cue.ParsePath("hidden")).Bool()
+	order, err := scenarioOrder(src)
+	if err != nil {
+		return nil, err
+	}
+	c := &Conditions{}
+	for _, n := range order {
+		s, ok := kc.Scenarios[n]
+		if !ok {
+			continue
+		}
+		var example []string
+		if s.Example != nil {
+			example = assignments("", s.Example.Parameter)
+		}
 		c.Scenarios = append(c.Scenarios, Scenario{
-			Name:        it.Selector().Unquoted(),
-			Label:       str(s, "label"),
-			Description: str(s, "description"),
-			When:        source(s.LookupPath(cue.ParsePath("when"))),
-			Hidden:      hidden,
-			Example:     assignments("", s.LookupPath(cue.ParsePath("example.parameter"))),
+			Name: n, Label: s.Label, Description: s.Description, When: s.When, Hidden: s.Hidden, Example: example,
 		})
 	}
-	entries := func(path string) []Entry {
-		var out []Entry
-		list, _ := v.LookupPath(cue.ParsePath(path)).List()
-		for list.Next() {
-			out = append(out, Entry{Name: str(list.Value(), "name"), Scenario: str(list.Value(), "scenario")})
+	for _, d := range kc.Dependencies {
+		for _, sc := range scenariosOf(d.Scenarios) {
+			c.Dependencies = append(c.Dependencies, Entry{Name: d.Name, Version: d.Version, Scenario: sc})
 		}
-		return out
 	}
-	c.Dependencies = entries("dependencies")
-	c.Definitions = entries("definitions")
-	crates, _ := v.LookupPath(cue.ParsePath("crates")).Fields()
-	for crates != nil && crates.Next() {
-		lines, _ := crates.Value().LookupPath(cue.ParsePath("lines")).List()
-		for lines.Next() {
-			c.Lines = append(c.Lines, Entry{
-				Name:     crates.Selector().Unquoted() + "/" + str(lines.Value(), "apiVersion"),
-				Scenario: str(lines.Value(), "scenario"),
+	for _, d := range kc.Definitions {
+		for _, sc := range scenariosOf(d.Scenarios) {
+			c.Definitions = append(c.Definitions, Entry{Name: d.Name, Scenario: sc})
+		}
+	}
+	crates := make([]string, 0, len(kc.Crates))
+	for n := range kc.Crates {
+		crates = append(crates, n)
+	}
+	sort.Strings(crates)
+	for _, n := range crates {
+		for _, l := range kc.Crates[n].Lines {
+			for _, sc := range scenariosOf(l.Scenarios) {
+				c.Lines = append(c.Lines, Entry{Name: n + "/" + l.APIVersion, Scenario: sc})
+			}
+		}
+	}
+	for _, r := range kc.Requirements {
+		for _, sc := range scenariosOf(r.Scenarios) {
+			c.Requirements = append(c.Requirements, Requirement{
+				Vela: r.Vela, Kubernetes: r.Kubernetes, FeatureGates: r.FeatureGates, Scenario: sc,
 			})
 		}
 	}
-	reqs, _ := v.LookupPath(cue.ParsePath("system.conditional")).List()
-	for reqs.Next() {
-		r := reqs.Value()
-		c.Requirements = append(c.Requirements, Requirement{
-			Vela: str(r, "vela"), Kubernetes: str(r, "kubernetes"), API: str(r, "api"), Scenario: str(r, "scenario"),
-		})
-	}
-
-	if u := v.LookupPath(cue.ParsePath("upgrades")); u.Exists() {
-		up := &Upgrades{Version: source(u.LookupPath(cue.ParsePath("version"))), Defaults: map[string]string{}}
-		if repo := str(u, "chart.repo"); repo != "" {
-			up.Chart = "the `" + str(u, "chart.name") + "` chart in " + repo
-		}
-		d, _ := u.LookupPath(cue.ParsePath("defaults")).Fields()
-		for d != nil && d.Next() {
-			up.Defaults[d.Selector().Unquoted()], _ = d.Value().String()
-		}
-		rules := func(path, reason string) []UpgradeRule {
-			var out []UpgradeRule
-			list, _ := u.LookupPath(cue.ParsePath(path)).List()
-			for list.Next() {
-				r := list.Value()
-				out = append(out, UpgradeRule{Name: str(r, "name"), From: str(r, "from"), To: str(r, "to"), Reason: str(r, reason)})
-			}
-			return out
-		}
-		up.Allow, up.Deny, up.Breaking = rules("allow", "reason"), rules("deny", "reason"), rules("breaking", "message")
-		c.Upgrades = up
-	}
+	c.Upgrades = upgrades(kc.Upgrades)
 	return c, nil
 }
 
-// source is a field's expression as written.
-func source(v cue.Value) string {
-	n := v.Source()
-	if f, ok := n.(*ast.Field); ok {
-		n = f.Value
-	}
-	if n == nil {
-		return ""
-	}
-	b, err := format.Node(n)
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(b))
-}
-
-// assignments flattens a concrete struct into key=value pairs, nested keys joined with dots.
-func assignments(prefix string, v cue.Value) []string {
-	if !v.Exists() {
+// upgrades is metadata.cue's upgrades as the Upgrading section shows them, or nil without them.
+func upgrades(u *pkgaddon.UpgradeRules) *Upgrades {
+	if u == nil {
 		return nil
 	}
-	if it, err := v.Fields(); err == nil && v.IncompleteKind() == cue.StructKind {
+	up := &Upgrades{Defaults: map[string]string{}}
+	if len(u.Version) > 0 {
+		up.Version = "parameter." + strings.Join(u.Version, ".")
+	}
+	if u.Chart != nil {
+		up.Chart = "the `" + u.Chart.Name + "` chart in " + u.Chart.Repo
+	}
+	for k, v := range u.Defaults {
+		up.Defaults[string(k)] = v
+	}
+	for _, r := range u.Allow {
+		up.Allow = append(up.Allow, UpgradeRule{From: r.From, To: r.To, Reason: r.Reason})
+	}
+	for _, r := range u.Deny {
+		up.Deny = append(up.Deny, UpgradeRule{From: r.From, To: r.To, Reason: r.Reason})
+	}
+	for _, b := range u.Breaking {
+		up.Breaking = append(up.Breaking, UpgradeRule{Name: b.Name, From: b.From, To: b.To, Reason: b.Message})
+	}
+	return up
+}
+
+// scenariosOf is the scenarios an entry holds in, or always ("") for an entry naming none.
+func scenariosOf(names []string) []string {
+	if len(names) == 0 {
+		return []string{""}
+	}
+	return names
+}
+
+// scenarioOrder is metadata.cue's scenario names in the order it declares them, which is the order the page shows.
+func scenarioOrder(src []byte) ([]string, error) {
+	f, err := parser.ParseFile("metadata.cue", src)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range f.Decls {
+		if fd, ok := d.(*ast.Field); ok && labelName(fd.Label) == "scenarios" {
+			if st, ok := fd.Value.(*ast.StructLit); ok {
+				var out []string
+				for _, e := range st.Elts {
+					if sf, ok := e.(*ast.Field); ok {
+						out = append(out, labelName(sf.Label))
+					}
+				}
+				return out, nil
+			}
+		}
+	}
+	return nil, nil
+}
+
+// labelName is a field label's name, quoted or not.
+func labelName(l ast.Label) string {
+	name, _, _ := ast.LabelName(l)
+	return name
+}
+
+// assignments flattens an example's parameters into key=value pairs in key order, nested keys joined with dots.
+func assignments(prefix string, v any) []string {
+	if m, ok := v.(map[string]any); ok {
+		keys := make([]string, 0, len(m))
+		for k := range m {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
 		var out []string
-		for it.Next() {
-			out = append(out, assignments(prefix+it.Selector().Unquoted()+".", it.Value())...)
+		for _, k := range keys {
+			out = append(out, assignments(prefix+k+".", m[k])...)
 		}
 		return out
 	}
-	key := strings.TrimSuffix(prefix, ".")
-	if s, err := v.String(); err == nil {
-		return []string{key + "=" + s}
-	}
-	return []string{fmt.Sprintf("%s=%v", key, v)}
+	return []string{fmt.Sprintf("%s=%v", strings.TrimSuffix(prefix, "."), v)}
 }
 
 // scenario is the named scenario, or nil.

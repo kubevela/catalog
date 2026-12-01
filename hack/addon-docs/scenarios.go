@@ -20,7 +20,7 @@ func scenariosSection(a *Addon) []string {
 		}
 	}
 	for _, d := range a.Meta.Dependencies {
-		alwaysNeeds = append(alwaysNeeds, addonLink(d.Name))
+		alwaysNeeds = append(alwaysNeeds, addonLink(d.Name, d.Version))
 	}
 	line := "**Always:** "
 	switch {
@@ -88,8 +88,8 @@ func folded(a *Addon, h Scenario) []string {
 	return []string{esc(capitalise(h.Label)) + ", " + strings.Join(parts, ", and ") + ".\n"}
 }
 
-// contributes is what a scenario adds: the definitions it installs, by type, and the addons, versions and APIs it
-// needs.
+// contributes is what a scenario adds: the definitions it installs, by type, and the addons, versions and feature
+// gates it needs.
 func contributes(a *Addon, scenario string) (installs, needs []string) {
 	c := a.Conditions
 	for _, g := range a.DefinitionGroups() {
@@ -102,7 +102,7 @@ func contributes(a *Addon, scenario string) (installs, needs []string) {
 	}
 	for _, d := range c.Dependencies {
 		if d.Scenario == scenario {
-			needs = append(needs, addonLink(d.Name))
+			needs = append(needs, addonLink(d.Name, d.Version))
 		}
 	}
 	for _, r := range c.Requirements {
@@ -115,15 +115,28 @@ func contributes(a *Addon, scenario string) (installs, needs []string) {
 		if r.Vela != "" {
 			needs = append(needs, "KubeVela `"+r.Vela+"`")
 		}
-		if r.API != "" {
-			needs = append(needs, "the `"+r.API+"` API")
+		if len(r.FeatureGates) > 0 {
+			gates := make([]string, len(r.FeatureGates))
+			for i, g := range r.FeatureGates {
+				gates[i] = "`" + g + "`"
+			}
+			noun := "feature gate"
+			if len(gates) > 1 {
+				noun += "s"
+			}
+			needs = append(needs, "the "+joinAnd(gates)+" "+noun+" on vela-core")
 		}
 	}
 	return installs, needs
 }
 
-func addonLink(name string) string {
-	return fmt.Sprintf("the [%s](/addons/catalog/%s/) addon", name, name)
+// addonLink is "the <name> addon", linked to its catalog page, with the version range it needs when there is one.
+func addonLink(name, version string) string {
+	link := fmt.Sprintf("the [%s](/addons/catalog/%s/) addon", name, name)
+	if version != "" {
+		link += " `" + version + "`"
+	}
+	return link
 }
 
 // sentence is verb and items as one sentence: "Installs `a`, `b` and `c`."

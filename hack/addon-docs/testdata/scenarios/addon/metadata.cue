@@ -7,10 +7,13 @@ scenarios: {
 	"envoy-gateway": {hidden: true, label: "unless gatewayAPI is existing", when: parameter.gatewayAPI == "envoy-gateway"}
 }
 
-system: conditional: [{kubernetes: ">=1.31.0", scenario: "demo-2-flux"}]
+system: conditional: [
+	{kubernetes: ">=1.31.0", scenario: "demo-2-flux"},
+	{featureGates: ["EnableGlobalPolicies"], scenario: "extras"},
+]
 
 dependencies: [
-	{name: "fluxcd", scenario: "flux"},
+	{name: "fluxcd", version: ">=4.0.0", scenario: "flux"},
 	{name: "envoy-gateway", scenario: "envoy-gateway"},
 ]
 

@@ -35,7 +35,8 @@ type Metadata struct {
 	URL          string   `json:"url"`
 	Tags         []string `json:"tags"`
 	Dependencies []struct {
-		Name string `json:"name"`
+		Name    string `json:"name"`
+		Version string `json:"version"`
 	} `json:"dependencies"`
 	System struct {
 		Vela       string `json:"vela"`
@@ -154,7 +155,7 @@ func LoadAddon(dir string) (*Addon, error) {
 	if err := noVariants(dir); err != nil {
 		return nil, err
 	}
-	if a.Conditions, err = readConditions(dir); err != nil {
+	if a.Conditions, err = readConditions(dir, a.Meta.Name); err != nil {
 		return nil, err
 	}
 	for _, f := range append(defs, conditional...) {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -68,11 +69,11 @@ func TestScenariosSection(t *testing.T) {
 		"## What it installs\n",
 		"**Always:** `demo-base`.\n",
 		"Unless gatewayAPI is existing, it needs the [envoy-gateway](/addons/catalog/envoy-gateway/) addon.\n",
-		"### Installed with Flux\n\nFor example, `installWith=flux`. Needs the [fluxcd](/addons/catalog/fluxcd/) addon.\n",
+		"### Installed with Flux\n\nFor example, `installWith=flux`. Needs the [fluxcd](/addons/catalog/fluxcd/) addon `>=4.0.0`.\n",
 		"### Demo 1\n\nFor example, `version=1.0.0`. Installs `demo/v1alpha1/worker`.\n",
 		"### Demo 2\n\nThe second line. For example, `version=2.0.0`. Installs `demo/v2alpha1/worker`.\n\n" +
 			"With Flux too, it needs Kubernetes `>=1.31.0`.\n",
-		"### Extras\n\nFor example, `extras=true`. Installs `demo-extra`.\n",
+		"### Extras\n\nFor example, `extras=true`. Installs `demo-extra`. Needs the `EnableGlobalPolicies` feature gate on vela-core.\n",
 	} {
 		if !strings.Contains(index, want) {
 			t.Errorf("overview lacks %q:\n%s", want, index)
@@ -115,5 +116,21 @@ func TestNoConditions(t *testing.T) {
 	}
 	if s := upgradingSection(a); s != nil {
 		t.Errorf("got an upgrading section: %v", s)
+	}
+}
+
+// metadata.cue is read by KubeVela's own parser, so the generator refuses what vela addon enable refuses.
+func TestConditionsReadAsKubeVelaReadsThem(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("metadata.yaml", "name: demo\nversion: 1.0.0\ndescription: Demo\n")
+	write("parameter.cue", "parameter: {\n\textras: *false | bool\n}\n")
+	write("metadata.cue", `scenarios: extras: {label: "Extras", when: parameter.missing}`+"\n")
+	if _, err := readConditions(dir, "demo"); err == nil || !strings.Contains(err.Error(), "missing") {
+		t.Fatalf("a scenario naming an undeclared parameter is refused, as KubeVela refuses it; got %v", err)
 	}
 }
