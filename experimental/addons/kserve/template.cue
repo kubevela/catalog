@@ -27,10 +27,6 @@ _install: {
 	// webhooks. Each parameter becomes a default, so the same key in parameter.values wins.
 	charts: [{
 		name: "kserve-crd"
-		// The full CRDs are over the annotation limit the vela installer hits (kubevela#7782); the minimal ones
-		// keep the kinds and printer columns without the OpenAPI schema. The release name stays, so switching
-		// installer adopts it.
-		source: [if parameter.installWith == "vela" {"kserve-crd-minimal"}, "kserve-crd"][0]
 		crds: true
 	}, if parameter.llm {
 		name: "kserve-llmisvc-crd"
@@ -115,7 +111,7 @@ _install: {
 
 _problems: [
 	if parameter.llm && parameter.chartInstall && parameter.installWith == "vela" {
-		"llm needs installWith flux or argo: with its five charts the vela installer runs past the admission check's timeout, and its rewrite of the LLMInferenceService CRDs on each reconcile empties their conversion webhook's CA bundle"
+		"llm needs installWith flux or argo: with its five charts the vela installer runs past the admission check's timeout"
 	},
 	if parameter.gateway != _|_ && parameter.ingress != "gateway" {
 		"gateway is used only with ingress=gateway: set that, or drop gateway"

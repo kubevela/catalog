@@ -79,12 +79,12 @@ By default the charts install with KubeVela's built-in
 [`helmchart`](/docs/next/end-user/components/references#helmchart) component. If your platform runs its charts through
 Flux or Argo CD, the addon can hand KServe to them instead:
 
-| `installWith` | The addon creates | CRDs | Needs |
-| --- | --- | --- | --- |
-| `vela` (default) | A Helm release per chart, through `helmchart` | Minimal (`kserve-crd-minimal`) | Nothing else |
-| `flux` | A `HelmRepository` (OCI) and a `HelmRelease` per chart in `vela-system`, each waiting for the one before | Full (`kserve-crd`) | The fluxcd addon 4.0.0 or later (Flux 2.3 or later) |
-| `argo` | An Argo CD `Application` per chart in `argocd`, retrying until the charts before it have applied | Full (`kserve-crd`) | The argocd addon 1.0.0 or later (Argo CD 3.1 or later) |
-| `chartInstall=false` | No chart: the definitions only, beside a KServe you install yourself | Yours | KServe `v0.21.0` or later |
+| `installWith` | The addon creates | Needs |
+| --- | --- | --- |
+| `vela` (default) | A Helm release per chart, through `helmchart` | Nothing else |
+| `flux` | A `HelmRepository` (OCI) and a `HelmRelease` per chart in `vela-system`, each waiting for the one before | The fluxcd addon 4.0.0 or later (Flux 2.3 or later) |
+| `argo` | An Argo CD `Application` per chart in `argocd`, retrying until the charts before it have applied | The argocd addon 1.0.0 or later (Argo CD 3.1 or later) |
+| `chartInstall=false` | No chart: the definitions only, beside a KServe and its CRDs you install yourself | KServe `v0.21.0` or later |
 
 Choosing `flux` makes the addon depend on the fluxcd addon 4.0.0 or later, and `argo` on the argocd addon 1.0.0 or later
 (both in the experimental registry for now), which `vela addon enable` installs first if they are missing. An older one
@@ -93,15 +93,6 @@ already enabled is refused: upgrade it first.
 ```shell
 vela addon enable kserve installWith=flux
 ```
-
-**Why the `vela` installer takes the minimal CRDs.** KServe's full `InferenceService` CRD is 660 KB, and the `vela`
-installer rewrites every CRD a chart applies on each reconcile, which it does with a replace because a
-patch would record a last-applied annotation over the API server's 256 KiB limit
-([kubevela#7782](https://github.com/kubevela/kubevela/issues/7782)). The minimal chart has the same kinds and
-printer columns without the OpenAPI schema, so the API server takes a model's fields unchecked: the addon's definitions
-still type what they render, and KServe's webhook refuses a model it can't read. Flux and Argo CD apply the full CRDs with
-Helm and with server-side apply, and leave them alone until they change. The release is named `kserve-crd` either way,
-so switching installer later adopts it.
 
 The addon does not depend on Flux or Argo CD unless you choose them, so install the one you pick first.
 
@@ -418,10 +409,7 @@ later version of the addon.
 ## Limitations
 
 - **LLM serving needs `installWith=flux` or `argo`.** With `llm=true` the `vela` installer has five charts, and
-  KubeVela's admission check renders every one of them, past its 10 second timeout. Past that, the installer rewrites
-  each CRD on every reconcile, and the LLMInferenceService CRDs are 880 KB each, with a conversion webhook whose CA
-  bundle cert-manager injects: each rewrite empties it until cert-manager puts it back. So `llm=true` with
-  `installWith=vela` is refused.
+  KubeVela's admission check renders every one of them, past its 10 second timeout. So `llm=true` with `installWith=vela` is refused.
 - **Prerequisites for a mode aren't checked.** The Gateway for `llm=true`, the Gateway API and its implementation for
   `ingress=gateway`, and Knative and Istio for `deploymentMode=Knative`, are yours to install first.
   Without them, enabling works but models never become ready, and their status says why.

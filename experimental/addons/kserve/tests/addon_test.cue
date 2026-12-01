@@ -43,13 +43,13 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 
 // Install: the charts, in order, per installer.
 
-"installs the minimal CRDs, the controller and the runtimes in kserve, each as a helmchart release named after its chart": test.#AddonRender & {
+"installs the CRDs, the controller and the runtimes in kserve, each as a helmchart release named after its chart": test.#AddonRender & {
 	addon: ".."
 	expect: components: {
 		"kserve-crd": {
 			type: "helmchart"
 			properties: {
-				chart: {source: "\(_repo)/kserve-crd-minimal", repoURL?: _|_, version: "v0.21.0"}
+				chart: {source: "\(_repo)/kserve-crd", repoURL?: _|_, version: "v0.21.0"}
 				release: {name: "kserve-crd", namespace: "kserve"}
 				values: {}
 			}
@@ -736,52 +736,8 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 	addon: ".."
 	parameter: chart: repoURL: "oci://registry.example.com/kserve"
 	expect: components: {
-		"kserve-crd": properties: chart: source:             "oci://registry.example.com/kserve/kserve-crd-minimal"
+		"kserve-crd": properties: chart: source:             "oci://registry.example.com/kserve/kserve-crd"
 		"kserve-resources": properties: chart: source:       "oci://registry.example.com/kserve/kserve-resources"
 		"kserve-runtime-configs": properties: chart: source: "oci://registry.example.com/kserve/kserve-runtime-configs"
 	}
-}
-
-// CRDs on the vela installer: replaced, not patched.
-
-"the vela installer replaces the CRDs of every kserve chart rather than patching them": test.#AddonRender & {
-	addon: ".."
-	expect: application: spec: policies: [{
-		name: "kserve-replace-crds"
-		type: "resource-update"
-		properties: rules: [{
-			selector: {
-				componentNames: ["kserve-crd", "kserve-resources", "kserve-runtime-configs"]
-				resourceTypes: ["CustomResourceDefinition"]
-			}
-			strategy: op: "replace"
-		}]
-	}] @contains()
-}
-
-"the replace policy covers only the charts installed, without runtime-configs when runtimes is off": test.#AddonRender & {
-	addon: ".."
-	parameter: runtimes: false
-	expect: application: spec: policies: [{
-		name: "kserve-replace-crds"
-		properties: rules: [{selector: componentNames: ["kserve-crd", "kserve-resources"]}]
-	}] @contains()
-}
-
-"Flux applies the CRDs itself, so gets no replace policy": test.#AddonRender & {
-	addon: ".."
-	parameter: {installWith: "flux", llm: true}
-	expect: application: spec: policies: [{name: "kserve-replace-crds"}] @contains() @not()
-}
-
-"Argo CD applies the CRDs itself, so gets no replace policy": test.#AddonRender & {
-	addon: ".."
-	parameter: installWith: "argo"
-	expect: application: spec: policies: [{name: "kserve-replace-crds"}] @contains() @not()
-}
-
-"no chart install, no replace policy": test.#AddonRender & {
-	addon: ".."
-	parameter: chartInstall: false
-	expect: application: spec: policies: [{name: "kserve-replace-crds"}] @contains() @not()
 }

@@ -26,8 +26,7 @@ The definitions are the `v1alpha1` API line of the `kserve` crate, so an Applica
 The addon installs several charts in order: `kserve-crd`, `kserve-resources`, then `kserve-runtime-configs`, and with
 `llm=true`, `kserve-llmisvc-crd` and `kserve-llmisvc-resources`. They are listed in `_install.charts` in
 `template.cue`, which the shared install in `resources/install.cue` (synced from `hack/addon-install`) reads. The `vela`
-installer takes `kserve-crd-minimal` under the release name `kserve-crd` and refuses `llm=true` (the guide's
-Limitations say why); Flux and Argo CD take the full CRDs.
+installer refuses `llm=true` (the guide's Limitations say why).
 `metadata.cue` installs `kserve/v1alpha1/llm-inference-service` only in its `llm` scenario, and adds the envoy-gateway
 addon as a dependency when `llm=true`, unless `gatewayAPI=existing` says the cluster already runs the Gateway API.
 
