@@ -1,0 +1,4 @@
+kind: migration
+description: Stamps Helm's ownership on 3.x's CRDs and its cluster-reconciler binding, which the chart renders under the same names, so the chart's install adopts them in place
+from: {major: 3}
+after: stop-3x

@@ -1,0 +1,2 @@
+kind: detect
+description: Reports the 3.x version that applied the cluster-reconciler binding, as 3.x installed no chart to read a version from
