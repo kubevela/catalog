@@ -19,7 +19,8 @@ repository: {
 				"""#
 			details: #"""
 				url: parameter.url
-				type: parameter.type
+				type: *"git" | string
+				if parameter.type != _|_ {type: parameter.type}
 				if parameter.project != _|_ {project: parameter.project}
 				"""#
 		}

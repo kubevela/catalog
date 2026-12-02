@@ -90,3 +90,9 @@ _repo: {
 		details: {url: "https://stefanprodan.github.io/podinfo", type: "helm", project: "team-a"}
 	}
 }
+
+"names a Git repository by default": test.#ComponentStatus & _repo & {
+	parameter: url: "https://github.com/my-org/config"
+	observed: output: {}
+	expect: details: {url: "https://github.com/my-org/config", type: "git", project?: _|_}
+}

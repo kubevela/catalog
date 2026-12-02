@@ -12,11 +12,15 @@ import "encoding/yaml"
 			type: "applicationsets.argoproj.io"
 		}
 		status: {
-			// As Argo CD rates an ApplicationSet: an error or a rollout in progress before ResourcesUpToDate.
+			// As Argo CD rates an ApplicationSet: an error or a rollout in progress before ResourcesUpToDate, which means
+			// the Applications match the template, not that they synced. Their health is recorded only with progressive
+			// syncs, and then a Degraded one counts against it.
 			healthPolicy: #"""
 				_conditions: *context.output.status.conditions | []
+				_resources: *context.output.status.resources | []
 				_true: [for c in _conditions if c.status == "True" {c.type}]
-				isHealth: len([for t in _true if t == "ErrorOccurred" || t == "RolloutProgressing" {t}]) == 0 && len([for t in _true if t == "ResourcesUpToDate" {t}]) > 0
+				_degraded: [for r in _resources if r.health.status != _|_ if r.health.status == "Degraded" {r.name}]
+				isHealth: len([for t in _true if t == "ErrorOccurred" || t == "RolloutProgressing" {t}]) == 0 && len([for t in _true if t == "ResourcesUpToDate" {t}]) > 0 && len(_degraded) == 0
 				"""#
 			customStatus: #"""
 				_conditions: *context.output.status.conditions | []
@@ -25,7 +29,7 @@ import "encoding/yaml"
 				message: [
 					for c in _conditions if c.type == "ErrorOccurred" && c.status == "True" if c.message != _|_ {"ErrorOccurred: \(c.message)"},
 					for c in _conditions if c.type == "RolloutProgressing" && c.status == "True" if c.message != _|_ {"RolloutProgressing: \(c.message)"},
-					for c in _conditions if c.type == "ResourcesUpToDate" && c.status == "True" {"\(_count) Applications up to date"},
+					for c in _conditions if c.type == "ResourcesUpToDate" && c.status == "True" {"\(_count) Applications generated"},
 					"Waiting for Argo CD",
 				][0]
 				"""#

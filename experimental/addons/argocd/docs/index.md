@@ -77,6 +77,10 @@ every Argo CD Application and AppProject object in place, with what they deploye
 deletes the CRDs, and every Argo CD Application with them; an Application still carrying Argo CD's deletion finalizer
 then waits for a controller that is gone, so delete the Applications first.
 
+Disabling also leaves the `argocd` namespace, with what the chart's hooks made (the `argocd-redis` Secret and the
+`argocd-redis-secret-init` ServiceAccount, Role and RoleBinding), the `argocd-initial-admin-secret`, and every namespace
+Argo CD created for an Application.
+
 ## Delivering with Argo CD
 
 `argocd/v1alpha1/application` writes an Argo CD Application into `argocd` and reports its sync and health:
@@ -104,6 +108,11 @@ reports it `Synced` and `Healthy`; otherwise its status carries Argo CD's error,
 
 Removing the component deletes the Argo CD Application, and Argo CD deletes what it applied. Set `cascade=false` to
 leave that running.
+
+The Argo CD Application goes into `argocd`, the addon's namespace, which is the only one Argo CD watches. A topology
+policy with `namespace` set moves every component, this one too, into that namespace instead, where Argo CD never sees
+the Application, and its deletion then waits on Argo CD's finalizer for good. Give such a policy no `namespace`, and
+set `destination.namespace` on the component instead.
 
 ## One Application per directory, or per cluster
 
@@ -141,8 +150,10 @@ parameters), `clusters` (every cluster Argo CD knows, or the ones whose Secret c
 which pairs every set from two of those. The template takes the same fields as `argocd/v1alpha1/application`, and
 passes `{{...}}` through as written for Argo CD to fill. Templates are Go templates by default, `{{.path.basename}}`,
 and a parameter the template names but no generator yields is an error; `goTemplate=false` switches to Argo CD's
-older `{{path.basename}}` form. The component is healthy once Argo CD reports every Application up to date; otherwise
-its status carries Argo CD's error. Removing it deletes the Applications, and Argo CD deletes what they applied
+older `{{path.basename}}` form. The component is healthy once Argo CD has generated every Application from the template;
+otherwise its status carries Argo CD's error. That says nothing of whether they synced: Argo CD records each
+Application's health on the ApplicationSet only with progressive syncs, and then a `Degraded` one makes the component
+unhealthy. Otherwise, check them with `argocd app list`. Removing it deletes the Applications, and Argo CD deletes what they applied
 unless the template sets `cascade=false`. With `preserveResourcesOnDeletion=true`, the Applications and what they
 applied stay in place.
 
@@ -170,6 +181,9 @@ spec:
         destinations:
           - server: https://kubernetes.default.svc
             namespace: team-a-*
+        clusterResourceAllow:
+          - group: ""
+            kind: Namespace
         namespaceResourceDeny:
           - group: ""
             kind: ResourceQuota
@@ -181,10 +195,15 @@ spec:
               - team-a
 ```
 
-An Application then names it with `project: team-a`. Kinds without a namespace (CRDs, ClusterRoles) are refused
-unless `clusterResourceAllow` lists them; namespaced kinds are allowed unless `namespaceResourceDeny` lists them, or
+An Application then names it with `project: team-a`. Kinds without a namespace (CRDs, ClusterRoles, and the
+Namespace Argo CD creates for an Application, which `createNamespace` does by default) are refused unless
+`clusterResourceAllow` lists them; namespaced kinds are allowed unless `namespaceResourceDeny` lists them, or
 `namespaceResourceAllow` narrows them. An AppProject reports nothing back, so the component is healthy as soon as it
 exists.
+
+Argo CD can't delete an Application whose project has gone: it holds the Application, and what it deployed, with the
+error `appproject "team-a" not found`. So keep a project in an Application of its own, as above, and remove the
+Applications that name it first.
 
 ## Repositories and their credentials
 

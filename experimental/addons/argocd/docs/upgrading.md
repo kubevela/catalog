@@ -28,6 +28,13 @@ The upgrade also deletes 0.1.0's definitions. 1.0.0 replaces them like this:
 A 0.1.0 definition an Application still uses is kept until the Application moves off it, so the upgrade breaks
 nothing. It still belongs to the addon, so disabling argocd deletes it.
 
+Where the fluxcd addon runs too, 0.1.0's `helm` replaced fluxcd's when 0.1.0 was enabled, so the upgrade leaves the
+cluster with no `helm` definition. Put fluxcd's back afterwards:
+
+```shell
+vela addon upgrade fluxcd
+```
+
 Argo CD stops syncing between the recreate and the chart's new controller starting, usually under a minute. What it
 deployed keeps running: nothing is deleted, only not reconciled until the new controller catches up.
 

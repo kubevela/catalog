@@ -166,7 +166,7 @@ _tmpl: {
 	expect: error: =~"delete-only"
 }
 
-"healthy once its Applications are up to date": test.#ComponentStatus & _appset & {
+"healthy once its Applications are generated": test.#ComponentStatus & _appset & {
 	parameter: {generators: [_dirs], template: _tmpl}
 	observed: output: status: {
 		conditions: [
@@ -180,7 +180,7 @@ _tmpl: {
 		]
 		health: status: "Healthy"
 	}
-	expect: {healthy: true, message: "2 Applications up to date", details: {applications: "2", health: "Healthy", notHealthy: "1"}}
+	expect: {healthy: true, message: "2 Applications generated", details: {applications: "2", health: "Healthy", notHealthy: "1"}}
 }
 
 "an error says why": test.#ComponentStatus & _appset & {
@@ -206,4 +206,18 @@ _tmpl: {
 	parameter: {generators: [_dirs], template: _tmpl}
 	observed: output: status: {}
 	expect: {healthy: false, message: "Waiting for Argo CD", details: applications: "0"}
+}
+
+"a Degraded Application recorded by a progressive sync is not healthy": test.#ComponentStatus & _appset & {
+	parameter: {generators: [_dirs], template: _tmpl}
+	observed: output: status: {
+		conditions: [
+			{type: "ResourcesUpToDate", status: "True", reason: "ApplicationSetUpToDate", message: "All applications have been generated successfully"},
+		]
+		resources: [
+			{name: "guestbook", health: status: "Healthy"},
+			{name: "helm-guestbook", health: status: "Degraded"},
+		]
+	}
+	expect: {healthy: false, details: {applications: "2", notHealthy: "1"}}
 }
