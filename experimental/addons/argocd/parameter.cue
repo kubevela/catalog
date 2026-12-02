@@ -293,6 +293,7 @@ chartInstall: *true | bool
 // +usage=What installs the chart: vela (the built-in helmchart component, the default), flux (a HelmRelease; needs the fluxcd addon 4.0.0 or later, Flux 2.3 or later) or argo (an Argo CD Application; needs the argocd addon 1.0.0 or later, Argo CD 3.1 or later)
 // +ui:advanced
 // +ui:section=Install
+// +ui:hidden
 // +ui:label=Install With
 installWith: *"vela" | "flux" | "argo"
 // +usage=Helm release to install or take over, if not the addon's own name. Upgrading from an addon that installed through the fluxcd addon, name its release after its namespace and the addon, joined by a hyphen, such as cert-manager-cert-manager for cert-manager in its default namespace. Refused on an addon that installs more than one chart, whose releases keep their charts' names
@@ -331,26 +332,28 @@ values?: {...}
 		// +ui:label=Image
 		image?: string
 		// +usage=Deletes what 0.1.0 applied that the chart has no use for and that holds no state, and 0.1.0's definitions that no Application uses. Leaves the argocd Namespace and AppProject default
-		// +ui:label=Clean Up 0x
+		// +ui:label=Clean Up 0.x
 		"clean-up-0x"?: {
-			// +usage=Run this migration, or leave it to one of your own
+			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
 			// +ui:label=Enabled
 			enabled: *true | bool
 		}
 		// +usage=Deletes 0.1.0's application controller StatefulSet and repo server Deployment, whose selectors the chart changes, so the chart creates them again; syncing pauses until it has
-		// +ui:label=Recreate 0x
+		// +ui:label=Recreate 0.x
 		"recreate-0x"?: {
-			// +usage=Run this migration, or leave it to one of your own
+			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
 			// +ui:label=Enabled
 			enabled: *true | bool
 		}
 		// +usage=Stamps Helm's ownership on what 0.1.0 applied and the chart renders under the same names, so the chart's install adopts them in place
-		// +ui:label=Takeover 0x
+		// +ui:label=Take Over 0.x
 		"takeover-0x"?: {
-			// +usage=Run this migration, or leave it to one of your own
+			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
 			// +ui:label=Enabled
 			enabled: *true | bool
 		}
 	}
+	// A field after migration, so the end marker below is no field's trailing comment, which joins its help.
+	_migrationEnd: true
 	// --- end migrations ---
 }
