@@ -293,7 +293,7 @@ func readAddonMeta(addonName string) (*AddonMeta, error) {
 // this func is so dummy now that the order is written manually, we can generated a dependency DAG workflow in the furture.
 func enableAddonsByOrder(dirPattern string, changedAddon []string, loopCheck bool) ([]string, error) {
 	var failedAddons []string
-	for _, addon := range changedAddon {
+	for i, addon := range changedAddon {
 		fmt.Println(addon)
 		if !pendingAddon[addon] {
 			if err := enableOneAddon(fmt.Sprintf(dirPattern, addon)); err != nil {
@@ -306,10 +306,31 @@ func enableAddonsByOrder(dirPattern string, changedAddon []string, loopCheck boo
 				}
 				return nil, err
 			}
+			// Free the cluster before the next addon. Without this, a change to a
+			// widely used addon (e.g. fluxcd) enables a dozen addons at once and the
+			// test clusters run out of resources.
+			if !loopCheck && !neededByLaterAddon(addon, changedAddon[i+1:]) {
+				if err := disableOneAddon(addon); err != nil {
+					fmt.Printf("warning: failed to disable addon %s after its test: %v\n", addon, err)
+				}
+			}
 		}
 	}
 
 	return failedAddons, nil
+}
+
+// neededByLaterAddon reports whether any addon in later depends on addon,
+// directly or through another dependency.
+func neededByLaterAddon(addon string, later []string) bool {
+	for _, next := range later {
+		for _, dep := range checkAddonDependency(next) {
+			if dep == addon {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func enableOneAddon(dir string) error {
