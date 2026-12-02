@@ -1,5 +1,5 @@
 name: chaosblade-operator
-version: 1.7.0
+version: 1.7.1
 description: A Chaos Engineering Tool for Cloud-native
 icon: https://chaosblade.oss-cn-hangzhou.aliyuncs.com/doc/image/chaosblade-logo.png
 url: https://github.com/chaosblade-io/chaosblade-operator
