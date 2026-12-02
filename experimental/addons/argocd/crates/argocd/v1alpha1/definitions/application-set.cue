@@ -211,6 +211,8 @@ template: {
 		for i, g in _generators if g.git.repoURL != _|_ if g.git.directories != _|_ && g.git.files != _|_ {"generator \(i + 1): git takes directories or files, not both"},
 		for i, g in parameter.generators if g.matrix != _|_ for j, m in g.matrix.generators if m.git != _|_ if m.git.directories == _|_ && m.git.files == _|_ {"generator \(i + 1), matrix generator \(j + 1): git takes directories or files"},
 		for i, g in parameter.generators if g.matrix != _|_ for j, m in g.matrix.generators if m.git != _|_ if m.git.directories != _|_ && m.git.files != _|_ {"generator \(i + 1), matrix generator \(j + 1): git takes directories or files, not both"},
+		for i, g in parameter.generators if g.list != _|_ for j, e in g.list.elements if len(e) == 0 {"generator \(i + 1): list element \(j + 1) is empty"},
+		for i, g in parameter.generators if g.matrix != _|_ for j, m in g.matrix.generators if m.list != _|_ for k, e in m.list.elements if len(e) == 0 {"generator \(i + 1), matrix generator \(j + 1): list element \(k + 1) is empty"},
 		if _app.chart != _|_ && _app.path != _|_ {"template: give a chart or a path, not both"},
 		if _app.chart == _|_ && _app.path == _|_ {"template: give a chart, from a Helm repository or OCI registry, or a path in a Git repository"},
 		if _app.destination.name != _|_ && _app.destination.server != "https://kubernetes.default.svc" {"template: give the destination cluster's name or its server, not both"},

@@ -221,3 +221,8 @@ _tmpl: {
 	}
 	expect: {healthy: false, details: {applications: "2", notHealthy: "1"}}
 }
+
+"refuses an empty list element": test.#ComponentRender & _appset & {
+	parameter: {generators: [{list: elements: [{cluster: "edge"}, {}]}], template: _tmpl}
+	expect: error: =~"generator 1: list element 2 is empty"
+}
