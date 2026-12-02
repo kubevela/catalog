@@ -1,0 +1,99 @@
+---
+title: velaux
+sidebar_label: Overview
+displayed_sidebar: addons
+---
+
+import AddonVersion from '@site/src/components/AddonVersion';
+import versions from '@site/addons/catalog/velaux/versions.json';
+
+<AddonVersion data={versions} current="1.9.4" page="" />
+
+<!-- Generated from the addon's files in kubevela/catalog. Edit them there, not here. -->
+
+KubeVela User Experience (UX). An extensible, application-oriented delivery and management Platform.
+
+<dl className="addon-facts">
+<dt>Addon version</dt>
+<dd>
+
+1.9.4
+
+</dd>
+<dt>Released</dt>
+<dd>
+
+2024-07-11
+
+</dd>
+<dt>KubeVela</dt>
+<dd>
+
+`>=v1.9.0`
+
+</dd>
+<dt>Upstream</dt>
+<dd>
+
+[https://kubevela.io](https://kubevela.io)
+
+</dd>
+<dt>Tags</dt>
+<dd>
+
+Official, Dashboard
+
+</dd>
+<dt>Source</dt>
+<dd>
+
+[kubevela/catalog: addons/velaux](https://github.com/kubevela/catalog/tree/release/velaux/v1.9.4/addons/velaux)
+
+</dd>
+</dl>
+
+## Install
+
+### With the CLI
+
+```shell
+vela addon enable velaux
+```
+
+Set [parameters](./parameters) as `key=value` on the same command.
+
+```shell
+vela addon disable velaux
+```
+
+### As a component (KubeVela Next)
+
+Install it from an Application with the [`addon` component](/docs/next/end-user/components/references#addon), so the addon is declared, versioned and reviewed with the rest of your platform; deleting the Application uninstalls it. Needs the `EnableAddonComponent` feature gate (alpha, off by default): install or upgrade vela-core with `--set featureGates.enableAddonComponent=true`.
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: platform
+  namespace: vela-system
+spec:
+  components:
+    - name: velaux
+      type: addon
+      properties:
+        version: "1.9.4"
+        properties:
+          serviceAccountName: "kubevela-ux"
+```
+
+## More
+
+- [Parameters](./parameters): everything `vela addon enable` takes.
+- [Guide](./guide): how to use the addon, from its README.
+- [Versions](/addons/catalog/velaux/versions): 49 releases of the addon and what each needs.
+## Feedback
+
+Found something wrong, or missing something you need? Tell us in kubevela/catalog:
+
+- [Report an issue](https://github.com/kubevela/catalog/issues/new?addon=velaux&template=addon-bug.yml&title=%5Bvelaux+1.9.4%5D+&version=1.9.4)
+- [Request an enhancement](https://github.com/kubevela/catalog/issues/new?addon=velaux&template=addon-enhancement.yml&title=%5Bvelaux+1.9.4%5D+&version=1.9.4)
