@@ -115,12 +115,14 @@ for n in names:
             else:
                 fail("migrations/%s.cue: its parameter block is not closed by a } at the start of a line" % n)
             break
-    label = " ".join(w.capitalize() for w in n.split("-"))
+    # takeover-3x reads Take Over 3.x: a version's x is a wildcard, not a count.
+    words = ["Take Over" if w == "takeover" else re.sub(r"^([0-9]+)x$", r"\1.x", w).capitalize() for w in n.split("-")]
+    label = " ".join(words)
     params.append("\n".join([
         "\t\t// +usage=%s" % meta["description"],
         "\t\t// +ui:label=%s" % label,
         '\t\t"%s"?: {' % n,
-        "\t\t\t// +usage=Run this migration, or leave it to one of your own",
+        "\t\t\t// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here",
         "\t\t\t// +ui:label=Enabled",
         "\t\t\tenabled: *true | bool",
     ] + fields + ["\t\t}"]))
@@ -145,7 +147,11 @@ block = "\n".join([
     "\t\t// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/addon-migrate",
     "\t\t// +ui:label=Image",
     "\t\timage?: string",
-] + params + ["\t}", END])
+] + params + [
+    "\t}",
+    "\t// A field after migration, so the end marker below is no field's trailing comment, which joins its help.",
+    "\t_migrationEnd: true",
+    END])
 
 pc = open(os.path.join(addon, "parameter.cue")).read().split("\n")
 if pc.count(BEGIN) != 1 or pc.count(END) != 1 or pc.index(BEGIN) > pc.index(END):
