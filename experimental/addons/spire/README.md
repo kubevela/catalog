@@ -221,7 +221,7 @@ spec:
           - |
             (while sleep 5; do
                now=$(md5sum /var/run/secrets/spiffe/tls.crt)
-               [ "$now" = "$last" ] || { last=$now; nginx -s reload; }
+               [ "$now" = "$last" ] || { nginx -s reload && last=$now; }
              done) &
             exec nginx -g 'daemon off;'
         ports:
@@ -758,10 +758,10 @@ kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
   of the chart or, with `waitForReady`, the pods. A corrected upgrade and a disable both wait behind those
   tries, so expect either to take a while to show. If the addon was disabled while the release was failed, the
   release's records stay behind and the next enable fails as an upgrade of something that is not there.
-  Remove them, then enable again:
+  Remove them from the server's namespace, `spire-server` unless you set `serverNamespace`, then enable again:
 
   ```shell
-  kubectl -n spire-server delete secret -l owner=helm,name=spire
+  kubectl -n <serverNamespace> delete secret -l owner=helm,name=spire
   ```
 - **Do not change `trustDomain` with an upgrade.** The server keeps the entries it made, and refuses to start
   with a trust domain other than theirs: it crash-loops, the upgrade may be reported as failed, and nothing is

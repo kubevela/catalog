@@ -29,7 +29,7 @@ spec:
           - |
             (while sleep 5; do
                now=$(md5sum /var/run/secrets/spiffe/tls.crt)
-               [ "$now" = "$last" ] || { last=$now; nginx -s reload; }
+               [ "$now" = "$last" ] || { nginx -s reload && last=$now; }
              done) &
             exec nginx -g 'daemon off;'
         ports:
