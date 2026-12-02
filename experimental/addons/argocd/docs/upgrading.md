@@ -21,9 +21,9 @@ The upgrade also deletes 0.1.0's definitions. 1.0.0 replaces them like this:
 | --- | --- |
 | `argo-app` | `argocd/v1alpha1/application` |
 | `helm` | `argocd/v1alpha1/application`, with `chart` and `repoURL`. 0.1.0's `helm` also clashed with the fluxcd addon's definition of the same name. |
-| `argocd-cluster-credential` | None. Write the cluster Secret Argo CD reads yourself. |
-| `argocd-repository-credential` | None. Write the repository Secret Argo CD reads yourself. |
-| `argocd-project` | None. It never applied on KubeVela 1.12; write the AppProject yourself. |
+| `argocd-cluster-credential` | `argocd/v1alpha1/cluster`, for a cluster Argo CD signs in to with a cloud identity (EKS, GKE or AKS). A cluster with a static token or client certificate takes a cluster Secret you write yourself: see [Clusters](/addons/catalog/argocd/guide#clusters). |
+| `argocd-repository-credential` | `argocd/v1alpha1/repository`, which takes no credentials: they go in a `repo-creds` Secret you write yourself. See [Repositories and their credentials](/addons/catalog/argocd/guide#repositories-and-their-credentials). |
+| `argocd-project` | `argocd/v1alpha1/app-project`. 0.1.0's never applied on KubeVela 1.12. |
 
 A 0.1.0 definition an Application still uses is kept until the Application moves off it, so the upgrade breaks
 nothing. It still belongs to the addon, so disabling argocd deletes it.

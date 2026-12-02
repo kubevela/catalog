@@ -15,8 +15,12 @@ vela addon enable argocd dex=true           # with Dex, for signing in through a
 | Definition | Type | What it is |
 | --- | --- | --- |
 | `argocd/v1alpha1/application` | Component | An Argo CD Application: a chart, or a directory in Git, synced into a namespace |
+| `argocd/v1alpha1/application-set` | Component | An Argo CD ApplicationSet: one Application per Git directory, file, cluster or list item |
+| `argocd/v1alpha1/app-project` | Component | An Argo CD AppProject: the repositories, destinations and kinds a team's Applications may use |
+| `argocd/v1alpha1/repository` | Component | A repository Argo CD syncs from, with credentials from a `repo-creds` Secret, never inline |
+| `argocd/v1alpha1/cluster` | Component | A cluster Argo CD deploys to, signed in to with an EKS, GKE or AKS workload identity |
 
-The definition is the `v1alpha1` API line of the `argocd` crate, so an Application names it in full, as
+The definitions are the `v1alpha1` API line of the `argocd` crate, so an Application names each in full, as
 `type: argocd/v1alpha1/application`.
 
 This replaces the experimental argocd 0.1.0, which applied Argo CD 2.3's manifests as raw resources and shipped

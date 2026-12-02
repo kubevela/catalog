@@ -7,10 +7,14 @@ chart repositories and OCI registries into the cluster and keeps it there. Appli
 or a directory of manifests as one component; platform teams use it as the installer for other addons, which take
 `installWith=argo` to install their chart through an Argo CD Application rather than KubeVela's own `helmchart`.
 
-The addon's definition is the `v1alpha1` API line of the `argocd` crate, so an Application names it in full, as
+The addon's definitions are the `v1alpha1` API line of the `argocd` crate, so an Application names each in full, as
 `argocd/v1alpha1/application`; the installed definition is `argocd-v1alpha1-application`. See
-[Type rules](/docs/platform-engineers/crate/crate-install#type-rules) for how a crate's definitions are named. It has
+[Type rules](/docs/platform-engineers/crate/crate-install#type-rules) for how a crate's definitions are named. Each has
 its own reference page, linked from the [addon's overview](/addons/catalog/argocd/).
+
+Beside `application`, the line has `application-set` for one Application per Git directory or cluster,
+`app-project` to limit what a team's Applications may do, and `repository` and `cluster` to register where Argo CD
+syncs from and deploys to.
 
 ## Install
 
@@ -100,3 +104,180 @@ reports it `Synced` and `Healthy`; otherwise its status carries Argo CD's error,
 
 Removing the component deletes the Argo CD Application, and Argo CD deletes what it applied. Set `cascade=false` to
 leave that running.
+
+## One Application per directory, or per cluster
+
+`argocd/v1alpha1/application-set` writes an Argo CD ApplicationSet: its generators yield sets of parameters, and Argo
+CD writes one Application from the template for each. This one delivers every directory under `apps/` into a
+namespace of the same name:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: apps
+  namespace: platform
+spec:
+  components:
+    - name: apps
+      type: argocd/v1alpha1/application-set
+      properties:
+        generators:
+          - git:
+              repoURL: https://github.com/argoproj/argo-cd
+              revision: HEAD
+              directories:
+                - path: applicationset/examples/git-generator-directory/cluster-addons/*
+        template:
+          name: "{{.path.basename}}"
+          repoURL: https://github.com/argoproj/argo-cd
+          path: "{{.path.path}}"
+          destination:
+            namespace: "{{.path.basename}}"
+```
+
+The generators are `list` (elements you write), `git` (directories, or JSON and YAML files whose fields become
+parameters), `clusters` (every cluster Argo CD knows, or the ones whose Secret carries `matchLabels`) and `matrix`,
+which pairs every set from two of those. The template takes the same fields as `argocd/v1alpha1/application`, and
+passes `{{...}}` through as written for Argo CD to fill. Templates are Go templates by default, `{{.path.basename}}`,
+and a parameter the template names but no generator yields is an error; `goTemplate=false` switches to Argo CD's
+older `{{path.basename}}` form. The component is healthy once Argo CD reports every Application up to date; otherwise
+its status carries Argo CD's error. Removing it deletes the Applications, and Argo CD deletes what they applied
+unless the template sets `cascade=false`. With `preserveResourcesOnDeletion=true`, the Applications and what they
+applied stay in place.
+
+Quote a value that starts with `{{` in YAML, or it reads as a map.
+
+## Projects
+
+Every Argo CD Application belongs to a project, and the `default` project lets it sync anything to anywhere.
+`argocd/v1alpha1/app-project` writes an AppProject that narrows that for a team:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: team-a-project
+  namespace: platform
+spec:
+  components:
+    - name: team-a
+      type: argocd/v1alpha1/app-project
+      properties:
+        description: Team A's services
+        sourceRepos:
+          - https://github.com/my-org/team-a-*
+        destinations:
+          - server: https://kubernetes.default.svc
+            namespace: team-a-*
+        namespaceResourceDeny:
+          - group: ""
+            kind: ResourceQuota
+        roles:
+          - name: deployer
+            policies:
+              - p, proj:team-a:deployer, applications, sync, team-a/*, allow
+            groups:
+              - team-a
+```
+
+An Application then names it with `project: team-a`. Kinds without a namespace (CRDs, ClusterRoles) are refused
+unless `clusterResourceAllow` lists them; namespaced kinds are allowed unless `namespaceResourceDeny` lists them, or
+`namespaceResourceAllow` narrows them. An AppProject reports nothing back, so the component is healthy as soon as it
+exists.
+
+## Repositories and their credentials
+
+A public repository needs nothing registered. `argocd/v1alpha1/repository` registers one Argo CD should know by name,
+scope to a project, reach through a proxy, or read as a Helm repository or OCI registry:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: repositories
+  namespace: platform
+spec:
+  components:
+    - name: team-a-config
+      type: argocd/v1alpha1/repository
+      properties:
+        url: https://github.com/my-org/team-a-config
+        project: team-a
+    - name: charts
+      type: argocd/v1alpha1/repository
+      properties:
+        url: oci://ghcr.io/my-org/charts
+        type: oci
+```
+
+It writes the repository Secret Argo CD reads, in `argocd`, with no credentials in it, and takes none. Argo CD reads
+credentials only from that Secret's own data, and whatever a component renders is kept in full in its Application and
+ResourceTracker, so a password given to the component would sit in plain text in both. Credentials go in a credential
+template instead: a `repo-creds` Secret you write in `argocd`, by hand or with a tool such as the External Secrets
+Operator, whose `url` starts the repository's. Argo CD gives its credentials to every repository Secret under that URL
+that has none of its own, so one template covers every repository in an organisation:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: my-org-creds
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repo-creds
+stringData:
+  url: https://github.com/my-org
+  type: git
+  # username and password, sshPrivateKey, or the githubApp keys: see Argo CD's declarative setup
+```
+
+Argo CD's [declarative setup](https://argo-cd.readthedocs.io/en/release-3.6/operator-manual/declarative-setup/)
+lists the keys a template takes. On Azure, `azureWorkloadIdentity=true` signs in to Azure DevOps or Azure Container
+Registry as Argo CD's workload identity, with nothing stored.
+
+The component is healthy once the Secret is written. Argo CD checks the connection only when an Application syncs
+from the repository, so a wrong URL or missing credentials show on that Application.
+
+## Clusters
+
+`argocd/v1alpha1/cluster` registers a cluster Argo CD deploys to, signed in to with a cloud identity, so no credential
+is stored anywhere:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: clusters
+  namespace: platform
+spec:
+  components:
+    - name: prod-eu
+      type: argocd/v1alpha1/cluster
+      properties:
+        server: https://ABCDEF.gr7.eu-west-1.eks.amazonaws.com
+        auth: aws
+        aws:
+          clusterName: prod-eu
+          roleARN: arn:aws:iam::111122223333:role/argocd-deployer
+        caData: LS0tLS1CRUdJTi...
+        labels:
+          env: prod
+```
+
+| `auth` | Signs in through | Argo CD needs |
+| --- | --- | --- |
+| `aws` | EKS, with `awsAuthConfig` | IRSA or EKS Pod Identity on its service accounts, and an access entry on the cluster for the role |
+| `gcp` | GKE, with `argocd-k8s-auth gcp` | GKE Workload Identity for its service accounts |
+| `azure` | AKS, with `argocd-k8s-auth azure` | Azure Workload Identity for its service accounts, with `azure.clientID` and `azure.tenantID` naming the identity |
+
+Setting up that identity is Argo CD's side, through the chart's service account annotations in `values`: Argo CD's
+[declarative setup](https://argo-cd.readthedocs.io/en/release-3.6/operator-manual/declarative-setup/) walks
+through each. A cluster signed in to with a static bearer token or client certificate has no reference-based route in
+Argo CD: the token sits in the cluster Secret's own data, so write that Secret yourself, or with the External Secrets
+Operator, rather than through a component.
+
+The cluster's name in Argo CD is the component's, unless `name` gives another; an `argocd/v1alpha1/application`
+deploys to it with `destination.name`. `labels` go on the cluster Secret, where an ApplicationSet's `clusters`
+generator selects on them. `namespaces` limits Argo CD to those namespaces on the cluster. The component is healthy
+once the Secret is written; Argo CD connects when an Application deploys there.
