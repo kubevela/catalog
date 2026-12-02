@@ -65,5 +65,7 @@ values?: {...}
 		// +ui:label=Image
 		image?: string
 	}
+	// A field after migration, so the end marker below is no field's trailing comment, which joins its help.
+	_migrationEnd: true
 	// --- end migrations ---
 }
