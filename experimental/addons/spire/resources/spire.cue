@@ -58,9 +58,12 @@ _values: {
 			strictMode:        *false | bool
 			prometheus:        *false | bool
 		}
+		// Written out as strings, so that an extra value cannot move the
+		// chart's parts away from the namespaces the addon creates, and
+		// away from the Tornjak policy and proxy that go with the server.
 		namespaces: {
-			system: name: parameter.namespace
-			server: name: parameter.serverNamespace
+			system: name: "\(parameter.namespace)"
+			server: name: "\(parameter.serverNamespace)"
 		}
 		if parameter.jwtIssuer != _|_ {
 			jwtIssuer: parameter.jwtIssuer

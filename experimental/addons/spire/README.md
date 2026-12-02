@@ -395,9 +395,8 @@ Rules for the format:
 
 Trade-offs of handing out identities this way:
 
-- **An application cannot name itself.** There is no property for the ID, and an old manifest that still sets
-  one is accepted and the property ignored. A workload that needs a particular ID goes through the platform
-  team.
+- **An application cannot name itself.** There is no property for the ID, and a manifest that sets one is
+  refused. A workload that needs a particular ID goes through the platform team.
 - **The format decides how fine-grained identities are.** One built from a label gives every pod with that
   label in a namespace the same ID, whichever component it belongs to. That can be what you want, as with
   several components that act as one service, but it is the format's choice and not the application's.
@@ -453,9 +452,9 @@ create Applications on the cluster is trusted alike, nothing needs doing. Otherw
 | Option | What it does | Covers | Cost |
 | --- | --- | --- | --- |
 | **Application authentication** | KubeVela applies each Application's resources as its author and not as itself (`authentication.enabled` on the vela-core chart, the `AuthenticateApplication` feature gate). An author without the right to create a `ClusterSPIFFEID`, or to deploy into another namespace, is refused. | Everything an Application can create, not only identities | Every author needs Kubernetes RBAC for what their Applications create |
-| **Definition permissions**, with it | Authors may use only the definitions they were granted (`authorization.definitionValidationEnabled`, the `ValidateDefinitionPermissions` feature gate). Grant the application traits and component types, and withhold the ones that take raw objects. | Which building blocks an author has | A grant to maintain per team |
+| **Definition permissions**, alongside Application authentication | Authors may use only the definitions they were granted (`authorization.definitionValidationEnabled`, the `ValidateDefinitionPermissions` feature gate). Grant the application traits and component types, and withhold the ones that take raw objects. | Which building blocks an author has | A grant to maintain per team |
 | **An admission policy** (Kyverno, Gatekeeper, or a Kubernetes `ValidatingAdmissionPolicy`) | Rules outside any Application, checked by the API server. See below. | What the rules name | The rules to write and keep current |
-| **A KubeVela global policy** | A `PolicyDefinition` marked global in `vela-system` is applied to every Application and cannot be skipped; one that fails to render stops the Application being deployed. | What the policy checks | Alpha: off by default, behind the `EnableGlobalPolicies` and `EnableApplicationScopedPolicies` feature gates. Made to change Applications more than to refuse them. |
+| **A KubeVela global policy** | A `PolicyDefinition` marked global in `vela-system` is applied to every Application; one that fails to render stops the Application being deployed. | What the policy checks | Alpha: off by default, behind the `EnableGlobalPolicies` and `EnableApplicationScopedPolicies` feature gates. Made to change Applications more than to refuse them. On KubeVela 1.11 an Application can opt out with an annotation unless the vela-core chart has `controllerArgs.allowSkipGlobalPolicies=false`, so set that or the policy is not a control. |
 
 Application authentication removes the cause, where the others close the routes you name. It has a
 consequence for this addon: **with it on, an author cannot use the `spiffe-id` trait.** The trait creates a
@@ -476,7 +475,10 @@ With an admission policy, two rules do the work, and they are worth having toget
    `apply-object` are others.
 2. **On SPIRE's resources**, as a backstop for a route the first rule missed. These arrive as KubeVela's own
    service account whoever wrote the Application, so the rule checks what they say: a `ClusterSPIFFEID` it
-   creates has to carry the format you set and no DNS names written by hand, and a
+   creates has to look like one the `spiffe-id` trait wrote: the format you set, a namespace selector that
+   names only the namespace KubeVela recorded for the Application (its `app.oam.dev/namespace` label), and no
+   DNS names written by hand. The format alone is not enough, because a resource with the right format and
+   wider selectors would still hand identities to pods its author does not own. A
    `ClusterFederatedTrustDomain` or `ClusterStaticEntry` is refused unless it belongs to this addon's own
    Application. With `identityTemplate` set, the trait writes that one string into every `ClusterSPIFFEID`,
    so the rule can ask for an exact match.
@@ -738,7 +740,7 @@ kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
   the identity's status. If it stays that way, look at the controller manager's log, as above.
 - **Upgrade or change parameters:** `vela addon upgrade experimental/spire <parameters>`.
 - **Do not change `trustDomain` with an upgrade.** The server keeps the entries it made, and refuses to start
-  with a trust domain other than theirs: it crash-loops, the upgrade is reported as failed, and nothing is
+  with a trust domain other than theirs: it crash-loops, the upgrade may be reported as failed, and nothing is
   renewed until it is put right. Setting the old trust domain again brings the server back. To move to a new
   one, disable the addon, delete the server's data, which is the PersistentVolumeClaim in the server's
   namespace, and enable it again. That replaces the server's keys and every identity.

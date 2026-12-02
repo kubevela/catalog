@@ -682,7 +682,9 @@ _partner: {
 	}
 }
 
-"spiffe-id: a property it does not have is refused, not ignored": test.#AddonRender & {
+// Only the template's text can be checked here; that an Application setting
+// an unknown property is refused was checked on a cluster.
+"spiffe-id: the trait's parameters are closed": test.#AddonRender & {
 	addon: ".."
 	expect: auxiliaries: [{spec: schematic: cue: template: =~#"parameter: close\(\{"#}]
 }
@@ -714,4 +716,26 @@ _partner: {
 		=~#"federatesWith\?: \[\.\.\.\("partner\.example" \| "supplier\.example"\)\]"#
 		=~"federatesWith: parameter.federatesWith"
 	}}]
+}
+
+// The Tornjak policy and proxy are in the server's namespace: an extra value
+// that moved the chart's server would leave the policy selecting nothing.
+"an extra value cannot move the server to another namespace": test.#AddonRender & {
+	addon: ".."
+	parameter: values: global: spire: namespaces: server: name: "other"
+	expect: error: =~"namespaces"
+}
+
+"an extra value cannot move the agent to another namespace": test.#AddonRender & {
+	addon: ".."
+	parameter: values: global: spire: namespaces: system: name: "other"
+	expect: error: =~"namespaces"
+}
+
+"a namespace has to be a name Kubernetes accepts": test.#AddonRender & {
+	addon: ".."
+	parameter: serverNamespace: "identity/team"
+	// CUE reports a value that fits neither the default nor the pattern as
+	// an empty disjunction, where the namespace is first used.
+	expect: error: =~"empty disjunction"
 }

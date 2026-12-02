@@ -4,9 +4,9 @@ parameter: {
 	// +usage=Deploy to specified clusters. Leave empty to deploy to all clusters.
 	clusters?: [...string]
 	// +usage=Namespace of the parts that run on every node and need access to it: the SPIRE agent and the SPIFFE CSI driver. It has to allow privileged pods.
-	namespace: *"spire-system" | string
+	namespace: *"spire-system" | (string & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")
 	// +usage=Namespace of everything else: the SPIRE server with its signing keys, the controller manager, the OIDC discovery provider and Tornjak. Nothing in it needs access to the node, so it is kept apart from the privileged namespace and held to the restricted Pod Security level. Name the same namespace as namespace to install everything into one, which then has to allow privileged pods.
-	serverNamespace: *"spire-server" | string
+	serverNamespace: *"spire-server" | (string & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")
 	// +usage=Create the two namespaces, namespace with the privileged Pod Security level and serverNamespace with the restricted one. Turn it off when they are provisioned another way; they then have to exist, with namespace allowing privileged pods, before the addon is enabled.
 	createNamespace: *true | bool
 	// +usage=The SPIFFE trust domain SPIRE issues identities for, the host part of every SPIFFE ID (spiffe://<trustDomain>/...). Choose it before enabling: the server refuses to start with a trust domain other than the one its stored entries were made for, so changing it later means wiping the server's data, which replaces its keys and every identity.
