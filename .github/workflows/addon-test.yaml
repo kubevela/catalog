@@ -75,6 +75,15 @@ jobs:
         run: |
           make check-addon-semver
 
+      - name: Free disk space
+        run: |
+          # Both kind clusters pull every tested addon's images onto the runner disk.
+          # A change to a widely used addon (e.g. fluxcd) tests many addons and fills it.
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          df -h /
+
       - name: Setup KinD
         run: |
           go install sigs.k8s.io/kind@v0.33.0
@@ -118,5 +127,16 @@ jobs:
 
       - name: Addon e2e-test
         run: |
+          df -h /
           go build -o main test/e2e-test/addon-test/main.go
           ./main ${{ steps.changed-files.outputs.all_changed_files }}
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          df -h /
+          docker ps -a --format '{{.Names}} {{.Status}}'
+          kubectl get nodes -o wide || true
+          kubectl get pods -A || true
+          kubectl -n vela-system logs deploy/kubevela-vela-core --tail=80 || true
+          docker exec worker-control-plane kubectl --kubeconfig /etc/kubernetes/admin.conf get pods -A || true
