@@ -214,8 +214,16 @@ spec:
       type: webservice
       properties:
         image: nginx:1.27-alpine
-        # nginx reads certificates when it starts or reloads, so reload it now and then.
-        cmd: ["sh", "-c", "(while sleep 600; do nginx -s reload; done) & exec nginx -g 'daemon off;'"]
+        # nginx reads certificates when it starts or reloads, so reload it whenever the file changes.
+        cmd:
+          - sh
+          - -c
+          - |
+            (while sleep 5; do
+               now=$(md5sum /var/run/secrets/spiffe/tls.crt)
+               [ "$now" = "$last" ] || { last=$now; nginx -s reload; }
+             done) &
+            exec nginx -g 'daemon off;'
         ports:
           - port: 8443
             expose: true
@@ -238,7 +246,9 @@ spec:
                       ssl_certificate_key     /var/run/secrets/spiffe/tls.key;
                       ssl_client_certificate  /var/run/secrets/spiffe/ca.crt;
                       ssl_verify_client       on;
-                      location / { return 200 "ledger: balance 42\n"; }
+                      location / {
+                        return 200 "ledger: balance 42 (client certificate $ssl_client_verify)\n";
+                      }
                     }
     - name: teller
       type: worker
@@ -261,7 +271,7 @@ spec:
 ```shell
 $ vela up -f mtls.yaml
 $ vela logs payments --component teller
-ledger: balance 42
+ledger: balance 42 (client certificate SUCCESS)
 ```
 
 `ledger` refuses a client that presents no certificate from the trust domain, and `teller` refuses a server whose
@@ -269,8 +279,12 @@ certificate does not match the name it called.
 
 Things to know:
 
-- **The files change.** SVIDs last hours. Software that reads its certificate only at startup has to reload
-  periodically, as nginx does above.
+- **The files change.** SVIDs last hours, and the helper rewrites the files at each renewal. Software that
+  reads its certificate only at startup has to reload when the file changes, as nginx does above.
+- **The first certificate has no Service names.** With `autoPopulateDNSNames`, SPIRE can add them only once the
+  pod is ready and listed behind its Service, which is after the first certificate was issued. The certificate
+  with the names follows within seconds, and a server that does not reload for it is refused by clients that
+  check the name until it does.
 - **Any user in the container can read the key** (`keyFileMode: "0644"`), so that images running as a non-root
   user work as they are. The volume is in memory and mounted only in the containers named in `containers`. Set
   `keyFileMode: "0600"` when the component runs as the same user as the helper.
@@ -537,7 +551,7 @@ vela addon enable experimental/spire trustDomain=prod.acme.io \
 | `profile` | `https_spiffe` (the default): the endpoint is verified by its SVID, and needs `endpointSPIFFEID`, usually `spiffe://<trustDomain>/spire/server`, and `trustDomainBundle`, the domain's bundle as JSON, for the first contact. `https_web`: the endpoint is verified by a certificate from a public CA. |
 
 A component that lists the domain in `federatesWith` then receives its bundle, and `includeFederatedDomains`
-adds it to `ca.crt`:
+adds it to `ca.crt`. A domain the addon does not federate with is refused when the Application is applied:
 
 ```yaml
 components:
@@ -739,6 +753,16 @@ kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
 - **`vela status <app>` says SPIRE has not reported on an identity:** the controller manager has not written
   the identity's status. If it stays that way, look at the controller manager's log, as above.
 - **Upgrade or change parameters:** `vela addon upgrade experimental/spire <parameters>`.
+- **An upgrade of the chart failed, and the addon does not recover:** KubeVela retries the failed Helm
+  operation several times, and each try can take minutes when Helm is waiting for something, such as a hook
+  of the chart or, with `waitForReady`, the pods. A corrected upgrade and a disable both wait behind those
+  tries, so expect either to take a while to show. If the addon was disabled while the release was failed, the
+  release's records stay behind and the next enable fails as an upgrade of something that is not there.
+  Remove them, then enable again:
+
+  ```shell
+  kubectl -n spire-server delete secret -l owner=helm,name=spire
+  ```
 - **Do not change `trustDomain` with an upgrade.** The server keeps the entries it made, and refuses to start
   with a trust domain other than theirs: it crash-loops, the upgrade may be reported as failed, and nothing is
   renewed until it is put right. Setting the old trust domain again brings the server back. To move to a new

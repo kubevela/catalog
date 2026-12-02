@@ -19,12 +19,19 @@ spec:
       type: webservice
       properties:
         image: nginx:1.27-alpine
-        # nginx reads certificates when it starts or reloads, and SVIDs are
-        # short-lived, so reload it now and then to pick up the renewed one.
+        # nginx reads certificates when it starts or reloads, so reload it
+        # whenever the certificate file changes. It changes at each renewal,
+        # and once soon after the pod starts, when SPIRE adds the Service's
+        # names to the certificate.
         cmd:
           - sh
           - -c
-          - (while sleep 600; do nginx -s reload; done) & exec nginx -g 'daemon off;'
+          - |
+            (while sleep 5; do
+               now=$(md5sum /var/run/secrets/spiffe/tls.crt)
+               [ "$now" = "$last" ] || { last=$now; nginx -s reload; }
+             done) &
+            exec nginx -g 'daemon off;'
         ports:
           - port: 8443
             expose: true

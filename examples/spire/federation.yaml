@@ -9,7 +9,9 @@
 #     federation.partner.profile=https_web
 #
 # `gateway` then asks for that domain's bundle: its trust bundle file also
-# holds partner.example's CA certificates, so it accepts their SVIDs.
+# holds partner.example's CA certificates, so it accepts their SVIDs. Without
+# that federation the spiffe-id trait has no federatesWith, and this
+# Application is refused.
 #
 # Use a real trust domain and bundle endpoint. With one that does not exist,
 # SPIRE cannot fetch the bundle, so it refuses to issue `gateway` an identity
