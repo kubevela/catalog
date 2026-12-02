@@ -259,8 +259,9 @@ template: {
 				// +usage=Helm release name. Default: the Application's name
 				// +ui:label=Release Name
 				releaseName?: string
-				// +usage=Chart values
+				// +usage=Chart values, as YAML
 				// +ui:label=Values
+				// +ui:type=YAML
 				values?: {...}
 				// +usage=Values files in the source, applied in order before values
 				// +ui:label=Value Files
