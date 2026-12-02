@@ -363,12 +363,14 @@ values?: {...}
 		// +ui:label=Image
 		image?: string
 		// +usage=Takes over the release the 2.x addon installed with Flux, so the chart upgrades it in place, by suspending the 2.x HelmRelease and recording its release
-		// +ui:label=Takeover 2x
+		// +ui:label=Take Over 2.x
 		"takeover-2x"?: {
-			// +usage=Run this migration, or leave it to one of your own
+			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
 			// +ui:label=Enabled
 			enabled: *true | bool
 		}
 	}
+	// A field after migration, so the end marker below is no field's trailing comment, which joins its help.
+	_migrationEnd: true
 	// --- end migrations ---
 }
