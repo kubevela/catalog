@@ -26,8 +26,10 @@ _crateDefs: properties: objects: [{
 	spec: components: [{
 		name: "fluxcd-v1alpha1-defs"
 		properties: objects: [
+			_crate & {kind: "ComponentDefinition", _name: "bucket"},
 			_crate & {kind: "ComponentDefinition", _name: "git-repository"},
 			_crate & {kind: "ComponentDefinition", _name: "helm-release"},
+			_crate & {kind: "ComponentDefinition", _name: "helm-repository"},
 			_crate & {kind: "ComponentDefinition", _name: "kustomization"},
 			_crate & {kind: "ComponentDefinition", _name: "oci-repository"},
 		]
