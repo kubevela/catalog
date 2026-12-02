@@ -1,0 +1,2 @@
+kind: detect
+description: Reports the version of the chart the addon last installed, the flux2 chart's (2.x) or the Flux Operator's (0.x), from the ConfigMap the helmchart component records it in, so a switch of route runs only the entries for its direction

@@ -2,6 +2,18 @@
 package main
 
 _migrate: entries: {
+	"chart-route-from-3x": #"""
+		kind: guard
+		description: Refuses an upgrade from 3.x straight onto the Flux Operator, as the takeover of 3.x's objects runs on the chart route only
+		from: {major: 3}
+		to: {major: 0}
+		template: |
+		  import "vela/builtin"
+
+		  parameter: {}
+
+		  stop: builtin.#Fail & {$params: message: "upgrading from fluxcd 3.x onto the Flux Operator: the takeover of 3.x's objects runs on the chart route only. Upgrade with operator=false and migration.enabled=true first, then switch with operator=true migration.enabled=true"}
+		"""#
 	"clean-up-3x": #"""
 		kind: migration
 		phase: post
@@ -59,6 +71,35 @@ _migrate: entries: {
 		  		}
 		  	}
 		  }
+		"""#
+	"current-route": #"""
+		kind: detect
+		description: Reports the version of the chart the addon last installed, the flux2 chart's (2.x) or the Flux Operator's (0.x), from the ConfigMap the helmchart component records it in, so a switch of route runs only the entries for its direction
+		template: |
+		  import (
+		  	"regexp"
+		  	"vela/kube"
+		  )
+
+		  parameter: {}
+
+		  _release: [if context.releaseName != _|_ {context.releaseName}, "fluxcd"][0]
+
+		  // The helmchart component records the chart it installed in <release>-helm-release, which no migration changes.
+		  _record: kube.#Read & {$params: value: {apiVersion: "v1", kind: "ConfigMap", metadata: {name: "\(_release)-helm-release", namespace: context.namespace}}}
+		  // $returns is filled only once the read has run; before then, a missing err means nothing.
+		  _data: [if _record.$returns != _|_ if _record.$returns.err == _|_ if _record.$returns.value.data != _|_ {_record.$returns.value.data}, {}][0]
+		  _chart: [if _data.chartVersion != _|_ {_data.chartVersion}, ""][0]
+
+		  // The version as given, which may be a range such as ^2: its first version, padded to major.minor.patch. The
+		  // entries read its major alone.
+		  version: [
+		  	if _chart =~ "[0-9]" {
+		  		let M = regexp.FindSubmatch("^[^0-9]*([0-9]+)(?:\\.([0-9]+))?(?:\\.([0-9]+))?", _chart)
+		  		"\(M[1]).\([if M[2] != "" {M[2]}, "0"][0]).\([if M[3] != "" {M[3]}, "0"][0])"
+		  	},
+		  	"",
+		  ][0]
 		"""#
 	"detect-3x": #"""
 		kind: detect
@@ -135,6 +176,301 @@ _migrate: entries: {
 		  	}
 		  }
 		"""#
+	"installed-by-chart": #"""
+		kind: guard
+		description: Refuses a switch to the Flux Operator when the install doesn't look as the addon's flux2 chart made it, or a FluxInstance named flux that isn't the addon's is in the way, naming each problem
+		from: {major: 2}
+		to: {major: 0}
+		template: |
+		  import (
+		  	"list"
+		  	"strings"
+		  	"vela/builtin"
+		  	"vela/kube"
+		  )
+
+		  parameter: {}
+
+		  _release: [if context.releaseName != _|_ {context.releaseName}, "fluxcd"][0]
+
+		  // The controllers every install runs, onlyHelmComponents or not.
+		  _controllers: ["source-controller", "helm-controller"]
+
+		  _reads: {
+		  	for c in _controllers {
+		  		"Deployment \(c)": kube.#Read & {$params: value: {apiVersion: "apps/v1", kind: "Deployment", metadata: {name: c, namespace: context.namespace}}}
+		  	}
+		  }
+		  _instance: kube.#Read & {$params: value: {apiVersion: "fluxcd.controlplane.io/v1", kind: "FluxInstance", metadata: {name: "flux", namespace: context.namespace}}}
+
+		  // $returns is filled only once a read has run; before then, a missing err means nothing.
+		  _read: [for k, r in _reads if r.$returns != _|_ {k}]
+		  _found: {for k, r in _reads if r.$returns != _|_ if r.$returns.err == _|_ {(k): r.$returns.value.metadata}}
+		  _missing: [for k, r in _reads if r.$returns != _|_ if r.$returns.err != _|_ {"\(k) is missing"}]
+		  // A missing key fails a comparison rather than reading as false, so each is tested by unification.
+		  _foreign: [
+		  	for k, m in _found
+		  	let L = [if m.labels != _|_ {m.labels}, {}][0]
+		  	let A = [if m.annotations != _|_ {m.annotations}, {}][0]
+		  	if (L["app.oam.dev/name"] & "addon-fluxcd") == _|_ || (A["meta.helm.sh/release-name"] & _release) == _|_ {
+		  		"\(k) is not the addon's release \(_release)'s"
+		  	},
+		  ]
+		  _instanceLabels: [if _instance.$returns != _|_ if _instance.$returns.err == _|_ {[if _instance.$returns.value.metadata.labels != _|_ {_instance.$returns.value.metadata.labels}, {}][0]}, {"app.oam.dev/name": "addon-fluxcd"}][0]
+		  _theirs: [if (_instanceLabels["app.oam.dev/name"] & "addon-fluxcd") == _|_ {"FluxInstance flux is not the addon's"}]
+		  // The runner runs a migration once on a cluster, so a second switch the same way finds it recorded as run.
+		  _unplanned: [if !list.Contains(context.planned, "keep-chart-objects") {"keep-chart-objects isn't in this upgrade's plan: it is disabled, or it ran on this cluster before, on an earlier switch to the operator. Remove it from the migrations key of ConfigMap vela-system/fluxcd-migrate, or enable it"}]
+
+		  if len(_read) == len(_reads) if _instance.$returns != _|_ {
+		  	_problems: [for p in _unplanned {p}, for p in _missing {p}, for p in _foreign {p}, for p in _theirs {p}]
+		  	if len(_problems) > 0 {
+		  		stop: builtin.#Fail & {$params: message: "switching to the Flux Operator: the install in \(context.namespace) isn't as the addon's flux2 chart made it, so the FluxInstance can't take it over safely: \(strings.Join(_problems, "; "))"}
+		  	}
+		  }
+		"""#
+	"installed-by-operator": #"""
+		kind: guard
+		description: Refuses a switch back to the flux2 chart when FluxInstance flux isn't the addon's, or Flux's controllers are missing, naming each problem
+		from: {major: 0}
+		to: {major: 2}
+		template: |
+		  import (
+		  	"list"
+		  	"strings"
+		  	"vela/builtin"
+		  	"vela/kube"
+		  )
+
+		  parameter: {}
+
+		  _release: [if context.releaseName != _|_ {context.releaseName}, "fluxcd"][0]
+
+		  _instance: kube.#Read & {$params: value: {apiVersion: "fluxcd.controlplane.io/v1", kind: "FluxInstance", metadata: {name: "flux", namespace: context.namespace}}}
+		  // The controller every install runs. It outlives the FluxInstance, which stop-operator deletes.
+		  _source: kube.#Read & {$params: value: {apiVersion: "apps/v1", kind: "Deployment", metadata: {name: "source-controller", namespace: context.namespace}}}
+
+		  // $returns is filled only once a read has run; before then, a missing err means nothing.
+		  if _instance.$returns != _|_ if _source.$returns != _|_ {
+		  	let Found = _instance.$returns.err == _|_
+		  	let L = [if Found if _instance.$returns.value.metadata.labels != _|_ {_instance.$returns.value.metadata.labels}, {}][0]
+		  	let S = [if _source.$returns.err == _|_ if _source.$returns.value.metadata.annotations != _|_ {_source.$returns.value.metadata.annotations}, {}][0]
+		  	// A switch under way stamped the controllers for the release once the FluxInstance had gone, so a retry checks
+		  	// nothing more about it.
+		  	let Started = (S["meta.helm.sh/release-name"] & _release) != _|_
+		  	_problems: [
+		  		for n in ["stop-operator", "takeover-operator"] if !list.Contains(context.planned, n) {
+		  			"\(n) isn't in this upgrade's plan: it is disabled, or it ran on this cluster before, on an earlier switch back to the chart. Remove it from the migrations key of ConfigMap vela-system/fluxcd-migrate, or enable it"
+		  		},
+		  		if Found if (L["app.oam.dev/name"] & "addon-fluxcd") == _|_ {"FluxInstance flux is not the addon's"},
+		  		if !Found if !Started {"FluxInstance flux is missing"},
+		  		if _source.$returns.err != _|_ {"Deployment source-controller is missing"},
+		  	]
+		  	if len(_problems) > 0 {
+		  		stop: builtin.#Fail & {$params: message: "switching back to the flux2 chart: the install in \(context.namespace) isn't as the addon's Flux Operator route made it, so the chart can't take it over safely: \(strings.Join(_problems, "; "))"}
+		  	}
+		  }
+		"""#
+	"keep-chart-objects": #"""
+		kind: migration
+		description: Marks each object the flux2 chart installed helm.sh/resource-policy keep, so moving the release to the operator's chart deletes none of them before the FluxInstance takes them over in place
+		from: {major: 2}
+		to: {major: 0}
+		template: |
+		  import "vela/kube"
+
+		  parameter: {}
+
+		  _release: [if context.releaseName != _|_ {context.releaseName}, "fluxcd"][0]
+
+		  // The objects the flux2 chart installs, by name; the FluxInstance installs most of them under the same names.
+		  _objects: [
+		  	for n in ["helm-controller", "image-automation-controller", "image-reflector-controller", "kustomize-controller", "notification-controller", "source-controller", "source-watcher"] {
+		  		{apiVersion: "apps/v1", kind: "Deployment", name: n, namespaced: true}
+		  	},
+		  	for n in ["helm-controller", "image-automation-controller", "image-reflector-controller", "kustomize-controller", "notification-controller", "source-controller", "source-watcher-controller"] {
+		  		{apiVersion: "v1", kind: "ServiceAccount", name: n, namespaced: true}
+		  	},
+		  	for n in ["notification-controller", "source-controller", "source-watcher", "webhook-receiver"] {
+		  		{apiVersion: "v1", kind: "Service", name: n, namespaced: true}
+		  	},
+		  	for n in ["allow-egress", "allow-scraping", "allow-webhooks"] {
+		  		{apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", name: n, namespaced: true}
+		  	},
+		  	for n in ["crd-controller", "flux-edit", "flux-view"] {
+		  		{apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", name: n, namespaced: false}
+		  	},
+		  	for n in ["cluster-reconciler", "crd-controller"] {
+		  		{apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRoleBinding", name: n, namespaced: false}
+		  	},
+		  	for n in [
+		  		"alerts.notification.toolkit.fluxcd.io",
+		  		"artifactgenerators.source.extensions.fluxcd.io",
+		  		for n in ["buckets", "externalartifacts", "gitrepositories", "helmcharts"] {"\(n).source.toolkit.fluxcd.io"},
+		  		"helmreleases.helm.toolkit.fluxcd.io",
+		  		"helmrepositories.source.toolkit.fluxcd.io",
+		  		for n in ["imagepolicies", "imagerepositories", "imageupdateautomations"] {"\(n).image.toolkit.fluxcd.io"},
+		  		"kustomizations.kustomize.toolkit.fluxcd.io",
+		  		"ocirepositories.source.toolkit.fluxcd.io",
+		  		for n in ["providers", "receivers"] {"\(n).notification.toolkit.fluxcd.io"},
+		  	] {
+		  		{apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", name: n, namespaced: false}
+		  	},
+		  ]
+
+		  _reads: {
+		  	for o in _objects {
+		  		"\(o.kind) \(o.name)": kube.#Read & {$params: value: {
+		  			apiVersion: o.apiVersion
+		  			kind:       o.kind
+		  			metadata: {
+		  				name: o.name
+		  				if o.namespaced {namespace: context.namespace}
+		  			}
+		  		}}
+		  	}
+		  }
+
+		  // Only the release's own, and only those not kept already: the mark says which keeps release-chart-objects removes.
+		  keep: {
+		  	for o in _objects {
+		  		let R = _reads["\(o.kind) \(o.name)"]
+		  		if R.$returns != _|_ if R.$returns.err == _|_ {
+		  			let A = [if R.$returns.value.metadata.annotations != _|_ {R.$returns.value.metadata.annotations}, {}][0]
+		  			if (A["meta.helm.sh/release-name"] & _release) != _|_ if A["helm.sh/resource-policy"] == _|_ {
+		  				"\(o.kind) \(o.name)": kube.#Patch & {$params: {
+		  					value: {
+		  						apiVersion: o.apiVersion
+		  						kind:       o.kind
+		  						metadata: {
+		  							name: o.name
+		  							if o.namespaced {namespace: context.namespace}
+		  						}
+		  					}
+		  					patch: metadata: annotations: {
+		  						"helm.sh/resource-policy": "keep"
+		  						"addons.oam.dev/kept-for": "flux-operator"
+		  					}
+		  				}}
+		  			}
+		  		}
+		  	}
+		  }
+		"""#
+	"release-chart-objects": #"""
+		kind: migration
+		phase: post
+		description: Once the FluxInstance is Ready, removes the keep marks keep-chart-objects set from the objects it took over, and deletes the chart's objects it installs under other names, such as the cluster-reconciler binding
+		from: {major: 2}
+		to: {major: 0}
+		template: |
+		  import (
+		  	"strings"
+		  	"vela/builtin"
+		  	"vela/kube"
+		  )
+
+		  parameter: {}
+
+		  // The objects the flux2 chart installs, by name; the FluxInstance installs most of them under the same names.
+		  _objects: [
+		  	for n in ["helm-controller", "image-automation-controller", "image-reflector-controller", "kustomize-controller", "notification-controller", "source-controller", "source-watcher"] {
+		  		{apiVersion: "apps/v1", kind: "Deployment", name: n, namespaced: true}
+		  	},
+		  	for n in ["helm-controller", "image-automation-controller", "image-reflector-controller", "kustomize-controller", "notification-controller", "source-controller", "source-watcher-controller"] {
+		  		{apiVersion: "v1", kind: "ServiceAccount", name: n, namespaced: true}
+		  	},
+		  	for n in ["notification-controller", "source-controller", "source-watcher", "webhook-receiver"] {
+		  		{apiVersion: "v1", kind: "Service", name: n, namespaced: true}
+		  	},
+		  	for n in ["allow-egress", "allow-scraping", "allow-webhooks"] {
+		  		{apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", name: n, namespaced: true}
+		  	},
+		  	for n in ["crd-controller", "flux-edit", "flux-view"] {
+		  		{apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", name: n, namespaced: false}
+		  	},
+		  	for n in ["cluster-reconciler", "crd-controller"] {
+		  		{apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRoleBinding", name: n, namespaced: false}
+		  	},
+		  	for n in [
+		  		"alerts.notification.toolkit.fluxcd.io",
+		  		"artifactgenerators.source.extensions.fluxcd.io",
+		  		for n in ["buckets", "externalartifacts", "gitrepositories", "helmcharts"] {"\(n).source.toolkit.fluxcd.io"},
+		  		"helmreleases.helm.toolkit.fluxcd.io",
+		  		"helmrepositories.source.toolkit.fluxcd.io",
+		  		for n in ["imagepolicies", "imagerepositories", "imageupdateautomations"] {"\(n).image.toolkit.fluxcd.io"},
+		  		"kustomizations.kustomize.toolkit.fluxcd.io",
+		  		"ocirepositories.source.toolkit.fluxcd.io",
+		  		for n in ["providers", "receivers"] {"\(n).notification.toolkit.fluxcd.io"},
+		  	] {
+		  		{apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", name: n, namespaced: false}
+		  	},
+		  ]
+
+		  _reads: {
+		  	for o in _objects {
+		  		"\(o.kind) \(o.name)": kube.#Read & {$params: value: {
+		  			apiVersion: o.apiVersion
+		  			kind:       o.kind
+		  			metadata: {
+		  				name: o.name
+		  				if o.namespaced {namespace: context.namespace}
+		  			}
+		  		}}
+		  	}
+		  }
+
+		  _instance: kube.#Read & {$params: value: {apiVersion: "fluxcd.controlplane.io/v1", kind: "FluxInstance", metadata: {name: "flux", namespace: context.namespace}}}
+		  // What the FluxInstance applied, as <namespace>_<name>_<group>_<kind>.
+		  _inventory: {
+		  	if _instance.$returns != _|_ if _instance.$returns.err == _|_ if _instance.$returns.value.status != _|_ if _instance.$returns.value.status.inventory != _|_ if _instance.$returns.value.status.inventory.entries != _|_ {
+		  		for e in _instance.$returns.value.status.inventory.entries {(e.id): true}
+		  	}
+		  }
+		  _id: {
+		  	for o in _objects {
+		  		let G = [if strings.Contains(o.apiVersion, "/") {strings.Split(o.apiVersion, "/")[0]}, ""][0]
+		  		"\(o.kind) \(o.name)": "\([if o.namespaced {context.namespace}, ""][0])_\(o.name)_\(G)_\(o.kind)"
+		  	}
+		  }
+
+		  // Read before anything changes: an inventory without the source controller is one the operator hasn't written yet.
+		  if _instance.$returns != _|_ {
+		  	if _inventory["\(context.namespace)_source-controller_apps_Deployment"] == _|_ {
+		  		wait: builtin.#ConditionalWait & {$params: {continue: false, message: "waiting for FluxInstance flux in \(context.namespace) to list the source controller in its inventory, which says what it took over"}}
+		  	}
+		  	if _inventory["\(context.namespace)_source-controller_apps_Deployment"] != _|_ {
+		  		release: {
+		  			for o in _objects {
+		  				let K = "\(o.kind) \(o.name)"
+		  				let R = _reads[K]
+		  				// The providers default an unset namespace to default, which no cluster-scoped kind has.
+		  				let Target = {
+		  					apiVersion: o.apiVersion
+		  					kind:       o.kind
+		  					metadata: {name: o.name, namespace: [if o.namespaced {context.namespace}, ""][0]}
+		  				}
+		  				if R.$returns != _|_ if R.$returns.err == _|_ {
+		  					let A = [if R.$returns.value.metadata.annotations != _|_ {R.$returns.value.metadata.annotations}, {}][0]
+		  					if (A["addons.oam.dev/kept-for"] & "flux-operator") != _|_ {
+		  						if _inventory[_id[K]] != _|_ {
+		  							(K): kube.#Patch & {$params: {
+		  								value: Target
+		  								patch: metadata: {
+		  									// +patchStrategy=retainKeys
+		  									annotations: {for k, v in A if k != "helm.sh/resource-policy" && k != "addons.oam.dev/kept-for" {(k): v}}
+		  								}
+		  							}}
+		  						}
+		  						if _inventory[_id[K]] == _|_ {
+		  							(K): kube.#Delete & {$params: value: Target}
+		  						}
+		  					}
+		  				}
+		  			}
+		  		}
+		  	}
+		  }
+		"""#
 	"stop-3x": #"""
 		kind: migration
 		description: Deletes 3.x's controllers. They run without leader election under other names, so they would reconcile beside the chart's, and stop working once the CRDs no longer serve their APIs
@@ -160,6 +496,47 @@ _migrate: entries: {
 		  			(c): kube.#Delete & {$params: value: {apiVersion: "apps/v1", kind: "Deployment", metadata: {name: "fluxcd-\(c)-controller", namespace: context.namespace}}}
 		  		}
 		  	}
+		  }
+		"""#
+	"stop-operator": #"""
+		kind: migration
+		description: Turns off the FluxInstance's reconciliation and deletes it, which then uninstalls nothing, and waits for it to go, so Flux keeps running until the flux2 chart adopts it
+		from: {major: 0}
+		to: {major: 2}
+		template: |
+		  import (
+		  	"strings"
+		  	"vela/builtin"
+		  	"vela/kube"
+		  )
+
+		  parameter: {}
+
+		  _read: kube.#Read & {$params: value: {apiVersion: "fluxcd.controlplane.io/v1", kind: "FluxInstance", metadata: {name: "flux", namespace: context.namespace}}}
+
+		  // $returns is filled only once the read has run. Each attempt reads afresh, so the patch and the delete land on
+		  // separate attempts, in that order.
+		  if _read.$returns != _|_ {
+		  	let Err = [if _read.$returns.err != _|_ {_read.$returns.err}, ""][0]
+		  	if Err == "" {
+		  		let M = _read.$returns.value.metadata
+		  		let A = [if M.annotations != _|_ {M.annotations}, {}][0]
+		  		// The operator deletes nothing of a FluxInstance it doesn't reconcile.
+		  		if (A["fluxcd.controlplane.io/reconcile"] & "disabled") == _|_ {
+		  			disable: kube.#Patch & {$params: {
+		  				value: {apiVersion: "fluxcd.controlplane.io/v1", kind: "FluxInstance", metadata: {name: "flux", namespace: context.namespace}}
+		  				patch: metadata: annotations: "fluxcd.controlplane.io/reconcile": "disabled"
+		  			}}
+		  		}
+		  		if (A["fluxcd.controlplane.io/reconcile"] & "disabled") != _|_ if M.deletionTimestamp == _|_ {
+		  			delete: kube.#Delete & {$params: value: {apiVersion: "fluxcd.controlplane.io/v1", kind: "FluxInstance", metadata: {name: "flux", namespace: context.namespace}}}
+		  		}
+		  	}
+		  	// Its finalizer runs in the operator, which the chart's install removes.
+		  	wait: builtin.#ConditionalWait & {$params: {
+		  		continue: strings.Contains(Err, "not found")
+		  		message:  "waiting for the Flux Operator to remove FluxInstance flux in \(context.namespace)"
+		  	}}
 		  }
 		"""#
 	"takeover-3x": #"""
@@ -212,5 +589,98 @@ _migrate: entries: {
 		  	value: {apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRoleBinding", metadata: name: "cluster-reconciler"}
 		  	patch: metadata: _meta
 		  }}
+		"""#
+	"takeover-operator": #"""
+		kind: migration
+		description: Stamps Helm's ownership for the flux2 release on the objects the FluxInstance installed, which the chart renders under the same names, so the chart's install adopts them in place
+		from: {major: 0}
+		to: {major: 2}
+		after: stop-operator
+		template: |
+		  import "vela/kube"
+
+		  parameter: {}
+
+		  _release: [if context.releaseName != _|_ {context.releaseName}, "fluxcd"][0]
+
+		  // The objects the flux2 chart installs, by name; the FluxInstance installs most of them under the same names.
+		  _objects: [
+		  	for n in ["helm-controller", "image-automation-controller", "image-reflector-controller", "kustomize-controller", "notification-controller", "source-controller", "source-watcher"] {
+		  		{apiVersion: "apps/v1", kind: "Deployment", name: n, namespaced: true}
+		  	},
+		  	for n in ["helm-controller", "image-automation-controller", "image-reflector-controller", "kustomize-controller", "notification-controller", "source-controller", "source-watcher-controller"] {
+		  		{apiVersion: "v1", kind: "ServiceAccount", name: n, namespaced: true}
+		  	},
+		  	for n in ["notification-controller", "source-controller", "source-watcher", "webhook-receiver"] {
+		  		{apiVersion: "v1", kind: "Service", name: n, namespaced: true}
+		  	},
+		  	for n in ["allow-egress", "allow-scraping", "allow-webhooks"] {
+		  		{apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", name: n, namespaced: true}
+		  	},
+		  	for n in ["crd-controller", "flux-edit", "flux-view"] {
+		  		{apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", name: n, namespaced: false}
+		  	},
+		  	for n in ["cluster-reconciler", "crd-controller"] {
+		  		{apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRoleBinding", name: n, namespaced: false}
+		  	},
+		  	for n in [
+		  		"alerts.notification.toolkit.fluxcd.io",
+		  		"artifactgenerators.source.extensions.fluxcd.io",
+		  		for n in ["buckets", "externalartifacts", "gitrepositories", "helmcharts"] {"\(n).source.toolkit.fluxcd.io"},
+		  		"helmreleases.helm.toolkit.fluxcd.io",
+		  		"helmrepositories.source.toolkit.fluxcd.io",
+		  		for n in ["imagepolicies", "imagerepositories", "imageupdateautomations"] {"\(n).image.toolkit.fluxcd.io"},
+		  		"kustomizations.kustomize.toolkit.fluxcd.io",
+		  		"ocirepositories.source.toolkit.fluxcd.io",
+		  		for n in ["providers", "receivers"] {"\(n).notification.toolkit.fluxcd.io"},
+		  	] {
+		  		{apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", name: n, namespaced: false}
+		  	},
+		  ]
+
+		  _reads: {
+		  	for o in _objects {
+		  		"\(o.kind) \(o.name)": kube.#Read & {$params: value: {
+		  			apiVersion: o.apiVersion
+		  			kind:       o.kind
+		  			metadata: {
+		  				name: o.name
+		  				if o.namespaced {namespace: context.namespace}
+		  			}
+		  		}}
+		  	}
+		  }
+
+		  // Those that exist: the chart creates the rest.
+		  stamp: {
+		  	for o in _objects {
+		  		let R = _reads["\(o.kind) \(o.name)"]
+		  		if R.$returns != _|_ if R.$returns.err == _|_ {
+		  			let L = [if R.$returns.value.metadata.labels != _|_ {R.$returns.value.metadata.labels}, {}][0]
+		  			"\(o.kind) \(o.name)": kube.#Patch & {$params: {
+		  				value: {
+		  					apiVersion: o.apiVersion
+		  					kind:       o.kind
+		  					metadata: {
+		  						name: o.name
+		  						if o.namespaced {namespace: context.namespace}
+		  					}
+		  				}
+		  				patch: metadata: {
+		  					// The operator labels what it installs as its own, and Helm adopts only what is labelled as Helm's.
+		  					// +patchStrategy=retainKeys
+		  					labels: {
+		  						for k, v in L if k != "app.kubernetes.io/managed-by" {(k): v}
+		  						"app.kubernetes.io/managed-by": "Helm"
+		  					}
+		  					annotations: {
+		  						"meta.helm.sh/release-name":      _release
+		  						"meta.helm.sh/release-namespace": context.namespace
+		  					}
+		  				}
+		  			}}
+		  		}
+		  	}
+		  }
 		"""#
 }

@@ -1,0 +1,5 @@
+kind: migration
+description: Stamps Helm's ownership for the flux2 release on the objects the FluxInstance installed, which the chart renders under the same names, so the chart's install adopts them in place
+from: {major: 0}
+to: {major: 2}
+after: stop-operator

@@ -1,4 +1,7 @@
-import "vela/test"
+import (
+	"encoding/json"
+	"vela/test"
+)
 
 // No component installs the chart.
 _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
@@ -395,4 +398,276 @@ _all: ["sourceController", "helmController", "kustomizeController", "notificatio
 		plan: definitions: "fluxcd/v1alpha1/artifact-generator": false
 		components: fluxcd: properties: values: sourceWatcher: create: true
 	}
+}
+
+// The Flux Operator route: the flux-operator chart, and the FluxInstance it installs Flux from.
+_operator: {
+	addon: ".."
+	parameter: operator: true
+}
+
+// The FluxInstance's controllers when every one runs, as the chart route runs them.
+_allComponents: ["source-controller", "helm-controller", "kustomize-controller", "notification-controller", "image-reflector-controller", "image-automation-controller"]
+
+// keepCRDs' patch: the operator leaves the CRDs when the FluxInstance is deleted.
+_keepCRDsPatch: {
+	target: kind: "CustomResourceDefinition"
+	patch: json.Marshal({
+		apiVersion: "apiextensions.k8s.io/v1"
+		kind:       "CustomResourceDefinition"
+		metadata: {name: "all", annotations: "fluxcd.controlplane.io/prune": "disabled"}
+	})
+}
+
+// The FluxInstance, the first object of the fluxcd-instance component.
+_instance: {
+	_spec: {...}
+	components: "fluxcd-instance": properties: objects: [{kind: "FluxInstance", spec: _spec}, ...]
+}
+
+"operator installs the flux-operator chart from its OCI repository, then a FluxInstance with every controller": _operator & test.#AddonRender & {
+	expect: {
+		components: fluxcd: {
+			type: "helmchart"
+			properties: {
+				chart: {source: "oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator", version: "0.64.0", repoURL?: _|_}
+				release: {name: "fluxcd", namespace: "flux-system"}
+				values: {
+					for c in _all {(c)?: _|_}
+					crds?:             _|_
+					image?:            _|_
+					serviceMonitor?:   _|_
+					imagePullSecrets?: _|_
+				}
+			}
+		}
+		components: "fluxcd-instance": {
+			type: "k8s-objects"
+			dependsOn: ["fluxcd"]
+			properties: {
+				objects: [{
+					apiVersion: "fluxcd.controlplane.io/v1"
+					kind:       "FluxInstance"
+					metadata: {name: "flux", namespace: "flux-system"}
+					spec: {
+						distribution: {version: "2.10.1", registry: "ghcr.io/fluxcd"}
+						components: _allComponents
+						kustomize: patches: [_keepCRDsPatch]
+					}
+				}]
+				kstatus: {enabled: true, strict: true}
+			}
+		}
+		components: "crate-fluxcd": _crateDefs
+		application: spec: policies: [
+			{type: "garbage-collect", name: "fluxcd-keep-crds", properties: rules: [{selector: {componentNames: ["fluxcd"], resourceTypes: ["CustomResourceDefinition"]}, strategy: "never"}]},
+			{type: "garbage-collect", name: "fluxcd-instance-first", properties: order: "dependency"},
+		] @contains()
+	}
+}
+
+"the chart route has no FluxInstance and no dependency order": test.#AddonRender & {
+	addon: ".."
+	expect: {
+		components: "fluxcd-instance"?: _|_
+		application: spec: policies: [{name: "fluxcd-instance-first"}] @contains() @not()
+	}
+}
+
+"the operator route plans the same scenarios and definitions as the chart route": _operator & test.#AddonRender & {
+	parameter: onlyHelmComponents: true
+	expect: {
+		plan: {
+			scenarios: {gitops: false, notifications: false, "source-watcher": false}
+			definitions: {
+				"fluxcd/v1alpha1/kustomization": false
+				"fluxcd/v1alpha1/provider":      false
+				kustomize:                       false
+			}
+		}
+		definitions: ComponentDefinition: {helm: {}, kustomize?: _|_}
+	}
+}
+
+"onlyHelmComponents leaves the FluxInstance the source and helm controllers, as the chart": _operator & test.#AddonRender & {
+	parameter: onlyHelmComponents: true
+	expect: _instance & {_spec: components: ["source-controller", "helm-controller"]}
+}
+
+"notifications false leaves the notification controller out of the FluxInstance": _operator & test.#AddonRender & {
+	parameter: notifications: false
+	expect: _instance & {_spec: components: ["source-controller", "helm-controller", "kustomize-controller", "image-reflector-controller", "image-automation-controller"]}
+}
+
+"sourceWatcher adds the source watcher to the FluxInstance, with onlyHelmComponents too": _operator & test.#AddonRender & {
+	parameter: {sourceWatcher: true, onlyHelmComponents: true}
+	expect: {
+		plan: definitions: "fluxcd/v1alpha1/artifact-generator": true
+		_instance & {_spec: components: ["source-controller", "helm-controller", "source-watcher"]}
+	}
+}
+
+"imageRegistry moves the FluxInstance's registry and the operator's image": _operator & test.#AddonRender & {
+	parameter: imageRegistry: "registry.example.com/"
+	expect: {
+		_instance & {_spec: distribution: registry: "registry.example.com/fluxcd"}
+		components: fluxcd: properties: values: image: repository: "registry.example.com/controlplaneio-fluxcd/flux-operator"
+	}
+}
+
+"fluxcd 3.x's registry moves the FluxInstance's registry too": _operator & test.#AddonRender & {
+	parameter: registry: "mirror.example.com"
+	expect: _instance & {_spec: distribution: registry: "mirror.example.com/fluxcd"}
+}
+
+"fluxVersion takes a range, for the operator to follow patches": _operator & test.#AddonRender & {
+	parameter: fluxVersion: "2.10.x"
+	expect: _instance & {_spec: distribution: version: "2.10.x"}
+}
+
+"operatorVersion moves the operator's chart": _operator & test.#AddonRender & {
+	parameter: operatorVersion: "0.65.0"
+	expect: components: fluxcd: properties: chart: version: "0.65.0"
+}
+
+"refuses a range for operatorVersion, which the vela installer can't pull from an OCI repository": _operator & test.#AddonRender & {
+	parameter: operatorVersion: "~0.64.0"
+	expect: error: =~"version ~0.64.0 is a range, and the vela installer pulls an OCI chart by its exact version: give one"
+}
+
+"the pod settings patch every controller the FluxInstance runs, and place the operator": _operator & test.#AddonRender & {
+	parameter: {
+		resources: requests: {cpu: "50m", memory: "64Mi"}
+		nodeSelector: pool: "system"
+		tolerations: [{key: "dedicated", value: "system", effect: "NoSchedule"}]
+		affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSelectorTerms: [{matchExpressions: [{key: "pool", operator: "In", values: ["system"]}]}]
+		priorityClassName: "system-cluster-critical"
+		imagePullSecrets: ["mirror-creds"]
+	}
+	expect: {
+		_instance & {_spec: kustomize: patches: [{
+			target: kind: "Deployment"
+			patch: json.Marshal({
+				apiVersion: "apps/v1"
+				kind:       "Deployment"
+				metadata: name: "all"
+				spec: template: spec: {
+					nodeSelector: pool: "system"
+					tolerations: [{key: "dedicated", operator: "Equal", value: "system", effect: "NoSchedule"}]
+					affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSelectorTerms: [{matchExpressions: [{key: "pool", operator: "In", values: ["system"]}]}]
+					priorityClassName: "system-cluster-critical"
+					imagePullSecrets: [{name: "mirror-creds"}]
+					containers: [{name: "manager", resources: requests: {cpu: "50m", memory: "64Mi"}}]
+				}
+			})
+		}, _keepCRDsPatch]}
+		components: fluxcd: properties: values: {
+			nodeSelector: pool: "system"
+			tolerations: [{key: "dedicated", operator: "Equal", value: "system", effect: "NoSchedule"}]
+			affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSelectorTerms: [{matchExpressions: [{key: "pool"}]}]
+			priorityClassName: "system-cluster-critical"
+			image: pullSecrets: [{name: "mirror-creds"}]
+			resources?: _|_
+		}
+	}
+}
+
+"the controller options become each controller's extra arguments on the FluxInstance": _operator & test.#AddonRender & {
+	parameter: {
+		helmControllerOptions: ["--concurrent=10", "--requeue-dependency=5s"]
+		imageAutomationControllerOptions: ["--log-level=debug"]
+	}
+	expect: _instance & {_spec: kustomize: patches: [{
+		target: {kind: "Deployment", name: "helm-controller"}
+		patch: json.Marshal([
+			{op: "add", path: "/spec/template/spec/containers/0/args/-", value: "--concurrent=10"},
+			{op: "add", path: "/spec/template/spec/containers/0/args/-", value: "--requeue-dependency=5s"},
+		])
+	}, {
+		target: {kind: "Deployment", name: "image-automation-controller"}
+		patch: json.Marshal([{op: "add", path: "/spec/template/spec/containers/0/args/-", value: "--log-level=debug"}])
+	}, _keepCRDsPatch]}
+}
+
+"a controller the FluxInstance doesn't run takes no arguments": _operator & test.#AddonRender & {
+	parameter: {onlyHelmComponents: true, kustomizeControllerOptions: ["--concurrent=8"]}
+	expect: _instance & {_spec: kustomize: patches: [_keepCRDsPatch]}
+}
+
+"keepCRDs false leaves the CRDs to the FluxInstance and to KubeVela's clean-up": _operator & test.#AddonRender & {
+	parameter: keepCRDs: false
+	expect: {
+		_instance & {_spec: kustomize?: _|_}
+		application: spec: policies: [{name: "fluxcd-keep-crds"}] @contains() @not()
+	}
+}
+
+"monitoring adds the operator's ServiceMonitor and a PodMonitor for the controllers": _operator & test.#AddonRender & {
+	parameter: {monitoring: true, onlyHelmComponents: true}
+	expect: {
+		components: fluxcd: properties: values: serviceMonitor: create: true
+		components: "fluxcd-instance": properties: {
+			objects: [{kind: "FluxInstance"}, {
+				apiVersion: "monitoring.coreos.com/v1"
+				kind:       "PodMonitor"
+				metadata: {name: "flux", namespace: "flux-system"}
+				spec: {
+					namespaceSelector: matchNames: ["flux-system"]
+					selector: matchExpressions: [{key: "app", operator: "In", values: ["source-controller", "helm-controller"]}]
+					podMetricsEndpoints: [{port: "http-prom", relabelings: [{sourceLabels: ["__meta_kubernetes_pod_phase"], action: "keep", regex: "Running"}]}]
+				}
+			}]
+			// A PodMonitor has no status for kstatus to read.
+			kstatus: exclude: [{kind: "PodMonitor"}]
+		}
+	}
+}
+
+"values win over the operator chart's mapping": _operator & test.#AddonRender & {
+	parameter: {
+		monitoring: true
+		nodeSelector: pool: "system"
+		values: {serviceMonitor: create: false, nodeSelector: pool: "ops", logLevel: "debug"}
+	}
+	expect: components: fluxcd: properties: values: {
+		serviceMonitor: create: false
+		nodeSelector: pool: "ops"
+		logLevel: "debug"
+	}
+}
+
+"fluxInstance wins over the FluxInstance fields the parameters set": _operator & test.#AddonRender & {
+	parameter: fluxInstance: {
+		distribution: version: "2.9.x"
+		cluster: multitenant: true
+		kustomize: patches: [{target: kind: "Deployment", patch: "[]"}]
+	}
+	expect: _instance & {_spec: {
+		distribution: {version: "2.9.x", registry: "ghcr.io/fluxcd"}
+		cluster: multitenant: true
+		components: _allComponents
+		kustomize: patches: [{target: kind: "Deployment", patch: "[]"}]
+	}}
+}
+
+"the namespace moves the operator's release and the FluxInstance": _operator & test.#AddonRender & {
+	parameter: namespace: "gitops"
+	expect: {
+		components: fluxcd: properties: release: {name: "fluxcd", namespace: "gitops"}
+		components: "fluxcd-instance": properties: objects: [{metadata: {name: "flux", namespace: "gitops"}}]
+	}
+}
+
+"chartInstall false installs neither the operator nor a FluxInstance": _operator & test.#AddonRender & {
+	parameter: chartInstall: false
+	expect: {
+		application: _noChart
+		components: "fluxcd-instance"?: _|_
+		components: "crate-fluxcd": _crateDefs
+	}
+}
+
+"the operator route refuses Flux installing itself, as the chart route does": _operator & test.#AddonRender & {
+	parameter: installWith: "flux"
+	expect: error: =~"installs Flux with the vela installer only, not flux"
 }
