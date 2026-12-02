@@ -71,6 +71,13 @@ Then enable the addon:
 vela addon enable experimental/spire trustDomain=prod.acme.io clusterName=prod-eu
 ```
 
+**The addon reports healthy once the cluster has accepted SPIRE's resources, not once SPIRE runs.** A server
+that cannot start, an image that cannot be pulled or a volume that cannot be provisioned does not show in
+`vela addon status`, so look at the pods as well. `waitForReady=true` makes Helm wait until they are ready,
+for up to five minutes an attempt, and the addon is then not healthy until SPIRE is. It is off by default
+because of what it costs: while an install that cannot become ready is being waited for, KubeVela holds a
+corrected upgrade, and a disable, behind it.
+
 Check it:
 
 ```shell
@@ -81,12 +88,13 @@ kubectl -n spire-system get pods     # a spire-agent and a spiffe-csi-driver pod
 
 | Parameter | Default | |
 | --- | --- | --- |
-| `trustDomain` | `example.org` | The host part of every SPIFFE ID. |
+| `trustDomain` | `example.org` | The host part of every SPIFFE ID. Set your own before enabling: it cannot be changed by an upgrade. See [Operating it](#operating-it). |
 | `clusterName` | `example-cluster` | Name of this cluster as SPIRE knows it. |
 | `namespace` | `spire-system` | Namespace of the agent and the CSI driver. It has to allow privileged pods. |
 | `serverNamespace` | `spire-server` | Namespace of everything else: the server, the controller manager, the OIDC discovery provider, Tornjak. |
 | `createNamespace` | `true` | Create both namespaces. Turn it off when they are provisioned another way. |
-| `clusters` | all | Clusters to install on. |
+| `waitForReady` | `false` | Report the addon healthy only once SPIRE's pods are ready. See the note above. |
+| `clusters` | all | Clusters to install on. See [More than one cluster](#more-than-one-cluster). |
 | `defaultIdentity` | `true` | Give pods without an identity of their own `spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>`. |
 | `identityTemplate` | | One format of your own for every ID on the cluster. See [Who decides the identity](#who-decides-the-identity). |
 | `federation` | none | Trust domains to federate with. See [Trusting another trust domain](#trusting-another-trust-domain). |
@@ -377,7 +385,9 @@ Rules for the format:
   (name, namespace, labels, annotations), `.PodSpec`, `.NodeMeta` and `.NodeSpec`. Nothing else is visible to
   it: not the Deployment, not namespace labels, not a registry of applications.
 - **Keep the pod's namespace in it.** An author sets their own pod's labels, so a format built from labels
-  alone lets any namespace claim any ID. Enabling fails for a format without `.PodMeta.Namespace`.
+  alone lets any namespace claim any ID. Enabling fails for a format without `.PodMeta.Namespace`. That
+  check looks for the text and catches a format that forgot the namespace; it does not prove that the
+  namespace ends up in every ID, so read a format of your own with that in mind.
 - **It has to give every pod a valid ID.** A label that is missing renders as nothing and the pod gets no
   identity, which shows as a render failure in the status of the `ClusterSPIFFEID`. Give it a fallback, as above.
 - **Choose it before workloads depend on it.** Changing it changes every ID. A running application takes the
@@ -414,6 +424,10 @@ namespace only. Its properties tune the identity and do not rename it:
 `vela status <app>` shows how many pods the identity selected, and reports the trait unhealthy when SPIRE
 rejects an entry.
 
+A property the trait does not have, such as an ID or a namespace, is refused when the Application is applied,
+and so is a trust domain in `federatesWith` that the addon does not federate with. With no federation set,
+the trait has no `federatesWith` at all.
+
 The trait's definition is generated when the addon is enabled, so that it carries the format you set.
 `vela show spiffe-id` shows it as installed.
 
@@ -443,8 +457,15 @@ create Applications on the cluster is trusted alike, nothing needs doing. Otherw
 | **An admission policy** (Kyverno, Gatekeeper, or a Kubernetes `ValidatingAdmissionPolicy`) | Rules outside any Application, checked by the API server. See below. | What the rules name | The rules to write and keep current |
 | **A KubeVela global policy** | A `PolicyDefinition` marked global in `vela-system` is applied to every Application and cannot be skipped; one that fails to render stops the Application being deployed. | What the policy checks | Alpha: off by default, behind the `EnableGlobalPolicies` and `EnableApplicationScopedPolicies` feature gates. Made to change Applications more than to refuse them. |
 
-Application authentication is the complete answer, because it removes the cause. The others close the routes
-you name, so use them when turning authentication on is not possible, or beside it.
+Application authentication removes the cause, where the others close the routes you name. It has a
+consequence for this addon: **with it on, an author cannot use the `spiffe-id` trait.** The trait creates a
+`ClusterSPIFFEID`, KubeVela now creates it as the author, and the author has no right to. Do not grant that
+right to make the trait work: whoever may create a `ClusterSPIFFEID` may write any identity. On such a cluster
+set `identityTemplate` and let the default identity give every pod its ID, which needs no trait. The traits
+that only consume an identity, `spiffe-helper` and `spiffe-workload-api`, are not affected. What is given up
+is the trait's own settings: a lifetime, Service DNS names or a federated domain for one component.
+
+Use the other options when turning authentication on is not possible, or beside it.
 
 With an admission policy, two rules do the work, and they are worth having together:
 
@@ -539,12 +560,28 @@ If SPIRE cannot fetch the other domain's bundle, the component gets **no identit
 
 ### More than one cluster
 
-The addon installs a separate SPIRE server on each cluster. They share the trust domain name but not their keys,
-so by default a workload on one cluster does not trust a workload on another. To change that, either give the
-servers a common upstream authority, so that they are one trust domain in fact (`values.spire-server.upstreamAuthority`),
-or give each cluster its own trust domain and federate them as above.
+The addon is one Application on a KubeVela control plane, so a control plane has **one** SPIRE configuration:
+one trust domain and one `clusterName`. Enabling it again with other parameters does not add a second
+install. It replaces the first.
 
-Enable the addon per cluster with its own `clusterName`, using `clusters` to pick the cluster.
+What `clusters` does:
+
+- **Left empty**, SPIRE is installed with that one configuration on every cluster the control plane manages,
+  including clusters that join later. Each gets its own server with its own keys, so although they carry the
+  same trust domain name, a workload on one cluster does not trust a workload on another.
+- **Naming clusters** installs it on those only. An Application that the control plane deploys to a cluster
+  without SPIRE cannot use the `spiffe-id` trait there, because that cluster does not have SPIRE's resources.
+- **Changing it moves SPIRE.** A cluster that is no longer named loses its SPIRE, and with it the CRDs and
+  every identity on that cluster.
+
+So choose by what the clusters should be to each other:
+
+- **Clusters with their own trust domains, federated**, which is the usual choice: enable the addon from each
+  cluster's own control plane, with that cluster's `trustDomain` and `clusterName` and `clusters={local}`,
+  and federate them as described under [Trusting another trust domain](#trusting-another-trust-domain). One
+  control plane cannot give several clusters different trust domains.
+- **Clusters that are one trust domain in fact**: install on all of them from one control plane and give
+  the servers a common upstream authority (`values.spire-server.upstreamAuthority`).
 
 ### Workloads that are not KubeVela applications
 
@@ -670,6 +707,11 @@ they may do. Keep that set small with `allowedGroups` and `emailDomains`.
 The NetworkPolicy protects the backend only if the cluster's network plugin enforces NetworkPolicies. Check that
 it does: from any other pod, `curl -m 5 http://spire-tornjak-backend.spire-server:10000/` should fail to connect.
 
+The policy allows every port of the server but the backend's two, which it writes as port ranges (`endPort`).
+The network plugin has to support those, as Calico and Cilium do. One that enforces NetworkPolicies but not
+port ranges would open only the first port of each range, and the agents could no longer reach the server
+once the sign-in is on.
+
 NetworkPolicies add up: if another policy selects the SPIRE server pods and allows ports 10000 or 10443, that
 traffic is allowed as well. Do not add one that does.
 
@@ -692,7 +734,14 @@ kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
 - **See what was issued:** `kubectl get clusterspiffeids` lists identities with the pods each selected.
 - **A pod is stuck in `Init` with `spiffe-helper-init`:** SPIRE has no identity for it. Check
   `vela status <app>`, then `kubectl logs -n spire-server spire-server-0 -c spire-controller-manager`.
+- **`vela status <app>` says SPIRE has not reported on an identity:** the controller manager has not written
+  the identity's status. If it stays that way, look at the controller manager's log, as above.
 - **Upgrade or change parameters:** `vela addon upgrade experimental/spire <parameters>`.
+- **Do not change `trustDomain` with an upgrade.** The server keeps the entries it made, and refuses to start
+  with a trust domain other than theirs: it crash-loops, the upgrade is reported as failed, and nothing is
+  renewed until it is put right. Setting the old trust domain again brings the server back. To move to a new
+  one, disable the addon, delete the server's data, which is the PersistentVolumeClaim in the server's
+  namespace, and enable it again. That replaces the server's keys and every identity.
 - **Disable:** `vela addon disable spire`. It is refused while applications use the definitions. Workloads stop
   receiving identities, and the namespaces are kept. The CRDs go too, and with them every `ClusterSPIFFEID`.
 

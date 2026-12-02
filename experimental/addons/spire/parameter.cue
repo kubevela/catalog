@@ -1,4 +1,6 @@
 parameter: {
+	// +usage=Have Helm wait, for up to five minutes an attempt, until what the charts install is ready, so that the addon is not reported healthy while SPIRE cannot start. Off by default: while an install that cannot become ready is being waited for, a corrected upgrade and a disable are held up behind it.
+	waitForReady: *false | bool
 	// +usage=Deploy to specified clusters. Leave empty to deploy to all clusters.
 	clusters?: [...string]
 	// +usage=Namespace of the parts that run on every node and need access to it: the SPIRE agent and the SPIFFE CSI driver. It has to allow privileged pods.
@@ -7,7 +9,7 @@ parameter: {
 	serverNamespace: *"spire-server" | string
 	// +usage=Create the two namespaces, namespace with the privileged Pod Security level and serverNamespace with the restricted one. Turn it off when they are provisioned another way; they then have to exist, with namespace allowing privileged pods, before the addon is enabled.
 	createNamespace: *true | bool
-	// +usage=The SPIFFE trust domain SPIRE issues identities for, the host part of every SPIFFE ID (spiffe://<trustDomain>/...). Choose it before workloads depend on it; changing it later reissues every identity.
+	// +usage=The SPIFFE trust domain SPIRE issues identities for, the host part of every SPIFFE ID (spiffe://<trustDomain>/...). Choose it before enabling: the server refuses to start with a trust domain other than the one its stored entries were made for, so changing it later means wiping the server's data, which replaces its keys and every identity.
 	trustDomain: *"example.org" | string
 	// +usage=Name of this cluster as SPIRE knows it. Agents attest to the server with it, and it is available to SPIFFE ID templates as .ClusterName.
 	clusterName: *"example-cluster" | string

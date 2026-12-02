@@ -661,3 +661,57 @@ _partner: {
 	parameter: federation: Partner_1: _partner & {profile: "https_web"}
 	expect: error: =~"Partner_1|federation"
 }
+
+// Helm returns as soon as the API server has the manifests unless told to
+// wait, and the component would then count as healthy whatever became of
+// the pods.
+"the charts can be told to wait until what they install is ready": test.#AddonRender & {
+	addon: ".."
+	parameter: waitForReady: true
+	expect: components: {
+		"spire-crds": properties: options: {createNamespace: false, wait: true}
+		spire: properties: options: {createNamespace: false, wait: true}
+	}
+}
+
+"by default the charts do not wait": test.#AddonRender & {
+	addon: ".."
+	expect: components: {
+		"spire-crds": properties: options: wait: false
+		spire: properties: options: wait:        false
+	}
+}
+
+"spiffe-id: a property it does not have is refused, not ignored": test.#AddonRender & {
+	addon: ".."
+	expect: auxiliaries: [{spec: schematic: cue: template: =~#"parameter: close\(\{"#}]
+}
+
+"spiffe-id: no count from SPIRE is not reported as no pods": test.#AddonRender & {
+	addon: ".."
+	expect: auxiliaries: [{spec: status: customStatus: {
+		=~"selected: \\*stats.podsSelected \\| -1"
+		=~"SPIRE has not reported on this identity yet"
+	}}]
+}
+
+"spiffe-id: without federation there is no federatesWith to set": test.#AddonRender & {
+	addon: ".."
+	expect: auxiliaries: [{spec: schematic: cue: template: !~"federatesWith"}]
+}
+
+"spiffe-id: only the trust domains the addon federates with can be asked for": test.#AddonRender & {
+	addon: ".."
+	parameter: federation: {
+		partner: _partner & {profile: "https_web"}
+		supplier: {
+			trustDomain:       "supplier.example"
+			bundleEndpointURL: "https://spire.supplier.example/bundle"
+			profile:           "https_web"
+		}
+	}
+	expect: auxiliaries: [{spec: schematic: cue: template: {
+		=~#"federatesWith\?: \[\.\.\.\("partner\.example" \| "supplier\.example"\)\]"#
+		=~"federatesWith: parameter.federatesWith"
+	}}]
+}

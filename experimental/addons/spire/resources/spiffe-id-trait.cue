@@ -1,6 +1,9 @@
 package main
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // The spiffe-id trait is generated here and not kept under definitions/,
 // because a definition there cannot read the addon's parameters, and the
@@ -15,6 +18,28 @@ if parameter.identityTemplate != _|_ {
 if parameter.identityTemplate == _|_ {
 	// The application and component are filled in when the trait renders.
 	_traitID: #""spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/app/\(context.appName)/component/\(context.name)""#
+}
+
+// The trust domains the addon federates with: the only ones a component can
+// ask for. With none, the trait has no federatesWith property at all.
+_federated: [for _, f in parameter.federation {json.Marshal(f.trustDomain)}]
+
+_federatesOutput: string
+_federatesParam:  string
+if len(_federated) > 0 {
+	_federatesOutput: """
+		if parameter.federatesWith != _|_ {
+			federatesWith: parameter.federatesWith
+		}
+		"""
+	_federatesParam: """
+		// +usage=Trust domains whose bundles the workload also receives, so that it can verify peers from them. Only the ones the addon was enabled to federate with.
+		federatesWith?: [...(\(strings.Join(_federated, " | ")))]
+		"""
+}
+if len(_federated) == 0 {
+	_federatesOutput: ""
+	_federatesParam:  ""
 }
 
 spiffeIDTrait: {
@@ -34,10 +59,17 @@ spiffeIDTrait: {
 		status: {
 			customStatus: #"""
 				stats: *context.outputs["spiffe-id"].status.stats | {}
-				selected: *stats.podsSelected | 0
+				selected: *stats.podsSelected | -1
 				failures: *stats.entryFailures | 0
 				renderFailures: *stats.podEntryRenderFailures | 0
-				message: "\(selected) pods selected, \(failures) entry failures, \(renderFailures) render failures"
+				// No count is not the same as no pods: SPIRE has not written
+				// the identity's status, or the cluster did not let it.
+				if selected < 0 {
+					message: "SPIRE has not reported on this identity yet"
+				}
+				if selected >= 0 {
+					message: "\(selected) pods selected, \(failures) entry failures, \(renderFailures) render failures"
+				}
 				"""#
 			healthPolicy: #"""
 				stats: *context.outputs["spiffe-id"].status.stats | {}
@@ -79,27 +111,26 @@ spiffeIDTrait: {
 					if parameter.jwtTTL != _|_ {
 						jwtTtl: parameter.jwtTTL
 					}
-					if parameter.federatesWith != _|_ {
-						federatesWith: parameter.federatesWith
-					}
+					\#(_federatesOutput)
 					if parameter.workloadSelectors != _|_ {
 						workloadSelectorTemplates: parameter.workloadSelectors
 					}
 				}
 			}
 
-			parameter: {
+			// Closed, so that a property the trait does not have, such as an ID
+			// or a namespace, is refused and not silently ignored.
+			parameter: close({
 				// +usage=Add the DNS names of the Services that select the pod to the X.509 SVID. A server whose clients verify its hostname needs them.
 				autoPopulateDNSNames: *false | bool
 				// +usage=Longest lifetime of the X.509 SVID, such as 1h. Defaults to the SPIRE server's.
 				ttl?: string
 				// +usage=Longest lifetime of JWT SVIDs, such as 5m. Defaults to the SPIRE server's.
 				jwtTTL?: string
-				// +usage=Trust domains whose bundles the workload also receives, so that it can verify peers from them. Each has to be one the addon was enabled to federate with.
-				federatesWith?: [...string]
+				\#(_federatesParam)
 				// +usage=Extra SPIRE selectors a workload must match, as Go templates, such as k8s:container-name:app. They narrow the identity to some of the pod's containers.
 				workloadSelectors?: [...string]
-			}
+			})
 			"""#
 	}
 }

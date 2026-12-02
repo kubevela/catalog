@@ -118,7 +118,10 @@ spireCRDs: {
 			name:      "spire-crds"
 			namespace: parameter.serverNamespace
 		}
-		options: createNamespace: false
+		options: {
+			createNamespace: false
+			wait:            parameter.waitForReady
+		}
 	}
 }
 
@@ -141,7 +144,15 @@ spire: {
 			name:      "spire"
 			namespace: parameter.serverNamespace
 		}
-		options: createNamespace: false
+		// Without the wait Helm returns once the API server has the
+		// manifests, and the component counts as healthy whatever becomes of
+		// the pods. It is a parameter because the wait has a cost: KubeVela
+		// holds a corrected upgrade, and a disable, behind an install that
+		// cannot become ready.
+		options: {
+			createNamespace: false
+			wait:            parameter.waitForReady
+		}
 		values: _values
 	}
 }
