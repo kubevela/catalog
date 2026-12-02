@@ -248,6 +248,11 @@ message template. To have a reviewer look at each change first, set `pushBranch`
 requests from it. The `image-policy` component reports the image it picked; the `image-update-automation` component
 reports the last commit it pushed.
 
+Three type names are longer than released VelaUX accepts, 31 characters: `fluxcd/v1alpha1/image-repository`,
+`fluxcd/v1alpha1/image-update-automation` and `fluxcd/v1alpha1/artifact-generator`. VelaUX refuses to add a component
+of those types until a release lifts the limit; Applications written in YAML, applied with `vela up` or `kubectl`, use
+them today.
+
 ## Notifications and webhooks
 
 The notification controller sends Flux's events out, and takes webhooks in. Its definitions are installed while it
