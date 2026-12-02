@@ -35,7 +35,7 @@ _crdsJob: {
 		image:   =~"^alpine/k8s:[0-9.]+@sha256:[0-9a-f]{64}$"
 		restart: "OnFailure"
 		cmd: ["sh", "-c", string]
-		env: [{name: "HOME", value: "/tmp"}, {name: "BASE", value: string}]
+		env: [{name: "HOME", value: "/tmp"}, {name: "CRDS", value: string}, {name: "FIELD_MANAGER", value: "envoy-gateway-addon"}, {name: "BASE", value: string}]
 	}
 	traits: [{type: "service-account", properties: name: "envoy-gateway-crds"}, {type: "json-patch"}]
 }
@@ -63,7 +63,7 @@ _crdsJob: {
 		components: "envoy-gateway-class": _gatewayClass
 		components: "crate-envoy-gateway": _crateDefs
 		application: spec: {
-			components: [_crdsJob & {properties: env: [_, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.10.0"}]}] @contains()
+			components: [_crdsJob & {properties: env: [_, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.10.0/envoy-gateway-crds.yaml"}, _, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.10.0"}]}] @contains()
 			policies: [
 				{type: "topology", name: "deploy-envoy-gateway", properties: clusterLabelSelector: {}},
 				// The Job being replaced is an earlier version's, so by type, not name, or its pods are orphaned.
@@ -76,7 +76,10 @@ _crdsJob: {
 "the CRDs Job applies Envoy Gateway's CRDs, and the Gateway API's where the cluster has none or they are the addon's": test.#AddonRender & {
 	addon: ".."
 	expect: application: spec: components: [_crdsJob & {
-		properties: cmd: [_, _, =~"envoy-gateway-crds.yaml" & =~"install.yaml" & =~"kubectl apply --server-side --force-conflicts" & =~"addons.oam.dev/gateway-api"]
+		properties: {
+			env: [_, {value: =~"/envoy-gateway-crds.yaml$"}, _, _]
+			cmd: [_, _, =~"kubectl apply --server-side --force-conflicts --field-manager=\"\\$FIELD_MANAGER\" -f /tmp/crds/" & =~"\\$BASE/install.yaml" & =~"addons.oam.dev/gateway-api"]
+		}
 	}] @contains()
 }
 
@@ -104,7 +107,7 @@ _crdsJob: {
 	addon: ".."
 	parameter: version: "1.9.4"
 	expect: application: spec: components: [_crdsJob & {
-		properties: env: [_, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.9.4"}]
+		properties: env: [_, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.9.4/envoy-gateway-crds.yaml"}, _, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.9.4"}]
 	}] @contains()
 }
 
@@ -113,7 +116,7 @@ _crdsJob: {
 	parameter: crdsURL: "https://mirror.example.com/envoy/"
 	expect: application: spec: components: [{
 		type: "task"
-		properties: env: [_, {name: "BASE", value: "https://mirror.example.com/envoy/v1.10.0"}]
+		properties: env: [_, {name: "CRDS", value: "https://mirror.example.com/envoy/v1.10.0/envoy-gateway-crds.yaml"}, _, {name: "BASE", value: "https://mirror.example.com/envoy/v1.10.0"}]
 	}] @contains()
 }
 
@@ -176,7 +179,7 @@ _crdsJob: {
 "refuses a range on any installer, since the CRDs come from one release": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "flux", version: "^1.10.0"}
-	expect: error: =~"version \\^1.10.0 is a range, and the CRDs come from one Envoy Gateway release: give an exact version"
+	expect: error: =~"version \\^1.10.0 is a range, and the CRDs Job applies one release's CRDs: give an exact version"
 }
 
 "refuses a release older than 1.4.0, the first to publish its CRDs as a file of their own": test.#AddonRender & {
