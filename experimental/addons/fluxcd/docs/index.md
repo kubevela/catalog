@@ -72,6 +72,9 @@ The chart ships Flux's CRDs in `templates/`. With `keepCRDs` on, the default, th
 leaves every HelmRelease, Kustomization and source in place, unreconciled until Flux runs again. With `keepCRDs=false`
 disabling deletes the CRDs, and every Flux object with them.
 
+Disabling leaves the `flux-system` namespace either way. After a time on the Flux Operator route it also holds the
+operator's ResourceQuota `critical-pods-flux-system` and Secret `flux-operator-entitlement`.
+
 ## Installing with the Flux Operator
 
 `operator=true` installs Flux the way the Flux project itself recommends: the
@@ -103,6 +106,10 @@ The operator's chart ships its own CRDs (FluxInstance, FluxReport, ResourceSet, 
 disabled`, so disabling the addon leaves them and every Flux object in place, as on the chart route. Disabling removes
 the FluxInstance first, which uninstalls Flux's controllers, and the operator after it. With `keepCRDs=false` the
 FluxInstance takes Flux's CRDs, and every Flux object, with it.
+
+With `keepCRDs` on, a disable on this route takes about five minutes: the operator leaves Flux's CRDs, then waits for
+them to go until its timeout. `vela addon disable` returns at once, while `addon-fluxcd` stays deleting until then, so
+enable the addon again only once it is gone. Disabling leaves the operator's CRDs and the FluxReport `flux`.
 
 To move a running install from one route to the other, see
 [Switching to the Flux Operator](/addons/catalog/fluxcd/upgrading#switching-to-the-flux-operator).
@@ -309,9 +316,9 @@ monorepo split into an artifact per app, so each reconciles only when its own fi
           - name: podinfo-prod
             copy:
               - from: "@chart/charts/podinfo/**"
-                to: "@artifact/"
+                to: "@artifact/podinfo/"
               - from: "@env/prod/podinfo-values.yaml"
-                to: "@artifact/values.yaml"
+                to: "@artifact/podinfo/values.yaml"
                 strategy: Merge
     - name: podinfo-release
       type: fluxcd/v1alpha1/helm-release
@@ -322,7 +329,8 @@ monorepo split into an artifact per app, so each reconciles only when its own fi
           name: podinfo-prod
 ```
 
-A Kustomization names one the same way, with `sourceRef.kind: ExternalArtifact`. The generator reports the artifacts it
+Copy a chart into a folder of the artifact, as here, not to its root: Helm refuses a chart at the root, naming a file
+"outside the base directory". A Kustomization names an artifact the same way, with `sourceRef.kind: ExternalArtifact`. The generator reports the artifacts it
 made. Flux's [ArtifactGenerator reference](https://fluxcd.io/flux/components/source/artifactgenerators/) covers the copy
 rules.
 

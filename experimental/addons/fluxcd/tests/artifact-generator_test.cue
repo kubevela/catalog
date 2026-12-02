@@ -15,7 +15,7 @@ _generator: {
 			name: "podinfo-prod"
 			originRevision: "@chart"
 			copy: [
-				{from: "@chart/charts/podinfo/**", to: "@artifact/"},
+				{from: "@chart/charts/podinfo/**", to: "@artifact/podinfo/"},
 				{from: "@env/prod/values.yaml", to: "@artifact/podinfo/values.yaml", strategy: "Merge"},
 			]
 		}]
@@ -34,7 +34,7 @@ _generator: {
 				originRevision: "@chart"
 				revision?:      _|_
 				copy: [
-					{from: "@chart/charts/podinfo/**", to: "@artifact/", strategy?: _|_, exclude?: _|_},
+					{from: "@chart/charts/podinfo/**", to: "@artifact/podinfo/", strategy?: _|_, exclude?: _|_},
 					{from: "@env/prod/values.yaml", to: "@artifact/podinfo/values.yaml", strategy: "Merge"},
 				]
 			}]

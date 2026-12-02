@@ -108,8 +108,9 @@ them in place. The operator's chart goes after, leaving its CRDs.
 Nothing reconciles Flux's objects from when the FluxInstance is deleted until the chart's controllers roll out, usually
 under a minute. What Flux deployed keeps running.
 
-The operator's own cluster roles and bindings, named for the namespace, stay behind: the chart has its own. Delete
-them by hand if you want them gone.
+The operator's own cluster roles and bindings, named for the namespace, and its four CRDs stay behind: the chart has
+its own roles. Delete them by hand if you want them gone. Flux's CRDs keep the operator's
+`fluxcd.controlplane.io/prune: disabled` annotation, which nothing reads once the operator has gone.
 
 ### When a switch is refused
 
