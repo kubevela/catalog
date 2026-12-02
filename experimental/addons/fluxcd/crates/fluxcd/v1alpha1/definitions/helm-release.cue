@@ -180,8 +180,9 @@ template: {
 		// +ui:advanced
 		// +ui:label=Create Namespace
 		createNamespace: *false | bool
-		// +usage=Chart values
+		// +usage=Chart values, as YAML
 		// +ui:label=Values
+		// +ui:type=YAML
 		values?: {...}
 		// +usage=ConfigMaps and Secrets in the component's namespace to read values from, merged in order before values
 		// +ui:advanced
