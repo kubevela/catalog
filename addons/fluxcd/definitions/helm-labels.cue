@@ -8,7 +8,7 @@
 	}
 	type: "trait"
 	attributes: {
-		appliesToWorkloads: ["HelmRelease.helm.toolkit.fluxcd.io"]
+		appliesToWorkloads: ["helmreleases.helm.toolkit.fluxcd.io"]
 	}
 }
 

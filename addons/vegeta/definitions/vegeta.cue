@@ -1,7 +1,7 @@
 vegeta: {
         annotations: {}
         attributes: {
-                appliesToWorkloads: ["webservice","worker","cloneset"]
+                appliesToWorkloads: []
                 conflictsWith: []
                 podDisruptive:   false
                 workloadRefPath: ""
