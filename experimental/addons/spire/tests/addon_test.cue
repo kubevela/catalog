@@ -739,3 +739,16 @@ _partner: {
 	// an empty disjunction, where the namespace is first used.
 	expect: error: =~"empty disjunction"
 }
+
+// A server pod that could not start is not replaced by its StatefulSet once
+// the setting is corrected, so the chart's pods are restarted at each upgrade.
+"SPIRE's pods are restarted at each upgrade of the chart": test.#AddonRender & {
+	addon: ".."
+	expect: components: spire: properties: options: recreatePods: true
+}
+
+"restarting at each upgrade can be turned off": test.#AddonRender & {
+	addon: ".."
+	parameter: restartOnUpgrade: false
+	expect: components: spire: properties: options: recreatePods: false
+}

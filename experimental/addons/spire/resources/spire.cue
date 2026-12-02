@@ -155,6 +155,12 @@ spire: {
 		options: {
 			createNamespace: false
 			wait:            parameter.waitForReady
+			// Without this a server pod that could not start stays as it is
+			// after its setting is corrected: a StatefulSet does not replace a
+			// pod that never became ready, and the pod it holds back is also
+			// the controller manager whose webhook every change to SPIRE's
+			// resources has to pass.
+			recreatePods: parameter.restartOnUpgrade
 		}
 		values: _values
 	}

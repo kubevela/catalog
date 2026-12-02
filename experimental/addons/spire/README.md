@@ -75,8 +75,8 @@ vela addon enable experimental/spire trustDomain=prod.acme.io clusterName=prod-e
 that cannot start, an image that cannot be pulled or a volume that cannot be provisioned does not show in
 `vela addon status`, so look at the pods as well. `waitForReady=true` makes Helm wait until they are ready,
 for up to five minutes an attempt, and the addon is then not healthy until SPIRE is. It is off by default
-because of what it costs: while an install that cannot become ready is being waited for, KubeVela holds a
-corrected upgrade, and a disable, behind it.
+because of what it costs: KubeVela keeps retrying an install that cannot become ready, one wait after
+another, and a corrected upgrade or a disable takes effect only after the tries ahead of it.
 
 Check it:
 
@@ -94,6 +94,7 @@ kubectl -n spire-system get pods     # a spire-agent and a spiffe-csi-driver pod
 | `serverNamespace` | `spire-server` | Namespace of everything else: the server, the controller manager, the OIDC discovery provider, Tornjak. |
 | `createNamespace` | `true` | Create both namespaces. Turn it off when they are provisioned another way. |
 | `waitForReady` | `false` | Report the addon healthy only once SPIRE's pods are ready. See the note above. |
+| `restartOnUpgrade` | `true` | Restart SPIRE's pods at each upgrade of the chart. See [Operating it](#operating-it). |
 | `clusters` | all | Clusters to install on. See [More than one cluster](#more-than-one-cluster). |
 | `defaultIdentity` | `true` | Give pods without an identity of their own `spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>`. |
 | `identityTemplate` | | One format of your own for every ID on the cluster. See [Who decides the identity](#who-decides-the-identity). |
@@ -568,8 +569,32 @@ components:
           includeFederatedDomains: true
 ```
 
-The other side has to do the same towards you, and your bundle endpoint has to be reachable from there:
-`values.spire-server.federation`.
+The other side has to do the same towards you, and your bundle endpoint has to be reachable from there.
+`values.spire-server.federation.enabled=true` turns the endpoint on, on port 8443 of the server's Service;
+getting that port to the other side, with a NodePort, a load balancer, an Ingress or a Gateway, is up to you
+(`values.spire-server.service.type`, `values.spire-server.federation.ingress`).
+
+With `https_spiffe`, each side needs the other's bundle once, to verify the endpoint the first time. Read it
+from the other side's server:
+
+```shell
+kubectl -n spire-server exec spire-server-0 -c spire-server -- \
+  /opt/spire/bin/spire-server bundle show -format spiffe > partner-bundle.json
+```
+
+and pass it as `trustDomainBundle` with the endpoint's ID. On the command line the bundle's commas have to be
+escaped, and it must not begin with `{`, which `vela` reads as the start of a list; a leading space does:
+
+```shell
+vela addon enable experimental/spire trustDomain=prod.acme.io \
+  federation.partner.trustDomain=partner.example \
+  federation.partner.bundleEndpointURL=https://spire.partner.example:8443 \
+  federation.partner.endpointSPIFFEID=spiffe://partner.example/spire/server \
+  "federation.partner.trustDomainBundle= $(jq -c . partner-bundle.json | sed 's/,/\\,/g')"
+```
+
+After that the server keeps the bundle current itself. `spire-server federation list` on the server shows the
+relationship, and its log says `Bundle refreshed` each time it fetches the other side's bundle.
 
 If SPIRE cannot fetch the other domain's bundle, the component gets **no identity at all**, and with
 `spiffe-helper` its pod waits in the init container. `vela status` shows it as an entry failure on `spiffe-id`.
@@ -753,12 +778,24 @@ kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
 - **`vela status <app>` says SPIRE has not reported on an identity:** the controller manager has not written
   the identity's status. If it stays that way, look at the controller manager's log, as above.
 - **Upgrade or change parameters:** `vela addon upgrade experimental/spire <parameters>`.
-- **An upgrade of the chart failed, and the addon does not recover:** KubeVela retries the failed Helm
-  operation several times, and each try can take minutes when Helm is waiting for something, such as a hook
-  of the chart or, with `waitForReady`, the pods. A corrected upgrade and a disable both wait behind those
-  tries, so expect either to take a while to show. If the addon was disabled while the release was failed, the
-  release's records stay behind and the next enable fails as an upgrade of something that is not there.
-  Remove them from the server's namespace, `spire-server` unless you set `serverNamespace`, then enable again:
+- **An upgrade restarts SPIRE's pods** (`restartOnUpgrade`, on by default): the server, the agents and the CSI
+  driver, at each upgrade of the addon that changes what the chart is given. Workloads are not restarted; they
+  keep the identities they hold and reconnect to the agent. The reason is recovery. A server pod that cannot
+  start, because of a wrong image or setting, is not replaced by Kubernetes once the setting is corrected: a
+  StatefulSet leaves a pod that never became ready where it is. With the restart, correcting the setting
+  with another upgrade brings the server back, in well under a minute. Without it, the pod has to be deleted
+  by hand.
+- **A broken server also stops changes to SPIRE's resources.** The controller manager runs in the server's
+  pod, and its webhook has to approve every `ClusterSPIFFEID`. While the pod is down, the addon's upgrade is
+  reported as failed and applications that use `spiffe-id` cannot be changed. Both clear when the server is
+  back.
+- **With `waitForReady`, a broken upgrade is slower to get past.** KubeVela retries it, each try waiting for
+  the pods, and a corrected upgrade or a disable takes effect after a few of those tries: minutes, not
+  seconds.
+- **Enabling fails after the addon was disabled in a failed state.** If a Helm operation had failed when the
+  addon was disabled, the release's records stay behind, and the next enable runs as an upgrade of something
+  that is not there and keeps failing. Remove the records from the server's namespace, `spire-server` unless
+  you set `serverNamespace`, then enable again:
 
   ```shell
   kubectl -n <serverNamespace> delete secret -l owner=helm,name=spire
