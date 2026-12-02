@@ -2,11 +2,14 @@
 // Synced into addons/<addon>/resources/install.cue by hack/addon-install/sync.sh: edit hack/addon-install/install.cue.
 //
 // The addon's template sets _install.name, .namespace, .chart and .values, or .charts in place of .values for more
-// than one chart, and lists _install.components and _install.policies in its Application's (by comprehension:
-// addons compile without the CUE upgrade that allows list +).
+// than one chart, and _install.crdJob where a Job applies the CRDs. It lists _install.components and _install.policies
+// in its Application's (by comprehension: addons compile without the CUE upgrade that allows list +).
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"encoding/yaml"
 	"list"
 	"regexp"
@@ -58,6 +61,24 @@ _install: {
 	// keepCRDs leaves the chart's CRDs, and every custom resource in them, when the vela installer or Flux uninstalls.
 	keepCRDs: *true | bool
 
+	// crdJob, when set, applies the CRDs from the project's manifests in a Job on each cluster, ahead of every chart,
+	// on every installer, and the charts install without their crds/. Helm never upgrades crds/, and a large set passes
+	// the 1 MiB Secret Helm keeps a release in. The Job is named for its spec, so another version, mirror or script
+	// runs it again. Disabling the addon leaves the CRDs, and every custom resource in them.
+	crdJob?: {
+		// urls are the CRD manifests for chart.version, which must then be exact. All are downloaded before any applies.
+		urls: [string, ...string]
+		// fieldManager owns the fields the Job applies.
+		fieldManager: *"\(N)-addon" | string
+		// script is shell run after the CRDs apply, with FIELD_MANAGER set, kubectl, curl and yq on the path, and only
+		// /tmp writable.
+		script?: string
+		// env are more environment variables for script.
+		env: *[] | [...{name: string, value: string}]
+		// rules are the RBAC rules script needs beyond applying CustomResourceDefinitions.
+		rules: *[] | [...{...}]
+	}
+
 	// Aliases: inside a component, name and namespace are the component's own fields.
 	let N = name
 
@@ -78,7 +99,7 @@ _install: {
 
 	// _charts are the charts to install, in order, each with the values and release it gets.
 	_charts: [
-		if charts == _|_ {name: N, source: chart.source, values: _values, after: [], crds: false, skipCRDs: false, release: R},
+		if charts == _|_ {name: N, source: chart.source, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, release: R},
 		if charts != _|_ for c in charts {
 			name:   c.name
 			source: c.source
@@ -88,7 +109,7 @@ _install: {
 			}
 			after:    c.after
 			crds:     c.crds
-			skipCRDs: c.skipCRDs
+			skipCRDs: c.skipCRDs || crdJob != _|_
 			if c.health != _|_ {health: c.health}
 			release: [if len(charts) == 1 if parameter.releaseName != _|_ {parameter.releaseName}, c.name][0]
 		},
@@ -147,6 +168,9 @@ _install: {
 			[if _exact {"version \(V) is older than \(chart.minVersion), the oldest this addon supports"},
 				"version \(V) starts below \(chart.minVersion), the oldest this addon supports"][0]
 		},
+		if parameter.chartInstall && crdJob != _|_ && _parsed && !_exact {
+			"version \(V) is a range, and the CRDs Job applies one release's CRDs: give an exact version"
+		},
 		if parameter.chartInstall && _with == "vela" && _parsed && !_exact && _chart.repoURL =~ "^oci://" {
 			"version \(V) is a range, and the vela installer pulls an OCI chart by its exact version: give one"
 		},
@@ -184,12 +208,101 @@ _install: {
 		_refuse: "installWith has no effect with chartInstall false, which installs no chart: set one": true & false
 	}
 
+	// _crds is the CRDs Job, its access and its clean-up, when crdJob is set.
+	_crds: {
+		let SA = "\(N)-crds"
+		access: "\(N)-crds-access"
+		if crdJob != _|_ {
+			let Script = strings.Join([
+				"""
+					set -eu
+					mkdir -p /tmp/crds
+					n=0
+					for url in $CRDS; do
+						n=$((n + 1))
+						curl -fsSL "$url" -o "/tmp/crds/$n.yaml"
+					done
+					kubectl apply --server-side --force-conflicts --field-manager="$FIELD_MANAGER" -f /tmp/crds/
+					""",
+				if crdJob.script != _|_ {crdJob.script},
+			], "\n")
+			let Spec = {
+				type: "task"
+				dependsOn: [access]
+				properties: {
+					// Pinned by digest: kubectl, curl and yq.
+					image:   "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
+					restart: "OnFailure"
+					cmd: ["sh", "-c", Script]
+					env: [
+						{name: "HOME", value: "/tmp"},
+						{name: "CRDS", value: strings.Join(crdJob.urls, " ")},
+						{name: "FIELD_MANAGER", value: crdJob.fieldManager},
+						for e in crdJob.env {e},
+					]
+				}
+				traits: [{type: "service-account", properties: name: SA}, {
+					type: "json-patch"
+					properties: operations: [
+						// A Job past its backoffLimit stays failed under the same name, so the chart would wait on it for good.
+						{op: "add", path: "/spec/backoffLimit", value: 1000},
+						{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}},
+						{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
+							allowPrivilegeEscalation: false
+							readOnlyRootFilesystem:   true
+							capabilities: drop: ["ALL"]
+						}},
+						{op: "add", path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: {}}]},
+						{op: "add", path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
+					]
+				}]
+			}
+
+			// A Job's pod template can't change, so another version, mirror or script is another Job.
+			job: Spec & {name: "\(N)-crds-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(Spec))), 0, 10))"}
+			components: [{
+				name: access
+				type: "k8s-objects"
+				properties: objects: [{
+					apiVersion: "v1"
+					kind:       "ServiceAccount"
+					metadata: {name: SA, namespace: "vela-system"}
+				}, {
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "ClusterRole"
+					metadata: name: SA
+					rules: [
+						{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], verbs: ["get", "list", "create", "patch", "update"]},
+						for r in crdJob.rules {r},
+					]
+				}, {
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "ClusterRoleBinding"
+					metadata: name: SA
+					roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: SA}
+					subjects: [{kind: "ServiceAccount", name: SA, namespace: "vela-system"}]
+				}]
+			}, job]
+			policies: [{
+				// Deleting a Job orphans its pods unless told otherwise. By type, not name: the Job being replaced is an
+				// earlier version's, under a name this one no longer has.
+				name: "\(N)-crds-clean-up"
+				type: "garbage-collect"
+				properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]
+			}]
+		}
+
+		// first names what every chart waits for.
+		first: [if crdJob != _|_ {_crds.job.name}]
+	}
+
 	// Every installer keeps the release in the target namespace under the same name, so switching installer adopts it.
 	components: [
 		for c in _charts if parameter.chartInstall && _with == "vela" {
 			name: c.name
 			type: "helmchart"
-			if len(c.after) > 0 {dependsOn: c.after}
+			let D = [for n in _crds.first {n}, for a in c.after {a}]
+			if len(D) > 0 {dependsOn: D}
 			properties: {
 				// helmchart reads an OCI chart as one reference in source, and fetches any repoURL as an index.yaml.
 				if _chart.repoURL =~ "^oci://" {
@@ -211,6 +324,7 @@ _install: {
 		if parameter.chartInstall && _with == "flux" {
 			name: N
 			type: "k8s-objects"
+			if len(_crds.first) > 0 {dependsOn: _crds.first}
 			properties: objects: [{
 				apiVersion: "source.toolkit.fluxcd.io/v1"
 				kind:       "HelmRepository"
@@ -260,6 +374,7 @@ _install: {
 		if parameter.chartInstall && _with == "argo" {
 			name: N
 			type: "k8s-objects"
+			if len(_crds.first) > 0 {dependsOn: _crds.first}
 			properties: objects: [for c in _charts {
 				apiVersion: "argoproj.io/v1alpha1"
 				kind:       "Application"
@@ -303,6 +418,7 @@ _install: {
 				}
 			}]
 		},
+		if parameter.chartInstall && crdJob != _|_ for c in _crds.components {c},
 	]
 	// KubeVela deletes what it applied when the addon is disabled, CRDs included, and every
 	// custom resource with them, unless this policy keeps them.
@@ -315,5 +431,6 @@ _install: {
 				strategy: "never"
 			}]
 		},
+		if parameter.chartInstall && crdJob != _|_ for p in _crds.policies {p},
 	]
 }
