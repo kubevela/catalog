@@ -27,6 +27,7 @@ _crateDefs: properties: objects: [{
 		properties: objects: [
 			_crateDef & {_name: "application"},
 			_crateDef & {_name: "app-project"},
+			_crateDef & {_name: "application-set"},
 		] @contains()
 	}]
 }]
