@@ -39,9 +39,9 @@ _migrate: {
 	// its HelmRelease (<namespace>/<name>) and the Helm release that made. An upgrade from one is refused unless the
 	// addon takes the release over (migration.enabled) or the user did and names it (releaseName).
 	takeover?: {version: string, helmRelease: string, release: string}
-	// deploy names the components the deploy step applies between the phases: the chart's, and any the addon deploys
-	// beside them, such as a CRD Job the chart waits on. A component left out isn't applied on an upgrade that runs
-	// migrations.
+	// deploy names the components the deploy step applies between the phases: _install's (the charts, and the CRDs Job
+	// with its access), and any the addon deploys beside them, such as a GatewayClass. A component left out isn't
+	// applied on an upgrade that runs migrations.
 	deploy: *[for c in _install.components {c.name}] | [...string]
 	// image runs the migrations.
 	image: *"ghcr.io/kubevela/addon-migrate:latest" | string
