@@ -37,8 +37,10 @@ so is `argo`.
 
 By default every controller of a standard Flux install runs: source, helm, kustomize, notification, and the two image
 automation controllers. `onlyHelmComponents=true` runs the source and helm controllers alone, which is all another
-addon's `installWith=flux` needs; the `kustomize` definitions, and `fluxcd/v1alpha1/kustomization`, are then left out.
-`notifications=false` leaves out the notification controller alone.
+addon's `installWith=flux` needs; the definitions for the controllers it leaves out (the `kustomize` ones,
+`fluxcd/v1alpha1/kustomization`, image automation and notifications) are left out with them. `notifications=false`
+leaves out the notification controller and its definitions alone. `sourceWatcher=true` adds the source watcher, which
+is off by default, as it is in the chart.
 
 ### Parameters
 
@@ -115,6 +117,178 @@ and version Helm installed, or the source's error when the chart can't be fetche
 
 To share one repository between several Kustomizations or HelmReleases, add it once as a
 `fluxcd/v1alpha1/git-repository` (or `oci-repository`) component and name it in each one's `sourceRef`.
+
+## Sharing a source
+
+A source of its own suits one component. When several Kustomizations or HelmReleases read the same place, add the
+source once as a component and name it in each one's `sourceRef`. Besides `git-repository` and `oci-repository`, the
+crate has `fluxcd/v1alpha1/helm-repository`, for a chart repository or an OCI registry of charts, and
+`fluxcd/v1alpha1/bucket`, for S3-compatible storage, Google Cloud Storage or Azure Blob Storage:
+
+```yaml
+    - name: charts
+      type: fluxcd/v1alpha1/helm-repository
+      properties:
+        url: https://charts.example.com
+        secretRef: charts-creds
+    - name: manifests
+      type: fluxcd/v1alpha1/bucket
+      properties:
+        bucketName: manifests
+        endpoint: minio.minio.svc:9000
+        insecure: true
+        secretRef: minio-creds
+    - name: web
+      type: fluxcd/v1alpha1/helm-release
+      properties:
+        chart: web
+        version: ^2
+        sourceRef:
+          name: charts
+    - name: platform
+      type: fluxcd/v1alpha1/kustomization
+      properties:
+        sourceRef:
+          kind: Bucket
+          name: manifests
+        path: ./platform
+```
+
+Credentials always come from a Secret in the Application's namespace, named by `secretRef`; on AWS, Azure and Google
+Cloud, `provider` signs in with the cluster's cloud identity instead. A `helm-repository` with an `oci://` URL is ready
+as soon as it exists: Flux reads the registry only when a HelmRelease pulls a chart from it, and Flux itself now
+prefers an OCI chart as an `oci-repository` with `helmChart: true`, or `repoURL: oci://...` on the release.
+
+## Updating images from Git
+
+Flux's image automation watches a registry for new tags and commits the newest one back into the manifests in Git,
+for a Kustomization to roll out. It takes three components, installed unless `onlyHelmComponents` is on:
+`fluxcd/v1alpha1/image-repository` scans the registry, `fluxcd/v1alpha1/image-policy` picks the newest tag by a semver
+range or by alphabetical or numerical order, and `fluxcd/v1alpha1/image-update-automation` writes it into the
+repository and pushes:
+
+```yaml
+    - name: platform
+      type: fluxcd/v1alpha1/git-repository
+      properties:
+        url: ssh://git@github.com/acme/platform
+        secretRef: platform-deploy-key   # needs write access
+    - name: podinfo
+      type: fluxcd/v1alpha1/image-repository
+      properties:
+        image: ghcr.io/stefanprodan/podinfo
+    - name: podinfo-policy
+      type: fluxcd/v1alpha1/image-policy
+      properties:
+        imageRepositoryRef:
+          name: podinfo
+        semver: ^6
+    - name: platform-images
+      type: fluxcd/v1alpha1/image-update-automation
+      properties:
+        sourceRef:
+          name: platform
+        path: ./clusters/prod
+        author:
+          name: fluxcdbot
+          email: fluxcdbot@users.noreply.github.com
+```
+
+The automation updates only the fields marked for a policy in the manifests, with a comment naming it:
+
+```yaml
+image: ghcr.io/stefanprodan/podinfo:6.9.1 # {"$imagepolicy": "apps:podinfo-policy"}
+```
+
+See Flux's [image automation guide](https://fluxcd.io/flux/guides/image-update/) for the markers and the commit
+message template. To have a reviewer look at each change first, set `pushBranch` to a branch of its own and open pull
+requests from it. The `image-policy` component reports the image it picked; the `image-update-automation` component
+reports the last commit it pushed.
+
+## Notifications and webhooks
+
+The notification controller sends Flux's events out, and takes webhooks in. Its definitions are installed while it
+runs, that is unless `notifications=false` or `onlyHelmComponents` is on. A `fluxcd/v1alpha1/provider` says where
+events go, such as a Slack channel, an incident tool or commit statuses on a Git host, and a `fluxcd/v1alpha1/alert`
+says which events go to it:
+
+```yaml
+    - name: slack
+      type: fluxcd/v1alpha1/provider
+      properties:
+        type: slack
+        channel: "#deploys"
+        secretRef: slack-webhook   # its address key holds the webhook URL
+    - name: on-call
+      type: fluxcd/v1alpha1/alert
+      properties:
+        provider: slack
+        severity: error
+        eventSources:
+          - kind: Kustomization
+          - kind: HelmRelease
+            name: podinfo
+```
+
+An event source with no `name` matches every object of its kind in the namespace. A `fluxcd/v1alpha1/receiver` works
+the other way: a Git host or registry calls it on a push, and Flux reconciles the objects it names at once, instead of
+on their next interval:
+
+```yaml
+    - name: github
+      type: fluxcd/v1alpha1/receiver
+      properties:
+        type: github
+        secretRef: webhook-token
+        events: ["ping", "push"]
+        resources:
+          - kind: GitRepository
+            name: platform
+```
+
+The component reports the webhook's path, `/hook/...`, once it is ready. The chart exposes the controller's
+`webhook-receiver` Service inside the cluster only. To reach it from GitHub, set the chart's
+`notificationController.webhookReceiver.ingress` through the [`values`](/addons/catalog/fluxcd/guide#parameters)
+parameter, or put a load balancer of your own in front of it.
+
+## Composing sources
+
+With `sourceWatcher=true`, Flux runs its source watcher, and the crate adds `fluxcd/v1alpha1/artifact-generator`. A
+generator copies files from several sources into new artifacts, ExternalArtifacts, which a Kustomization or HelmRelease
+takes as its source like any other. It suits a chart from one repository with its values from another, or one
+monorepo split into an artifact per app, so each reconciles only when its own files change:
+
+```yaml
+    - name: podinfo
+      type: fluxcd/v1alpha1/artifact-generator
+      properties:
+        sources:
+          - alias: chart
+            kind: GitRepository
+            name: podinfo
+          - alias: env
+            kind: GitRepository
+            name: platform
+        artifacts:
+          - name: podinfo-prod
+            copy:
+              - from: "@chart/charts/podinfo/**"
+                to: "@artifact/"
+              - from: "@env/prod/podinfo-values.yaml"
+                to: "@artifact/values.yaml"
+                strategy: Merge
+    - name: podinfo-release
+      type: fluxcd/v1alpha1/helm-release
+      properties:
+        chart: podinfo
+        sourceRef:
+          kind: ExternalArtifact
+          name: podinfo-prod
+```
+
+A Kustomization names one the same way, with `sourceRef.kind: ExternalArtifact`. The generator reports the artifacts it
+made. Flux's [ArtifactGenerator reference](https://fluxcd.io/flux/components/source/artifactgenerators/) covers the copy
+rules.
 
 ## The verified addon's definitions
 

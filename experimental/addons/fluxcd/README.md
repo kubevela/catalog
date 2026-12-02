@@ -18,6 +18,11 @@ vela addon enable fluxcd onlyHelmComponents=true    # the source and helm contro
 | `fluxcd/v1alpha1/kustomization` | Component | A Kustomization, from a Git repository or OCI artifact it adds a source for, or a source you have |
 | `fluxcd/v1alpha1/git-repository` | Component | A GitRepository to share by `sourceRef` |
 | `fluxcd/v1alpha1/oci-repository` | Component | An OCIRepository to share by `sourceRef` |
+| `fluxcd/v1alpha1/helm-repository` | Component | A HelmRepository (https or OCI) to share by `sourceRef` |
+| `fluxcd/v1alpha1/bucket` | Component | A Bucket (S3-compatible, GCS or Azure Blob) to share by `sourceRef` |
+| `fluxcd/v1alpha1/image-repository`, `image-policy`, `image-update-automation` | Component | Image automation: scan a registry, pick the newest tag, commit it to Git. Not with `onlyHelmComponents` |
+| `fluxcd/v1alpha1/provider`, `alert`, `receiver` | Component | Notifications out and webhooks in. Not with `onlyHelmComponents` or `notifications=false` |
+| `fluxcd/v1alpha1/artifact-generator` | Component | Artifacts composed from other sources, with `sourceWatcher=true` |
 | `helm`, `kustomize` | Component | The verified fluxcd addon's, unchanged in their parameters |
 | `helm-labels`, `kustomize-patch`, `kustomize-json-patch`, `kustomize-strategy-merge` | Trait | The same |
 
