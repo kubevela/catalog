@@ -70,3 +70,70 @@ A failure after the takeover started (the chart failing to install, say) leaves 
 they deployed in place, with no Flux controller running. Fix the cause and run the upgrade again: the takeover picks up
 where it stopped, and the CRD hops, once done, aren't repeated. Don't go back: once the CRD hops have run,
 re-enabling 3.x brings back controllers that crash-loop, since the CRDs no longer serve their APIs.
+
+## Switching to the Flux Operator
+
+A running install on the `flux2` chart moves to the Flux Operator in place, keeping the CRDs, every HelmRelease,
+Kustomization and source, and what they deployed:
+
+```shell
+vela addon upgrade fluxcd operator=true migration.enabled=true
+```
+
+In VelaUX, switch on **Install with the Flux Operator** and **Run Migrations** under **Upgrade**, and choose
+**Upgrade**. Before the operator's chart replaces the `flux2` release, the addon marks the release's objects
+`helm.sh/resource-policy: keep` and releases them from the addon's Application, so neither Helm nor KubeVela deletes
+them. The operator installs, then the FluxInstance, which takes Flux's controllers and CRDs over where they stand, as
+the operator's own migration from a `flux bootstrap` install does. Once the FluxInstance lists them as its own, the
+addon takes the keep off what it took over and deletes the chart's objects it replaced with its own, the cluster roles
+and bindings named for the namespace. [What an upgrade runs](#what-an-upgrade-runs) lists each step.
+
+Flux keeps reconciling throughout: the chart's controllers run until the FluxInstance rolls its own out in their place.
+
+A 3.x install can't switch straight to the operator: the takeover of 3.x's objects runs on the chart route. Upgrade to
+4.0.0 on the chart first, as [above](#upgrading-from-3x), then switch.
+
+## Switching back to the chart
+
+A running install on the Flux Operator moves to the `flux2` chart the same way:
+
+```shell
+vela addon upgrade fluxcd operator=false migration.enabled=true
+```
+
+Before the chart installs, the addon sets `fluxcd.controlplane.io/reconcile: disabled` on the FluxInstance and deletes
+it, which then uninstalls nothing, and marks Flux's controllers and CRDs as the `flux2` release's, so the chart adopts
+them in place. The operator's chart goes after, leaving its CRDs.
+
+Nothing reconciles Flux's objects from when the FluxInstance is deleted until the chart's controllers roll out, usually
+under a minute. What Flux deployed keeps running.
+
+The operator's own cluster roles and bindings, named for the namespace, stay behind: the chart has its own. Delete
+them by hand if you want them gone.
+
+### When a switch is refused
+
+Without `migration.enabled=true` a switch is refused before anything changes, naming the direction:
+
+```
+switching a running Flux from the flux2 chart to the Flux Operator: moving the release to the operator's chart would
+delete Flux's controllers, and with keepCRDs off its CRDs and every Flux object with them. Set migration.enabled=true
+for the addon to hand them to the FluxInstance in place, or disable the addon and enable it again with operator=true
+```
+
+When the install doesn't look as the addon made it on the route it is leaving, `installed-by-chart` or
+`installed-by-operator` stops the switch at `migrate-pre`, changing nothing, and names what it found, read from the
+Job's log as [above](#when-the-upgrade-is-refused).
+
+Each switch runs once in each direction for an install: its steps are recorded as done. A second switch the same way
+(chart to operator, back, and to the operator again) is refused by its check, which names the entry to remove from the
+`migrations` key of the ConfigMap `vela-system/fluxcd-migrate` to run it again.
+
+### If a switch fails part-way
+
+To the operator: until the FluxInstance takes the objects over, the chart's controllers keep running, released from
+the addon but marked keep. Fix the cause and run the same upgrade again; the switch picks up where it stopped.
+
+Back to the chart: once the FluxInstance is deleted, nothing reconciles until the chart installs. Fix the cause and run
+the same upgrade again. Don't switch back to the operator in between: its FluxInstance would find the objects marked
+as the chart's.

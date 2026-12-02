@@ -1,8 +1,9 @@
 # Flux (experimental)
 
 Installs [Flux](https://fluxcd.io) from the Flux community's `flux2` chart with the built-in `helmchart` component, on
-every cluster, or the ones `clusters` names. Other addons need it when they are set to `installWith=flux`, which asks
-for Flux 2.3 or later; this addon installs Flux 2.10.
+every cluster, or the ones `clusters` names, or with `operator=true` from the Flux Operator and a `FluxInstance`.
+Other addons need it when they are set to `installWith=flux`, which asks for Flux 2.3 or later; this addon installs
+Flux 2.10.
 
 It's in the catalog's experimental registry, which the first line adds.
 
@@ -10,6 +11,7 @@ It's in the catalog's experimental registry, which the first line adds.
 vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
 vela addon enable fluxcd                            # Flux 2.10.0 (chart 2.20.0)
 vela addon enable fluxcd onlyHelmComponents=true    # the source and helm controllers alone
+vela addon enable fluxcd operator=true              # the Flux Operator 0.64.0 and Flux 2.10.1
 ```
 
 | Definition | Type | What it is |
@@ -39,6 +41,10 @@ Needs KubeVela 1.12 or later and Kubernetes 1.35.2 or later, the oldest Flux 2.1
 `vela` installer only: `installWith=flux` or `argo` is refused.
 
 `version` is an exact `flux2` chart version, at `2.17.0` (Flux 2.7) or later, or a range within one major.
+
+With `operator=true`, `operatorVersion` is the exact `flux-operator` chart version and `fluxVersion` the Flux version
+the FluxInstance asks for, exact or a range such as `2.10.x`. A running install switches between the two routes in
+place with `migration.enabled=true`: see [the docs](docs/upgrading.md#switching-to-the-flux-operator).
 
 ## Tests
 

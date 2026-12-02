@@ -23,7 +23,8 @@ vela addon enable fluxcd
 
 This installs Flux `2.10.0`, from the `flux2` chart `2.20.0` in `https://fluxcd-community.github.io/helm-charts`, into
 `flux-system`, on every cluster, or the ones `clusters` names. The chart is the Flux community's; the Flux project itself
-publishes manifests and the Flux Operator. Check it is running:
+publishes manifests and the Flux Operator, which the addon installs instead with `operator=true` (see
+[Installing with the Flux Operator](#installing-with-the-flux-operator)). Check it is running:
 
 ```shell
 vela status addon-fluxcd -n vela-system
@@ -70,6 +71,41 @@ The chart ships Flux's CRDs in `templates/`. With `keepCRDs` on, the default, th
 `helm.sh/resource-policy: keep` and KubeVela's clean-up leaves them, so disabling the addon removes the controllers and
 leaves every HelmRelease, Kustomization and source in place, unreconciled until Flux runs again. With `keepCRDs=false`
 disabling deletes the CRDs, and every Flux object with them.
+
+## Installing with the Flux Operator
+
+`operator=true` installs Flux the way the Flux project itself recommends: the
+[Flux Operator](https://fluxoperator.dev) from its OCI chart, then a `FluxInstance` named `flux` in the addon's
+namespace, which the operator turns into Flux's controllers and CRDs and keeps up to date.
+
+```shell
+vela addon enable fluxcd operator=true
+```
+
+This installs the `flux-operator` chart `0.64.0` from `oci://ghcr.io/controlplaneio-fluxcd/charts`, then, once the
+operator is running, the FluxInstance, as a second component of the addon's Application. The addon is healthy when the
+FluxInstance reports `Ready`. The definitions, the crate and every other addon's `installWith=flux` work the same on
+either route.
+
+| | `operator=false` (default) | `operator=true` |
+| --- | --- | --- |
+| Chart | `flux2`, `version` | `flux-operator`, `operatorVersion` (exact: an OCI chart takes no range) |
+| Flux version | the chart's, `2.10.0` | `fluxVersion`, `2.10.1` by default, or a range such as `2.10.x` for the operator to follow patch releases |
+| Controllers | `onlyHelmComponents`, `notifications`, `sourceWatcher` | the same, as the FluxInstance's `components` |
+| Images | `imageRegistry` and `imagePullSecrets` | the same, for the operator and for Flux |
+| Pod settings and controller args | the chart's values | the FluxInstance's kustomize patches |
+| Override | `values`, for the chart | `values` for the operator's chart; `fluxInstance` for the FluxInstance's spec |
+
+Both overrides are hidden and unchecked, and win over what the parameters set.
+
+The operator's chart ships its own CRDs (FluxInstance, FluxReport, ResourceSet, ResourceSetInputProvider) marked
+`helm.sh/resource-policy: keep`. With `keepCRDs` on, the FluxInstance marks Flux's CRDs `fluxcd.controlplane.io/prune:
+disabled`, so disabling the addon leaves them and every Flux object in place, as on the chart route. Disabling removes
+the FluxInstance first, which uninstalls Flux's controllers, and the operator after it. With `keepCRDs=false` the
+FluxInstance takes Flux's CRDs, and every Flux object, with it.
+
+To move a running install from one route to the other, see
+[Switching to the Flux Operator](/addons/catalog/fluxcd/upgrading#switching-to-the-flux-operator).
 
 ## Delivering a Helm chart
 
