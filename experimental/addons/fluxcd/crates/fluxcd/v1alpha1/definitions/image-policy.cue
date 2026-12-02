@@ -45,12 +45,8 @@ template: {
 				name: parameter.imageRepositoryRef.name
 				if parameter.imageRepositoryRef.namespace != _|_ {namespace: parameter.imageRepositoryRef.namespace}
 			}
-			policy: [
-				if parameter.semver != _|_ {{semver: range: parameter.semver}},
-				if parameter.alphabetical != _|_ {{alphabetical: order: parameter.alphabetical}},
-				if parameter.numerical != _|_ {{numerical: order: parameter.numerical}},
-				{},
-			][0]
+			if parameter.orderBy == "semver" {policy: semver: range: parameter.semver}
+			if parameter.orderBy != "semver" {policy: (parameter.orderBy): order: parameter.order}
 			if parameter.filterTags != _|_ {
 				filterTags: {
 					pattern: parameter.filterTags.pattern
@@ -60,15 +56,14 @@ template: {
 			if parameter.digestReflectionPolicy != "Never" {digestReflectionPolicy: parameter.digestReflectionPolicy}
 
 			// Flux takes an interval only when it checks the digest on every run.
-			if parameter.digestReflectionPolicy == "Always" {interval: *parameter.interval | "10m"}
+			if parameter.digestReflectionPolicy == "Always" {interval: parameter.interval}
 			if parameter.suspend {suspend: true}
 		}
 	}
 
 	errs: [
-		if len([if parameter.semver != _|_ {1}, if parameter.alphabetical != _|_ {1}, if parameter.numerical != _|_ {1}]) > 1 {"give one of semver, alphabetical or numerical"},
-		if parameter.semver == _|_ && parameter.alphabetical == _|_ && parameter.numerical == _|_ {"give a semver range, or an alphabetical or numerical order"},
-		if parameter.interval != _|_ && parameter.digestReflectionPolicy != "Always" {"interval is for digestReflectionPolicy Always: Flux checks digests on its own interval only then"},
+		if parameter.orderBy != "semver" && parameter.semver != _|_ {"semver is for orderBy semver: an \(parameter.orderBy) order takes order"},
+		if parameter.digestReflectionPolicy != "Always" && parameter.interval != _|_ {"interval is for digestReflectionPolicy Always: Flux checks digests on its own interval only then"},
 	]
 
 	parameter: {
@@ -82,16 +77,20 @@ template: {
 			// +ui:label=Namespace
 			namespace?: string
 		}
-		// +usage=Semver range the newest tag must fall in, such as ^6 or >=1.0.0
-		// +ui:label=Semver
-		// +ui:placeholder=^6
-		semver?: string
-		// +usage=Pick by tag in alphabetical order: asc takes the last, desc the first
-		// +ui:label=Alphabetical
-		alphabetical?: "asc" | "desc"
-		// +usage=Pick by tag as a number, such as a build timestamp: asc takes the highest, desc the lowest
-		// +ui:label=Numerical
-		numerical?: "asc" | "desc"
+		// +usage=How to pick a tag: the newest in a semver range, or by tag in alphabetical or numerical order, such as a build timestamp
+		// +ui:label=Order By
+		orderBy: *"semver" | "alphabetical" | "numerical"
+		if orderBy == "semver" {
+			// +usage=Semver range the newest tag must fall in, such as ^6 or >=1.0.0
+			// +ui:label=Semver Range
+			// +ui:placeholder=^6
+			semver: string
+		}
+		if orderBy != "semver" {
+			// +usage=asc takes the last tag in order (the highest number), desc the first
+			// +ui:label=Order
+			order: *"asc" | "desc"
+		}
 		// +usage=Tags to consider, and the part of each to order by
 		// +ui:label=Filter Tags
 		filterTags?: {
@@ -107,11 +106,12 @@ template: {
 		// +ui:advanced
 		// +ui:label=Digest Reflection
 		digestReflectionPolicy: *"Never" | "IfNotPresent" | "Always"
-		// +usage=How often Flux checks the tag's digest, with digestReflectionPolicy Always, such as 10m. Default: 10m
-		// +ui:advanced
-		// +ui:label=Interval
-		// +ui:placeholder=10m
-		interval?: =~"^([0-9]+(\\.[0-9]+)?(h|m|s|ms))+$"
+		if digestReflectionPolicy == "Always" {
+			// +usage=How often Flux checks the tag's digest, such as 10m
+			// +ui:advanced
+			// +ui:label=Interval
+			interval: *"10m" | =~"^([0-9]+(\\.[0-9]+)?(h|m|s|ms))+$"
+		}
 		// +usage=Stop choosing, keeping the tag last picked
 		// +ui:advanced
 		// +ui:label=Suspend

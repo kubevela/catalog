@@ -55,7 +55,7 @@ template: {
 	parameter: {
 		// +usage=Name of the Provider in the component's namespace to send to
 		// +ui:label=Provider
-		// +ui:placeholder=slack
+		// +ui:placeholder=slack-alerts
 		provider: string
 		// +usage=Which events to send: info sends every event, error only the failures
 		// +ui:label=Severity

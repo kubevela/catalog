@@ -25,7 +25,7 @@ _policy: {
 "an ImagePolicy over timestamped tags, numerically, with the number extracted": test.#ComponentRender & _policy & {
 	parameter: {
 		imageRepositoryRef: {name: "app", namespace: "flux-system"}
-		numerical: "asc"
+		orderBy:            "numerical"
 		filterTags: {pattern: "^main-[a-f0-9]+-(?P<ts>[0-9]+)", extract: "$ts"}
 	}
 	expect: output: spec: {
@@ -36,7 +36,7 @@ _policy: {
 }
 
 "an ImagePolicy picking alphabetically": test.#ComponentRender & _policy & {
-	parameter: {imageRepositoryRef: name: "app", alphabetical: "desc"}
+	parameter: {imageRepositoryRef: name: "app", orderBy: "alphabetical", order: "desc"}
 	expect: output: spec: policy: {alphabetical: order: "desc"} @exact()
 }
 
@@ -50,19 +50,24 @@ _policy: {
 	expect: output: spec: {digestReflectionPolicy: "IfNotPresent", interval?: _|_}
 }
 
-"an ImagePolicy refuses two policies": test.#ComponentRender & _policy & {
-	parameter: {imageRepositoryRef: name: "app", semver: "^1", alphabetical: "asc"}
-	expect: error: =~"give one of semver, alphabetical or numerical"
+"an ImagePolicy refuses a semver range with another order": test.#ComponentRender & _policy & {
+	parameter: {imageRepositoryRef: name: "app", orderBy: "alphabetical", semver: "^1"}
+	expect: error: =~"semver"
 }
 
-"an ImagePolicy refuses no policy": test.#ComponentRender & _policy & {
+"an ImagePolicy by semver needs a range": test.#ComponentRender & _policy & {
 	parameter: imageRepositoryRef: name: "app"
-	expect: error: =~"give a semver range, or an alphabetical or numerical order"
+	expect: error: =~"semver"
 }
 
 "an ImagePolicy refuses an interval unless it follows digests always": test.#ComponentRender & _policy & {
 	parameter: {imageRepositoryRef: name: "app", semver: "^1", interval: "5m"}
-	expect: error: =~"interval is for digestReflectionPolicy Always"
+	expect: error: =~"interval"
+}
+
+"an ImagePolicy following digests takes its own interval": test.#ComponentRender & _policy & {
+	parameter: {imageRepositoryRef: name: "app", semver: "^1", digestReflectionPolicy: "Always", interval: "5m"}
+	expect: output: spec: interval: "5m"
 }
 
 "an ImagePolicy is healthy once Ready, with the image it picked": test.#ComponentStatus & _policy & {

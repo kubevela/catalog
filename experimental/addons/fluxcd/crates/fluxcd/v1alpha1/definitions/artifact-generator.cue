@@ -58,7 +58,7 @@ template: {
 					from: c.from
 					to:   c.to
 					if c.exclude != _|_ {exclude: c.exclude}
-					if c.strategy != _|_ {strategy: c.strategy}
+					if c.strategy != "Overwrite" {strategy: c.strategy}
 				}]
 			}]
 		}
@@ -106,9 +106,9 @@ template: {
 				// +usage=Globs of files to leave out
 				// +ui:label=Exclude
 				exclude?: [...string]
-				// +usage=How a file lands on one already there: Overwrite replaces it, Merge merges YAML, Extract unpacks a tarball. Default: Overwrite
+				// +usage=How a file lands on one already there: Overwrite replaces it, Merge merges YAML, Extract unpacks a tarball
 				// +ui:label=Strategy
-				strategy?: "Overwrite" | "Merge" | "Extract"
+				strategy: *"Overwrite" | "Merge" | "Extract"
 			}] & [_, ...]
 			// +usage=Source whose revision the artifact takes as its own, as @alias. Default: a digest of the artifact's contents
 			// +ui:advanced

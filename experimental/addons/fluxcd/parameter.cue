@@ -1,6 +1,6 @@
 parameter: {
 	// +usage=flux2 chart version, from the Flux community's chart repository: exact, or a range within one major such as ^2, which upgrades Flux whenever a newer chart in it is published, hence the exact default. 2.17.0 (Flux 2.7) or later. Not used with operator
-	// +ui:label=Version
+	// +ui:label=Flux Chart Version
 	// +ui:placeholder=2.20.0
 	version: *"2.20.0" | string
 	// +usage=Install Flux with the Flux Operator: its chart, and a FluxInstance named flux that it installs Flux's controllers from, in place of the flux2 chart. Switching a running install either way needs migration.enabled=true
@@ -52,23 +52,21 @@ parameter: {
 		// +usage=What it is guaranteed
 		// +ui:label=Requests
 		requests?: {
-			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=500m
+			// +usage=CPU, in cores (0.5) or millicores (500m), checked when the addon is enabled
+			// +ui:placeholder=100m
 			// +ui:label=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=512Mi
+			// +ui:placeholder=64Mi
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 		// +usage=The most it may use
 		// +ui:label=Limits
 		limits?: {
-			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=2
+			// +usage=CPU, in cores (0.5) or millicores (500m), checked when the addon is enabled
 			// +ui:label=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=512Mi
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 	}

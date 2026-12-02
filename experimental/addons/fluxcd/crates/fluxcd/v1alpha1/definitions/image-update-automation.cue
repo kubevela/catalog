@@ -93,7 +93,6 @@ template: {
 		refspec?: =~"^[^+:]"
 		// +usage=Directory in the repository whose manifests Flux updates, by their image policy markers
 		// +ui:label=Path
-		// +ui:placeholder=./clusters/prod
 		path: *"./" | string
 		// +usage=Who the commits are from
 		// +ui:label=Author
