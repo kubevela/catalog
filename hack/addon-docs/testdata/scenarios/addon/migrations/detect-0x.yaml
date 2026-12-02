@@ -1,0 +1,2 @@
+kind: detect
+description: Reports the 0.x version that installed the demo, as 0.x installed no chart to read a version from
