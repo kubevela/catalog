@@ -329,3 +329,70 @@ _all: ["sourceController", "helmController", "kustomizeController", "notificatio
 	parameter: version: "latest"
 	expect: error: =~"parameter.version: \"latest\" is not a version or a version range"
 }
+
+"the source watcher is off by default, with its definition": test.#AddonRender & {
+	addon: ".."
+	expect: {
+		plan: {
+			scenarios: "source-watcher": false
+			definitions: "fluxcd/v1alpha1/artifact-generator": false
+		}
+		components: fluxcd: properties: values: sourceWatcher?: _|_
+	}
+}
+
+"sourceWatcher runs the source watcher, with the pod settings, and installs artifact-generator": test.#AddonRender & {
+	addon: ".."
+	parameter: {sourceWatcher: true, imageRegistry: "registry.example.com", nodeSelector: pool: "system", sourceControllerOptions: ["--concurrent=4"]}
+	expect: {
+		plan: {
+			scenarios: "source-watcher": true
+			definitions: "fluxcd/v1alpha1/artifact-generator": true
+		}
+		components: fluxcd: properties: values: sourceWatcher: {
+			create: true
+			image:  "registry.example.com/fluxcd/source-watcher"
+			nodeSelector: pool: "system"
+			container?: _|_
+		}
+		components: "crate-fluxcd": properties: objects: [{spec: components: [{properties: objects: [
+			_crate & {kind: "ComponentDefinition", _name: "alert"},
+			_crate & {kind: "ComponentDefinition", _name: "artifact-generator"},
+			_crate & {kind: "ComponentDefinition", _name: "bucket"},
+			_crate & {kind: "ComponentDefinition", _name: "git-repository"},
+			_crate & {kind: "ComponentDefinition", _name: "helm-release"},
+			_crate & {kind: "ComponentDefinition", _name: "helm-repository"},
+			_crate & {kind: "ComponentDefinition", _name: "image-policy"},
+			_crate & {kind: "ComponentDefinition", _name: "image-repository"},
+			_crate & {kind: "ComponentDefinition", _name: "image-update-automation"},
+			_crate & {kind: "ComponentDefinition", _name: "kustomization"},
+			_crate & {kind: "ComponentDefinition", _name: "oci-repository"},
+			_crate & {kind: "ComponentDefinition", _name: "provider"},
+			_crate & {kind: "ComponentDefinition", _name: "receiver"},
+		]}]}]
+	}
+}
+
+"sourceWatcher stays on with onlyHelmComponents, for HelmReleases to take its artifacts": test.#AddonRender & {
+	addon: ".."
+	parameter: {sourceWatcher: true, onlyHelmComponents: true}
+	expect: {
+		plan: definitions: "fluxcd/v1alpha1/artifact-generator": true
+		components: fluxcd: properties: values: sourceWatcher: create: true
+	}
+}
+
+"values win over sourceWatcher, either way": test.#AddonRender & {
+	addon: ".."
+	parameter: {sourceWatcher: true, values: sourceWatcher: create: false}
+	expect: components: fluxcd: properties: values: sourceWatcher: create: false
+}
+
+"values can run the source watcher with sourceWatcher off, leaving its definition out": test.#AddonRender & {
+	addon: ".."
+	parameter: values: sourceWatcher: create: true
+	expect: {
+		plan: definitions: "fluxcd/v1alpha1/artifact-generator": false
+		components: fluxcd: properties: values: sourceWatcher: create: true
+	}
+}

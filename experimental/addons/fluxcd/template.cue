@@ -24,6 +24,8 @@ _controllers: [
 	{key: "notificationController", image: "notification-controller", create: _gitops && parameter.notifications},
 	{key: "imageReflectionController", image: "image-reflector-controller", create: _gitops, args: parameter.imageReflectorControllerOptions},
 	{key: "imageAutomationController", image: "image-automation-controller", create: _gitops, args: parameter.imageAutomationControllerOptions},
+	// Listed only when on: off is the chart's own default.
+	if parameter.sourceWatcher {{key: "sourceWatcher", image: "source-watcher", create: true}},
 ]
 
 _install: {

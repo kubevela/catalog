@@ -184,3 +184,14 @@ _release: {
 	observed: output: status: {}
 	expect: {healthy: false, message: "Waiting for Flux"}
 }
+
+"a chart in an ExternalArtifact from an ArtifactGenerator is named whole, by chartRef": test.#ComponentRender & _release & {
+	parameter: {chart: "podinfo", sourceRef: {kind: "ExternalArtifact", name: "podinfo-prod", namespace: "flux-system"}}
+	expect: {
+		output: spec: {
+			chartRef: {kind: "ExternalArtifact", name: "podinfo-prod", namespace: "flux-system"} @exact()
+			chart?: _|_
+		}
+		outputs: {} @exact()
+	}
+}

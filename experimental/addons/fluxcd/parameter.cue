@@ -16,6 +16,9 @@ parameter: {
 	// +usage=Run the notification controller, and install the provider, alert and receiver definitions, for Flux's alerts and webhook receivers. Ignored with onlyHelmComponents
 	// +ui:label=Notifications
 	notifications: *true | bool
+	// +usage=Run the source watcher, which composes artifacts from other sources for Kustomizations and HelmReleases, and install the artifact-generator definition. Runs with onlyHelmComponents too
+	// +ui:label=Source Watcher
+	sourceWatcher: *false | bool
 	// +usage=Have Prometheus scrape the Flux controllers, with a PodMonitor. Needs the Prometheus operator's CRDs
 	// +ui:label=Monitoring
 	monitoring: *false | bool

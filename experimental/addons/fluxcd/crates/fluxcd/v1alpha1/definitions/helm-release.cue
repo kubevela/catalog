@@ -41,8 +41,8 @@ template: {
 	_inline: parameter.repoURL != _|_
 	_oci: [if parameter.repoURL != _|_ if parameter.repoURL =~ "^oci://" {true}, false][0]
 	_exact: [if parameter.version != _|_ if parameter.version =~ "^v?[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.+-]*)?$" {true}, false][0]
-	// An OCIRepository holds one chart at one version, so the release names it whole, by chartRef.
-	_chartRef: _oci || [if parameter.sourceRef != _|_ if parameter.sourceRef.kind == "OCIRepository" {true}, false][0]
+	// An OCIRepository or ExternalArtifact holds one chart at one version, so the release names it whole, by chartRef.
+	_chartRef: _oci || [if parameter.sourceRef != _|_ if parameter.sourceRef.kind == "OCIRepository" || parameter.sourceRef.kind == "ExternalArtifact" {true}, false][0]
 
 	output: {
 		apiVersion: "helm.toolkit.fluxcd.io/v2"
@@ -52,9 +52,12 @@ template: {
 			interval: parameter.interval
 			if _chartRef {
 				chartRef: {
-					kind: "OCIRepository"
-					if _inline {name: context.name}
+					if _inline {
+						kind: "OCIRepository"
+						name: context.name
+					}
 					if !_inline {
+						kind: parameter.sourceRef.kind
 						name: parameter.sourceRef.name
 						if parameter.sourceRef.namespace != _|_ {namespace: parameter.sourceRef.namespace}
 					}
@@ -149,9 +152,9 @@ template: {
 		// +usage=A Flux source already in the cluster to take the chart from, instead of repoURL
 		// +ui:label=Source
 		sourceRef?: {
-			// +usage=Kind of the source. An OCIRepository holds the chart itself, at one version
+			// +usage=Kind of the source. An OCIRepository, or an ExternalArtifact an ArtifactGenerator made, holds the chart itself, at one version
 			// +ui:label=Kind
-			kind: *"HelmRepository" | "GitRepository" | "Bucket" | "OCIRepository"
+			kind: *"HelmRepository" | "GitRepository" | "Bucket" | "OCIRepository" | "ExternalArtifact"
 			// +usage=Name of the source
 			// +ui:label=Name
 			name: string

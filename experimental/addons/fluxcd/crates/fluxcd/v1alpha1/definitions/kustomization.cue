@@ -162,9 +162,9 @@ template: {
 		// +usage=A Flux source already in the cluster, instead of git or oci
 		// +ui:label=Source
 		sourceRef?: {
-			// +usage=Kind of the source
+			// +usage=Kind of the source. An ExternalArtifact is one an ArtifactGenerator made
 			// +ui:label=Kind
-			kind: *"GitRepository" | "OCIRepository" | "Bucket"
+			kind: *"GitRepository" | "OCIRepository" | "Bucket" | "ExternalArtifact"
 			// +usage=Name of the source
 			// +ui:label=Name
 			name: string

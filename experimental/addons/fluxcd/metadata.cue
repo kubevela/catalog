@@ -11,6 +11,12 @@ scenarios: notifications: {
 	when:        !parameter.onlyHelmComponents && parameter.notifications
 	example: parameter: {onlyHelmComponents: false, notifications: true}
 }
+scenarios: "source-watcher": {
+	label:       "Source watcher"
+	description: "The source watcher, and the definition for the artifacts it composes"
+	when:        parameter.sourceWatcher
+	example: parameter: sourceWatcher: true
+}
 
 // Applications name the crate's definitions as fluxcd/v1alpha1/<name>; a plain definition by its object name.
 definitions: [
@@ -21,6 +27,7 @@ definitions: [
 	{name: "fluxcd/v1alpha1/provider", scenario: "notifications"},
 	{name: "fluxcd/v1alpha1/alert", scenario: "notifications"},
 	{name: "fluxcd/v1alpha1/receiver", scenario: "notifications"},
+	{name: "fluxcd/v1alpha1/artifact-generator", scenario: "source-watcher"},
 	{name: "kustomize", scenario: "gitops"},
 	{name: "kustomize-patch", scenario: "gitops"},
 	{name: "kustomize-json-patch", scenario: "gitops"},

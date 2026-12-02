@@ -140,3 +140,11 @@ _ks: {
 	observed: output: status: conditions: [{type: "Ready", status: "False", reason: "BuildFailed", message: "kustomization path not found"}]
 	expect: {healthy: false, message: "kustomization path not found"}
 }
+
+"an ExternalArtifact from an ArtifactGenerator, as the source": test.#ComponentRender & _ks & {
+	parameter: {sourceRef: {kind: "ExternalArtifact", name: "podinfo-prod"}, path: "./"}
+	expect: {
+		output: spec: sourceRef: {kind: "ExternalArtifact", name: "podinfo-prod"}
+		outputs: {} @exact()
+	}
+}
