@@ -5,6 +5,12 @@ scenarios: gitops: {
 	when:        !parameter.onlyHelmComponents
 	example: parameter: onlyHelmComponents: false
 }
+scenarios: notifications: {
+	label:       "Notifications"
+	description: "The notification controller's providers, alerts and webhook receivers"
+	when:        !parameter.onlyHelmComponents && parameter.notifications
+	example: parameter: {onlyHelmComponents: false, notifications: true}
+}
 
 // Applications name the crate's definitions as fluxcd/v1alpha1/<name>; a plain definition by its object name.
 definitions: [
@@ -12,6 +18,9 @@ definitions: [
 	{name: "fluxcd/v1alpha1/image-repository", scenario: "gitops"},
 	{name: "fluxcd/v1alpha1/image-policy", scenario: "gitops"},
 	{name: "fluxcd/v1alpha1/image-update-automation", scenario: "gitops"},
+	{name: "fluxcd/v1alpha1/provider", scenario: "notifications"},
+	{name: "fluxcd/v1alpha1/alert", scenario: "notifications"},
+	{name: "fluxcd/v1alpha1/receiver", scenario: "notifications"},
 	{name: "kustomize", scenario: "gitops"},
 	{name: "kustomize-patch", scenario: "gitops"},
 	{name: "kustomize-json-patch", scenario: "gitops"},

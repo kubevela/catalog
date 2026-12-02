@@ -26,6 +26,7 @@ _crateDefs: properties: objects: [{
 	spec: components: [{
 		name: "fluxcd-v1alpha1-defs"
 		properties: objects: [
+			_crate & {kind: "ComponentDefinition", _name: "alert"},
 			_crate & {kind: "ComponentDefinition", _name: "bucket"},
 			_crate & {kind: "ComponentDefinition", _name: "git-repository"},
 			_crate & {kind: "ComponentDefinition", _name: "helm-release"},
@@ -35,6 +36,8 @@ _crateDefs: properties: objects: [{
 			_crate & {kind: "ComponentDefinition", _name: "image-update-automation"},
 			_crate & {kind: "ComponentDefinition", _name: "kustomization"},
 			_crate & {kind: "ComponentDefinition", _name: "oci-repository"},
+			_crate & {kind: "ComponentDefinition", _name: "provider"},
+			_crate & {kind: "ComponentDefinition", _name: "receiver"},
 		]
 	}]
 }]
@@ -76,6 +79,9 @@ _all: ["sourceController", "helmController", "kustomizeController", "notificatio
 			"fluxcd/v1alpha1/image-repository":        true
 			"fluxcd/v1alpha1/image-policy":            true
 			"fluxcd/v1alpha1/image-update-automation": true
+			"fluxcd/v1alpha1/provider":                true
+			"fluxcd/v1alpha1/alert":                   true
+			"fluxcd/v1alpha1/receiver":                true
 			kustomize:                                 true
 			"kustomize-patch":                         true
 			"kustomize-json-patch":                    true
@@ -101,12 +107,15 @@ _all: ["sourceController", "helmController", "kustomizeController", "notificatio
 	parameter: onlyHelmComponents: true
 	expect: {
 		plan: {
-			scenarios: gitops: false
+			scenarios: {gitops: false, notifications: false}
 			definitions: {
 				"fluxcd/v1alpha1/kustomization":           false
 				"fluxcd/v1alpha1/image-repository":        false
 				"fluxcd/v1alpha1/image-policy":            false
 				"fluxcd/v1alpha1/image-update-automation": false
+				"fluxcd/v1alpha1/provider":                false
+				"fluxcd/v1alpha1/alert":                   false
+				"fluxcd/v1alpha1/receiver":                false
 				kustomize:                                 false
 				"kustomize-patch":                         false
 				"kustomize-json-patch":                    false
@@ -135,13 +144,24 @@ _all: ["sourceController", "helmController", "kustomizeController", "notificatio
 	}
 }
 
-"notifications false leaves the notification controller out, and nothing else": test.#AddonRender & {
+"notifications false leaves the notification controller and its definitions out, and nothing else": test.#AddonRender & {
 	addon: ".."
 	parameter: notifications: false
-	expect: components: fluxcd: properties: values: {
-		notificationController: create: false
-		kustomizeController: create:    true
-		helmController: create:         true
+	expect: {
+		plan: {
+			scenarios: {gitops: true, notifications: false}
+			definitions: {
+				"fluxcd/v1alpha1/provider":      false
+				"fluxcd/v1alpha1/alert":         false
+				"fluxcd/v1alpha1/receiver":      false
+				"fluxcd/v1alpha1/kustomization": true
+			}
+		}
+		components: fluxcd: properties: values: {
+			notificationController: create: false
+			kustomizeController: create:    true
+			helmController: create:         true
+		}
 	}
 }
 

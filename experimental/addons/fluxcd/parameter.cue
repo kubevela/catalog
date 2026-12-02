@@ -13,7 +13,7 @@ parameter: {
 	// +usage=Install the source and helm controllers alone: enough for HelmReleases, and for other addons installing with Flux. Leaves out the kustomize, notification and image controllers, and the definitions that need them
 	// +ui:label=Helm Only
 	onlyHelmComponents: *false | bool
-	// +usage=Run the notification controller, for Flux's alerts and webhook receivers. Ignored with onlyHelmComponents
+	// +usage=Run the notification controller, and install the provider, alert and receiver definitions, for Flux's alerts and webhook receivers. Ignored with onlyHelmComponents
 	// +ui:label=Notifications
 	notifications: *true | bool
 	// +usage=Have Prometheus scrape the Flux controllers, with a PodMonitor. Needs the Prometheus operator's CRDs
