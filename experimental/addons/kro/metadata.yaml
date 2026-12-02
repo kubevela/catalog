@@ -1,0 +1,14 @@
+name: kro
+version: 1.0.0
+description: kro turns a ResourceGraphDefinition into a new Kubernetes API, which creates and manages a group of resources in order for each instance of it.
+icon: https://avatars.githubusercontent.com/u/36015203?s=200&v=4
+url: https://kro.run/
+
+tags:
+  - Non-CNCF
+  - Application Definition & Image Build
+
+system:
+  vela: ">=1.12.0"
+  # kro states no floor: the oldest Kubernetes minor upstream still supports.
+  kubernetes: ">=1.35.0"

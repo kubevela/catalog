@@ -50,7 +50,6 @@ _crdsJob: {
 				chart: {source: "oci://registry.k8s.io/kro/charts/kro", version: "0.10.0"}
 				release: {name: "kro", namespace: "kro-system"}
 				options: includeCRDs: false
-				healthStatus: [{resource: {kind: "Deployment", name: "kro"}, condition: type: "Available"}]
 				values: {
 					deployment: {
 						replicaCount:       1
@@ -85,31 +84,37 @@ _crdsJob: {
 
 "the CRDs Job's account may touch CustomResourceDefinitions only": test.#AddonRender & {
 	addon: ".."
-	expect: components: "kro-crds-access": properties: objects: [{
-		kind: "ServiceAccount"
-		metadata: {name: "kro-crds", namespace: "vela-system"}
-	}, {
-		kind: "ClusterRole"
-		rules: [{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], verbs: ["get", "list", "create", "patch", "update"]}] @exact()
-	}, {
-		kind: "ClusterRoleBinding"
-		subjects: [{kind: "ServiceAccount", name: "kro-crds", namespace: "vela-system"}]
-	}] @exact()
+	expect: components: "kro-crds-access": properties: {
+		objects: [{
+			kind: "ServiceAccount"
+			metadata: {name: "kro-crds", namespace: "vela-system"}
+		}, {
+			kind: "ClusterRole"
+			rules: [{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], verbs: ["get", "list", "create", "patch", "update"]}] @exact()
+		}, {
+			kind: "ClusterRoleBinding"
+			subjects: [{kind: "ServiceAccount", name: "kro-crds", namespace: "vela-system"}]
+		}] @exact()
+	}
 }
 
 "the CRDs Job runs only the shared apply": test.#AddonRender & {
 	addon: ".."
-	expect: application: spec: components: [_crdsJob & {
-		properties: cmd: ["sh", "-c", =~"-f /tmp/crds/$"]
-	}] @contains()
+	expect: application: spec: {
+		components: [_crdsJob & {
+			properties: cmd: ["sh", "-c", =~"-f /tmp/crds/$"]
+		}] @contains()
+	}
 }
 
 "crdsURL points the Job at a mirror of the repository": test.#AddonRender & {
 	addon: ".."
 	parameter: crdsURL: "https://mirror.example.com/kro/"
-	expect: application: spec: components: [_crdsJob & {
-		properties: env: [_, {value: "https://mirror.example.com/kro/v0.10.0/helm/crds/internal.kro.run_graphrevisions.yaml https://mirror.example.com/kro/v0.10.0/helm/crds/kro.run_graphs.yaml https://mirror.example.com/kro/v0.10.0/helm/crds/kro.run_resourcegraphdefinitions.yaml"}, _]
-	}] @contains()
+	expect: application: spec: {
+		components: [_crdsJob & {
+			properties: env: [_, {value: "https://mirror.example.com/kro/v0.10.0/helm/crds/internal.kro.run_graphrevisions.yaml https://mirror.example.com/kro/v0.10.0/helm/crds/kro.run_graphs.yaml https://mirror.example.com/kro/v0.10.0/helm/crds/kro.run_resourcegraphdefinitions.yaml"}, _]
+		}] @contains()
+	}
 }
 
 "another 0.10 patch release fetches its own CRDs": test.#AddonRender & {
@@ -117,9 +122,11 @@ _crdsJob: {
 	parameter: version: "0.10.1"
 	expect: {
 		components: kro: properties: chart: version: "0.10.1"
-		application: spec: components: [_crdsJob & {
-			properties: env: [_, {value: =~"^\(_raw)/v0\\.10\\.1/helm/crds/internal\\.kro\\.run_graphrevisions\\.yaml "}, _]
-		}] @contains()
+		application: spec: {
+			components: [_crdsJob & {
+				properties: env: [_, {value: =~"^\(_raw)/v0\\.10\\.1/helm/crds/internal\\.kro\\.run_graphrevisions\\.yaml "}, _]
+			}] @contains()
+		}
 	}
 }
 
@@ -129,7 +136,9 @@ _crdsJob: {
 	parameter: version: "v0.10.0"
 	expect: {
 		components: kro: properties: chart: version: "0.10.0"
-		application: spec: components: [_crdsJob & {properties: env: [_, {value: _crds["0.10.0"]}, _]}] @contains()
+		application: spec: {
+			components: [_crdsJob & {properties: env: [_, {value: _crds["0.10.0"]}, _]}] @contains()
+		}
 	}
 }
 
@@ -178,7 +187,7 @@ _crdsJob: {
 "refuses a controllerAccess kro has no mode for": test.#AddonRender & {
 	addon: ".."
 	parameter: controllerAccess: "none"
-	expect: error: =~"none"
+	expect: error:               =~"none"
 }
 
 "deleteInstanceCRDs lets kro delete an RGD's CRD with it": test.#AddonRender & {
@@ -245,23 +254,29 @@ _crdsJob: {
 		components: kro: {
 			type: "k8s-objects"
 			dependsOn: [=~"^kro-crds-[0-9a-f]{10}$"] @exact()
-			properties: objects: [{
-				kind: "HelmRepository"
-				spec: {url: "oci://registry.k8s.io/kro/charts", type: "oci"}
-			}, {
-				kind: "HelmRelease"
-				metadata: name: "kro"
-				spec: {
-					targetNamespace: "kro-system"
-					chart: spec: {chart: "kro", version: "0.10.0"}
-					install: crds: "Skip"
-					upgrade: crds: "Skip"
-					values: rbac: mode: "unrestricted"
-				}
-			}] @exact()
+			properties: {
+				objects: [{
+					kind: "HelmRepository"
+					spec: {url: "oci://registry.k8s.io/kro/charts", type: "oci"}
+				}, {
+					kind: "HelmRelease"
+					metadata: name: "kro"
+					spec: {
+						targetNamespace: "kro-system"
+						chart: spec: {chart: "kro", version: "0.10.0"}
+						install: crds: "Skip"
+						upgrade: crds: "Skip"
+						values: rbac: mode: "unrestricted"
+					}
+				}] @exact()
+			}
 		}
-		application: spec: components: [_crdsJob] @contains()
-		plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
+		application: spec: {
+			components: [_crdsJob] @contains()
+		}
+		plan: {
+			dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
+		}
 	}
 }
 
@@ -271,17 +286,23 @@ _crdsJob: {
 	expect: {
 		components: kro: {
 			dependsOn: [=~"^kro-crds-[0-9a-f]{10}$"] @exact()
-			properties: objects: [{
-				kind: "Application"
-				metadata: name: "kro"
-				spec: {
-					source: {repoURL: "oci://registry.k8s.io/kro/charts/kro", path: ".", targetRevision: "0.10.0", helm: {skipCrds: true, values: =~"mode: unrestricted"}}
-					destination: namespace: "kro-system"
-				}
-			}] @exact()
+			properties: {
+				objects: [{
+					kind: "Application"
+					metadata: name: "kro"
+					spec: {
+						source: {repoURL: "oci://registry.k8s.io/kro/charts/kro", path: ".", targetRevision: "0.10.0", helm: {skipCrds: true, values: =~"mode: unrestricted"}}
+						destination: namespace: "kro-system"
+					}
+				}] @exact()
+			}
 		}
-		application: spec: components: [_crdsJob] @contains()
-		plan: dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		application: spec: {
+			components: [_crdsJob] @contains()
+		}
+		plan: {
+			dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		}
 	}
 }
 
@@ -302,5 +323,7 @@ _crdsJob: {
 "named clusters replace every cluster": test.#AddonRender & {
 	addon: ".."
 	parameter: clusters: ["local"]
-	expect: application: spec: policies: [{type: "topology", name: "deploy-kro", properties: {clusters: ["local"], clusterLabelSelector?: _|_}}] @contains()
+	expect: application: spec: {
+		policies: [{type: "topology", name: "deploy-kro", properties: {clusters: ["local"], clusterLabelSelector?: _|_}}] @contains()
+	}
 }

@@ -33,7 +33,7 @@ _webApp: {
 	expect: output: {
 		apiVersion: "kro.run/v1alpha1"
 		kind:       "ResourceGraphDefinition"
-		metadata: {name: "web-app", namespace?: _|_}
+		metadata: name: "web-app"
 		spec: {
 			schema: {
 				apiVersion: "v1alpha1"
@@ -100,18 +100,20 @@ _webApp: {
 			externalRef: {apiVersion: "v1", kind: "Node", metadata: selector: matchLabels: pool: "workers"}
 		}]
 	}
-	expect: output: spec: resources: [{
-		id: "config"
-		externalRef: {apiVersion: "v1", kind: "ConfigMap", metadata: {name: "platform-defaults", namespace: "platform"}}
-		template?: _|_
-	}, {
-		id: "workers"
-		forEach: [{region: "${schema.spec.regions}"}]
-		template: metadata: name: "worker-${region}"
-	}, {
-		id: "nodes"
-		externalRef: metadata: {selector: matchLabels: pool: "workers", name?: _|_}
-	}] @exact()
+	expect: output: spec: {
+		resources: [{
+			id: "config"
+			externalRef: {apiVersion: "v1", kind: "ConfigMap", metadata: {name: "platform-defaults", namespace: "platform"}}
+			template?: _|_
+		}, {
+			id: "workers"
+			forEach: [{region: "${schema.spec.regions}"}]
+			template: metadata: name: "worker-${region}"
+		}, {
+			id: "nodes"
+			externalRef: metadata: {selector: matchLabels: pool: "workers", name?: _|_}
+		}] @exact()
+	}
 }
 
 "refuses a resource with neither a template nor an externalRef": test.#ComponentRender & _rgd & {
