@@ -1,0 +1,116 @@
+name: Addon migrate image
+
+# Tests the migration runner and publishes its image to GHCR with the workflow's own token:
+# latest from master, and vX.Y.Z from each addon-migrate-vX.Y.Z tag.
+on:
+  push:
+    branches: [master]
+    paths:
+      - "hack/addon-migrate/runner/**"
+      - ".github/workflows/addon-migrate-image.yaml"
+    tags:
+      - "addon-migrate-v*"
+  pull_request:
+    branches: [master]
+    paths:
+      - "hack/addon-migrate/runner/**"
+      - ".github/workflows/addon-migrate-image.yaml"
+  workflow_dispatch: {}
+
+env:
+  IMAGE: ghcr.io/kubevela/addon-migrate
+  CONTEXT: hack/addon-migrate/runner
+
+# One run per ref at a time, started in the order pushed, so an older master build can't overwrite a newer latest.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Tests and builds the image without pushing it, on every run; it holds no write token.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: ${{ env.CONTEXT }}/go.mod
+          cache-dependency-path: ${{ env.CONTEXT }}/go.sum
+
+      - name: Test
+        working-directory: ${{ env.CONTEXT }}
+        run: |
+          go vet ./...
+          go test -race ./...
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: ${{ env.CONTEXT }}
+          platforms: linux/amd64,linux/arm64
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Pushes to GHCR from master or an addon-migrate-v* tag only, so PR code never sees packages: write
+  # and a dispatch from any other branch publishes nothing.
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/addon-migrate-v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' }}
+            type=match,pattern=addon-migrate-(v.*),group=1
+          labels: |
+            org.opencontainers.image.description=Runs a KubeVela addon's checks and migrations around its chart
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: ${{ env.CONTEXT }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
