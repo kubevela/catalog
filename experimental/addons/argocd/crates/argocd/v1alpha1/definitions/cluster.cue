@@ -139,7 +139,7 @@ template: {
 		}
 		// +usage=Base64 PEM of the CA that signed the API server's certificate. Without it, the system's CAs
 		// +ui:label=CA Data
-		caData?: =~"^[A-Za-z0-9+/=[:space:]]+$"
+		caData?: =~"^[A-Za-z0-9+/=\\s]+$"
 		// +usage=Server name to check the API server's certificate against, when it differs from the URL's host
 		// +ui:advanced
 		// +ui:label=TLS Server Name

@@ -133,3 +133,13 @@ _eks: {
 		details: {server: "https://ABCDEF.gr7.eu-west-1.eks.amazonaws.com", auth: "aws", project: "team-a"}
 	}
 }
+
+"takes caData as base64 split over lines": test.#ComponentRender & _cluster & {
+	parameter: {server: "https://10.0.0.1:6443", auth: "gcp", caData: "LS0tLS1C\nRUdJTi4uLg=="}
+	expect: error?: _|_
+}
+
+"refuses caData that isn't base64": test.#ComponentRender & _cluster & {
+	parameter: {server: "https://10.0.0.1:6443", auth: "gcp", caData: "-----BEGIN CERTIFICATE-----"}
+	expect: error: =~"caData"
+}

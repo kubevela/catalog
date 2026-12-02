@@ -229,13 +229,13 @@ template: {
 				generators: [...#Leaf]
 			}
 		}] & [_, ...]
-		// +usage=Read the template as a Go template, where a parameter is written {{ .name }}. Off, Argo CD's older form, without the dot. On, a parameter the template names but a generator doesn't yield is an error
+		// +usage=Read the template as a Go template, where a parameter is written {{.name}}. Off, Argo CD's older form, without the dot. On, a parameter the template names but a generator doesn't yield is an error
 		// +ui:label=Go Template
 		goTemplate: *true | bool
-		// +usage=The Application written for each set of parameters. Any text may carry parameters, such as {{ .path.basename }}
+		// +usage=The Application written for each set of parameters. Any text may carry parameters, such as {{.path.basename}}
 		// +ui:label=Template
 		template: {
-			// +usage=Application name, unique per set of parameters, such as {{ .path.basename }}
+			// +usage=Application name, unique per set of parameters, such as {{.path.basename}}
 			// +ui:label=Name
 			// +ui:placeholder={{.path.basename}}
 			name: string
@@ -246,7 +246,7 @@ template: {
 			// +usage=Chart name, from a Helm repository or OCI registry
 			// +ui:label=Chart
 			chart?: string
-			// +usage=Directory of manifests, a Kustomization or a chart in the Git repository, such as {{ .path.path }}
+			// +usage=Directory of manifests, a Kustomization or a chart in the Git repository, such as {{.path.path}}
 			// +ui:label=Path
 			// +ui:placeholder={{.path.path}}
 			path?: string
@@ -270,13 +270,13 @@ template: {
 			// +usage=Where Argo CD applies what each Application syncs
 			// +ui:label=Destination
 			destination: {
-				// +usage=Namespace to apply into, such as {{ .path.basename }}. Default: the component's
+				// +usage=Namespace to apply into, such as {{.path.basename}}. Default: the component's
 				// +ui:label=Namespace
 				namespace?: string
-				// +usage=Cluster as Argo CD names it, instead of server, such as {{ .name }} from a clusters generator
+				// +usage=Cluster as Argo CD names it, instead of server, such as {{.name}} from a clusters generator
 				// +ui:label=Cluster Name
 				name?: string
-				// +usage=Cluster API server, such as {{ .server }} from a clusters generator. Default: the cluster Argo CD runs in
+				// +usage=Cluster API server, such as {{.server}} from a clusters generator. Default: the cluster Argo CD runs in
 				// +ui:label=Server
 				server: *"https://kubernetes.default.svc" | string
 			}
