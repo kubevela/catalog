@@ -306,6 +306,9 @@ A SPIFFE ID is what other services check before they trust a caller, so it is wo
 that hands it out. In this addon that rule belongs to whoever enables the addon. Someone who can write an
 Application can ask for an identity, and cannot choose it.
 
+That holds for the traits. On a cluster shared by teams that do not trust each other it also needs KubeVela
+itself locked down: see [On a shared cluster](#on-a-shared-cluster).
+
 Without a format of your own, a pod gets:
 
 | ID | When |
@@ -417,6 +420,45 @@ The trait's definition is generated when the addon is enabled, so that it carrie
 A workload that needs an ID outside the format, such as a fixed name a partner already expects, is a case for
 the platform team: they write that one `ClusterSPIFFEID` by hand, as shown under
 [Workloads that are not KubeVela applications](#workloads-that-are-not-kubevela-applications).
+
+#### On a shared cluster
+
+The traits give an author no way to take another workload's identity. KubeVela does, unless you close it.
+
+By default KubeVela applies everything in an Application with its own rights, which cover the whole cluster,
+whoever wrote the Application. So an author who may create Applications in one namespace can:
+
+- **write a `ClusterSPIFFEID` of their own** with a component that takes raw objects, such as `k8s-objects`,
+  and give their pods any ID in the trust domain, another namespace's included;
+- **place a pod in another namespace** with a topology policy, where it receives that namespace's identities.
+
+Neither goes through this addon's definitions, and both work on a default KubeVela install. This is true of
+any cluster-scoped resource and not only of SPIRE's, but here it decides who can be whom. If everyone who may
+create Applications on the cluster is trusted alike, nothing needs doing. Otherwise choose one of these:
+
+| Option | What it does | Covers | Cost |
+| --- | --- | --- | --- |
+| **Application authentication** | KubeVela applies each Application's resources as its author and not as itself (`authentication.enabled` on the vela-core chart, the `AuthenticateApplication` feature gate). An author without the right to create a `ClusterSPIFFEID`, or to deploy into another namespace, is refused. | Everything an Application can create, not only identities | Every author needs Kubernetes RBAC for what their Applications create |
+| **Definition permissions**, with it | Authors may use only the definitions they were granted (`authorization.definitionValidationEnabled`, the `ValidateDefinitionPermissions` feature gate). Grant the application traits and component types, and withhold the ones that take raw objects. | Which building blocks an author has | A grant to maintain per team |
+| **An admission policy** (Kyverno, Gatekeeper, or a Kubernetes `ValidatingAdmissionPolicy`) | Rules outside any Application, checked by the API server. See below. | What the rules name | The rules to write and keep current |
+| **A KubeVela global policy** | A `PolicyDefinition` marked global in `vela-system` is applied to every Application and cannot be skipped; one that fails to render stops the Application being deployed. | What the policy checks | Alpha: off by default, behind the `EnableGlobalPolicies` and `EnableApplicationScopedPolicies` feature gates. Made to change Applications more than to refuse them. |
+
+Application authentication is the complete answer, because it removes the cause. The others close the routes
+you name, so use them when turning authentication on is not possible, or beside it.
+
+With an admission policy, two rules do the work, and they are worth having together:
+
+1. **On Applications**, where the request still carries its author. Allow authors a list of component, trait
+   and workflow step types, and refuse a topology policy that names a namespace other than the Application's
+   own. Make it a list of what is allowed and not of what is forbidden: `k8s-objects` is one way to write a
+   raw object, and `ref-objects`, a `helmchart` component pointed at any chart, and workflow steps such as
+   `apply-object` are others.
+2. **On SPIRE's resources**, as a backstop for a route the first rule missed. These arrive as KubeVela's own
+   service account whoever wrote the Application, so the rule checks what they say: a `ClusterSPIFFEID` it
+   creates has to carry the format you set and no DNS names written by hand, and a
+   `ClusterFederatedTrustDomain` or `ClusterStaticEntry` is refused unless it belongs to this addon's own
+   Application. With `identityTemplate` set, the trait writes that one string into every `ClusterSPIFFEID`,
+   so the rule can ask for an exact match.
 
 ### Authenticating to a cloud provider or Vault
 
@@ -656,9 +698,10 @@ kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
 
 ## Limits
 
-- `ClusterSPIFFEID` and `ClusterFederatedTrustDomain` are cluster-scoped, and whoever may create them directly
-  can mint any identity in the trust domain or add a trusted one. Keep that to cluster administrators. The
-  definitions here do not hand it on: an application's author cannot set the ID or add a trust domain.
+- `ClusterSPIFFEID` and `ClusterFederatedTrustDomain` are cluster-scoped, and whoever may create them can mint
+  any identity in the trust domain or add a trusted one. The definitions here do not hand that on, but a
+  default KubeVela install does, to anyone who may create Applications. On a cluster shared by teams that do
+  not trust each other, close it as described under [On a shared cluster](#on-a-shared-cluster).
 - An ID from `spiffe-id` reaches pods in the application's own namespace. A component that a topology policy
   deploys to another namespace gets the default ID there.
 - The definitions use the controller manager class `vela-spire`, which this addon sets, so they work only with
