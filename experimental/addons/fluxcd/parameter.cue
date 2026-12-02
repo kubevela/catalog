@@ -345,6 +345,7 @@ chartInstall: *true | bool
 // +usage=What installs the chart: vela (the built-in helmchart component, the default), flux (a HelmRelease; needs the fluxcd addon 4.0.0 or later, Flux 2.3 or later) or argo (an Argo CD Application; needs the argocd addon 1.0.0 or later, Argo CD 3.1 or later)
 // +ui:advanced
 // +ui:section=Install
+// +ui:hidden
 // +ui:label=Install With
 installWith: *"vela" | "flux" | "argo"
 // +usage=Helm release to install or take over, if not the addon's own name. Upgrading from an addon that installed through the fluxcd addon, name its release after its namespace and the addon, joined by a hyphen, such as cert-manager-cert-manager for cert-manager in its default namespace. Refused on an addon that installs more than one chart, whose releases keep their charts' names
@@ -383,54 +384,56 @@ values?: {...}
 		// +ui:label=Image
 		image?: string
 		// +usage=Deletes 3.x's ServiceAccounts, ClusterRoles and bindings, and its source controller Service, none holding state. Leaves the CRDs and the namespace
-		// +ui:label=Clean Up 3x
+		// +ui:label=Clean Up 3.x
 		"clean-up-3x"?: {
-			// +usage=Run this migration, or leave it to one of your own
+			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
 			// +ui:label=Enabled
 			enabled: *true | bool
 		}
 		// +usage=Marks each object the flux2 chart installed helm.sh/resource-policy keep, so moving the release to the operator's chart deletes none of them before the FluxInstance takes them over in place
 		// +ui:label=Keep Chart Objects
 		"keep-chart-objects"?: {
-			// +usage=Run this migration, or leave it to one of your own
+			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
 			// +ui:label=Enabled
 			enabled: *true | bool
 		}
 		// +usage=Once the FluxInstance is Ready, removes the keep marks keep-chart-objects set from the objects it took over, and deletes the chart's objects it installs under other names, such as the cluster-reconciler binding
 		// +ui:label=Release Chart Objects
 		"release-chart-objects"?: {
-			// +usage=Run this migration, or leave it to one of your own
+			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
 			// +ui:label=Enabled
 			enabled: *true | bool
 		}
 		// +usage=Deletes 3.x's controllers. They run without leader election under other names, so they would reconcile beside the chart's, and stop working once the CRDs no longer serve their APIs
-		// +ui:label=Stop 3x
+		// +ui:label=Stop 3.x
 		"stop-3x"?: {
-			// +usage=Run this migration, or leave it to one of your own
+			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
 			// +ui:label=Enabled
 			enabled: *true | bool
 		}
 		// +usage=Turns off the FluxInstance's reconciliation and deletes it, which then uninstalls nothing, and waits for it to go, so Flux keeps running until the flux2 chart adopts it
 		// +ui:label=Stop Operator
 		"stop-operator"?: {
-			// +usage=Run this migration, or leave it to one of your own
+			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
 			// +ui:label=Enabled
 			enabled: *true | bool
 		}
 		// +usage=Stamps Helm's ownership on 3.x's CRDs and its cluster-reconciler binding, which the chart renders under the same names, so the chart's install adopts them in place
-		// +ui:label=Takeover 3x
+		// +ui:label=Take Over 3.x
 		"takeover-3x"?: {
-			// +usage=Run this migration, or leave it to one of your own
+			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
 			// +ui:label=Enabled
 			enabled: *true | bool
 		}
 		// +usage=Stamps Helm's ownership for the flux2 release on the objects the FluxInstance installed, which the chart renders under the same names, so the chart's install adopts them in place
-		// +ui:label=Takeover Operator
+		// +ui:label=Take Over Operator
 		"takeover-operator"?: {
-			// +usage=Run this migration, or leave it to one of your own
+			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
 			// +ui:label=Enabled
 			enabled: *true | bool
 		}
 	}
+	// A field after migration, so the end marker below is no field's trailing comment, which joins its help.
+	_migrationEnd: true
 	// --- end migrations ---
 }
