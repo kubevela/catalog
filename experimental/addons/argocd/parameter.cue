@@ -1,6 +1,6 @@
 parameter: {
 	// +usage=argo-cd chart version, from the Argo project's chart repository: exact, or a range within one major such as ^10, which upgrades Argo CD whenever a newer chart in it is published, hence the exact default. 8.0.0 (Argo CD 3.0) or later
-	// +ui:label=Version
+	// +ui:label=Argo CD Chart Version
 	// +ui:placeholder=10.20.2
 	version: *"10.20.2" | string
 	// +usage=Deploy to the named clusters. Leave empty to deploy to every cluster
@@ -38,23 +38,19 @@ parameter: {
 		// +usage=What it is guaranteed
 		// +ui:label=Requests
 		requests?: {
-			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=500m
+			// +usage=CPU, in cores (0.5) or millicores (500m), checked when the addon is enabled
 			// +ui:label=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=512Mi
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 		// +usage=The most it may use
 		// +ui:label=Limits
 		limits?: {
-			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=2
+			// +usage=CPU, in cores (0.5) or millicores (500m), checked when the addon is enabled
 			// +ui:label=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=512Mi
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 	}
