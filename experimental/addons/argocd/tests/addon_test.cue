@@ -3,25 +3,31 @@ import "vela/test"
 // No component installs the chart.
 _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 
-// The crate's install: an Application holding the v1alpha1 line's definition, which Applications name as
-// argocd/v1alpha1/application.
+// The crate's install: an Application holding the v1alpha1 line's definitions, which Applications name in full, as
+// argocd/v1alpha1/<name>.
+_crateDef: {
+	_name: string
+	kind:  "ComponentDefinition"
+	metadata: {
+		name: "argocd-v1alpha1-\(_name)"
+		labels: {
+			"definition.oam.dev/crate":             "argocd"
+			"definition.oam.dev/crate-api-version": "v1alpha1"
+			"definition.oam.dev/name":              _name
+		}
+	}
+	spec: {crate: "argocd", apiVersion: "v1alpha1"}
+}
+
 _crateDefs: properties: objects: [{
 	kind: "Application"
 	metadata: name: "crate-argocd"
 	spec: components: [{
 		name: "argocd-v1alpha1-defs"
-		properties: objects: [{
-			kind: "ComponentDefinition"
-			metadata: {
-				name: "argocd-v1alpha1-application"
-				labels: {
-					"definition.oam.dev/crate":             "argocd"
-					"definition.oam.dev/crate-api-version": "v1alpha1"
-					"definition.oam.dev/name":              "application"
-				}
-			}
-			spec: {crate: "argocd", apiVersion: "v1alpha1"}
-		}]
+		properties: objects: [
+			_crateDef & {_name: "application"},
+			_crateDef & {_name: "app-project"},
+		] @contains()
 	}]
 }]
 
