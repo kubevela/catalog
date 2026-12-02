@@ -9,6 +9,9 @@ scenarios: gitops: {
 // Applications name the crate's definitions as fluxcd/v1alpha1/<name>; a plain definition by its object name.
 definitions: [
 	{name: "fluxcd/v1alpha1/kustomization", scenario: "gitops"},
+	{name: "fluxcd/v1alpha1/image-repository", scenario: "gitops"},
+	{name: "fluxcd/v1alpha1/image-policy", scenario: "gitops"},
+	{name: "fluxcd/v1alpha1/image-update-automation", scenario: "gitops"},
 	{name: "kustomize", scenario: "gitops"},
 	{name: "kustomize-patch", scenario: "gitops"},
 	{name: "kustomize-json-patch", scenario: "gitops"},

@@ -30,6 +30,9 @@ _crateDefs: properties: objects: [{
 			_crate & {kind: "ComponentDefinition", _name: "git-repository"},
 			_crate & {kind: "ComponentDefinition", _name: "helm-release"},
 			_crate & {kind: "ComponentDefinition", _name: "helm-repository"},
+			_crate & {kind: "ComponentDefinition", _name: "image-policy"},
+			_crate & {kind: "ComponentDefinition", _name: "image-repository"},
+			_crate & {kind: "ComponentDefinition", _name: "image-update-automation"},
 			_crate & {kind: "ComponentDefinition", _name: "kustomization"},
 			_crate & {kind: "ComponentDefinition", _name: "oci-repository"},
 		]
@@ -69,11 +72,14 @@ _all: ["sourceController", "helmController", "kustomizeController", "notificatio
 	addon: ".."
 	expect: {
 		plan: definitions: {
-			"fluxcd/v1alpha1/kustomization": true
-			kustomize:                       true
-			"kustomize-patch":               true
-			"kustomize-json-patch":          true
-			"kustomize-strategy-merge":      true
+			"fluxcd/v1alpha1/kustomization":           true
+			"fluxcd/v1alpha1/image-repository":        true
+			"fluxcd/v1alpha1/image-policy":            true
+			"fluxcd/v1alpha1/image-update-automation": true
+			kustomize:                                 true
+			"kustomize-patch":                         true
+			"kustomize-json-patch":                    true
+			"kustomize-strategy-merge":                true
 		}
 		definitions: {
 			ComponentDefinition: {
@@ -97,11 +103,14 @@ _all: ["sourceController", "helmController", "kustomizeController", "notificatio
 		plan: {
 			scenarios: gitops: false
 			definitions: {
-				"fluxcd/v1alpha1/kustomization": false
-				kustomize:                       false
-				"kustomize-patch":               false
-				"kustomize-json-patch":          false
-				"kustomize-strategy-merge":      false
+				"fluxcd/v1alpha1/kustomization":           false
+				"fluxcd/v1alpha1/image-repository":        false
+				"fluxcd/v1alpha1/image-policy":            false
+				"fluxcd/v1alpha1/image-update-automation": false
+				kustomize:                                 false
+				"kustomize-patch":                         false
+				"kustomize-json-patch":                    false
+				"kustomize-strategy-merge":                false
 			}
 		}
 		components: fluxcd: properties: values: {
@@ -112,6 +121,13 @@ _all: ["sourceController", "helmController", "kustomizeController", "notificatio
 			imageReflectionController: create: false
 			imageAutomationController: create: false
 		}
+		components: "crate-fluxcd": properties: objects: [{spec: components: [{properties: objects: [
+			_crate & {kind: "ComponentDefinition", _name: "bucket"},
+			_crate & {kind: "ComponentDefinition", _name: "git-repository"},
+			_crate & {kind: "ComponentDefinition", _name: "helm-release"},
+			_crate & {kind: "ComponentDefinition", _name: "helm-repository"},
+			_crate & {kind: "ComponentDefinition", _name: "oci-repository"},
+		]}]}]
 		definitions: {
 			ComponentDefinition: {helm: {}, kustomize?: _|_}
 			TraitDefinition: {"helm-labels": {}, "kustomize-patch"?: _|_, "kustomize-json-patch"?: _|_, "kustomize-strategy-merge"?: _|_}
