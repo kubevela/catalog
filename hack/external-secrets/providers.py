@@ -4,7 +4,7 @@
 Each provider in the v1 SecretStore schema becomes a typed branch of the external-secrets addon's store definition's
 provider parameter, between the markers in its file: one closed struct per provider, keyed as in ESO's spec.provider,
 so a store sets exactly one. VelaUX draws the choice (+ui:oneOf) with the common providers first and the rest under
-More (+ui:advanced). Fields that would hold a secret inline (headers, and a value beside a secretRef) are left out and
+More (+ui:advanced), and folds the fields in ADVANCED away under each level's Advanced switch. Fields that would hold a secret inline (headers, and a value beside a secretRef) are left out and
 refused, so a store only ever names Secrets.
 
     hack/external-secrets/providers.py <bundle.yaml>            rewrite the store definition
@@ -143,6 +143,53 @@ USAGE = {
     "provider.webhook.timeout": "How long to wait for the webhook to answer, such as 30s",
 }
 
+# Fields most stores never set, by path: VelaUX folds them under the level's Advanced switch. Required fields never
+# go here, since a folded field the store must set is one the form hides.
+ADVANCED = {
+    "provider.aws." + k for k in [
+        "additionalRoles", "customSessionTags", "externalID", "prefix", "sessionTags", "sessionTagsPolicy",
+        "transitiveTagKeys"]
+} | {
+    "provider.azurekv." + k for k in ["customCloudConfig", "environmentType", "identityId", "useAzureSDK"]
+} | {
+    "provider.gcpsm.auth.workloadIdentityFederation." + k for k in ["awsSecurityCredentials", "externalTokenEndpoint"]
+} | {
+    "provider.vault." + k for k in [
+        "caBundle", "caProvider", "checkAndSet", "forwardInconsistent", "namespace", "readYourWrites", "tls"]
+} | {
+    "provider.vault.auth." + k for k in ["cert", "gcp", "iam", "ldap", "namespace"]
+} | {
+    "provider.vault.auth.gcp.location", "provider.vault.auth.gcp.path",
+    "provider.vault.auth.iam.externalID", "provider.vault.auth.iam.path", "provider.vault.auth.iam.vaultAwsIamServerID",
+} | {
+    "provider.openBao." + k for k in ["caBundle", "caProvider", "namespace"]
+} | {
+    "provider.beyondtrust.server." + k for k in [
+        "apiVersion", "clientTimeOutSeconds", "decrypt", "retrievalType", "separator"]
+} | {
+    "provider.bitwardensecretsmanager." + k for k in ["apiURL", "bitwardenServerSDKURL", "identityURL"]
+} | {
+    "provider.conjur.auth." + k for k in ["azure", "cert", "gcp", "iam"]
+} | {
+    "provider.github." + k for k in ["orgSecretVisibility", "secretType", "uploadURL", "url"]
+} | {
+    "provider.gitlab." + k for k in ["caBundle", "caProvider", "inheritFromGroups"]
+} | {
+    "provider.infisical.auth." + k for k in [
+        "awsAuthCredentials", "azureAuthCredentials", "gcpIamAuthCredentials", "gcpIdTokenAuthCredentials",
+        "jwtAuthCredentials", "ldapAuthCredentials", "ociAuthCredentials"]
+} | {
+    "provider.infisical.auth.ociAuthCredentials.privateKeyPassphrase",
+} | {
+    "provider.infisical.secretsScope." + k for k in ["expandSecretReferences", "organizationSlug", "recursive"]
+} | {
+    "provider.oracle.compartment", "provider.oracle.encryptionKey", "provider.pulumi.apiUrl",
+} | {
+    "provider.secretserver." + k for k in ["caBundle", "caProvider", "disableSiteIDValidation", "domain", "siteId"]
+} | {
+    "provider.webhook." + k for k in ["body", "caBundle", "caProvider", "timeout"]
+}
+
 ACRONYMS = {
     "id": "ID", "ids": "IDs", "url": "URL", "uri": "URI", "api": "API", "ca": "CA", "tls": "TLS", "jwt": "JWT",
     "iam": "IAM", "aws": "AWS", "gcp": "GCP", "sdk": "SDK", "kms": "KMS", "http": "HTTP", "https": "HTTPS",
@@ -238,6 +285,7 @@ class Gen:
         self.fields = 0
         self.refs = 0
         self.loose = 0
+        self.advanced = set()
 
     def emit(self, depth, text):
         self.lines.append("\t" * depth + text)
@@ -304,6 +352,11 @@ class Gen:
                 u = (u + ". " if u else "") + "Each item takes " + each
             if u:
                 self.emit(depth + 1, "// +usage=" + u)
+            if path + "." + k in ADVANCED:
+                if not optional:
+                    sys.exit("%s is required, so it can't fold under Advanced: take it out of ADVANCED" % (path + "." + k))
+                self.advanced.add(path + "." + k)
+                self.emit(depth + 1, "// +ui:advanced")
             self.emit(depth + 1, "// +ui:label=" + label(k))
             t = self.type_of(c, depth + 1, path + "." + k)
             self.emit(depth + 1, field_name(k) + ("?" if optional else "") + ": " + t)
@@ -347,6 +400,9 @@ def render(providers):
         g.block(key, providers[key], 3, False, "provider.", advanced=key in others)
     g.emit(2, "})")
     unknown = [k for k in providers if k not in NAMES]
+    stale = sorted(ADVANCED - g.advanced)
+    if stale:
+        sys.exit("ADVANCED names fields the bundle doesn't have: %s" % ", ".join(stale))
     # Whether each is set, as a value rather than an if clause: VelaUX's schema generator reads every name an if clause
     # names as a field deciding which others exist, and these are the providers' own field names.
     refuse = ["\t_inlineSet: {"]

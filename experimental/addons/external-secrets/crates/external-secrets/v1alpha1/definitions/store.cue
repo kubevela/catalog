@@ -194,6 +194,7 @@ template: {
 			// +ui:label=AWS Secrets Manager or Parameter Store
 			aws: {
 				// +usage=A chained list of Role ARNs which the provider will sequentially assume before assuming the Role
+				// +ui:advanced
 				// +ui:label=Additional Roles
 				additionalRoles?: [...string]
 				// +usage=Defines the information necessary to authenticate against AWS if not set aws sdk will infer credentials from your environment see: https://docs.aws.amazon.com/sdk-for-go/v1/developer-guide/configuring-sdk.html#specifying-credentials
@@ -221,12 +222,15 @@ template: {
 					}
 				}
 				// +usage=Defines additional STS session tags to include when SessionTagsPolicy is Custom. These are merged with the automatically injected esoNamespace, esoStoreName, and esoStoreKind tags
+				// +ui:advanced
 				// +ui:label=Custom Session Tags
 				customSessionTags?: [string]: string
 				// +usage=AWS External ID set on assumed IAM roles
+				// +ui:advanced
 				// +ui:label=External ID
 				externalID?: string
 				// +usage=Adds a prefix to all retrieved values
+				// +ui:advanced
 				// +ui:label=Prefix
 				prefix?: string
 				// +usage=AWS Region to be used for the provider
@@ -249,12 +253,15 @@ template: {
 				// +ui:label=Service
 				service: "SecretsManager" | "ParameterStore" | "CertificateManager"
 				// +usage=AWS STS assume role session tags. Each item takes key and value
+				// +ui:advanced
 				// +ui:label=Session Tags
 				sessionTags?: [...]
 				// +usage=Whether and how STS session tags are added when the store assumes a role. None: no tags. Default: None
+				// +ui:advanced
 				// +ui:label=Session Tags Policy
 				sessionTagsPolicy?: "None" | "Simple" | "Custom"
 				// +usage=AWS STS assume role transitive session tags. Required when multiple rules are used with the provider
+				// +ui:advanced
 				// +ui:label=Transitive Tag Keys
 				transitiveTagKeys?: [...string]
 			}
@@ -282,6 +289,7 @@ template: {
 				// +ui:label=Auth Type
 				authType?: "ServicePrincipal" | "ManagedIdentity" | "WorkloadIdentity"
 				// +usage=Azure endpoints for a cloud that isn't one of the standard ones. Needed with environmentType AzureStackCloud
+				// +ui:advanced
 				// +ui:label=Custom Cloud Config
 				customCloudConfig?: {
 					// +usage=The AAD endpoint for authentication Required when using custom cloud configuration
@@ -298,9 +306,11 @@ template: {
 					resourceManagerEndpoint?: string
 				}
 				// +usage=Specifies the Azure cloud environment endpoints to use for connecting and authenticating with Azure. By default it points to the public cloud AAD endpoint. Default: PublicCloud
+				// +ui:advanced
 				// +ui:label=Environment Type
 				environmentType?: "PublicCloud" | "USGovernmentCloud" | "ChinaCloud" | "GermanCloud" | "AzureStackCloud"
 				// +usage=If multiple Managed Identity is assigned to the pod, you can select the one to be used
+				// +ui:advanced
 				// +ui:label=Identity ID
 				identityId?: string
 				// +usage=Specified the service account that should be used when authenticating with WorkloadIdentity
@@ -310,6 +320,7 @@ template: {
 				// +ui:label=Tenant ID
 				tenantId?: string
 				// +usage=Enables the use of the new Azure SDK for Go (azcore-based) instead of the legacy go-autorest SDK. This is experimental and may have behavioral differences. Defaults to false (legacy SDK). Default: false
+				// +ui:advanced
 				// +ui:label=Use Azure SDK
 				useAzureSDK?: bool
 				// +usage=Vault Url from which the secrets to be fetched from
@@ -353,6 +364,7 @@ template: {
 						// +ui:label=Audience
 						audience?: string
 						// +usage=For configuring AWS region and credentials to use for obtaining the access token, when using the AWS metadata server is not an option
+						// +ui:advanced
 						// +ui:label=AWS Security Credentials
 						awsSecurityCredentials?: {
 							// +usage=The Secret holding the AWS credentials, keyed aws_access_key_id, aws_secret_access_key and, for temporary ones, aws_session_token
@@ -383,6 +395,7 @@ template: {
 							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 						}
 						// +usage=The endpoint explicitly set up to provide tokens, which will be matched against the credential_source.url in the provided credConfig. This field is merely to double-check the external token source URL is having the expected value
+						// +ui:advanced
 						// +ui:label=External Token Endpoint
 						externalTokenEndpoint?: string
 						// +usage=The email of the Google Cloud service account to impersonate after Workload Identity Federation. Use this to grant access through the service account's IAM bindings (for example roles/secretmanager.secretAccessor)
@@ -427,6 +440,7 @@ template: {
 						secretRef: #SecretRef
 					}
 					// +usage=Authenticates with TLS Certificates by passing client certificate, private key and ca certificate Cert authentication method
+					// +ui:advanced
 					// +ui:label=Cert
 					cert?: {
 						// +usage=A certificate to authenticate using the Cert Vault authentication method
@@ -443,12 +457,15 @@ template: {
 						vaultRole?: string
 					}
 					// +usage=Authenticates with Vault using Google Cloud Platform authentication method GCP authentication method
+					// +ui:advanced
 					// +ui:label=GCP
 					gcp?: {
 						// +usage=Optionally defines a location/region for the secret
+						// +ui:advanced
 						// +ui:label=Location
 						location?: string
 						// +usage=Where the GCP auth method is enabled in Vault, e.g: "gcp". Default: gcp
+						// +ui:advanced
 						// +ui:label=Path
 						path?: string
 						// +usage=Project ID of the Google Cloud Platform project
@@ -485,9 +502,11 @@ template: {
 						}
 					}
 					// +usage=Authenticates with vault by passing a special AWS request signed with AWS IAM credentials AWS IAM authentication method
+					// +ui:advanced
 					// +ui:label=IAM
 					iam?: {
 						// +usage=AWS External ID set on assumed IAM roles
+						// +ui:advanced
 						// +ui:label=External ID
 						externalID?: string
 						// +usage=Specify a service account with IRSA enabled
@@ -498,6 +517,7 @@ template: {
 							serviceAccountRef?: #ServiceAccountRef
 						}
 						// +usage=Where the AWS auth method is enabled in Vault, e.g: "aws"
+						// +ui:advanced
 						// +ui:label=Path
 						path?: string
 						// +usage=AWS region
@@ -520,6 +540,7 @@ template: {
 							sessionTokenSecretRef?: #SecretRef
 						}
 						// +usage=X-Vault-AWS-IAM-Server-ID is an additional header used by Vault IAM auth method to mitigate against different types of replay attacks. More details here: https://developer.hashicorp.com/vault/docs/auth/aws
+						// +ui:advanced
 						// +ui:label=Vault AWS IAM Server ID
 						vaultAwsIamServerID?: string
 						// +usage=Vault Role. In vault, a role describes an identity with a set of permissions, groups, or policies you want to attach a user of the secrets engine
@@ -569,6 +590,7 @@ template: {
 						serviceAccountRef?: #ServiceAccountRef
 					}
 					// +usage=Authenticates with Vault by passing username/password pair using the LDAP authentication method
+					// +ui:advanced
 					// +ui:label=LDAP
 					ldap?: {
 						// +usage=Where the LDAP authentication backend is mounted in Vault, e.g: "ldap". Default: ldap
@@ -582,6 +604,7 @@ template: {
 						username: string
 					}
 					// +usage=Name of the vault namespace to authenticate to. This can be different than the namespace your secret is in. Namespaces is a set of features within Vault Enterprise that allows Vault environments to support Secure Multi-tenancy. e.g: "ns1"
+					// +ui:advanced
 					// +ui:label=Namespace
 					namespace?: string
 					// +usage=Authenticates with Vault by presenting a token
@@ -602,9 +625,11 @@ template: {
 					}
 				}
 				// +usage=PEM encoded CA bundle used to validate Vault server certificate. Only used if the Server URL is using HTTPS protocol. This parameter is ignored for plain HTTP protocol connection. If not set the system root certificates are used to validate the TLS connection
+				// +ui:advanced
 				// +ui:label=CA Bundle
 				caBundle?: string
 				// +usage=The provider for the CA bundle to use to validate Vault server certificate
+				// +ui:advanced
 				// +ui:label=CA Provider
 				caProvider?: {
 					// +usage=The key where the CA certificate can be found in the Secret or ConfigMap
@@ -621,6 +646,7 @@ template: {
 					type: "Secret" | "ConfigMap"
 				}
 				// +usage=Defines the Check-And-Set (CAS) settings for PushSecret operations. Only applies to Vault KV v2 stores. When enabled, write operations must include the current version of the secret to prevent unintentional overwrites
+				// +ui:advanced
 				// +ui:label=Check And Set
 				checkAndSet?: {
 					// +usage=When true, all write operations must include a check-and-set parameter. This helps prevent unintentional overwrites of secrets
@@ -628,21 +654,25 @@ template: {
 					required?: bool
 				}
 				// +usage=Have Vault forward a read after a write to its leader instead of retrying, where replication allows it
+				// +ui:advanced
 				// +ui:label=Forward Inconsistent
 				forwardInconsistent?: bool
 				// +usage=The Vault Enterprise namespace the secrets are in
+				// +ui:advanced
 				// +ui:label=Namespace
 				namespace?: string
 				// +usage=The mount path of the Vault KV backend endpoint, e.g: "secret". The v2 KV secret engine version specific "/data" path suffix for fetching secrets from Vault is optional and will be appended if not present in specified path
 				// +ui:label=Path
 				path?: string
 				// +usage=Ensures isolated read-after-write semantics by providing discovered cluster replication states in each request. More information about eventual consistency in Vault can be found here https://www.vaultproject.io/docs/enterprise/consistency
+				// +ui:advanced
 				// +ui:label=Read Your Writes
 				readYourWrites?: bool
 				// +usage=The connection address for the Vault server, e.g: "https://vault.example.com:8200"
 				// +ui:label=Server
 				server: string
 				// +usage=A client certificate and key, where the Vault server asks for mutual TLS
+				// +ui:advanced
 				// +ui:label=TLS
 				tls?: {
 					// +usage=A certificate added to the transport layer when communicating with the Vault server. If no key for the Secret is specified, external-secret will default to 'tls.crt'
@@ -716,9 +746,11 @@ template: {
 					}
 				}
 				// +usage=PEM encoded CA bundle used to validate the OpenBao server certificate. If this and `caProvider` are not set the system root certificates are used to validate the TLS connection
+				// +ui:advanced
 				// +ui:label=CA Bundle
 				caBundle?: string
 				// +usage=The provider for the CA bundle to use to validate OpenBao server certificate. If this and `caBundle` are not set the system root certificates are used to validate the TLS connection
+				// +ui:advanced
 				// +ui:label=CA Provider
 				caProvider?: {
 					// +usage=The key where the CA certificate can be found in the Secret or ConfigMap
@@ -735,6 +767,7 @@ template: {
 					type: "Secret" | "ConfigMap"
 				}
 				// +usage=Name of the [OpenBao Namespace]. Namespaces is a set of features within OpenBao that allows OpenBao environments to support secure multi-tenancy. e.g: "ns1"
+				// +ui:advanced
 				// +ui:label=Namespace
 				namespace?: string
 				// +usage=The mount path of the OpenBao KV backend endpoint, e.g: "secret". The v2 KV secret engine version specific "/data" path suffix for fetching secrets from OpenBao is optional and will be appended if not present in specified path
@@ -1017,18 +1050,23 @@ template: {
 					// +ui:label=API URL
 					apiUrl: string
 					// +usage=The Password Safe API version
+					// +ui:advanced
 					// +ui:label=API Version
 					apiVersion?: string
 					// +usage=Timeout specifies a time limit for requests made by this Client. The timeout includes connection time, any redirects, and reading the response body. Defaults to 45 seconds
+					// +ui:advanced
 					// +ui:label=Client Time Out Seconds
 					clientTimeOutSeconds?: int
 					// +usage=When true, the response includes the decrypted password. When false, the password field is omitted. This option only applies to the SECRET retrieval type. Default: true. Default: true
+					// +ui:advanced
 					// +ui:label=Decrypt
 					decrypt?: bool
 					// +usage=The secret retrieval type. SECRET = Secrets Safe (credential, text, file). MANAGED_ACCOUNT = Password Safe account associated with a system
+					// +ui:advanced
 					// +ui:label=Retrieval Type
 					retrievalType?: string
 					// +usage=A character that separates the folder names
+					// +ui:advanced
 					// +ui:label=Separator
 					separator?: string
 					// +usage=Check the server's certificate
@@ -1091,6 +1129,7 @@ template: {
 			// +ui:label=Bitwarden Secrets Manager
 			bitwardensecretsmanager: {
 				// +usage=The Bitwarden API's URL
+				// +ui:advanced
 				// +ui:label=API URL
 				apiURL?: string
 				// +usage=Configures how secret-manager authenticates with a bitwarden machine account instance. Make sure that the token being used has permissions on the given secret
@@ -1105,6 +1144,7 @@ template: {
 					}
 				}
 				// +usage=The Bitwarden SDK server's URL
+				// +ui:advanced
 				// +ui:label=Bitwarden Server SDK URL
 				bitwardenServerSDKURL?: string
 				// +usage=Base64 encoded certificate for the bitwarden server sdk. The sdk MUST run with HTTPS to make sure no MITM attack can be performed
@@ -1127,6 +1167,7 @@ template: {
 					type: "Secret" | "ConfigMap"
 				}
 				// +usage=The Bitwarden identity service's URL
+				// +ui:advanced
 				// +ui:label=Identity URL
 				identityURL?: string
 				// +usage=Determines which organization this secret store manages
@@ -1204,6 +1245,7 @@ template: {
 						userRef: #SecretRef
 					}
 					// +usage=Enables authentication to Conjur via the authn-azure authenticator
+					// +ui:advanced
 					// +ui:label=Azure
 					azure?: {
 						// +usage=The Conjur organization account name
@@ -1223,6 +1265,7 @@ template: {
 						serviceID: string
 					}
 					// +usage=Enables certificate-based authentication using a client certificate and key
+					// +ui:advanced
 					// +ui:label=Cert
 					cert?: {
 						// +usage=The Conjur organization account name
@@ -1242,6 +1285,7 @@ template: {
 						serviceID: string
 					}
 					// +usage=Enables authentication to Conjur via the authn-gcp authenticator
+					// +ui:advanced
 					// +ui:label=GCP
 					gcp?: {
 						// +usage=The Conjur organization account name
@@ -1262,6 +1306,7 @@ template: {
 						serviceID?: string
 					}
 					// +usage=Enables authentication to Conjur via the authn-iam authenticator
+					// +ui:advanced
 					// +ui:label=IAM
 					iam?: {
 						// +usage=The Conjur organization account name
@@ -1562,6 +1607,7 @@ template: {
 				// +ui:label=Installation ID
 				installationID: int
 				// +usage=Controls the visibility of organization secrets pushed via PushSecret. Valid values are "all" or "private". When unset, new secrets are created with visibility "all" and existing secrets preserve whatever visibility they already have in GitHub
+				// +ui:advanced
 				// +ui:label=Org Secret Visibility
 				orgSecretVisibility?: "all" | "private"
 				// +usage=Will be used to fetch secrets from the Github organization
@@ -1571,12 +1617,15 @@ template: {
 				// +ui:label=Repository
 				repository?: string
 				// +usage=Specifies which GitHub secret service to use. Defaults to Actions for backwards compatibility. Default: Actions
+				// +ui:advanced
 				// +ui:label=Secret Type
 				secretType?: "Actions" | "Dependabot"
 				// +usage=Upload URL for enterprise instances. Default to URL
+				// +ui:advanced
 				// +ui:label=Upload URL
 				uploadURL?: string
 				// +usage=Configures the Github instance URL. Defaults to https://github.com/. Default: https://github.com/
+				// +ui:advanced
 				// +ui:label=URL
 				url?: string
 			}
@@ -1597,9 +1646,11 @@ template: {
 					}
 				}
 				// +usage=Base64 encoded certificate for the GitLab server sdk. The sdk MUST run with HTTPS to make sure no MITM attack can be performed
+				// +ui:advanced
 				// +ui:label=CA Bundle
 				caBundle?: string
 				// +usage=See: https://external-secrets.io/latest/spec/#external-secrets.io/v1alpha1.CAProvider
+				// +ui:advanced
 				// +ui:label=CA Provider
 				caProvider?: {
 					// +usage=The key where the CA certificate can be found in the Secret or ConfigMap
@@ -1622,6 +1673,7 @@ template: {
 				// +ui:label=Group I Ds
 				groupIDs?: [...string]
 				// +usage=Specifies whether parent groups should be discovered and checked for secrets
+				// +ui:advanced
 				// +ui:label=Inherit From Groups
 				inheritFromGroups?: bool
 				// +usage=Specifies a project where secrets are located
@@ -1676,6 +1728,7 @@ template: {
 				// +ui:label=Auth
 				auth: {
 					// +usage=Represents the credentials for AWS authentication
+					// +ui:advanced
 					// +ui:label=AWS Auth Credentials
 					awsAuthCredentials?: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
@@ -1683,6 +1736,7 @@ template: {
 						identityId: #SecretRef
 					}
 					// +usage=Represents the credentials for Azure authentication
+					// +ui:advanced
 					// +ui:label=Azure Auth Credentials
 					azureAuthCredentials?: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
@@ -1693,6 +1747,7 @@ template: {
 						resource?: #SecretRef
 					}
 					// +usage=Represents the credentials for GCP IAM authentication
+					// +ui:advanced
 					// +ui:label=GCP IAM Auth Credentials
 					gcpIamAuthCredentials?: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
@@ -1703,6 +1758,7 @@ template: {
 						serviceAccountKeyFilePath: #SecretRef
 					}
 					// +usage=Represents the credentials for GCP ID token authentication
+					// +ui:advanced
 					// +ui:label=GCP ID Token Auth Credentials
 					gcpIdTokenAuthCredentials?: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
@@ -1710,6 +1766,7 @@ template: {
 						identityId: #SecretRef
 					}
 					// +usage=Represents the credentials for JWT authentication
+					// +ui:advanced
 					// +ui:label=JWT Auth Credentials
 					jwtAuthCredentials?: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
@@ -1730,6 +1787,7 @@ template: {
 						serviceAccountTokenPath?: #SecretRef
 					}
 					// +usage=Represents the credentials for LDAP authentication
+					// +ui:advanced
 					// +ui:label=LDAP Auth Credentials
 					ldapAuthCredentials?: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
@@ -1743,6 +1801,7 @@ template: {
 						ldapUsername: #SecretRef
 					}
 					// +usage=Represents the credentials for OCI authentication
+					// +ui:advanced
 					// +ui:label=OCI Auth Credentials
 					ociAuthCredentials?: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
@@ -1755,6 +1814,7 @@ template: {
 						// +ui:label=Private Key
 						privateKey: #SecretRef
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
+						// +ui:advanced
 						// +ui:label=Private Key Passphrase
 						privateKeyPassphrase?: #SecretRef
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
@@ -1814,15 +1874,18 @@ template: {
 					// +ui:label=Environment Slug
 					environmentSlug: string
 					// +usage=Indicates whether secret references should be expanded. Defaults to true if not provided. Default: true
+					// +ui:advanced
 					// +ui:label=Expand Secret References
 					expandSecretReferences?: bool
 					// +usage=The optional slug that identifies the organization that will be used during authentication. Useful for sub-organization setups
+					// +ui:advanced
 					// +ui:label=Organization Slug
 					organizationSlug?: string
 					// +usage=The required slug identifier for the project
 					// +ui:label=Project Slug
 					projectSlug: string
 					// +usage=Indicates whether the secrets should be fetched recursively. Defaults to false if not provided. Default: false
+					// +ui:advanced
 					// +ui:label=Recursive
 					recursive?: bool
 					// +usage=Specifies the path to the secrets within the workspace. Defaults to "/" if not provided. Default: /
@@ -1982,9 +2045,11 @@ template: {
 					user: string
 				}
 				// +usage=The vault compartment OCID. Required for PushSecret
+				// +ui:advanced
 				// +ui:label=Compartment
 				compartment?: string
 				// +usage=The OCID of the encryption key within the vault. Required for PushSecret
+				// +ui:advanced
 				// +ui:label=Encryption Key
 				encryptionKey?: string
 				// +usage=The type of principal to use for authentication. If left blank, the Auth struct will determine the principal type. This optional field must be specified if using workload identity
@@ -2152,6 +2217,7 @@ template: {
 					secretRef?: #SecretRef
 				}
 				// +usage=The URL of the Pulumi API. Default: https://api.pulumi.com/api/esc
+				// +ui:advanced
 				// +ui:label=API URL
 				apiUrl?: string
 				// +usage=Configures how the Operator authenticates with the Pulumi API. Either auth or the deprecated accessToken field must be specified
@@ -2223,9 +2289,11 @@ template: {
 			// +ui:label=Delinea Secret Server
 			secretserver: {
 				// +usage=PEM/base64 encoded CA bundle used to validate Secret ServerURL. Only used if the ServerURL URL is using HTTPS protocol. If not set the system root certificates are used to validate the TLS connection
+				// +ui:advanced
 				// +ui:label=CA Bundle
 				caBundle?: string
 				// +usage=The provider for the CA bundle to use to validate Secret ServerURL certificate
+				// +ui:advanced
 				// +ui:label=CA Provider
 				caProvider?: {
 					// +usage=The key where the CA certificate can be found in the Secret or ConfigMap
@@ -2242,9 +2310,11 @@ template: {
 					type: "Secret" | "ConfigMap"
 				}
 				// +usage=Permits a missing site ID for new secrets. The provider sends 0 if no site ID is set
+				// +ui:advanced
 				// +ui:label=Disable Site ID Validation
 				disableSiteIDValidation?: bool
 				// +usage=The secret server domain
+				// +ui:advanced
 				// +ui:label=Domain
 				domain?: string
 				// +usage=The secret server account password. Required unless Token is set
@@ -2258,6 +2328,7 @@ template: {
 				// +ui:label=Server URL
 				serverURL: string
 				// +usage=The ID of the Secret Server site for new secrets. PushSecret metadata can override this value for one secret. The provider uses 1 if this field is not set
+				// +ui:advanced
 				// +ui:label=Site ID
 				siteId?: int & >=1
 				// +usage=An access token used to authenticate to the secret server, as an alternative to Username and Password. When set, Username and Password are not required and are ignored
@@ -2346,12 +2417,15 @@ template: {
 					}
 				}
 				// +usage=The request body to send
+				// +ui:advanced
 				// +ui:label=Body
 				body?: string
 				// +usage=PEM encoded CA bundle used to validate webhook server certificate. Only used if the Server URL is using HTTPS protocol. This parameter is ignored for plain HTTP protocol connection. If not set the system root certificates are used to validate the TLS connection
+				// +ui:advanced
 				// +ui:label=CA Bundle
 				caBundle?: string
 				// +usage=The provider for the CA bundle to use to validate webhook server certificate
+				// +ui:advanced
 				// +ui:label=CA Provider
 				caProvider?: {
 					// +usage=The key where the CA certificate can be found in the Secret or ConfigMap
@@ -2381,6 +2455,7 @@ template: {
 				// +ui:label=Secrets
 				secrets?: [...]
 				// +usage=How long to wait for the webhook to answer, such as 30s
+				// +ui:advanced
 				// +ui:label=Timeout
 				timeout?: string
 				// +usage=Webhook url to call
