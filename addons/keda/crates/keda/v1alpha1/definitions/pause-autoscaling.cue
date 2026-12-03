@@ -37,8 +37,8 @@ template: {
 
 	_missing: *(read.one.$returns.err != _|_) | false
 	_found: [
-		if parameter.name != _|_ if !_missing {parameter.name},
-		for o in *read.all.$returns.values.items | [] {o.metadata.name},
+		if parameter.name != _|_ if !_missing if read.one.$returns != _|_ {read.one.$returns.value},
+		for o in *read.all.$returns.values.items | [] {o},
 	]
 
 	if _missing {
@@ -48,15 +48,25 @@ template: {
 	}
 
 	patch: {
-		for n in _found {
-			(n): kube.#Patch & {
+		for o in _found {
+			(o.metadata.name): kube.#Patch & {
 				$params: {
 					cluster: parameter.cluster
-					value: _res & {metadata: {name: n, namespace: _ns}}
-					patch: metadata: {
-						// A resume replaces the pause in place; the object's other annotations stay.
+					value: _res & {metadata: {name: o.metadata.name, namespace: _ns}}
+					patch: {
+						// The Application's dispatcher records what this applies as the object's last-applied
+						// configuration, so metadata goes as read without the fields the server sets, which would
+						// fail the Application's next deploy.
 						// +patchStrategy=retainKeys
-						annotations: "autoscaling.keda.sh/paused": _value
+						metadata: {
+							name:      o.metadata.name
+							namespace: _ns
+							if o.metadata.labels != _|_ {labels: o.metadata.labels}
+							annotations: {
+								for k, v in *o.metadata.annotations | {} if k != "app.oam.dev/last-applied-configuration" if k != "autoscaling.keda.sh/paused" {(k): v}
+								"autoscaling.keda.sh/paused": _value
+							}
+						}
 					}
 				}
 			}

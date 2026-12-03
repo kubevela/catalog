@@ -53,6 +53,24 @@ _so: {
 	}
 }
 
+// The Application's dispatcher records what kube.#Patch applies as the object's last-applied configuration, and a
+// resourceVersion recorded there fails the Application's next deploy. The step's patch replaces metadata with the
+// object's own, without what the server sets; what it applies after the patch isn't visible here (the call returns
+// the server's reply), so only a real cluster shows the deploy after.
+"patches metadata as read, without the fields the server sets": test.#WorkflowStepExec & _pa & {
+	parameter: name: "web"
+	resources: [(_so & {_name: "web", _ann: "example.com/owner": "team-a"}).out]
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": "#Patch": [{$params: patch: metadata: {
+			name:      "web"
+			namespace: =~"."
+			labels: {"app.oam.dev/name": "shop"} @exact()
+			annotations: {"autoscaling.keda.sh/paused": "true", "example.com/owner": "team-a"} @exact()
+		} @exact()}]
+	}
+}
+
 "resume sets the pause false, keeping the object's other annotations": test.#WorkflowStepExec & _pa & {
 	parameter: resume: true
 	resources: [(_so & {_name: "web", _ann: {"autoscaling.keda.sh/paused": "true", "example.com/owner": "team-a"}}).out]
