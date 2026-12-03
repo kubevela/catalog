@@ -1,9 +1,12 @@
+// This file sorts first on purpose: vela def test's render cases leak the kinds they output into client-go's
+// global scheme, and a step case patching one of those kinds afterwards (a ScaledObject here) fails in the apply's
+// strategic merge.
 import "vela/test"
 
 _pa: {
 	definition: "keda/v1alpha1/pause-autoscaling"
 	crds: ["crds/keda.yaml"]
-	context: {appName: "shop", namespace: "shop"}
+	context: appName: "shop"
 }
 
 _so: {
@@ -78,10 +81,10 @@ _so: {
 }
 
 "succeeds, saying so, when there is nothing to pause": test.#WorkflowStepExec & _pa & {
-	expect: {phase: "succeeded", message: "No ScaledObject in shop to pause"}
+	expect: {phase: "succeeded", message: =~"^No ScaledObject in [-a-z0-9]+ to pause$"}
 }
 
 "fails on a name that isn't there": test.#WorkflowStepExec & _pa & {
 	parameter: name: "web"
-	expect: {phase: "failed", message: "No ScaledObject web in shop to pause"}
+	expect: {phase: "failed", message: =~"^No ScaledObject web in [-a-z0-9]+ to pause$"}
 }

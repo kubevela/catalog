@@ -5,9 +5,23 @@
 			"deployments.apps",
 			"statefulsets.apps",
 		]
-		conflictsWith: []
+		// Each of these makes or drives the HPA KEDA would make, or sets replicas KEDA would change back.
+		conflictsWith: ["hpa", "cpuscaler", "scaler", "keda-v1alpha1-autoscaler", "keda-v1alpha1-http-autoscaler", "datadog-operator-v1alpha1-autoscaler"]
 		podDisruptive:   false
 		workloadRefPath: ""
+		status: customStatus: #"""
+			_conditions: *context.outputs.scaler.status.conditions | []
+			_is: {for c in _conditions {(c.type): c}}
+			message: [
+				if _is.Ready == _|_ {"Waiting for KEDA"},
+				if _is.Ready != _|_ if _is.Ready.status != "True" if _is.Ready.message != _|_ {"Not ready: \(_is.Ready.message)"},
+				if _is.Ready != _|_ if _is.Ready.status != "True" {"Not ready"},
+				if _is.Paused != _|_ if _is.Paused.status == "True" {"Paused"},
+				if _is.Fallback != _|_ if _is.Fallback.status == "True" {"Fallback: KEDA can't read the triggers, so it holds the fallback replicas"},
+				if _is.Active != _|_ if _is.Active.status == "True" {"Active"},
+				"Idle",
+			][0]
+			"""#
 	}
 	description: "Configure auto scale rule for your workload."
 	labels: {}
