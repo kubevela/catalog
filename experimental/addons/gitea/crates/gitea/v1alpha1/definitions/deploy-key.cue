@@ -168,6 +168,7 @@ template: {
 		}
 		// +usage=Give the key read access alone. Off, it may push too
 		// +ui:label=Read Only
+		// +ui:advanced
 		readOnly: *true | bool
 	}
 }
