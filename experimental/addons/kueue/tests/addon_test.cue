@@ -54,7 +54,8 @@ _crateDefs: properties: objects: [{
 		}
 		// The crate component is named for the crate Application it holds.
 		components: "crate-kueue": _crateDefs
-		definitions: {} @exact()
+		// The shared install's check step alone.
+		definitions: {WorkflowStepDefinition: "kueue-install-check": _} @exact()
 	}
 }
 
