@@ -112,6 +112,10 @@ The addons can't refuse it, as neither sees the other's parameters. To get out o
 `vela addon disable --force` is no way out: disabling argocd that way removes Argo CD, so the Application that installed
 Flux keeps Argo CD's finalizer for good and disabling fluxcd never finishes, while Flux runs on with nothing managing it.
 
+Already running fluxcd, from a `helm install`, your own Argo CD Application or a Flux HelmRelease? [Already running
+fluxcd?](/addons/catalog/fluxcd/already-running) has what the addon does with it, what it refuses, and how to hand it
+over.
+
 ## Installing with the Flux Operator
 
 `operator=true` installs Flux the way the Flux project itself recommends: the
