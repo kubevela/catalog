@@ -75,7 +75,8 @@ _owners: _check & {parameter: {check: "owners", installWith: *"vela" | _}}
 		message: =~#"^release demo in demo is already managed by Argo CD Application argocd/my-demo, and two installers would fight over it\. "#
 		message: =~#"kubectl -n argocd patch applications\.argoproj\.io my-demo --type=json -p '\[\{"op":"remove","path":"/metadata/finalizers"\}\]'"#
 		message: =~#"then delete it \(kubectl -n argocd delete applications\.argoproj\.io my-demo\)"#
-		message: =~"In that order: deleted with its finalizer, Argo CD deletes everything it installed\\.$"
+		message: =~#"Let it go first, which leaves it running: once Argo CD has no sync running on it, remove its finalizer"#
+		message: =~"In that order: deleted with its finalizer, Argo CD deletes everything it installed; deleted mid-sync, the chart's hooks it was running keep Argo CD's hook finalizer and block the addon's install\\.$"
 	}
 }
 
