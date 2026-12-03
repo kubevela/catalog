@@ -189,6 +189,10 @@ needs `replicas` of 2 or more. `monitoring` exposes the controllers' and the web
 ServiceMonitors, and needs the Prometheus operator's CRDs. `gitClient` sets who Kargo commits as, and a Secret holding
 a GPG key to sign its commits with.
 
+Already running kargo, from a `helm install`, your own Argo CD Application or a Flux HelmRelease? [Already running
+kargo?](/addons/catalog/kargo/already-running) has what the addon does with it, what it refuses, and how to hand it
+over.
+
 ## A Project
 
 A Kargo Project is a namespace holding a team's Warehouses, Stages and Freight, and the credentials their promotions use.
