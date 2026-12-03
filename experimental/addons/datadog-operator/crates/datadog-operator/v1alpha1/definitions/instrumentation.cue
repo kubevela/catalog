@@ -45,7 +45,7 @@ template: {
 				}
 				if parameter.checks != _|_ {
 					checks: [for c in parameter.checks {
-						integration:   c.integration
+						integration: c.integration
 						containerName: [if c.container != _|_ {c.container}, context.name][0]
 						if c.initConfig != _|_ {initConfig: c.initConfig}
 						instances: c.instances

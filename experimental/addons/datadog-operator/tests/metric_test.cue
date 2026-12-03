@@ -17,7 +17,9 @@ _metric: {
 
 "a time window and a max age": test.#ComponentRender & _metric & {
 	parameter: {query: "avg:rabbitmq.queue.messages{queue:orders}", timeWindow: "5m", maxAge: "1h30m"}
-	expect: output: spec: {query: "avg:rabbitmq.queue.messages{queue:orders}", timeWindow: "5m", maxAge: "1h30m"} @exact()
+	expect: output: {
+		spec: {query: "avg:rabbitmq.queue.messages{queue:orders}", timeWindow: "5m", maxAge: "1h30m"} @exact()
+	}
 }
 
 "refuses a window that is not a duration": test.#ComponentRender & _metric & {

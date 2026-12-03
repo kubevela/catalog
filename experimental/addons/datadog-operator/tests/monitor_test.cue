@@ -62,7 +62,9 @@ _query: "sum(last_5m):sum:trace.http.request.errors{service:shop}.as_count() > 1
 		options: notifyNoData: true
 		extraOptions: {timeoutH: 24, renotifyStatuses: ["alert"]}
 	}
-	expect: output: spec: options: {notifyNoData: true, timeoutH: 24, renotifyStatuses: ["alert"]} @exact()
+	expect: output: spec: {
+		options: {notifyNoData: true, timeoutH: 24, renotifyStatuses: ["alert"]} @exact()
+	}
 }
 
 "refuses a monitor type Datadog doesn't have": test.#ComponentRender & _monitor & {

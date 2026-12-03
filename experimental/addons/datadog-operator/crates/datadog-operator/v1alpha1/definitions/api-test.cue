@@ -48,7 +48,7 @@ template: {
 		spec: {
 			type: "synthetics_api_test"
 			jsonSpec: json.Marshal({
-				name:    [if parameter.name != _|_ {parameter.name}, context.name][0]
+				name: [if parameter.name != _|_ {parameter.name}, context.name][0]
 				type:    "api"
 				subtype: parameter.subtype
 				config: {
@@ -141,6 +141,7 @@ template: {
 			// +ui:label=DNS Server Port
 			dnsServerPort?: int & >=1 & <=65535
 		}
+
 		// +usage=What must hold for the test to pass
 		// +ui:label=Assertions
 		// +ui:itemLabel=type

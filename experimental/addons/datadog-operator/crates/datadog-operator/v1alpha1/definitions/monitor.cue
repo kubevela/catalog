@@ -55,7 +55,7 @@ template: {
 		kind:       "DatadogMonitor"
 		metadata: name: context.name
 		spec: {
-			name:    [if parameter.name != _|_ {parameter.name}, context.name][0]
+			name: [if parameter.name != _|_ {parameter.name}, context.name][0]
 			type:    parameter.type
 			query:   parameter.query
 			message: parameter.message

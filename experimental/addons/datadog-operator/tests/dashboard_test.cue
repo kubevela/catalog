@@ -44,7 +44,9 @@ _widgets: [{
 
 "a free layout and no widgets yet": test.#ComponentRender & _dashboard & {
 	parameter: {title: "Shop", layoutType: "free"}
-	expect: output: spec: {title: "Shop", layoutType: "free"} @exact()
+	expect: output: {
+		spec: {title: "Shop", layoutType: "free"} @exact()
+	}
 }
 
 "an ordered layout can fix its reflow": test.#ComponentRender & _dashboard & {

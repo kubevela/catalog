@@ -90,6 +90,7 @@ template: {
 			// +ui:label=Monitor ID
 			monitorID: int
 		}
+
 		// +usage=once is one window, from start to end; recurring repeats on recurrences
 		// +ui:label=Schedule
 		schedule: *"once" | "recurring"
@@ -112,6 +113,7 @@ template: {
 			// +ui:label=Timezone
 			timezone: *"UTC" | string
 		}
+
 		// +usage=Message sent with notifications about the downtime, with @-handles
 		// +ui:label=Message
 		message?: string

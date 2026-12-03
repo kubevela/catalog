@@ -126,6 +126,7 @@ template: {
 			// +ui:label=Implemented By
 			implementedBy?: [...string]
 		}
+
 		// +usage=How critical it is, as your organisation ranks it, such as 1 or high
 		// +ui:label=Tier
 		tier?: string

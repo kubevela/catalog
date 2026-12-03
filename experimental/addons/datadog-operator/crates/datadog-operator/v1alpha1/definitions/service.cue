@@ -32,6 +32,7 @@ template: {
 		if parameter.language != _|_ || parameter.logsSource != _|_ {
 			annotations: {
 				if parameter.language != _|_ {"admission.datadoghq.com/\(parameter.language)-lib.version": parameter.libraryVersion}
+
 				// Autodiscovery reads the logs settings of the container named after the component.
 				if parameter.logsSource != _|_ {"ad.datadoghq.com/\(context.name).logs": json.Marshal([{source: parameter.logsSource, service: _service}])}
 			}
@@ -45,7 +46,7 @@ template: {
 			if context.output.spec.jobTemplate != _|_ {
 				jobTemplate: {
 					metadata: labels: _tags
-					spec: template: _pod
+					spec: template:   _pod
 				}
 			}
 		}
@@ -74,6 +75,7 @@ template: {
 			// +ui:label=Library Version
 			libraryVersion: *"latest" | string
 		}
+
 		// +usage=Log source for the component's container, which picks Datadog's pipeline for its logs, such as nginx or java
 		// +ui:label=Logs Source
 		logsSource?: string

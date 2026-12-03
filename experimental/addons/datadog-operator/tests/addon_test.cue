@@ -13,14 +13,16 @@ _crateDefs: properties: objects: [{
 	kind: "Application"
 	metadata: name: "crate-datadog-operator"
 	spec: components: [{
-		properties: objects: [
-			for n in ["monitor", "slo", "dashboard", "metric", "agent-profile", "api-test", "browser-test", "catalog-entity", "downtime", "slo-correction", "notification-rule", "notebook"] {
-				_crate & {kind: "ComponentDefinition", _name: n}
-			},
-			for n in ["autoscaler", "instrumentation", "service", "uptime-check", "catalog"] {
-				_crate & {kind: "TraitDefinition", _name: n}
-			},
-		] @contains()
+		properties: {
+			objects: [
+				for n in ["monitor", "slo", "dashboard", "metric", "agent-profile", "api-test", "browser-test", "catalog-entity", "downtime", "slo-correction", "notification-rule", "notebook"] {
+					_crate & {kind: "ComponentDefinition", _name: n}
+				},
+				for n in ["autoscaler", "instrumentation", "service", "uptime-check", "catalog"] {
+					_crate & {kind: "TraitDefinition", _name: n}
+				},
+			] @contains()
+		}
 	}]
 }]
 
@@ -164,7 +166,7 @@ _defaultAgent: {
 	parameter: agent: false
 	expect: {
 		components: "datadog-operator": type: "helmchart"
-		components: "datadog-agent"?:         _|_
+		components: "datadog-agent"?: _|_
 		plan: scenarios: agent: false
 	}
 }
@@ -189,7 +191,9 @@ _defaultAgent: {
 			}]
 		}
 		components: "datadog-agent": dependsOn: ["datadog-operator"]
-		plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
+		plan: {
+			dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
+		}
 	}
 }
 
@@ -204,7 +208,9 @@ _defaultAgent: {
 				destination: namespace: "datadog"
 			}
 		}]
-		plan: dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		plan: {
+			dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		}
 	}
 }
 
@@ -347,7 +353,7 @@ _defaultAgent: {
 	parameter: features: {autoscaling: true, admissionController: false}
 	expect: components: "datadog-agent": properties: objects: [{spec: features: {
 		autoscaling: workload: enabled: true
-		admissionController: enabled:   true
+		admissionController: enabled: true
 	}}]
 }
 
@@ -362,8 +368,8 @@ _defaultAgent: {
 	}
 	expect: components: "datadog-agent": properties: objects: [{spec: {
 		features: {
-			apm: enabled:     false
-			oomKill: enabled: true
+			apm: enabled:           false
+			oomKill: enabled:       true
 			logCollection: enabled: true
 		}
 		override: nodeAgent: tolerations: [{operator: "Exists"}]
@@ -477,13 +483,13 @@ _defaultAgent: {
 "the chart needs Kubernetes 1.20 or later": test.#AddonRender & {
 	addon: ".."
 	facts: kubernetes: "v1.19.16"
-	expect: error: =~"1.20"
+	expect: error:     =~"1.20"
 }
 
 "the definitions alone have no Kubernetes floor of their own": test.#AddonRender & {
 	addon: ".."
 	parameter: chartInstall: false
-	facts: kubernetes: "v1.19.16"
+	facts: kubernetes:       "v1.19.16"
 	expect: components: "crate-datadog-operator": _crateDefs
 }
 

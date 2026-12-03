@@ -29,12 +29,12 @@ _downtime: {
 
 "one monitor by ID, for a one-off window, with a message": test.#ComponentRender & _downtime & {
 	parameter: {
-		scope:     "env:prod"
-		monitorBy: "id"
-		monitorID: 123456
-		start:     "2026-12-24T22:00:00Z"
-		end:       "2026-12-25T06:00:00Z"
-		message:   "Christmas freeze"
+		scope:                         "env:prod"
+		monitorBy:                     "id"
+		monitorID:                     123456
+		start:                         "2026-12-24T22:00:00Z"
+		end:                           "2026-12-25T06:00:00Z"
+		message:                       "Christmas freeze"
 		muteFirstRecoveryNotification: true
 		notifyEndStates: ["alert", "warn"]
 		notifyEndTypes: ["expired"]

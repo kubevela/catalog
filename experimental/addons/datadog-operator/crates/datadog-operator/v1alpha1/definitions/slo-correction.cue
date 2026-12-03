@@ -98,6 +98,7 @@ template: {
 			// +ui:label=Duration
 			duration: int & >0
 		}
+
 		// +usage=Timezone of the times, for Datadog's display and the rule, such as Europe/Dublin. Default: UTC
 		// +ui:advanced
 		// +ui:label=Timezone

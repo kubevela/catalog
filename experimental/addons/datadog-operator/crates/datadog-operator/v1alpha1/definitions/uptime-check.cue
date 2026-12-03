@@ -43,7 +43,7 @@ template: {
 		spec: {
 			type: "synthetics_api_test"
 			jsonSpec: json.Marshal({
-				name:    [if parameter.name != _|_ {parameter.name}, "\(context.name) uptime"][0]
+				name: [if parameter.name != _|_ {parameter.name}, "\(context.name) uptime"][0]
 				type:    "api"
 				subtype: "http"
 				config: {

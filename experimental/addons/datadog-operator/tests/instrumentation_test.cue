@@ -51,7 +51,9 @@ _instr: {
 
 "APM can be switched off for the workload": test.#TraitRender & _instr & {
 	parameter: apm: enabled: false
-	expect: outputs: instrumentation: spec: config: apm: {enabled: false} @exact()
+	expect: outputs: instrumentation: spec: config: {
+		apm: {enabled: false} @exact()
+	}
 }
 
 "refuses a tracer for a language Datadog doesn't inject": test.#TraitRender & _instr & {

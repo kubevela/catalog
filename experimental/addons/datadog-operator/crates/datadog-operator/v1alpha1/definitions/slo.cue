@@ -43,7 +43,7 @@ template: {
 		kind:       "DatadogSLO"
 		metadata: name: context.name
 		spec: {
-			name:      [if parameter.name != _|_ {parameter.name}, context.name][0]
+			name: [if parameter.name != _|_ {parameter.name}, context.name][0]
 			type:      parameter.type
 			timeframe: parameter.timeframe
 			if parameter.type == "metric" {query: parameter.query}
@@ -58,6 +58,7 @@ template: {
 					threshold:  "\(parameter.timeSlice.threshold)"
 				}
 			}
+
 			// The CRD takes thresholds as an integer or a string, so a decimal goes as a string.
 			targetThreshold: "\(parameter.targetThreshold)"
 			if parameter.warningThreshold != _|_ {warningThreshold: "\(parameter.warningThreshold)"}
@@ -109,6 +110,7 @@ template: {
 				threshold: number
 			}
 		}
+
 		// +usage=The window the SLO is measured over: 7d, 30d or 90d
 		// +ui:label=Timeframe
 		timeframe: *"30d" | "7d" | "90d"

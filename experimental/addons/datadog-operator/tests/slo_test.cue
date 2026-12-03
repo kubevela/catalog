@@ -45,14 +45,16 @@ _slo: {
 		timeframe:       "7d"
 		targetThreshold: 99
 	}
-	expect: output: spec: {
-		name:      "Shop uptime"
-		type:      "monitor"
-		timeframe: "7d"
-		monitorIDs: [123, 456]
-		groups: ["env:prod"]
-		targetThreshold: "99"
-	} @exact()
+	expect: output: {
+		spec: {
+			name:      "Shop uptime"
+			type:      "monitor"
+			timeframe: "7d"
+			monitorIDs: [123, 456]
+			groups: ["env:prod"]
+			targetThreshold: "99"
+		} @exact()
+	}
 }
 
 "a time slice SLO compares a query with a threshold": test.#ComponentRender & _slo & {

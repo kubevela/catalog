@@ -48,6 +48,7 @@ template: {
 			title:      parameter.title
 			layoutType: parameter.layoutType
 			if parameter.reflowType != _|_ {reflowType: parameter.reflowType}
+
 			// The CRD takes the widgets as one JSON string.
 			if parameter.widgets != _|_ {widgets: json.Marshal(parameter.widgets)}
 			if parameter.templateVariables != _|_ {templateVariables: parameter.templateVariables}
@@ -70,6 +71,7 @@ template: {
 			// +ui:label=Reflow
 			reflowType?: "auto" | "fixed"
 		}
+
 		// +usage=The widgets, each as in Datadog's dashboard JSON (Export dashboard JSON in Datadog gives them under widgets)
 		// +ui:type=YAML
 		// +ui:label=Widgets

@@ -41,7 +41,9 @@ _tags: {
 
 "a language injects Datadog's tracing library, at the version given": test.#TraitRender & _service & {
 	parameter: {env: "prod", version: "1.4.2", language: "java", libraryVersion: "v1"}
-	expect: output: spec: template: metadata: annotations: {"admission.datadoghq.com/java-lib.version": "v1"} @exact()
+	expect: output: spec: template: metadata: {
+		annotations: {"admission.datadoghq.com/java-lib.version": "v1"} @exact()
+	}
 }
 
 "the library is the latest by default": test.#TraitRender & _service & {

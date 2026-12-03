@@ -34,7 +34,7 @@ _profile: {
 
 "refuses a profile that matches no nodes": test.#ComponentRender & _profile & {
 	parameter: nodes: []
-	expect: error:    =~"nodes"
+	expect: error: =~"nodes"
 }
 
 "healthy once valid and applied": test.#ComponentStatus & _profile & {
