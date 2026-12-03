@@ -343,7 +343,7 @@ def render(providers):
     g.emit(2, "// +ui:label=Provider")
     g.emit(2, "// +ui:oneOf")
     for i, key in enumerate(COMMON + others):
-        g.emit(2, "provider?: close({" if i == 0 else "}) | close({")
+        g.emit(2, "provider!: close({" if i == 0 else "}) | close({")
         g.block(key, providers[key], 3, False, "provider.", advanced=key in others)
     g.emit(2, "})")
     unknown = [k for k in providers if k not in NAMES]

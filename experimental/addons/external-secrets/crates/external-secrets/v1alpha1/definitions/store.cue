@@ -189,7 +189,7 @@ template: {
 		// +usage=Where the secrets are: one provider, keyed by its name as in ESO's spec.provider, with its settings. aws, azurekv, gcpsm, vault, openBao, kubernetes and onepasswordSDK come first; every other provider ESO has is under More
 		// +ui:label=Provider
 		// +ui:oneOf
-		provider?: close({
+		provider!: close({
 			// +usage=Reads secrets from AWS Secrets Manager, or from Parameter Store with service ParameterStore
 			// +ui:label=AWS Secrets Manager or Parameter Store
 			aws: {

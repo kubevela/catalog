@@ -52,8 +52,8 @@ template: {
 
 	errs: [
 		if parameter.data == _|_ if parameter.dataFrom == _|_ {"external-secret needs data or dataFrom: the keys to sync"},
-		for d in *parameter.dataFrom | [] if len([for k in ["extract", "find"] if d[k] != _|_ {k}]) != 1 {
-			"each dataFrom entry is exactly one of extract or find"
+		for i, d in *parameter.dataFrom | [] if d.extract == _|_ if d.find == _|_ || (d.find.name == _|_ && d.find.tags == _|_ && d.find.path == _|_) {
+			"dataFrom \(i) needs extract, or find with name, tags or path"
 		},
 		if parameter.namespaces != _|_ if parameter.store.kind != "ClusterSecretStore" {
 			"namespaces needs a ClusterSecretStore: a SecretStore serves its own namespace only"
@@ -166,10 +166,11 @@ template: {
 		}]
 		// +usage=Many keys at once: a whole JSON secret's fields (extract), or every secret whose name or tags match (find)
 		// +ui:label=Data From
-		dataFrom?: [...{
+		// +ui:oneOf
+		dataFrom?: [...close({
 			// +usage=Every field of one JSON secret, each a key in the Secret
 			// +ui:label=Extract
-			extract?: {
+			extract: {
 				// +usage=The secret's name or path in the store
 				// +ui:label=Remote Key
 				remoteKey: string & !=""
@@ -183,9 +184,11 @@ template: {
 				// +ui:label=Decoding
 				decoding?: "None" | "Base64" | "Base64URL" | "Auto"
 			}
+			#Rewrite
+		}) | close({
 			// +usage=Every secret matching all of these, each a key in the Secret named for it
 			// +ui:label=Find
-			find?: {
+			find: {
 				// +usage=A regular expression the secret's name must match
 				// +ui:label=Name
 				name?: string
@@ -199,21 +202,8 @@ template: {
 				// +ui:label=Decoding
 				decoding?: "None" | "Base64" | "Base64URL" | "Auto"
 			}
-			// +usage=Rewrites of the keys found, in order, such as a regexp dropping a prefix
-			// +ui:label=Rewrite
-			rewrite?: [...{
-				// +usage=Replace what a regular expression matches
-				// +ui:label=Regexp
-				regexp?: {
-					// +usage=The regular expression
-					// +ui:label=Source
-					source: string
-					// +usage=What to put in its place
-					// +ui:label=Target
-					target: string
-				}
-			}]
-		}]
+			#Rewrite
+		})]
 		// +usage=When ESO reads the store again: Periodic (every refreshInterval), OnChange (when this ExternalSecret changes) or CreatedOnce (once, then never)
 		// +ui:label=Refresh
 		refresh: *"Periodic" | "OnChange" | "CreatedOnce"
@@ -284,5 +274,23 @@ template: {
 			// +ui:label=Selector
 			selector?: [string]: string
 		}
+	}
+
+	// #Rewrite renames the keys an extract or a find gives.
+	#Rewrite: {
+		// +usage=Rewrites of the keys found, in order, such as a regexp dropping a prefix
+		// +ui:label=Rewrite
+		rewrite?: [...{
+			// +usage=Replace what a regular expression matches
+			// +ui:label=Regexp
+			regexp?: {
+				// +usage=The regular expression
+				// +ui:label=Source
+				source: string
+				// +usage=What to put in its place
+				// +ui:label=Target
+				target: string
+			}
+		}]
 	}
 }

@@ -164,6 +164,11 @@ _es: {
 	expect: error: =~"dataFrom 0 needs extract, or find with name, tags or path"
 }
 
+"refuses a find with nothing to match on": test.#ComponentRender & _es & {
+	parameter: {store: name: "vault", dataFrom: [{find: decoding: "Auto"}]}
+	expect: error: =~"dataFrom 0 needs extract, or find with name, tags or path"
+}
+
 "rewrites the keys an extract gives": test.#ComponentRender & _es & {
 	parameter: {store: name: "vault", dataFrom: [{extract: remoteKey: "shop/config", rewrite: [{regexp: {source: "^", target: "shop_"}}]}]}
 	expect: output: spec: dataFrom: [{extract: {key: "shop/config"} @exact(), rewrite: [{regexp: {source: "^", target: "shop_"}}]}]

@@ -80,6 +80,7 @@ template: {
 		// +usage=The Secret to push, in the Application's namespace. Set this or generator
 		// +ui:label=Secret
 		// +ui:type=SecretSelect
+		// +ui:showWhen=generator == null
 		secret?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 		// +usage=A generator whose output to push, such as a password component's Password. Set this or secret
 		// +ui:label=Generator
