@@ -69,6 +69,17 @@ never pass through KubeVela, and the copy goes when the chart does. A Secret of 
 is used as it is and never overwritten. On `clusters` other than the hub, the Config's Secret has to be in each
 cluster's `vela-system` too.
 
+What the copy Job, `kargo-admin-copy`, may do:
+
+- **Read one Secret.** In `vela-system` it may read only the Secret `adminSecret` names, nothing else there.
+- **Write Secrets in `kargo`.** Kubernetes RBAC can't limit `create` to one name, so its account may create any Secret
+  in the `kargo` namespace; updating is limited to the admin Secret's name. Its Role and binding come with the chart and
+  go with it.
+- **Run briefly.** It runs when the addon is enabled and again whenever `adminSecret` changes, and exits as soon as the
+  copy is made. Until the Config exists it waits, checking every 10 seconds.
+- **Step aside for your own Secret.** A Secret of that name you make in `kargo` yourself works without the copy: the
+  Job sees it wasn't copied, leaves it alone and exits.
+
 To change the password, create a second Config, then point the addon at it. The new name is a new copy, and Kargo
 restarts onto it:
 
