@@ -4,6 +4,8 @@
 // edit hack/addon-install/check.cue. An addon ships it as a step definition, the one kind applied ahead of its
 // Application.
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"list"
 	"strings"
@@ -95,6 +97,163 @@ template: {
 		]
 		if _listed && len(_problems) > 0 {
 			refuse: builtin.#Fail & {$params: message: _problems[0]}
+		}
+
+		// Helm won't take a CRD that carries no Helm ownership into a release, and Argo CD applies a chart's CRDs without
+		// it and leaves them when its Application goes. So on vela, the CRDs the addon's own Application applied, by
+		// Argo CD's tracking annotation or label, or labelled for a release, get Helm's marks first. Argo CD drops its
+		// annotation from what it keeps, so where only its managed fields are left, the Job renders the charts and
+		// stamps those of them they render. Flux takes over what Argo CD applied as it is. A Job stamps them: patched
+		// from a step, they would be recorded as the addon's and deleted with it.
+		_crds: {
+			if parameter.installWith == "vela" {
+				list: kube.#List & {$params: resource: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition"}}
+			}
+		}
+		_left: [if parameter.installWith == "vela" if _crds.list.$returns != _|_ if _crds.list.$returns.err == _|_ if _crds.list.$returns.values.items != _|_
+			for d in _crds.list.$returns.values.items
+			let A = [if d.metadata.annotations != _|_ {d.metadata.annotations}, {}][0]
+			let L = [if d.metadata.labels != _|_ {d.metadata.labels}, {}][0]
+			if A["meta.helm.sh/release-name"] == _|_
+			let Tracking = [if A["argocd.argoproj.io/tracking-id"] != _|_ {A["argocd.argoproj.io/tracking-id"]}, ""][0]
+			let Instance = [if L["app.kubernetes.io/instance"] != _|_ {L["app.kubernetes.io/instance"]}, ""][0]
+			for c in Charts if strings.HasPrefix(Tracking, "\(c.name):apiextensions.k8s.io/CustomResourceDefinition:") || Instance == c.name || Instance == c.release {
+				name:    d.metadata.name
+				release: c.release
+			}]
+		let Stamped = [for d in _left {d.name}]
+		_managed: [if parameter.installWith == "vela" if _crds.list.$returns != _|_ if _crds.list.$returns.err == _|_ if _crds.list.$returns.values.items != _|_
+			for d in _crds.list.$returns.values.items
+			let A = [if d.metadata.annotations != _|_ {d.metadata.annotations}, {}][0]
+			if A["meta.helm.sh/release-name"] == _|_
+			if !list.Contains(Stamped, d.metadata.name)
+			let M = [if d.metadata.managedFields != _|_ for f in d.metadata.managedFields if f.manager != _|_ {f.manager}]
+			if list.Contains(M, "argocd-controller") {d.metadata.name}]
+		if _listed && len(_problems) == 0 && len(_left)+len(_managed) > 0 {
+			let Name = "argocd-adopt-crds"
+			let Pairs = strings.Join([for d in _left {"\(d.name)=\(d.release)"}], " ")
+			let Candidates = strings.Join(_managed, " ")
+			// helmchart reads an OCI chart as one reference, and any other through its repository's index.
+			let Repo = [if parameter.repoURL != _|_ {parameter.repoURL}, ""][0]
+			let Rendered = json.Marshal([for c in Charts {
+				release: c.release
+				if Repo =~ "^oci://" {chart: "\(strings.TrimSuffix(Repo, "/"))/\(c.source)", repo: ""}
+				if Repo !~ "^oci://" {chart: c.source, repo: Repo}
+				version: [if c.version != _|_ {c.version}, ""][0]
+				crds: [if c.crds != _|_ {c.crds}, true][0]
+			}])
+			let Inputs = {
+				"charts.json": Rendered
+				for i, c in Charts {"values-\(i).json": json.Marshal([if c.values != _|_ {c.values}, {}][0])}
+			}
+			_stamp: account: kube.#Apply & {$params: value: {
+				apiVersion: "v1"
+				kind:       "ServiceAccount"
+				metadata: {name: Name, namespace: "vela-system"}
+			}}
+			if _stamp.account.$returns != _|_ {
+				_stamp: role: kube.#Apply & {$params: value: {
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "ClusterRole"
+					metadata: name: Name
+					rules: [{
+						apiGroups: ["apiextensions.k8s.io"]
+						resources: ["customresourcedefinitions"]
+						resourceNames: list.Concat([Stamped, _managed])
+						verbs: ["get", "patch"]
+					}]
+				}}
+			}
+			if _stamp.role != _|_ if _stamp.role.$returns != _|_ {
+				_stamp: binding: kube.#Apply & {$params: value: {
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "ClusterRoleBinding"
+					metadata: name: Name
+					roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: Name}
+					subjects: [{kind: "ServiceAccount", name: Name, namespace: "vela-system"}]
+				}}
+			}
+			// The step runs again while the Job stamps, finding fewer CRDs left each time, and a Job's pod template can't
+			// change. So the Job is one per run of the step, for its charts, and what is left to stamp goes in as data.
+			let Session = [if context.stepSessionID != _|_ {context.stepSessionID}, ""][0]
+			let Job = "\(Name)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(Session + NS + json.Marshal(Inputs))), 0, 10))"
+			// The charts and their values reach the Job as files, never through the shell.
+			if _stamp.binding != _|_ if _stamp.binding.$returns != _|_ {
+				_stamp: inputs: kube.#Apply & {$params: value: {
+					apiVersion: "v1"
+					kind:       "ConfigMap"
+					metadata: {name: Job, namespace: "vela-system"}
+					data: {
+						pairs:      Pairs
+						candidates: Candidates
+						Inputs
+					}
+				}}
+			}
+			if _stamp.inputs != _|_ if _stamp.inputs.$returns != _|_ {
+				_stamp: job: kube.#Apply & {$params: value: {
+					apiVersion: "batch/v1"
+					kind:       "Job"
+					metadata: {name: Job, namespace: "vela-system"}
+					spec: {
+						backoffLimit: 3
+						template: spec: {
+							serviceAccountName: Name
+							restartPolicy:      "Never"
+							securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}
+							containers: [{
+								name: "stamp"
+								// Pinned by digest: kubectl, helm, jq and yq.
+								image: "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
+								command: ["sh", "-c", """
+									set -euo pipefail
+									stamp() {
+										kubectl label crd "$1" app.kubernetes.io/managed-by=Helm --overwrite
+										kubectl annotate crd "$1" meta.helm.sh/release-name="$2" meta.helm.sh/release-namespace="$NAMESPACE" --overwrite
+									}
+									for pair in $(cat /inputs/pairs); do
+										stamp "${pair%%=*}" "${pair#*=}"
+									done
+									candidates=$(cat /inputs/candidates)
+									if [ -n "$candidates" ]; then
+										charts=/inputs/charts.json
+										i=0
+										while [ "$i" -lt "$(jq length "$charts")" ]; do
+											release=$(jq -r ".[$i].release" "$charts")
+											set -- template "$release" "$(jq -r ".[$i].chart" "$charts")" --namespace "$NAMESPACE" --values "/inputs/values-$i.json"
+											version=$(jq -r ".[$i].version" "$charts")
+											repo=$(jq -r ".[$i].repo" "$charts")
+											if [ -n "$version" ]; then set -- "$@" --version "$version"; fi
+											if [ -n "$repo" ]; then set -- "$@" --repo "$repo"; fi
+											if [ "$(jq -r ".[$i].crds" "$charts")" = true ]; then set -- "$@" --include-crds; fi
+											helm "$@" | yq -N 'select(.kind == "CustomResourceDefinition") | .metadata.name' > /tmp/rendered
+											for crd in $candidates; do
+												if grep -qx "$crd" /tmp/rendered; then stamp "$crd" "$release"; fi
+											done
+											i=$((i + 1))
+										done
+									fi
+									"""]
+								env: [{name: "NAMESPACE", value: NS}, {name: "HOME", value: "/tmp"}]
+								securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}
+								volumeMounts: [{name: "tmp", mountPath: "/tmp"}, {name: "inputs", mountPath: "/inputs", readOnly: true}]
+							}]
+							volumes: [{name: "tmp", emptyDir: {}}, {name: "inputs", configMap: name: Job}]
+						}
+					}
+				}}
+			}
+			let Done = [if _stamp.job != _|_ if _stamp.job.$returns != _|_ if _stamp.job.$returns.value != _|_ if _stamp.job.$returns.value.status != _|_ {_stamp.job.$returns.value.status}, {}][0]
+			let Failed = [if Done.conditions != _|_ for c in Done.conditions if c.type == "Failed" if c.status == "True" {c}]
+			if len(Failed) > 0 {
+				stampFailed: builtin.#Fail & {$params: message: "stamping the CRDs Argo CD left for Helm failed, in Job vela-system/\(Job): \([if Failed[0].message != _|_ {Failed[0].message}, Failed[0].reason][0])"}
+			}
+			stamp: builtin.#ConditionalWait & {
+				$params: {
+					continue: [if Done.succeeded != _|_ {Done.succeeded > 0}, false][0]
+					message:  "stamping the CRDs Argo CD left for Helm to take into the releases: \(strings.Join(list.Concat([[for d in _left {"\(d.name) (\(d.release))"}], [for n in _managed {"\(n) (if a chart renders it)"}]]), ", "))"
+				}
+			}
 		}
 	}
 
@@ -213,11 +372,14 @@ template: {
 		let Synced = [if Op.syncResult != _|_ {Op.syncResult}, {}][0]
 		let OpCurrent = Source == json.Marshal([if Synced.sources != _|_ {Synced.sources}, if Synced.source != _|_ {Synced.source}, null][0])
 		let Errors = [if S.conditions != _|_ for c in S.conditions if c.type =~ "Error$" {c}]
+		// Argo CD's repo-server refusing connections, as it does while it starts, is no answer about the chart.
+		let Unreachable = len(Errors) > 0 && [if Errors[0].message != _|_ {Errors[0].message}, ""][0] =~ "code = Unavailable|connection refused"
 		state: [
 			if Current && Health == "Healthy" && Sync == "Synced" {{phase: "ready", message: ""}},
 			if OpCurrent if Op.phase != _|_ if Op.phase == "Failed" || Op.phase == "Error" {
 				{phase: "failed", message: "\(_what) sync \(strings.ToLower(Op.phase)): \([if Op.message != _|_ {Op.message}, ""][0])"}
 			},
+			if Current && Unreachable {{phase: "waiting", message: "\(_what): Argo CD's repo-server isn't answering yet: \(Errors[0].message)"}},
 			if Current && len(Errors) > 0 {{phase: "failed", message: "\(_what): \(Errors[0].type): \(Errors[0].message)"}},
 			if !Current {{phase: "waiting", message: "\(_what): Argo CD hasn't compared its current source yet"}},
 			{phase: "waiting", message: "\(_what) is \(Health) and \(Sync)\(HealthMessage)"},
@@ -232,7 +394,17 @@ template: {
 		// +usage=The namespace the releases install into
 		namespace: string
 		// +usage=The charts: each one's HelmRelease or Argo CD Application name, chart and release
-		charts: [...{name: string, source: string, release: string}]
+		charts: [...{
+			name:    string
+			source:  string
+			release: string
+			// version, values and crds are what owners renders a chart with, as the install does.
+			version?: string
+			values?: {...}
+			crds?: bool
+		}]
+		// +usage=The charts' repository, for owners to render them
+		repoURL?: string
 		// +usage=The topology policies that place the charts, for ready; none reads the hub
 		policies: *[] | [...string]
 	}
