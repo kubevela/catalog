@@ -1,6 +1,10 @@
 package main
 
-_chartRepo: "https://spiffe.github.io/helm-charts-hardened/"
+_chartRepo: parameter.chartRepository
+
+// KubeVela hands Helm a timeout only when the component names one, and
+// Helm reads none as no limit for a hook and as no time at all for a wait.
+_helmTimeout: "5m"
 
 // The class the controller manager answers to. The definitions this addon
 // ships put the same name on the resources they create, so it is fixed here
@@ -118,7 +122,9 @@ _values: {
 // several, an upgrade replaces them one at a time and a wrong setting stops
 // only the first; restarting would stop them all at once.
 _replicas:         *parameter.values["spire-server"].replicaCount | 1
-_restartOnUpgrade: *parameter.restartOnUpgrade | (_replicas == 1)
+// Not with the wait either: a wait that fails is tried again, and every try
+// would restart the pods it is waiting for.
+_restartOnUpgrade: *parameter.restartOnUpgrade | (_replicas == 1 && !parameter.waitForReady)
 
 // The charts are installed by KubeVela's helmchart component, so the addon
 // needs nothing but KubeVela itself.
@@ -142,6 +148,7 @@ spireCRDs: {
 		options: {
 			createNamespace: false
 			wait:            parameter.waitForReady
+			timeout:         _helmTimeout
 		}
 	}
 }
@@ -173,6 +180,7 @@ spire: {
 		options: {
 			createNamespace: false
 			wait:            parameter.waitForReady
+			timeout:         _helmTimeout
 			// Without this a server pod that could not start stays as it is
 			// after its setting is corrected: a StatefulSet does not replace a
 			// pod that never became ready, and the pod it holds back is also

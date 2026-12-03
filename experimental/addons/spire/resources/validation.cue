@@ -28,6 +28,14 @@ _signInGroups:  *parameter.tornjak.auth.allowedGroups | []
 _federatedDomains: [for _, f in parameter.federation {f.trustDomain}]
 _federatedDomainSet: {for d in _federatedDomains {"\(d)": true}}
 
+// The chart's parts, each of which can be given a namespace of its own.
+_subcharts: ["spire-server", "spire-agent", "spiffe-csi-driver", "spiffe-oidc-discovery-provider", "tornjak-frontend"]
+_valuesGiven: *parameter.values | {}
+
+// Replicas the addon cannot count: from a Secret, or set by an autoscaler.
+_autoscaling:      *parameter.values["spire-server"].autoscaling.enabled | false
+_replicasUnknown:  parameter.valuesFrom != _|_ || _autoscaling
+
 // The database the server is given in values; the chart's own is sqlite3.
 _databaseType: *parameter.values["spire-server"].dataStore.sql.databaseType | "sqlite3"
 
@@ -52,6 +60,14 @@ _checks: {
 
 		"federation.\(name): trustDomain is this cluster's own trust domain": f.trustDomain != parameter.trustDomain
 	}
+
+	for sub in _subcharts {
+		"values.\(sub).namespaceOverride is not allowed: the namespaces are namespace and serverNamespace, which the addon creates and its NetworkPolicy and Pod Security levels go with": _valuesGiven[sub].namespaceOverride == _|_
+	}
+
+	"values.spire-agent.server.namespaceOverride is not allowed: the agents find the server in serverNamespace": _valuesGiven["spire-agent"].server.namespaceOverride == _|_
+
+	"restartOnUpgrade has to be set, true or false, with valuesFrom or with values.spire-server.autoscaling: the addon cannot see how many server replicas they give, and restarting several at once stops them all": !_replicasUnknown || parameter.restartOnUpgrade != _|_
 
 	"federation: each trust domain can be federated with once": len(_federatedDomainSet) == len(_federatedDomains)
 

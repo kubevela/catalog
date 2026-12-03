@@ -177,10 +177,10 @@ import "vela/test"
 	}
 }
 
-"tornjak's backend URL can be one the browser reaches another way": test.#AddonRender & {
+"tornjak's backend URL can be another port-forward of the browser's": test.#AddonRender & {
 	addon: ".."
-	parameter: tornjak: {enabled: true, apiServerURL: "https://tornjak-api.acme.io"}
-	expect: components: spire: properties: values: "tornjak-frontend": apiServerURL: "https://tornjak-api.acme.io"
+	parameter: tornjak: {enabled: true, apiServerURL: "http://localhost:18000"}
+	expect: components: spire: properties: values: "tornjak-frontend": apiServerURL: "http://localhost:18000"
 }
 
 "a backend URL alone does not install tornjak": test.#AddonRender & {
@@ -287,7 +287,10 @@ _oktaAny: _okta & {tornjak: auth: emailDomains: ["*"]}
 
 "chart values can come from a Secret on the control plane": test.#AddonRender & {
 	addon: ".."
-	parameter: valuesFrom: [{kind: "Secret", name: "spire-values"}, {kind: "ConfigMap", name: "spire-more", key: "extra.yaml", optional: true}]
+	parameter: {
+		restartOnUpgrade: false
+		valuesFrom: [{kind: "Secret", name: "spire-values"}, {kind: "ConfigMap", name: "spire-more", key: "extra.yaml", optional: true}]
+	}
 	expect: components: spire: properties: valuesFrom: [
 		{kind: "Secret", name:    "spire-values"},
 		{kind: "ConfigMap", name: "spire-more", key: "extra.yaml", optional: true},
@@ -929,4 +932,71 @@ _partner: {
 		two: _partner & {profile: "https_web"}
 	}
 	expect: error: =~"federation: each trust domain can be federated with once"
+}
+
+// KubeVela gives Helm a timeout only when the component names one, and Helm
+// reads none as no limit for a hook and no time at all for a wait.
+"both charts are given a timeout": test.#AddonRender & {
+	addon: ".."
+	expect: components: {
+		"spire-crds": properties: options: timeout: "5m"
+		spire: properties: options: timeout:        "5m"
+	}
+}
+
+// A wait that fails is tried again, and each try would restart the pods it
+// is waiting for.
+"with the wait, the pods are not restarted at an upgrade": test.#AddonRender & {
+	addon: ".."
+	parameter: waitForReady: true
+	expect: components: spire: properties: options: {wait: true, recreatePods: false, timeout: "5m"}
+}
+
+"with the wait, restarting can still be asked for": test.#AddonRender & {
+	addon: ".."
+	parameter: {waitForReady: true, restartOnUpgrade: true}
+	expect: components: spire: properties: options: recreatePods: true
+}
+
+// The addon cannot count replicas that come from a Secret or an autoscaler.
+"with valuesFrom, restarting at an upgrade has to be decided": test.#AddonRender & {
+	addon: ".."
+	parameter: valuesFrom: [{kind: "Secret", name: "spire-values"}]
+	expect: error: =~"restartOnUpgrade has to be set"
+}
+
+"with autoscaling, restarting at an upgrade has to be decided": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "spire-server": autoscaling: enabled: true
+	expect: error: =~"restartOnUpgrade has to be set"
+}
+
+"a part of the chart cannot be given a namespace of its own": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "spire-server": namespaceOverride: "elsewhere"
+	expect: error: =~"values.spire-server.namespaceOverride is not allowed"
+}
+
+"nor the agents, nor where they look for the server": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "spire-agent": {
+		namespaceOverride: "elsewhere"
+		server: namespaceOverride: "elsewhere"
+	}
+	expect: error: =~"values.spire-agent.namespaceOverride is not allowed.*values.spire-agent.server.namespaceOverride is not allowed|values.spire-agent.server.namespaceOverride is not allowed.*values.spire-agent.namespaceOverride is not allowed"
+}
+
+"the charts can come from a mirror": test.#AddonRender & {
+	addon: ".."
+	parameter: chartRepository: "https://charts.acme.io/spiffe/"
+	expect: components: {
+		"spire-crds": properties: chart: {source: "spire-crds", repoURL: "https://charts.acme.io/spiffe/", version: "0.6.1"}
+		spire: properties: chart: {source:        "spire", repoURL:      "https://charts.acme.io/spiffe/", version: "0.31.1"}
+	}
+}
+
+"the chart repository is an https or OCI address": test.#AddonRender & {
+	addon: ".."
+	parameter: chartRepository: "charts.acme.io"
+	expect: error: =~"chartRepository"
 }

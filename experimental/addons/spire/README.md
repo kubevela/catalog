@@ -95,7 +95,8 @@ kubectl -n spire-system get pods     # a spire-agent and a spiffe-csi-driver pod
 | `serverNamespace` | `spire-server` | Namespace of everything else: the server, the controller manager, the OIDC discovery provider, Tornjak. |
 | `createNamespace` | `true` | Create both namespaces. Turn it off when they are provisioned another way. |
 | `waitForReady` | `false` | Report the addon healthy only once SPIRE's pods are ready. See the note above. |
-| `restartOnUpgrade` | on with one server replica, off with more | Restart SPIRE's pods at each upgrade of the chart. See [Operating it](#operating-it). |
+| `restartOnUpgrade` | on with one server replica, off with more or with `waitForReady` | Restart SPIRE's pods at each upgrade of the chart. See [Operating it](#operating-it). |
+| `chartRepository` | `https://spiffe.github.io/helm-charts-hardened/` | Helm repository the two charts come from. See [Using a private registry](#using-a-private-registry). |
 | `clusters` | all | Clusters to install on. See [More than one cluster](#more-than-one-cluster). |
 | `defaultIdentity` | `true` | Give pods without an identity of their own `spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>`. |
 | `identityTemplate` | | One format of your own for every ID on the cluster. See [Who decides the identity](#who-decides-the-identity). |
@@ -115,8 +116,10 @@ vela addon enable experimental/spire trustDomain=prod.acme.io values.spire-serve
 
 A few things `values` cannot do, because the addon owns them and its protections depend on them: install
 Tornjak (`tornjak.enabled`), change the default identity's format (`identityTemplate`), change the controller
-manager's class, move SPIRE out of its namespaces or turn the chart's two-namespace layout off, and, with
-Tornjak installed, rename the server (`spire-server.nameOverride`). Enabling fails if it tries.
+manager's class, move SPIRE or one of its parts out of its namespaces (the chart's `namespaceOverride`
+settings included) or turn the chart's two-namespace layout off, and, with Tornjak installed, rename the
+server (`spire-server.nameOverride`). Enabling fails if it tries. The addon sees `values` only: it cannot
+check what a Secret named in `valuesFrom` holds, so keep these settings out of it.
 
 ### What is refused when enabling
 
@@ -136,6 +139,8 @@ contradicts something the addon owns. What is refused:
 - More than one server replica on the server's embedded database: give `values.spire-server.dataStore.sql.databaseType`
   with `values.spire-server.replicaCount`, in `values` and not only in a Secret, which the addon cannot read.
 - An `identityTemplate` that is not a SPIFFE ID or leaves the pod's namespace out.
+- `valuesFrom`, or the server's autoscaling, without `restartOnUpgrade` set to `true` or `false`: the addon
+  cannot see how many server replicas they give, and restarting several at once stops them all.
 - A value in `values` for something a parameter owns, as above.
 
 The traits do the same for an application: `spiffe-helper` refuses two files with one name, a file mode or a
@@ -169,13 +174,15 @@ are two ways to keep one out:
   ```shell
   vela addon enable experimental/spire trustDomain=prod.acme.io \
     'valuesFrom[0].kind=Secret' 'valuesFrom[0].name=spire-values' \
+    restartOnUpgrade=false \
     values.spire-server.dataStore.sql.databaseType=postgres \
     values.spire-server.dataStore.sql.host=db.acme.io
   ```
 
   The Application then names the Secret and not the password. `values` overrides what a Secret gives.
-  The addon cannot read the Secret, so it decides nothing from it: give the number of server replicas in
-  `values`, or set `restartOnUpgrade` yourself.
+  The addon cannot read the Secret, so with `valuesFrom` it asks you to decide `restartOnUpgrade` yourself:
+  `false` with several server replicas, `true` with one. Changing the Secret starts an upgrade of the chart,
+  as changing a parameter does.
 - **The chart's own references to Secrets**, where it has them. For the database password that is
   `values.spire-server.dataStore.sql.externalSecret` (`enabled`, `name`, `key`), which points the server at a
   Secret in its own namespace.
@@ -250,6 +257,18 @@ vela addon enable experimental/spire trustDomain=prod.acme.io values.global.spir
 
 That covers the SPIRE images. The two other images are parameters where they are used: `image` on the
 `spiffe-helper` trait, and `tornjak.auth.image` for the sign-in proxy.
+
+The charts themselves, `spire-crds` and `spire`, are fetched by KubeVela on the control plane from
+`chartRepository`. Where the control plane cannot reach `spiffe.github.io`, point it at a mirror that serves
+the same two charts in the versions under [What gets installed](#what-gets-installed):
+
+```shell
+vela addon enable experimental/spire trustDomain=prod.acme.io \
+  chartRepository=https://charts.acme.io/spiffe/ \
+  values.global.spire.image.registry=registry.acme.io
+```
+
+An `oci://` address is accepted too; only an `https` repository has been tried.
 
 ## Golden paths
 
@@ -864,8 +883,10 @@ NetworkPolicy still closes the backend's ports to every pod. The frontend's Serv
 cluster: it serves the web page, which can do nothing without the backend. Reach both with a port-forward,
 which does not come through the pod network.
 The frontend, in your browser, calls the backend at `tornjak.apiServerURL`. Its default,
-`http://localhost:10000`, is the port-forward below; set it if you reach the backend another way. It is not
-used with `tornjak.auth`. Forward both parts and open http://localhost:3000:
+`http://localhost:10000`, is the port-forward below; change it only to forward the backend to another local
+port. An address behind an Ingress, a load balancer or a NodePort does not work: the NetworkPolicy lets no
+such traffic through to the backend. It is not used with `tornjak.auth`. Forward both parts and open
+http://localhost:3000:
 
 ```shell
 kubectl -n spire-server port-forward svc/spire-tornjak-backend 10000:10000 &
@@ -882,7 +903,11 @@ plugin as with a sign-in: the policy closes nothing where NetworkPolicies are no
   `vela status <app>`, then `kubectl logs -n spire-server spire-server-0 -c spire-controller-manager`.
 - **`vela status <app>` says SPIRE has not reported on an identity:** the controller manager has not written
   the identity's status. If it stays that way, look at the controller manager's log, as above.
-- **Upgrade or change parameters:** `vela addon upgrade experimental/spire <parameters>`.
+- **Upgrade or change parameters:** `vela addon upgrade experimental/spire <parameters>`. An upgrade keeps
+  every parameter given before and changes the ones you name, so a parameter can be given another value and
+  cannot be taken away. `vela addon enable` on an addon that is already enabled does the opposite: it
+  replaces them all, and what you leave out goes back to its default, replicas and database settings
+  included. Use `upgrade` to change, and `enable` only with the full list.
 - **A server pod that could not start stays down after its setting is corrected.** A wrong image or setting
   leaves the pod unable to start, and Kubernetes does not replace it once the setting is put right: a
   StatefulSet leaves a pod that never became ready where it is. What to do depends on the number of server
@@ -893,7 +918,11 @@ plugin as with a sign-in: the policy closes nothing where NetworkPolicies are no
     not restarted; they keep the identities they hold and reconnect to the agent. The agents and CSI drivers
     of every node restart together, though, so for those seconds no pod on the cluster can fetch or renew an
     identity, and a pod that starts then waits for its volume. On a large cluster, set
-    `restartOnUpgrade=false` and delete a stuck server pod by hand instead.
+    `restartOnUpgrade=false` and delete a stuck server pod by hand instead. The restart happens at every
+    try: while an upgrade keeps failing, KubeVela keeps trying it, and the pods are restarted each time.
+    That is why it is off with `waitForReady`, where a try fails whenever the pods are not ready in time;
+    with the wait, a stuck server pod is deleted by hand, or the correcting upgrade is given
+    `restartOnUpgrade=true`.
   - **Several replicas** (`values.spire-server.replicaCount`, with an external database).
     `restartOnUpgrade` is off, because an upgrade already replaces the replicas one at a time and a wrong
     setting stops only the first one it reaches, while the others keep serving. Restarting would stop all of
@@ -913,9 +942,10 @@ plugin as with a sign-in: the policy closes nothing where NetworkPolicies are no
   reported as failed and applications that use `spiffe-id` cannot be changed, until a server is back. While
   it is lenient, a `ClusterSPIFFEID` is accepted unchecked when no server answers, and the controller manager
   reports what is wrong with it later, in its status.
-- **With `waitForReady`, a broken upgrade is slower to get past.** KubeVela retries it, each try waiting for
-  the pods, and a corrected upgrade or a disable takes effect after a few of those tries: minutes, not
-  seconds.
+- **With `waitForReady`, a broken upgrade is slower to get past.** KubeVela retries it, each try waiting up to
+  five minutes for the pods, and a corrected upgrade or a disable takes effect after the tries ahead of it:
+  about a quarter of an hour when it was tried.
+  The same five minutes bound a hook of the chart that cannot finish, with or without the wait.
 - **Enabling fails after the addon was disabled in a failed state.** If a Helm operation had failed when the
   addon was disabled, the release's records stay behind, and the next enable runs as an upgrade of something
   that is not there and keeps failing. Remove the records from the server's namespace, `spire-server` unless
