@@ -63,6 +63,7 @@ template: {
 
 	parameter: {
 		// +usage=Always LegacyCluster on Crossplane 1: cluster-scoped composites, with an optional namespaced claim. Crossplane 1 has no scope field, so nothing is written; set it before moving to Crossplane 2, which requires it
+		// +ui:advanced
 		// +ui:label=Scope
 		scope: *"LegacyCluster" | string
 		// +usage=API group of the composite, e.g. platform.example.com
@@ -98,6 +99,7 @@ template: {
 			schema: {...}
 		}] & [_, ...]
 		// +usage=Composition used when a composite names none
+		// +ui:advanced
 		// +ui:label=Default Composition
 		defaultComposition?: string
 	}
