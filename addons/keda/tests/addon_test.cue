@@ -485,3 +485,20 @@ _keep: "helm.sh/resource-policy": "keep"
 		}
 	}
 }
+
+"with the HTTP add-on, its release is uninstalled before KEDA's, while KEDA still clears the interceptor's ScaledObject": test.#AddonRender & {
+	addon: ".."
+	parameter: httpAddon: true
+	expect: application: spec: policies: [{
+		name: "keda-keep-crds"
+		properties: {
+			order: "dependency"
+			rules: [{selector: componentNames: ["keda", "keda-add-ons-http"], strategy: "never"}]
+		}
+	}] @contains()
+}
+
+"without the HTTP add-on, the uninstall has no order": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: policies: [{type: "garbage-collect", properties: order: _}] @contains() @not()
+}
