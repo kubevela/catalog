@@ -1,5 +1,6 @@
 "push-secret": {
 	type:        "component"
+	alias:       "Push Secret"
 	description: "Pushes a Kubernetes Secret, or what a generator makes, out to one or more stores: a PushSecret. For a password the cluster generates that another system must read, or a certificate other clusters fetch."
 	attributes: {
 		workload: definition: {apiVersion: "external-secrets.io/v1alpha1", kind: "PushSecret"}
@@ -68,8 +69,9 @@ template: {
 		// +ui:rowKey=name
 		// +ui:itemLabel=name
 		stores: [...{
-			// +usage=The store's name
+			// +usage=The store's name: the store component's
 			// +ui:label=Name
+			// +ui:type=ComponentSelect
 			name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 			// +usage=SecretStore or ClusterSecretStore
 			// +ui:label=Kind
@@ -77,6 +79,7 @@ template: {
 		}]
 		// +usage=The Secret to push, in the Application's namespace. Set this or generator
 		// +ui:label=Secret
+		// +ui:type=SecretSelect
 		secret?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 		// +usage=A generator whose output to push, such as a password component's Password. Set this or secret
 		// +ui:label=Generator
@@ -86,6 +89,7 @@ template: {
 			kind: *"Password" | "SSHKey" | "UUID" | "Fake"
 			// +usage=The generator's name: a password component's own name
 			// +ui:label=Name
+			// +ui:type=ComponentSelect
 			name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 		}
 		// +usage=What to push, each a key of the Secret and where it goes
@@ -111,6 +115,7 @@ template: {
 		// +usage=How often to push again, as a duration such as 1h
 		// +ui:advanced
 		// +ui:label=Refresh Interval
+		// +ui:type=Duration
 		refreshInterval: *"1h" | =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 	}
 }

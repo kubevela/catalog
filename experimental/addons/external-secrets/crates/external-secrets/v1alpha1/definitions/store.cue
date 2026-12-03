@@ -2,6 +2,7 @@ import "strings"
 
 store: {
 	type:        "component"
+	alias:       "Secret Store"
 	description: "Where External Secrets reads secrets from, and how it signs in: a SecretStore, or with scope cluster a ClusterSecretStore, for one of ESO's providers. It names the Secrets holding its credentials, never their values."
 	attributes: {
 		// A SecretStore or a ClusterSecretStore, by scope.

@@ -6,6 +6,7 @@ import (
 
 "sync-secret": {
 	type:        "workflow-step"
+	alias:       "Sync External Secrets"
 	description: "Has External Secrets sync an ExternalSecret now rather than at its next refresh, and waits until it has: one by name, or every one this Application (or a label selector) picks. For rotating a secret in the store, then rolling out what reads it."
 }
 
@@ -127,6 +128,7 @@ template: {
 		// +usage=The cluster they're on. Default: the hub
 		// +ui:advanced
 		// +ui:label=Cluster
+		// +ui:type=ClusterSelect
 		cluster: *"" | string
 	}
 }

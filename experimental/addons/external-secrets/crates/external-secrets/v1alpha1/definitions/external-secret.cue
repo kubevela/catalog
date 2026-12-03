@@ -1,5 +1,6 @@
 "external-secret": {
 	type:        "component"
+	alias:       "External Secret"
 	description: "A Kubernetes Secret External Secrets keeps in step with a store: an ExternalSecret reading keys from a store component's SecretStore or ClusterSecretStore, or with namespaces a ClusterExternalSecret writing the Secret into each of them. Workloads name the Secret; its values never pass through the Application."
 	attributes: {
 		// An ExternalSecret, or with namespaces a ClusterExternalSecret.
@@ -133,6 +134,7 @@ template: {
 		store: {
 			// +usage=The store's name: the store component's
 			// +ui:label=Name
+			// +ui:type=ComponentSelect
 			name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 			// +usage=SecretStore for a store in this namespace, ClusterSecretStore for one any allowed namespace reads
 			// +ui:label=Kind
@@ -218,7 +220,7 @@ template: {
 		if refresh == "Periodic" {
 			// +usage=How often a Periodic refresh reads the store, as a duration such as 15m or 1h. Default: 1h
 			// +ui:label=Refresh Interval
-			// +ui:placeholder=1h
+			// +ui:type=Duration
 			refreshInterval?: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 		}
 		// +usage=Times a Periodic refresh may run, or may not. A change to the ExternalSecret syncs at any time
@@ -227,15 +229,20 @@ template: {
 		syncWindows?: {
 			// +usage=allow: refresh only inside the windows. deny: never inside them
 			// +ui:label=Kind
+			// +ui:optionLabel=allow:Allow
+			// +ui:optionLabel=deny:Deny
 			kind: *"allow" | "deny"
 			// +usage=The windows, each a cron schedule and how long it lasts
 			// +ui:label=Windows
+			// +ui:itemLabel=schedule
 			windows: [...{
 				// +usage=When the window opens, as a cron schedule such as 0 9 * * 1-5
 				// +ui:label=Schedule
+				// +ui:type=Cron
 				schedule: =~"^(@(annually|yearly|monthly|weekly|daily|midnight|hourly)|@every [^\\s]+.*|[^\\s]+( [^\\s]+){4})$"
 				// +usage=How long it stays open, such as 8h
 				// +ui:label=Duration
+				// +ui:type=Duration
 				duration: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 			}]
 		}

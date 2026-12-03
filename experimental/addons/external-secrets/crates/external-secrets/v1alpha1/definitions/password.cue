@@ -1,5 +1,6 @@
 password: {
 	type:        "component"
+	alias:       "Generated Password"
 	description: "A generated password in a Secret: a Password generator and an ExternalSecret writing what it makes. It is made once and never changed, unless rotateEvery says otherwise; deleting and recreating the component makes a new one."
 	attributes: {
 		workload: definition: {apiVersion: "external-secrets.io/v1", kind: "ExternalSecret"}
@@ -108,6 +109,7 @@ template: {
 		// +usage=Make a new password this often, such as 720h. Leave it out to make one once and keep it: every rotation changes the Secret, which a workload reads only when it restarts
 		// +ui:advanced
 		// +ui:label=Rotate Every
+		// +ui:type=Duration
 		rotateEvery?: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 		// +usage=Leave the Secret when the component is deleted, so recreating it keeps the password. Off, the Secret goes with it, and a new component makes a new password
 		// +ui:advanced
