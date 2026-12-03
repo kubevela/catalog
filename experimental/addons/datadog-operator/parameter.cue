@@ -67,7 +67,7 @@ parameter: {
 		// +usage=Reconcile DatadogMonitors, as the datadog-operator/v1alpha1/monitor component and monitors trait write them
 		// +ui:label=Monitors
 		monitors: *false | bool
-		// +usage=Reconcile DatadogSLOs, as the datadog-operator/v1alpha1/slo component writes them
+		// +usage=Reconcile DatadogSLOs, as the datadog-operator/v1alpha1/slo component and slos trait write them
 		// +ui:label=SLOs
 		slos: *false | bool
 		// +usage=Reconcile DatadogDashboards, as the datadog-operator/v1alpha1/dashboard component writes them

@@ -411,6 +411,38 @@ _monitors: yaml.Unmarshal(#"""
 	expect: outputs: {"monitor-restarts": spec: query: "change(max(last_10m),10m_ago):sum:kubernetes_state.container.restarts{kube_namespace:shop,kube_deployment:shop} > 5", "monitor-latency": spec: query: "percentile(last_10m):p99:trace.http.request{service:shop,env:prod} > 0.5"}
 }
 
+_slos: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: shop
+	  namespace: shop
+	spec:
+	  components:
+	    - name: shop
+	      type: webservice
+	      properties:
+	        image: registry.example.com/shop:1.4.2
+	      traits:
+	        - type: datadog-operator/v1alpha1/slos
+	          properties:
+	            env: prod
+	            availability:
+	              target: 99.9
+	              warning: 99.95
+	            latency:
+	              threshold: 0.5
+	              target: 99
+	"""#)
+
+"the slos page's example renders": test.#TraitRender & {
+	definition: _slos.spec.components[0].traits[0].type
+	context: {name: _slos.spec.components[0].name, namespace: _slos.metadata.namespace}
+	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: _slos.spec.components[0].name, spec: template: spec: containers: [{name: _slos.spec.components[0].name, image: _slos.spec.components[0].properties.image}]}
+	parameter: _slos.spec.components[0].traits[0].properties
+	expect: outputs: {"slo-availability": spec: targetThreshold: "99.9", "slo-latency": spec: timeSlice: query: "p99:trace.http.request{service:shop,env:prod}"}
+}
+
 _autoscaler: yaml.Unmarshal(#"""
 	apiVersion: core.oam.dev/v1beta1
 	kind: Application
