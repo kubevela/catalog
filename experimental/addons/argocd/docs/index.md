@@ -33,9 +33,9 @@ This installs Argo CD `3.6.3`, from the `argo-cd` chart `10.20.2` in `https://ar
 vela status addon-argocd -n vela-system
 ```
 
-The addon needs KubeVela 1.12 or later, and Kubernetes 1.34 or later, the oldest Argo CD 3.6 is tested on. Argo CD
-installs with KubeVela's own `helmchart` component only: `installWith=argo` would have Argo CD install itself, so it is
-refused, and so is `flux`.
+The addon needs KubeVela 1.12 or later, and Kubernetes 1.34 or later, the oldest Argo CD 3.6 is tested on. KubeVela's
+own `helmchart` component installs Argo CD unless you have Flux do it (see
+[Installing Argo CD with Flux](#installing-argo-cd-with-flux)).
 
 ### What runs
 
@@ -80,6 +80,30 @@ then waits for a controller that is gone, so delete the Applications first.
 Disabling also leaves the `argocd` namespace, with what the chart's hooks made (the `argocd-redis` Secret and the
 `argocd-redis-secret-init` ServiceAccount, Role and RoleBinding), the `argocd-initial-admin-secret`, and every namespace
 Argo CD created for an Application.
+
+### Installing Argo CD with Flux
+
+`installWith=flux` has Flux install the `argo-cd` chart through a HelmRelease in `vela-system`, in place of the
+`helmchart` component. It needs the fluxcd addon 4.0.0 or later, which comes in as a dependency if it isn't enabled
+already.
+
+```shell
+vela addon enable argocd installWith=flux
+```
+
+`installWith` takes `vela` or `flux`, never `argo`: Argo CD can't install itself. The release keeps its name, `argocd`
+in the `argocd` namespace, on either installer. Moving a running Argo CD from `flux` back to `vela` reinstalls it:
+Flux uninstalls the release and the `helmchart` component installs it again, so Argo CD is down for a short while. The
+CRDs stay, so every Argo CD Application stays too, and Argo CD picks them up again once it is back. Disabling removes the
+HelmRelease, and Flux uninstalls Argo CD, leaving the CRDs with `keepCRDs` on, as the `vela` installer does.
+
+**Don't pair it with the fluxcd addon on `installWith=argo`.** Each then runs the other. It works while both are up,
+but neither addon can be disabled, as each depends on the other, and if both go down, neither can bring the other back.
+The addons can't refuse it, as neither sees the other's parameters. To get out of it, put this addon back on
+`installWith=vela` first (fluxcd can't go back to `vela` in place while Argo CD installed it), then disable the two as
+usual. `vela addon disable --force` is no way out: disabling argocd that way removes Argo CD, so the Application that
+installed Flux keeps Argo CD's finalizer for good and disabling fluxcd never finishes, while Flux runs on with nothing
+managing it.
 
 ## Delivering with Argo CD
 

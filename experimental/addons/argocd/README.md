@@ -27,8 +27,10 @@ This replaces the experimental argocd 0.1.0, which applied Argo CD 2.3's manifes
 definitions of its own; none of them carries over. An upgrade from 0.1.0 takes its install over in place with
 `migration.enabled=true`, keeping the CRDs and every Argo CD Application: see Upgrading from 0.1.0 in `docs/upgrading.md`.
 
-Needs KubeVela 1.12 or later and Kubernetes 1.34 or later, the oldest Argo CD 3.6 is tested on. Argo CD installs with
-the `vela` installer only: `installWith=flux` or `argo` is refused.
+Needs KubeVela 1.12 or later and Kubernetes 1.34 or later, the oldest Argo CD 3.6 is tested on. `installWith=flux` has
+Flux install Argo CD, with the fluxcd addon 4.0.0 or later as a dependency; `argo` isn't offered, as Argo CD can't
+install itself. Don't pair `flux` with the fluxcd addon on `installWith=argo`: each then runs the other, and neither can
+be disabled until this addon goes back to `vela`. See [the docs](docs/index.md#installing-argo-cd-with-flux).
 
 `version` is an exact `argo-cd` chart version, at `8.0.0` (Argo CD 3.0) or later, or a range within one major.
 
