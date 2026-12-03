@@ -173,23 +173,24 @@ template: {
 					subjects: [{kind: "ServiceAccount", name: Name, namespace: "vela-system"}]
 				}}
 			}
-			// A Job's pod template can't change, so another set of CRDs or charts is another Job.
-			let Job = "\(Name)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(Pairs + NS + Candidates + json.Marshal(Inputs))), 0, 10))"
+			// The step runs again while the Job stamps, finding fewer CRDs left each time, and a Job's pod template can't
+			// change. So the Job is one per run of the step, for its charts, and what is left to stamp goes in as data.
+			let Session = [if context.stepSessionID != _|_ {context.stepSessionID}, ""][0]
+			let Job = "\(Name)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(Session + NS + json.Marshal(Inputs))), 0, 10))"
 			// The charts and their values reach the Job as files, never through the shell.
-			if len(_managed) > 0 if _stamp.binding != _|_ if _stamp.binding.$returns != _|_ {
+			if _stamp.binding != _|_ if _stamp.binding.$returns != _|_ {
 				_stamp: inputs: kube.#Apply & {$params: value: {
 					apiVersion: "v1"
 					kind:       "ConfigMap"
 					metadata: {name: Job, namespace: "vela-system"}
-					data: Inputs
+					data: {
+						pairs:      Pairs
+						candidates: Candidates
+						Inputs
+					}
 				}}
 			}
-			let Ready = [
-				if len(_managed) > 0 if _stamp.inputs != _|_ if _stamp.inputs.$returns != _|_ {true},
-				if len(_managed) == 0 if _stamp.binding != _|_ if _stamp.binding.$returns != _|_ {true},
-				false,
-			][0]
-			if Ready {
+			if _stamp.inputs != _|_ if _stamp.inputs.$returns != _|_ {
 				_stamp: job: kube.#Apply & {$params: value: {
 					apiVersion: "batch/v1"
 					kind:       "Job"
@@ -210,39 +211,34 @@ template: {
 										kubectl label crd "$1" app.kubernetes.io/managed-by=Helm --overwrite
 										kubectl annotate crd "$1" meta.helm.sh/release-name="$2" meta.helm.sh/release-namespace="$NAMESPACE" --overwrite
 									}
-									for pair in $CRDS; do
+									for pair in $(cat /inputs/pairs); do
 										stamp "${pair%%=*}" "${pair#*=}"
 									done
-									if [ -n "$CANDIDATES" ]; then
-										charts=/charts/charts.json
+									candidates=$(cat /inputs/candidates)
+									if [ -n "$candidates" ]; then
+										charts=/inputs/charts.json
 										i=0
 										while [ "$i" -lt "$(jq length "$charts")" ]; do
 											release=$(jq -r ".[$i].release" "$charts")
-											set -- template "$release" "$(jq -r ".[$i].chart" "$charts")" --namespace "$NAMESPACE" --values "/charts/values-$i.json"
+											set -- template "$release" "$(jq -r ".[$i].chart" "$charts")" --namespace "$NAMESPACE" --values "/inputs/values-$i.json"
 											version=$(jq -r ".[$i].version" "$charts")
 											repo=$(jq -r ".[$i].repo" "$charts")
 											if [ -n "$version" ]; then set -- "$@" --version "$version"; fi
 											if [ -n "$repo" ]; then set -- "$@" --repo "$repo"; fi
 											if [ "$(jq -r ".[$i].crds" "$charts")" = true ]; then set -- "$@" --include-crds; fi
 											helm "$@" | yq -N 'select(.kind == "CustomResourceDefinition") | .metadata.name' > /tmp/rendered
-											for crd in $CANDIDATES; do
+											for crd in $candidates; do
 												if grep -qx "$crd" /tmp/rendered; then stamp "$crd" "$release"; fi
 											done
 											i=$((i + 1))
 										done
 									fi
 									"""]
-								env: [{name: "CRDS", value: Pairs}, {name: "NAMESPACE", value: NS}, {name: "CANDIDATES", value: Candidates}, {name: "HOME", value: "/tmp"}]
+								env: [{name: "NAMESPACE", value: NS}, {name: "HOME", value: "/tmp"}]
 								securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}
-								volumeMounts: [
-									{name: "tmp", mountPath: "/tmp"},
-									if len(_managed) > 0 {{name: "charts", mountPath: "/charts", readOnly: true}},
-								]
+								volumeMounts: [{name: "tmp", mountPath: "/tmp"}, {name: "inputs", mountPath: "/inputs", readOnly: true}]
 							}]
-							volumes: [
-								{name: "tmp", emptyDir: {}},
-								if len(_managed) > 0 {{name: "charts", configMap: name: Job}},
-							]
+							volumes: [{name: "tmp", emptyDir: {}}, {name: "inputs", configMap: name: Job}]
 						}
 					}
 				}}
