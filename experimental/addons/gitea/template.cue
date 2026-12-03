@@ -242,6 +242,16 @@ output: {
 			type: "topology"
 			name: "deploy-gitea"
 			properties: clusters: [if parameter.clusters != _|_ {parameter.clusters}, ["local"]][0]
-		}]
+		},
+			// KubeVela's installer deletes what it applied, Helm's keep annotation or not; Flux and Argo CD honour theirs.
+			if parameter.keepData && parameter.chartInstall && parameter.installWith == "vela" {
+				name: "gitea-keep-data"
+				type: "garbage-collect"
+				properties: rules: [{
+					selector: {componentNames: ["gitea"], resourceTypes: ["PersistentVolumeClaim"]}
+					strategy: "never"
+				}]
+			},
+		]
 	}
 }

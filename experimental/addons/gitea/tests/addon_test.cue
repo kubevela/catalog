@@ -103,7 +103,30 @@ _inCluster: "http://gitea-http.gitea.svc.cluster.local:3000/"
 
 "no policy keeps CRDs: the chart ships none": test.#AddonRender & {
 	addon: ".."
-	expect: application: spec: policies: [{type: "garbage-collect"}] @contains() @not()
+	expect: application: spec: policies: [{name: "gitea-keep-crds"}] @contains() @not()
+}
+
+// KubeVela's installer deletes what its ResourceTracker holds, whatever Helm's keep annotation says.
+"keepData keeps the volume claim when the vela installer uninstalls": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: policies: [{
+		name: "gitea-keep-data"
+		type: "garbage-collect"
+		properties: rules: [{selector: {componentNames: ["gitea"], resourceTypes: ["PersistentVolumeClaim"]}, strategy: "never"}]
+	}] @contains()
+}
+
+"keepData false lets the vela installer delete the volume claim": test.#AddonRender & {
+	addon: ".."
+	parameter: keepData: false
+	expect: application: spec: policies: [{name: "gitea-keep-data"}] @contains() @not()
+}
+
+// Flux uninstalls through Helm, which honours the keep annotation, and Argo CD honours Delete=false.
+"Flux and Argo CD keep the claim by its annotations, with no policy": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: application: spec: policies: [{name: "gitea-keep-data"}] @contains() @not()
 }
 
 "ships the gitea-admin and gitea-access config templates": test.#AddonRender & {
