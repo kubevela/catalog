@@ -39,14 +39,12 @@ is why the default is exact. Volcano patches its three newest minors.
 ### CRDs
 
 Volcano's chart renders its twelve CRDs (Job, Queue, PodGroup, CronJob, HyperNode and the rest) as templates, so they
-upgrade with the chart, on every installer. Disabling the addon never deletes them on the vela installer or Flux, so
-every Volcano Job, Queue and PodGroup stays in place, with nothing scheduling them until Volcano is back. On Argo CD,
-eleven stay, as they carry Helm's keep policy; NamespaceQueue's doesn't, so Argo CD deletes it, and any NamespaceQueues
-in it.
+upgrade with the chart, on every installer. Disabling the addon leaves them, on every installer, so every Volcano Job,
+Queue and PodGroup stays in place, with nothing scheduling them until Volcano is back.
 
-Disabling also leaves the namespace and the webhook's certificate, `volcano-admission-secret`, which Volcano's admission
-Job makes on each install and upgrade. Once nothing else of yours is in the namespace, clear them on each cluster the
-addon ran on:
+Disabling also leaves the namespace, Volcano's admission Job and the webhook's certificate, `volcano-admission-secret`,
+which that Job makes on each install and upgrade. Once nothing else of yours is in the namespace, clear them on each
+cluster the addon ran on:
 
 ```shell
 kubectl delete namespace volcano-system
