@@ -87,9 +87,14 @@ _env: {
 	expect: context: output: spec: jobTemplate: spec: template: spec: containers: [{name: "report", envFrom: [{secretRef: name: "shop-secret-env"}]}]
 }
 
-"refuses a path without volume, and volume without a path": test.#TraitRender & _env & {
+"refuses volume without a path": test.#TraitRender & _env & {
 	parameter: {store: name: "vault", data: [{key: "k", remoteKey: "r"}], mount: "volume"}
 	expect: error: =~"mount volume needs a path"
+}
+
+"refuses a path without volume": test.#TraitRender & _env & {
+	parameter: {store: name: "vault", data: [{key: "k", remoteKey: "r"}], path: "/etc/shop"}
+	expect: error: =~"path is for mount volume: env reads every key into the environment"
 }
 
 "refuses a container the workload doesn't have": test.#TraitRender & _env & {

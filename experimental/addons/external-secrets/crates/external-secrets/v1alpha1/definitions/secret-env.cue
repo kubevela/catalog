@@ -5,6 +5,7 @@ import (
 
 "secret-env": {
 	type:        "trait"
+	alias:       "Secret as Env or Files"
 	description: "Secrets from a store in the workload's environment, or mounted as files: an ExternalSecret for the component, read by its containers. Its health is the ExternalSecret's; the pods wait in CreateContainerConfigError until the Secret is there."
 	attributes: {
 		appliesToWorkloads: ["deployments.apps", "statefulsets.apps", "daemonsets.apps", "jobs.batch", "cronjobs.batch"]
@@ -48,6 +49,7 @@ template: {
 	errs: [
 		if parameter.data == _|_ if parameter.dataFrom == _|_ {"secret-env needs data or dataFrom: the keys to read"},
 		if parameter.mount == "volume" if parameter.path == _|_ {"mount volume needs a path to mount the Secret at"},
+		if parameter.mount != "volume" if parameter.path != _|_ {"path is for mount volume: env reads every key into the environment"},
 		for t in _targets if len([for h in _have if h == t {h}]) == 0 {
 			"no container \(t) in the workload: it has \(strings.Join(_have, ", "))"
 		},
@@ -99,8 +101,9 @@ template: {
 		// +usage=The store to read from: a store component's name and kind
 		// +ui:label=Store
 		store: {
-			// +usage=The store's name
+			// +usage=The store's name: the store component's
 			// +ui:label=Name
+			// +ui:type=ComponentSelect
 			name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 			// +usage=SecretStore for a store in this namespace, ClusterSecretStore for a cluster one
 			// +ui:label=Kind
@@ -126,6 +129,7 @@ template: {
 		}]
 		// +usage=JSON secrets whose fields are each read as a key
 		// +ui:label=Data From
+		// +ui:itemLabel=remoteKey
 		dataFrom?: [...{
 			// +usage=The secret's name or path in the store
 			// +ui:label=Remote Key
@@ -139,13 +143,14 @@ template: {
 		}]
 		// +usage=env: every key an environment variable (envFrom). volume: every key a file under path
 		// +ui:label=Mount
+		// +ui:optionLabel=env:Environment variables
+		// +ui:optionLabel=volume:Files in a volume
 		mount: *"env" | "volume"
-		if mount == "volume" {
-			// +usage=Where the files go in each container, such as /etc/shop/secrets
-			// +ui:label=Path
-			// +ui:placeholder=/etc/secrets
-			path?: =~"^/"
-		}
+		// +usage=Where the files go in each container, such as /etc/shop/secrets
+		// +ui:label=Path
+		// +ui:placeholder=/etc/secrets
+		// +ui:showWhen=mount == "volume"
+		path?: =~"^/"
 		// +usage=The containers to give it to. Default: every one
 		// +ui:label=Containers
 		containers?: [...string]
@@ -157,7 +162,7 @@ template: {
 			// +usage=How often a Periodic refresh reads the store, such as 15m. Default: 1h
 			// +ui:advanced
 			// +ui:label=Refresh Interval
-			// +ui:placeholder=1h
+			// +ui:type=Duration
 			refreshInterval?: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 		}
 		// +usage=The Secret's name. Default: the component's name, then -secret-env
