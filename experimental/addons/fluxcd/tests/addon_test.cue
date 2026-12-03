@@ -297,16 +297,50 @@ _all: ["sourceController", "helmController", "kustomizeController", "notificatio
 	}
 }
 
-"refuses Flux installing itself": test.#AddonRender & {
+"the default installs with vela and needs no other addon": test.#AddonRender & {
 	addon: ".."
-	parameter: installWith: "flux"
-	expect: error: =~"the fluxcd addon installs Flux with the vela installer only, not flux: set installWith vela"
+	expect: plan: {
+		scenarios: argo: false
+		dependencies: [{name: "argocd"}] @contains() @not()
+	}
 }
 
-"refuses Argo CD as the installer too": test.#AddonRender & {
+"installWith argo has Argo CD install the flux2 chart, and needs the argocd addon 1.0.0 or later": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "argo"
-	expect: error: =~"installs Flux with the vela installer only, not argo"
+	expect: {
+		application: _noChart
+		components: fluxcd: {
+			type: "k8s-objects"
+			properties: objects: [{
+				apiVersion: "argoproj.io/v1alpha1"
+				kind:       "Application"
+				metadata: {name: "fluxcd", namespace: "argocd", finalizers: ["resources-finalizer.argocd.argoproj.io"]}
+				spec: {
+					source: {
+						repoURL:        "https://fluxcd-community.github.io/helm-charts"
+						chart:          "flux2"
+						targetRevision: "2.20.0"
+						helm: {releaseName: "fluxcd", values: =~"helm.sh/resource-policy: keep"}
+					}
+					destination: namespace: "flux-system"
+				}
+			}]
+		}
+		components: "crate-fluxcd": _crateDefs
+		// Argo CD keeps the CRDs by their annotation; the keep policy is the vela installer's.
+		application: spec: policies: [{name: "fluxcd-keep-crds"}] @contains() @not()
+		plan: {
+			scenarios: argo: true
+			dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		}
+	}
+}
+
+"refuses Flux installing itself, naming the installers it takes": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: error: =~"parameter installWith: conflicting values .*\"flux\""
 }
 
 "a range within the major is accepted": test.#AddonRender & {
@@ -669,5 +703,22 @@ _instance: {
 
 "the operator route refuses Flux installing itself, as the chart route does": _operator & test.#AddonRender & {
 	parameter: installWith: "flux"
-	expect: error: =~"installs Flux with the vela installer only, not flux"
+	expect: error: =~"parameter installWith: conflicting values .*\"flux\""
+}
+
+"the operator route with installWith argo has Argo CD install the operator's chart, then the FluxInstance": _operator & test.#AddonRender & {
+	parameter: installWith: "argo"
+	expect: {
+		application: _noChart
+		components: fluxcd: properties: objects: [{
+			kind: "Application"
+			metadata: {name: "fluxcd", namespace: "argocd"}
+			spec: {
+				source: {repoURL: "oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator", path: ".", chart?: _|_}
+				destination: namespace: "flux-system"
+			}
+		}]
+		components: "fluxcd-instance": dependsOn: ["fluxcd"]
+		plan: dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+	}
 }

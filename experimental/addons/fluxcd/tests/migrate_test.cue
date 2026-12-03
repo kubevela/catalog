@@ -386,3 +386,28 @@ _noRunner: {
 "switching back to the chart keeps nothing from KubeVela's clean-up": _toChart & test.#AddonRender & {
 	expect: application: spec: policies: [{name: "fluxcd-hand-over"}] @contains() @not()
 }
+
+"an upgrade from 3.x with installWith argo is refused: the takeover runs on the vela installer": test.#AddonRender & {
+	_from3x
+	parameter: installWith: "argo"
+	expect: error: =~"upgrading from fluxcd 3.x with installWith argo: the takeover of 3.x's objects runs on the vela installer only. Upgrade with installWith vela and migration.enabled=true first, then switch to argo"
+}
+
+"switching route with installWith argo is refused: the switch runs on the vela installer": test.#AddonRender & {
+	_toOperator
+	parameter: installWith: "argo"
+	expect: error: =~"switching Flux between the flux2 chart and the Flux Operator with installWith argo: the switch hands Flux's objects over through Helm releases the vela installer keeps. Switch with installWith vela, then move to argo"
+}
+
+"switching back to the chart with installWith argo is refused too": test.#AddonRender & {
+	_toChart
+	parameter: installWith: "argo"
+	expect: error: =~"switching Flux between the flux2 chart and the Flux Operator with installWith argo"
+}
+
+"a parameter change with installWith argo, on the same route, is not refused": test.#AddonRender & {
+	addon: ".."
+	previousParameters: installWith: "argo"
+	parameter: {installWith: "argo", monitoring: true}
+	expect: components: fluxcd: properties: objects: [{kind: "Application"}]
+}
