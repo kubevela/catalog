@@ -87,6 +87,7 @@ _install: {
 			}
 			rollouts: integrationEnabled: *parameter.rollouts | _
 			metrics: {enabled: *parameter.monitoring | _, serviceMonitor: enabled: *parameter.monitoring | _}
+			allowCredentialsOverHTTP: *parameter.credentialsOverHTTP | _
 			if parameter.gitClient != _|_ {
 				gitClient: {
 					if parameter.gitClient.name != _|_ {name: *parameter.gitClient.name | _}

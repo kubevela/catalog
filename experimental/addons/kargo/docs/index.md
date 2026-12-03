@@ -232,6 +232,9 @@ Create one Config per repository, or one whose `repoURL` is a regular expression
 a host's. `type` is `git`, `image` or `helm`. Git repositories are reached over https: Kargo is dropping SSH URLs, and
 the definitions refuse them.
 
+Kargo sends credentials over HTTPS only. For a Git server or registry on plain HTTP, such as the gitea addon's in the
+cluster, enable the addon with `credentialsOverHTTP=true`; without it, a push fails with `could not read Username`.
+
 ## A pipeline
 
 `kargo/v1alpha1/pipeline` writes a Warehouse and a line of Stages in one component: each stage takes Freight from the

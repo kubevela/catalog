@@ -94,6 +94,10 @@ parameter: {
 	// +ui:advanced
 	// +ui:label=Argo Rollouts Integration
 	rollouts: *true | bool
+	// +usage=Let Kargo send credentials to Git servers, registries and chart repositories on plain HTTP, such as a Git server in the cluster. Off, it uses credentials over HTTPS only, and a push to an http:// repository fails asking for a username
+	// +ui:advanced
+	// +ui:label=Credentials over HTTP
+	credentialsOverHTTP: *false | bool
 	// +usage=Who Kargo commits as in promotions, and the key it signs commits with. Default: Kargo, no-reply@kargo.io, unsigned
 	// +ui:advanced
 	// +ui:label=Git Client
