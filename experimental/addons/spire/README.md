@@ -859,8 +859,10 @@ let through too. Allow only platform administrators to create pods in that names
 
 #### Without a sign-in
 
-Without `tornjak.auth`, nothing is exposed outside the cluster, and the NetworkPolicy still closes the
-backend's ports to every pod. Reach it with a port-forward, which does not come through the pod network.
+Without `tornjak.auth`, the addon creates no Ingress, so nothing is exposed outside the cluster, and the
+NetworkPolicy still closes the backend's ports to every pod. The frontend's Service does answer pods inside the
+cluster: it serves the web page, which can do nothing without the backend. Reach both with a port-forward,
+which does not come through the pod network.
 The frontend, in your browser, calls the backend at `tornjak.apiServerURL`. Its default,
 `http://localhost:10000`, is the port-forward below; set it if you reach the backend another way. It is not
 used with `tornjak.auth`. Forward both parts and open http://localhost:3000:

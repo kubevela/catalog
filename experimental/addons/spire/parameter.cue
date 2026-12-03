@@ -42,7 +42,7 @@ parameter: {
 		enabled: *false | bool
 		// +usage=URL the browser reaches the Tornjak backend at. The default suits a port-forward of the backend to local port 10000.
 		apiServerURL: *"http://localhost:10000" | string
-		// +usage=Put Tornjak behind a sign-in with an OIDC provider such as Okta, Keycloak, Entra ID or Dex. An oauth2-proxy then serves the frontend and the backend on one host to signed-in users only, and a NetworkPolicy lets nothing else in the cluster reach the backend. Without it, nothing is exposed and Tornjak is reached with a port-forward.
+		// +usage=Put Tornjak behind a sign-in with an OIDC provider such as Okta, Keycloak, Entra ID or Dex. An oauth2-proxy then serves the frontend and the backend on one host to signed-in users only, and a NetworkPolicy lets nothing else in the cluster reach the backend. Without it, the addon creates no Ingress, and Tornjak is reached from outside the cluster with a port-forward; inside it, the frontend's Service answers any pod, and the backend none.
 		auth?: {
 			// +usage=Issuer URL of the OIDC provider. For Okta, https://<org>.okta.com or https://<org>.okta.com/oauth2/default.
 			issuerURL: string
