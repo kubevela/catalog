@@ -290,11 +290,13 @@ _freight: yaml.Unmarshal(#"""
 	"""#)
 
 // The admission webhook refuses an expression that may be absent feeding a required parameter, and a key of images
-// may be, so the example guards it; unguarded, the case names no definition and fails.
+// may be, so the example guards it. Without autoUpdate the binding resolves once per workflow run, so a promotion
+// never reaches the component. Either missing, the case names no definition and fails.
 _freightGuarded: _freight.spec.components[0].properties.image =~ "^\\$\\(has\\(source\\.release\\.images\\.web\\.reference\\) \\? "
+_freightLive:    [if _freight.spec.sources[0].autoUpdate != _|_ {_freight.spec.sources[0].autoUpdate}, false][0]
 
 "the freight page's example resolves": test.#SourceExec & {
-	definition: [if _freightGuarded {_freight.spec.sources[0].type}, "the example's image is not guarded with has()"][0]
+	definition: [if _freightGuarded if _freightLive {_freight.spec.sources[0].type}, "the example needs has() on the image and autoUpdate on the source"][0]
 	context: {name: _freight.spec.sources[0].name, namespace: _freight.metadata.namespace}
 	parameter: _freight.spec.sources[0].properties
 	crds: ["crds/kargo.yaml"]
