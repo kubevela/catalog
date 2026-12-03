@@ -387,6 +387,12 @@ _adminCopyChartObjects: [{
 	expect: error: =~"database external needs externalDatabase"
 }
 
+"persistence switched on with only a storage class keeps the 10Gi size": test.#AddonRender & {
+	addon: ".."
+	parameter: persistence: storageClass: "fast"
+	expect: components: gitea: properties: values: persistence: {enabled: true, size: "10Gi", storageClass: "fast"}
+}
+
 "persistence takes its size and storage class": test.#AddonRender & {
 	addon: ".."
 	parameter: persistence: {size: "50Gi", storageClass: "fast"}
