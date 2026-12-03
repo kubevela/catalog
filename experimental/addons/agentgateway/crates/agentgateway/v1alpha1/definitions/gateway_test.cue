@@ -151,3 +151,71 @@ import "vela/test"
 	parameter: tlsSecret: "gateway-cert"
 	expect: output: spec: listeners: [{name: "https"}]
 }
+
+"spiffe adds a listener whose certificate comes from SPIRE, and registers the gateway's names": test.#ComponentRender & {
+	definition: "gateway"
+	context: {name: "ai-gateway", namespace: "platform"}
+	parameter: {
+		allowNamespaces: ["payments"]
+		spiffe: {}
+	}
+	expect: {
+		output: spec: listeners: [
+			{name: "http", port: 8080, protocol: "HTTP"},
+			{
+				name:     "spiffe"
+				port:     8443
+				protocol: "HTTPS"
+				tls: {
+					mode: "Terminate"
+					options: "agentgateway.dev/tls-certificate-source": "SPIFFE"
+				}
+				allowedRoutes: namespaces: from: "Selector"
+			},
+		]
+		outputs: {
+			parameters: spec: spiffe: {}
+			"spiffe-id": {
+				apiVersion: "spire.spiffe.io/v1alpha1"
+				kind:       "ClusterSPIFFEID"
+				metadata: name: "platform.gateway.ai-gateway"
+				spec: {
+					className: "vela-spire"
+					namespaceSelector: matchExpressions: [{key: "kubernetes.io/metadata.name", operator: "In", values: ["platform"]}]
+					podSelector: matchLabels: "gateway.networking.k8s.io/gateway-name": "ai-gateway"
+					spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"
+					dnsNameTemplates: ["ai-gateway.platform", "ai-gateway.platform.svc", "ai-gateway.platform.svc.cluster.local"]
+				}
+			}
+		}
+	}
+}
+
+"spiffe knobs: another port and class, and no names in the certificate": test.#ComponentRender & {
+	definition: "gateway"
+	context: {name: "ai-gateway", namespace: "platform"}
+	parameter: spiffe: {port: 9443, className: "spire-system-spire", dnsNames: false}
+	expect: {
+		output: spec: listeners: [{name: "http"}, {name: "spiffe", port: 9443}]
+		outputs: "spiffe-id"?: _|_
+	}
+}
+
+"without spiffe there is one listener and nothing from SPIRE": test.#ComponentRender & {
+	definition: "gateway"
+	context: {name: "ai-gateway", namespace: "platform"}
+	expect: {
+		output: spec: listeners: [{name: "http"}]
+		outputs: {
+			parameters: spec: spiffe?: _|_
+			"spiffe-id"?: _|_
+		}
+	}
+}
+
+"the SPIFFE listener cannot share the main listener's port": test.#ComponentRender & {
+	definition: "gateway"
+	context: {name: "ai-gateway", namespace: "platform"}
+	parameter: {port: 8443, spiffe: {}}
+	expect: error: _
+}

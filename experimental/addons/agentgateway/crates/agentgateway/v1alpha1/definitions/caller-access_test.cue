@@ -141,3 +141,18 @@ _ep: {
 		"(jwt[\"cid\"] == \"0oa1b2c3\")",
 	]
 }
+
+"workloads lets callers in by the SPIFFE ID on their certificate": test.#TraitRender & _ep & {
+	parameter: {
+		groups: ["payments"]
+		workloads: ["spiffe://acme.org/ns/support/sa/support-bot"]
+	}
+	expect: outputs: "caller-access": spec: traffic: authorization: policy: matchExpressions: [
+		"(\"payments\" in jwt[\"groups\"]) || (source.spiffeId == \"spiffe://acme.org/ns/support/sa/support-bot\")",
+	]
+}
+
+"a workload that is not a SPIFFE ID is refused": test.#TraitRender & _ep & {
+	parameter: workloads: ["support-bot"]
+	expect: error: _
+}

@@ -61,30 +61,75 @@ template: {
 					protocol: "HTTPS"
 					tls: certificateRefs: [{name: parameter.tlsSecret}]
 				}
-				allowedRoutes: {
-					if parameter.allowNamespaces == _|_ {
-						namespaces: from: parameter.allowRoutesFrom
+				allowedRoutes: _allowedRoutes
+			}, if parameter.spiffe != _|_ {
+				{
+					// Callers must present a certificate from the same SPIRE trust domain.
+					// The gateway's own certificate comes from SPIRE too.
+					name:     "spiffe"
+					port:     parameter.spiffe.port
+					protocol: "HTTPS"
+					tls: {
+						mode: "Terminate"
+						options: "agentgateway.dev/tls-certificate-source": "SPIFFE"
 					}
-					if parameter.allowNamespaces != _|_ {
-						namespaces: {
-							from: "Selector"
-							// Kubernetes sets this label on every namespace to the namespace's own
-							// name, and nobody can change it, so it is a safe way to name namespaces.
-							selector: matchExpressions: [{
-								key:      "kubernetes.io/metadata.name"
-								operator: "In"
-								values:   parameter.allowNamespaces
-							}]
-						}
-					}
-					if parameter.models {
-						kinds: [
-							{group: "gateway.networking.k8s.io", kind: "HTTPRoute"},
-							{group: "agentgateway.dev", kind:       "AgentgatewayModel"},
-						]
-					}
+					allowedRoutes: _allowedRoutes
 				}
 			}]
+		}
+	}
+
+	// Who may attach endpoints. The same for every listener.
+	_allowedRoutes: {
+			if parameter.allowNamespaces == _|_ {
+				namespaces: from: parameter.allowRoutesFrom
+			}
+			if parameter.allowNamespaces != _|_ {
+				namespaces: {
+					from: "Selector"
+					// Kubernetes sets this label on every namespace to the namespace's own
+					// name, and nobody can change it, so it is a safe way to name namespaces.
+					selector: matchExpressions: [{
+						key:      "kubernetes.io/metadata.name"
+						operator: "In"
+						values:   parameter.allowNamespaces
+					}]
+				}
+			}
+			if parameter.models {
+				kinds: [
+					{group: "gateway.networking.k8s.io", kind: "HTTPRoute"},
+					{group: "agentgateway.dev", kind:       "AgentgatewayModel"},
+				]
+			}
+	}
+
+	_errorTheSpiffeListenerNeedsItsOwnPort: true
+	_errorTheSpiffeListenerNeedsItsOwnPort: parameter.spiffe == _|_ || parameter.spiffe.port != parameter.port
+
+	// Registers the gateway's proxy with SPIRE so that its certificate carries the
+	// names of its Service, and ordinary TLS clients can check them. The ID itself
+	// is fixed: the namespace and service account the proxy runs as.
+	if parameter.spiffe != _|_ if parameter.spiffe.dnsNames {
+		outputs: "spiffe-id": {
+			apiVersion: "spire.spiffe.io/v1alpha1"
+			kind:       "ClusterSPIFFEID"
+			metadata: name: "\(context.namespace).gateway.\(context.name)"
+			spec: {
+				className: parameter.spiffe.className
+				namespaceSelector: matchExpressions: [{
+					key:      "kubernetes.io/metadata.name"
+					operator: "In"
+					values: [context.namespace]
+				}]
+				podSelector: matchLabels: "gateway.networking.k8s.io/gateway-name": context.name
+				spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"
+				dnsNameTemplates: [
+					"\(context.name).\(context.namespace)",
+					"\(context.name).\(context.namespace).svc",
+					"\(context.name).\(context.namespace).svc.cluster.local",
+				]
+			}
 		}
 	}
 
@@ -111,6 +156,10 @@ template: {
 			if parameter.logLevel != _|_ {
 				logging: level: parameter.logLevel
 			}
+			if parameter.spiffe != _|_ {
+				// Mounts the SPIRE socket into the proxy, from the SPIFFE CSI driver.
+				spiffe: {}
+			}
 		}
 	}
 
@@ -127,6 +176,15 @@ template: {
 		allowNamespaces?: [...string]
 		// +usage=Serve models by name on the gateway's /v1 API, so that model and model-router components can attach to it. Endpoints made with routes keep working
 		models: *false | bool
+		// +usage=Add a second listener for workloads that prove who they are with a SPIFFE certificate from SPIRE (mutual TLS), with no token or key. Needs SPIRE and its CSI driver on the cluster, such as from the spire addon. Write spiffe: {} to turn it on with the defaults
+		spiffe?: {
+			// +usage=Port of the SPIFFE listener
+			port: *8443 | int
+			// +usage=Put the names of the gateway's Service in its certificate, so that ordinary TLS clients can check it by name. Creates a ClusterSPIFFEID for the gateway's proxy
+			dnsNames: *true | bool
+			// +usage=Class of the SPIRE controller manager that registers identities, used with dnsNames. vela-spire is the spire addon's
+			className: *"vela-spire" | string
+		}
 		// +usage=Number of proxy pods. One when not set. Limits from usage-limit are counted by each pod on its own
 		replicas?: int
 		// +usage=CPU and memory for each proxy pod, as Kubernetes requests and limits

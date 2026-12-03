@@ -96,6 +96,9 @@ template: {
 		for c in parameter.clients {
 			"(jwt[\(json.Marshal(parameter.clientClaim))] == \(json.Marshal(c)))"
 		},
+		for w in parameter.workloads {
+			"(source.spiffeId == \(json.Marshal(w)))"
+		},
 		for g in parameter.keyGroups {
 			"(apiKey.group == \(json.Marshal(g)))"
 		},
@@ -104,8 +107,12 @@ template: {
 		},
 	]
 	// At least one rule: an empty list would leave the endpoint open.
-	_errorSetAtLeastOneOfGroupsSubjectsClientsKeyGroupsAndExpressions: true
-	_errorSetAtLeastOneOfGroupsSubjectsClientsKeyGroupsAndExpressions: len(_rules) > 0
+	_errorSetAtLeastOneOfGroupsSubjectsClientsWorkloadsKeyGroupsAndExpressions: true
+	_errorSetAtLeastOneOfGroupsSubjectsClientsWorkloadsKeyGroupsAndExpressions: len(_rules) > 0
+
+	_badWorkloads: [for w in parameter.workloads if !strings.HasPrefix(w, "spiffe://") {w}]
+	_errorEachWorkloadMustBeASpiffeID: true
+	_errorEachWorkloadMustBeASpiffeID: len(_badWorkloads) == 0
 
 	parameter: {
 		// +usage=Groups allowed to call, read from the list in the token's groups claim. Used with sign-in
@@ -118,6 +125,8 @@ template: {
 		clients: *[] | [...string]
 		// +usage=Name of the token claim that holds the client ID. azp for Auth0, Entra and Keycloak; cid for Okta
 		clientClaim: *"azp" | string
+		// +usage=SPIFFE IDs allowed to call, such as spiffe://acme.org/ns/support/sa/support-bot, for workloads that connect to the gateway's SPIFFE listener with a certificate from SPIRE
+		workloads: *[] | [...string]
 		// +usage=API key groups allowed to call, read from the group in the key's metadata. Used with api-keys
 		keyGroups: *[] | [...string]
 		// +usage=CEL expressions for anything else, such as request.headers["x-team"] == "a". A caller is allowed when any expression, group, subject or key group matches. Set at least one rule in total

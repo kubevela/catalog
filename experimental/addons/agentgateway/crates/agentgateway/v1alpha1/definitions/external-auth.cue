@@ -58,6 +58,8 @@ template: {
 	_named: [if parameter.gateway != _|_ {1}, if parameter.route != _|_ {1}]
 	_errorSetOnlyOneOfGatewayAndRoute: true
 	_errorSetOnlyOneOfGatewayAndRoute: len(_named) < 2
+	_errorListenerGoesWithAGatewayNotARoute: true
+	_errorListenerGoesWithAGatewayNotARoute: parameter.listener == _|_ || _toGateway
 
 	outputs: "external-auth": {
 		apiVersion: "agentgateway.dev/v1alpha1"
@@ -69,6 +71,9 @@ template: {
 				if _toGateway {
 					kind: "Gateway"
 					name: _gatewayName
+					if parameter.listener != _|_ {
+						sectionName: parameter.listener
+					}
 				}
 				if !_toGateway {
 					kind: "HTTPRoute"
@@ -144,5 +149,7 @@ template: {
 		gateway?: string
 		// +usage=Name of one HTTPRoute to protect. Not needed on an endpoint component (mcp-route, mcp-backend, llm-backend), whose own route is covered when neither gateway nor route is set
 		route?: string
+		// +usage=Name of one listener of the gateway to cover, instead of all of them. The main listener is http, or https with tlsSecret; the SPIFFE listener is spiffe. On a gateway with a SPIFFE listener, set it to the main listener so that workloads with a certificate need no token or key
+		listener?: string
 	}
 }

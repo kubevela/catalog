@@ -241,3 +241,18 @@ _gw: {
 	}
 	expect: outputs: "sign-in": spec: traffic: jwtAuthentication: mode: "Optional"
 }
+
+"listener covers one listener of the gateway, such as the one for callers with tokens": test.#TraitRender & _gw & {
+	parameter: {issuer: "https://id.example.com", jwksUrl: "https://id.example.com/certs", audiences: ["a"], listener: "http"}
+	expect: outputs: "sign-in": spec: targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway", sectionName: "http"}]
+}
+
+"without listener the whole gateway is covered": test.#TraitRender & _gw & {
+	parameter: {issuer: "https://id.example.com", jwksUrl: "https://id.example.com/certs", audiences: ["a"]}
+	expect: outputs: "sign-in": spec: targetRefs: [{sectionName?: _|_}]
+}
+
+"listener with route is refused": test.#TraitRender & _gw & {
+	parameter: {issuer: "https://id.example.com", jwksUrl: "https://id.example.com/certs", audiences: ["a"], listener: "http", route: "tools"}
+	expect: error: _
+}

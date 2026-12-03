@@ -123,3 +123,18 @@ _gw: {
 	parameter: {secret: "agent-keys", gateway: "ai-gateway", route: "tools"}
 	expect: error: _
 }
+
+"listener covers one listener of the gateway, such as the one for callers with tokens": test.#TraitRender & _gw & {
+	parameter: {secret: "agent-keys", listener: "http"}
+	expect: outputs: "api-keys": spec: targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway", sectionName: "http"}]
+}
+
+"without listener the whole gateway is covered": test.#TraitRender & _gw & {
+	parameter: {secret: "agent-keys"}
+	expect: outputs: "api-keys": spec: targetRefs: [{sectionName?: _|_}]
+}
+
+"listener with route is refused": test.#TraitRender & _gw & {
+	parameter: {secret: "agent-keys", listener: "http", route: "tools"}
+	expect: error: _
+}

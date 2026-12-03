@@ -47,7 +47,7 @@ Everything except `vela-mcp` is generic: it works with any MCP server and any su
 - [How the pieces fit](#how-the-pieces-fit) and [Security: read this first](#security-read-this-first)
 - [Golden paths](#golden-paths)
 - [The levers](#the-levers) and [Who sets what](#who-sets-what)
-- [How callers sign in](#how-callers-sign-in): people, agents, and notes for Okta, Auth0, Entra and Keycloak
+- [How callers sign in](#how-callers-sign-in): people, agents, SPIFFE, and notes for Okta, Auth0, Entra and Keycloak
 - [Reference](#reference), one section per definition
 - [Connecting a client](#connecting-a-client)
 - [Checking that it works](#checking-that-it-works)
@@ -145,6 +145,7 @@ A gateway holds provider keys and reaches your tools, so the defaults lean safe.
 - **Values cannot change a rule.** Group names, subjects, tool names and claim names are written into rules as quoted strings.
 - **`sign-in` needs an audience.** Otherwise a token your identity provider issued for some other application would get in. `anyAudience: true` is the explicit way out.
 - **`vela-mcp` accepts connections only from gateway proxies**, through a NetworkPolicy.
+- **The SPIFFE listener is mutual TLS.** A caller without a certificate from the trust domain cannot connect.
 
 **What you still have to do**
 
@@ -455,6 +456,7 @@ What you can control, and where.
 | Identify agents without an identity provider | `api-keys` | `secret` |
 | **Open an endpoint only to some groups** | `caller-access` | `groups`, `subjects`, `keyGroups` |
 | Let an agent in by its client ID | `caller-access` | `clients` |
+| **Let in-cluster agents in with no secret at all** | `gateway` and `caller-access` | `spiffe` and `workloads` |
 | Decide with OPA or another policy service | `external-auth` | `service` |
 | **Give each agent or user its own cap** | `usage-limit` | `perCaller`, such as `jwt.sub` or `apiKey.agent` |
 | Cap everything on a gateway at once | `usage-limit` | `gateway` |
@@ -483,6 +485,7 @@ The left column wins: a control on the gateway cannot be replaced from an endpoi
 | `external-auth`: the policy service | `usage-limit` and `prompt-guard` for its own endpoint |
 | `usage-limit` with `gateway`: a default cap for everyone | |
 | `model` and `model-router`: which models exist and how they are chosen | |
+| `spiffe` on the gateway: a listener for in-cluster workloads | `workloads` in `caller-access`: which workloads may call |
 
 Sign-in is the clearest case. Set once on the gateway, every endpoint inherits it, and teams only write rules such as "group `payments` may call this".
 
@@ -490,13 +493,14 @@ Sign-in is the clearest case. Set once on the gateway, every endpoint inherits i
 
 `sign-in` on the gateway checks a token. This section is about the other half: how each kind of caller gets one. It works the same with Okta, Auth0, Microsoft Entra, Keycloak or any other OIDC identity provider.
 
-### Three kinds of caller
+### Four kinds of caller
 
 | Caller | How it gets a token | How you let it in |
 | --- | --- | --- |
 | **A person**, using an IDE or an MCP client | The client logs them in through the browser. Set `mcp` on `sign-in` so MCP clients can do this by themselves | `caller-access` with `groups` |
 | **An agent or service acting as itself** | It has its own client ID and secret in the identity provider, and trades them for a token. This is the "client credentials" flow | `caller-access` with `clients` |
 | **An agent acting for a person** | It passes on the token the person signed in with | `caller-access` with `groups`, as for the person |
+| **An agent that runs in the cluster** | It needs no token. SPIRE gives its pod a certificate, and it connects with that | `caller-access` with `workloads` |
 
 Agents with no place in your identity provider can use [`api-keys`](#api-keys) instead. That is simpler, but the keys do not expire by themselves.
 
@@ -571,9 +575,84 @@ Only Keycloak was run against a cluster. The other columns come from each provid
 
 For every provider, take `issuer` and `jwksUrl` for `sign-in` from its `/.well-known/openid-configuration` document, and copy them exactly.
 
-### Agents that run inside the cluster
+### An agent that runs in the cluster, with SPIFFE and SPIRE
 
-An agent that runs as a pod can also be known by where it runs, with no secret at all, using SPIFFE and SPIRE. agentgateway supports this, but these definitions do not set it up yet. Until they do, use client credentials or `api-keys` for such agents.
+An agent that runs as a pod can be known by where it runs. [SPIRE](https://spiffe.io) gives the pod a short-lived certificate that names it, such as `spiffe://acme.org/ns/support/sa/support-bot`, and renews it. There is no client secret to create, store or rotate.
+
+**What you need.** SPIRE and its CSI driver on the cluster. The `spire` addon installs both, and has the traits that hand an agent its certificate. agentgateway does not depend on it: any SPIRE install with the standard CSI driver works, and nothing here is needed unless you turn `spiffe` on.
+
+**1. The platform team adds a SPIFFE listener to the gateway.**
+
+```yaml
+components:
+  - name: ai-gateway
+    type: agentgateway/v1alpha1/gateway
+    properties:
+      spiffe: {}
+    traits:
+      - type: agentgateway/v1alpha1/sign-in
+        properties:
+          listener: http
+          issuer: https://id.example.com/realms/acme
+          jwksUrl: https://id.example.com/realms/acme/protocol/openid-connect/certs
+          audiences: ["ai-gateway"]
+```
+
+The gateway now has two doors:
+
+| Listener | Port | Who uses it | How they prove who they are |
+| --- | --- | --- | --- |
+| `http` | 8080 | People, and agents with a token or key | `sign-in` or `api-keys` |
+| `spiffe` | 8443 | Workloads in the cluster | A certificate from SPIRE. A caller without one cannot connect at all |
+
+`listener: http` on `sign-in` matters. Without it the token is asked for on both listeners, and a workload would need a certificate and a token.
+
+**2. The agent's team gives the agent its certificate.** With the `spire` addon that is one trait:
+
+```yaml
+components:
+  - name: support-bot
+    type: webservice
+    properties:
+      image: acme/support-bot:1.0
+    traits:
+      - type: spiffe-helper
+```
+
+The agent finds its certificate, key and trust bundle as files under `/var/run/secrets/spiffe`.
+
+**3. The agent calls the SPIFFE listener with them.**
+
+```shell
+curl https://ai-gateway.platform:8443/v1/chat/completions \
+  --cacert /var/run/secrets/spiffe/ca.crt \
+  --cert /var/run/secrets/spiffe/tls.crt \
+  --key /var/run/secrets/spiffe/tls.key \
+  -H 'content-type: application/json' \
+  -d '{"model": "auto", "messages": [{"role": "user", "content": "hello"}]}'
+```
+
+**4. An endpoint's team names the workloads that may call**, next to the people:
+
+```yaml
+    traits:
+      - type: agentgateway/v1alpha1/caller-access
+        properties:
+          groups: ["payments"]
+          workloads: ["spiffe://acme.org/ns/support/sa/support-bot"]
+      - type: agentgateway/v1alpha1/usage-limit
+        properties:
+          requests: 100
+          perCaller: source.spiffeId
+```
+
+**Which ID does my agent have?** With the `spire` addon's defaults it is `spiffe://<trust domain>/ns/<namespace>/sa/<service account>`. A component with the addon's `spiffe-id` trait gets one of its own, `spiffe://<trust domain>/ns/<namespace>/app/<application>/component/<component>`. A team cannot choose its ID, which is what makes a rule by ID safe.
+
+**Good to know**
+
+- **The gateway's certificate carries its Service's names**, so an ordinary TLS client can check it, as the `curl` call above does. That is the `dnsNames` setting, which registers the gateway with SPIRE.
+- **One trust domain.** agentgateway accepts certificates from its own trust domain only. SPIRE federation does not carry through the gateway.
+- **If SPIRE is not installed**, an Application with `spiffe: {}` fails when applied and names the missing `ClusterSPIFFEID` kind. With `dnsNames: false` it is accepted and reports healthy, but the proxy pod cannot start, because the CSI driver is missing. Check the pod.
 
 ## Reference
 
@@ -600,6 +679,10 @@ components:
 | `allowRoutesFrom` | `Same` | Which namespaces may attach endpoints: `Same` for only the application's namespace, `All` for every namespace |
 | `allowNamespaces` | | Names of the namespaces that may attach endpoints, for a gateway shared with chosen teams. Used instead of `allowRoutesFrom`. Include the gateway's own namespace if it has endpoints too |
 | `models` | `false` | Serve models by name on the gateway's `/v1` API, so `model` and `model-router` components can attach. Endpoints made with routes keep working |
+| `spiffe` | | Add a second listener for workloads that prove who they are with a certificate from SPIRE. Write `spiffe: {}` for the defaults. Needs SPIRE and its CSI driver on the cluster |
+| `spiffe.port` | `8443` | Port of the SPIFFE listener |
+| `spiffe.dnsNames` | `true` | Put the gateway's Service names in its certificate, so ordinary TLS clients can check it by name. Creates a `ClusterSPIFFEID` for the gateway's proxy |
+| `spiffe.className` | `vela-spire` | Class of the SPIRE controller manager that registers identities, used with `dnsNames`. `vela-spire` is the `spire` addon's |
 | `replicas` | one | Number of proxy pods. Limits from `usage-limit` are counted by each pod on its own |
 | `resources` | agentgateway's | CPU and memory for each proxy pod, as Kubernetes `requests` and `limits` |
 | `logLevel` | agentgateway's | How much the proxy logs, such as `info` or `debug`. Every request is logged at `info` |
@@ -812,6 +895,7 @@ Set `tokens`, `requests` or both; with neither the Application is refused. `burs
 
 | Callers are identified by | `perCaller` |
 | --- | --- |
+| A SPIFFE certificate | `source.spiffeId` |
 | `sign-in` | `jwt.sub` for each user, or another claim such as `jwt.preferred_username` or `jwt.team` |
 | `api-keys` | Any field of the key's metadata, such as `apiKey.agent` or `apiKey.group` |
 | Nothing | A header the caller sends, such as `request.headers["x-team"]`. Callers can lie about it |
@@ -886,6 +970,7 @@ Both values are in your provider's `/.well-known/openid-configuration` document,
 | `mcp.resourceMetadata` | | Fields for the metadata document MCP clients read, such as `resource` and `scopesSupported` |
 | `gateway` | | Name of a gateway to protect as a whole. Not needed on a `gateway` component |
 | `route` | | Name of one HTTPRoute to protect. Not needed on an endpoint component, whose own route is covered |
+| `listener` | every listener | Name of one listener of the gateway to cover: `http` (or `https` with `tlsSecret`) for the main one, `spiffe` for the SPIFFE one. On a gateway with a SPIFFE listener, set it to the main listener so workloads with a certificate need no token or key |
 
 **Status.** `Callers must present a token from <issuer>`.
 
@@ -952,6 +1037,7 @@ stringData:
 | `enforce` | `true` | On a gateway, stop endpoints from replacing this with their own `api-keys`. Has no effect with `route` |
 | `gateway` | | Name of a gateway to protect as a whole. Not needed on a `gateway` component |
 | `route` | | Name of one HTTPRoute to protect. Not needed on an endpoint component, whose own route is covered |
+| `listener` | every listener | Name of one listener of the gateway to cover: `http` (or `https` with `tlsSecret`) for the main one, `spiffe` for the SPIFFE one. On a gateway with a SPIFFE listener, set it to the main listener so workloads with a certificate need no token or key |
 
 **Status.** `Callers must present an API key`.
 
@@ -984,6 +1070,7 @@ A rule on an endpoint adds to a rule on its gateway. A caller must pass both, so
 | `subjects` | `[]` | Token subjects (the `sub` claim) allowed to call, for naming single users or agents |
 | `clients` | `[]` | Client IDs allowed to call, for agents and services that sign in as themselves. Their tokens have no groups |
 | `clientClaim` | `azp` | Name of the token claim that holds the client ID. `azp` for Auth0, Entra and Keycloak; `cid` for Okta |
+| `workloads` | `[]` | SPIFFE IDs allowed to call, such as `spiffe://acme.org/ns/support/sa/support-bot`, for workloads that connect to the gateway's SPIFFE listener |
 | `keyGroups` | `[]` | API key groups allowed to call, read from `group` in the key's metadata. Used with `api-keys` |
 | `expressions` | `[]` | CEL expressions for anything else, such as `request.headers["x-team"] == "a"` |
 | `route` | | Name of one HTTPRoute to protect. Not needed on an endpoint component, whose own route is covered |
@@ -1026,6 +1113,7 @@ Group names, subjects and the claim name are written into the rule as quoted str
 | `enforce` | `true` | On a gateway, stop endpoints from replacing this with their own `external-auth`. Has no effect with `route` |
 | `gateway` | | Name of a gateway to protect as a whole. Not needed on a `gateway` component |
 | `route` | | Name of one HTTPRoute to protect. Not needed on an endpoint component, whose own route is covered |
+| `listener` | every listener | Name of one listener of the gateway to cover: `http` (or `https` with `tlsSecret`) for the main one, `spiffe` for the SPIFFE one. On a gateway with a SPIFFE listener, set it to the main listener so workloads with a certificate need no token or key |
 
 **Status.** `Every request is checked with opa:9191`.
 
@@ -1266,6 +1354,7 @@ What callers get when a control turns them away:
 | agentgateway | 1.7.0, set by the addon's `version` parameter |
 | Gateway API CRDs | v1.6.3, standard channel |
 | Kubernetes | 1.31 (k3s) |
+| SPIRE, for `spiffe` only | The `spire` addon as proposed in kubevela/catalog#852 |
 
 The definitions are written for agentgateway 1.7.0's resources. Changing `version` installs another agentgateway, but the definitions and the proxy image `vela-mcp` uses stay as they are, so move versions with care.
 
@@ -1288,7 +1377,8 @@ agentgateway does more than these definitions expose. For the rest, use its own 
 - **Sign-in with several issuers at once**, signing keys fetched through a Service reference, and reading the token from a cookie or query parameter.
 - **Basic (user and password) sign-in**, and a browser login for people (OIDC redirect).
 - **Agent-to-agent traffic.**
-- **SPIFFE and SPIRE identities** for agents that run in the cluster, and mutual TLS from callers.
+- **The gateway presenting its SPIFFE identity to servers behind it**, and SPIFFE across more than one trust domain.
+- **Rules by part of a SPIFFE ID**, such as every workload in a namespace. Write an expression on `source.spiffeId` for that.
 - **Token exchange**, where the gateway swaps a caller's token for another one before calling a server behind it.
 - **Guardrail services**, such as OpenAI moderation, Bedrock Guardrails and Model Armor. `prompt-guard` covers patterns and built-in personal data kinds.
 - **Providers that need more than a key**, such as Bedrock, Vertex AI and Azure.
@@ -1331,6 +1421,10 @@ Every definition has unit tests. The following were also run on a k3d cluster wi
 | `gateway` with `replicas`, `resources` and `logLevel` | The proxy Deployment had them |
 | Removing the addon and installing it again | agentgateway's resources were removed with its CRDs; Applications created theirs again within about five minutes. Gateways and routes were not touched |
 | Agents signing in with client credentials (Keycloak), allowed with `clients`, capped with `perCaller: jwt.azp` | The named agent got in and another did not; an endpoint open only to a group refused both; each agent had its own cap; a token 90 seconds past its expiry got `401` and a new one worked |
+| `spiffe` on a gateway, with SPIRE from the `spire` addon; agents with `spiffe-helper` and `spiffe-id` | A pod with a certificate got through and the gateway's certificate checked out by name; a pod without one could not connect |
+| `workloads` in `caller-access`, alone and with `groups`; `perCaller: source.spiffeId`; a model and an MCP endpoint on the SPIFFE listener | The named workload and the right group got in, others got `403`; each workload had its own cap |
+| `listener: http` on `sign-in` beside a SPIFFE listener | Tokens were asked for on the main listener only |
+| `spiffe: {}` with no SPIRE on the cluster | The Application failed and named the missing kind; with `dnsNames: false` it reported healthy while the proxy pod could not start |
 
 Not tested:
 
@@ -1342,6 +1436,8 @@ Not tested:
 - `external-auth`: `returnHeaders`, and a `service` in another namespace.
 - `sign-in`: an HTTPS issuer with a private certificate authority.
 - How limits behave across more than one gateway replica.
+- A SPIRE install other than the `spire` addon, and `listener` on `api-keys` and `external-auth`.
+- A SPIFFE-aware client that checks the gateway's SPIFFE ID rather than its name.
 - A streamed reply through `prompt-guard`.
 - Changing the addon's `version` to move between agentgateway releases.
 - Installing on more than one cluster with `clusters`.
@@ -1361,6 +1457,7 @@ Complete manifests are in [`examples/`](examples):
 | `llm.yaml` | An LLM provider, with a token cap and a prompt guard |
 | `vela-mcp.yaml` | KubeVela's MCP server, with a read-only account |
 | `sign-in.yaml` | OIDC sign-in on a gateway, an MCP server open to one group, and a token cap per user |
+| `spiffe.yaml` | In-cluster agents that connect with a certificate from SPIRE, beside people who sign in with a token |
 | `agent-sign-in.yaml` | Agents that sign in as themselves, let in by client ID next to people let in by group, with a cap per agent |
 | `api-keys.yaml` | API keys for agents, a model open to one key group, and a token cap per agent |
 | `external-auth.yaml` | Open Policy Agent deciding every request on a gateway |
