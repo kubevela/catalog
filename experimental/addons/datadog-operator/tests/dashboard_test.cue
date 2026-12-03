@@ -8,11 +8,12 @@ _dashboard: {
 	context: {name: "shop-overview", namespace: "shop"}
 }
 
+// Parameters reach the template with their keys sorted, so the JSON holds them sorted.
 _widgets: [{
 	definition: {
+		requests: [{display_type: "bars", q: "sum:trace.http.request.hits{service:shop}.as_count()"}]
 		title: "Requests"
 		type:  "timeseries"
-		requests: [{q: "sum:trace.http.request.hits{service:shop}.as_count()", display_type: "bars"}]
 	}
 }]
 

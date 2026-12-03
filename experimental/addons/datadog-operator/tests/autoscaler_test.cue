@@ -50,7 +50,9 @@ _autoscaler: {
 	}
 }
 
-"a StatefulSet as the target": test.#TraitRender & _autoscaler & {
+"a StatefulSet as the target": test.#TraitRender & {
+	definition: "datadog-operator/v1alpha1/autoscaler"
+	context: {name: "shop", namespace: "shop"}
 	workload: {apiVersion: "apps/v1", kind: "StatefulSet", metadata: name: "shop"}
 	parameter: maxReplicas: 3
 	expect: outputs: autoscaler: spec: targetRef: {apiVersion: "apps/v1", kind: "StatefulSet", name: "shop"}

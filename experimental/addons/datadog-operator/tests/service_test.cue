@@ -59,7 +59,9 @@ _tags: {
 	expect: output: spec: template: metadata: labels: "admission.datadoghq.com/enabled": "false"
 }
 
-"a CronJob's job pods are tagged too": test.#TraitRender & _service & {
+"a CronJob's job pods are tagged too": test.#TraitRender & {
+	definition: "datadog-operator/v1alpha1/service"
+	context: {name: "shop", namespace: "shop"}
 	workload: {
 		apiVersion: "batch/v1"
 		kind:       "CronJob"
