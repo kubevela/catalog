@@ -12,6 +12,7 @@ import (
 
 webhook: {
 	type:        "workflow-step"
+	alias:       "Gitea Webhook"
 	description: "Adds a webhook to a Gitea repository when none sends to its URL. One that does is left as it is, or fails the step when it differs: the step never changes or deletes a hook."
 	annotations: category: "External Integration"
 }
@@ -130,10 +131,11 @@ template: {
 	parameter: {
 		// +usage=Name of the gitea-access Config, in the Application's namespace, holding Gitea's URL and the token to use
 		// +ui:label=Access Config
+		// +ui:optionsFrom=configs:gitea-access
 		access: string
 		// +usage=The repository, as owner/name
 		// +ui:label=Repository
-		// +ui:placeholder=kargo/kargo-demo
+		// +ui:placeholder=shop/deploy
 		repo: =~"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
 		// +usage=Where Gitea sends each event: the hook's identity, so a run finding a hook to this URL adds none
 		// +ui:label=URL
@@ -146,13 +148,17 @@ template: {
 		events: *["push"] | [...string]
 		// +usage=How the payload is encoded
 		// +ui:label=Content Type
+		// +ui:optionLabel=json:JSON
+		// +ui:optionLabel=form:Form
 		contentType: *"json" | "form"
 		// +usage=Secret in the Application's namespace holding the hook's secret, which Gitea signs each payload with
 		// +ui:label=Secret
 		secretRef?: {
 			// +usage=Name of the Secret
+			// +ui:type=SecretSelect
 			name: string
 			// +usage=Key in the Secret holding the hook's secret
+			// +ui:type=SecretKeySelect
 			key: *"secret" | string
 		}
 		// +usage=Send the hook

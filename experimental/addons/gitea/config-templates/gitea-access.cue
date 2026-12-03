@@ -34,6 +34,7 @@ template: {
 		username: =~"^[A-Za-z0-9_.-]{1,40}$"
 		// +usage=An access token for that user, with write:repository, plus write:organization to make organisations, or write:admin to make repositories for other users
 		// +ui:label=Token
+		// +ui:type=Password
 		token: =~"^[^\\s]+$"
 	}
 }

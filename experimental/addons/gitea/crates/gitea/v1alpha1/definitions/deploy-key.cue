@@ -11,6 +11,7 @@ import (
 
 "deploy-key": {
 	type:        "workflow-step"
+	alias:       "Gitea Deploy Key"
 	description: "Adds a public SSH key to a Gitea repository as a deploy key, when none has its title. One that does is left as it is, or fails the step when it holds another key: the step never changes or deletes a key."
 	annotations: category: "External Integration"
 }
@@ -142,10 +143,11 @@ template: {
 	parameter: {
 		// +usage=Name of the gitea-access Config, in the Application's namespace, holding Gitea's URL and the token to use
 		// +ui:label=Access Config
+		// +ui:optionsFrom=configs:gitea-access
 		access: string
 		// +usage=The repository, as owner/name
 		// +ui:label=Repository
-		// +ui:placeholder=kargo/kargo-demo
+		// +ui:placeholder=shop/deploy
 		repo: =~"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
 		// +usage=Title of the key in Gitea: its identity, so a run finding a key of this title adds none
 		// +ui:label=Title
@@ -157,8 +159,10 @@ template: {
 		// +ui:label=Public Key From
 		publicKeyRef?: {
 			// +usage=Name of the Secret
+			// +ui:type=SecretSelect
 			name: string
 			// +usage=Key in the Secret holding the public key
+			// +ui:type=SecretKeySelect
 			key: *"identity.pub" | string
 		}
 		// +usage=Give the key read access alone. Off, it may push too

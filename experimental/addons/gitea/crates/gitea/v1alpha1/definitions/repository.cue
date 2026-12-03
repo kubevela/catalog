@@ -8,6 +8,7 @@ import (
 
 repository: {
 	type:        "workflow-step"
+	alias:       "Gitea Repository"
 	description: "Makes a Gitea repository, and its organisation, when they don't exist, seeding it once from a clone URL. One that exists is left as it is: the step never changes or deletes anything."
 	annotations: category: "External Integration"
 }
@@ -163,12 +164,15 @@ template: {
 	parameter: {
 		// +usage=Name of the gitea-access Config, in the Application's namespace, holding Gitea's URL and the token to use
 		// +ui:label=Access Config
+		// +ui:optionsFrom=configs:gitea-access
 		access: string
 		// +usage=Organisation or user the repository belongs to
 		// +ui:label=Owner
 		owner: =~"^[A-Za-z0-9_.-]+$"
 		// +usage=Whether owner is an organisation or a user
 		// +ui:label=Owner Type
+		// +ui:optionLabel=org:Organisation
+		// +ui:optionLabel=user:User
 		ownerType: *"org" | "user"
 		if ownerType == "org" {
 			// +usage=Make the organisation when it doesn't exist. Off, a missing organisation fails the step

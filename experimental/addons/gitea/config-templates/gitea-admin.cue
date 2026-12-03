@@ -26,8 +26,10 @@ template: {
 		// +usage=The admin's username. Gitea reserves some names, admin among them
 		// +ui:label=Username
 		username: *"gitea_admin" | =~"^[A-Za-z0-9_.-]{1,40}$"
-		// +usage=The admin's password, 8 characters or more, such as openssl rand -base64 24 prints
+		// +usage=The admin's password, 8 characters or more. Generate makes one in the browser
 		// +ui:label=Password
+		// +ui:type=Password
+		// +ui:generate=password
 		password: =~"^.{8,}$"
 	}
 }
