@@ -46,7 +46,6 @@ _direct: requestedFreight: [{warehouse: "shop"}]
 	parameter: _direct & {
 		vars: [{name: "env", value: "prod"}]
 		promotion: {
-			type: "steps"
 			steps: [{
 				uses:            "http"
 				as:              "notify"
@@ -79,7 +78,7 @@ _direct: requestedFreight: [{warehouse: "shop"}]
 }
 
 "a task runs one PromotionTask, or a ClusterPromotionTask, with vars": test.#ComponentRender & _stage & {
-	parameter: _direct & {promotion: {type: "task", task: {name: "release", kind: "ClusterPromotionTask", vars: [{name: "app", value: "shop"}]}}}
+	parameter: _direct & {promotion: task: {name: "release", kind: "ClusterPromotionTask", vars: [{name: "app", value: "shop"}]}}
 	expect: output: spec: promotionTemplate: spec: {
 		steps: [{
 			task: {name: "release", kind: "ClusterPromotionTask"} @exact()
@@ -319,19 +318,34 @@ _gitops: {
 	expect: error: =~"requested Freight 0 takes it directly from warehouse shop: stages is for from stages"
 }
 
-"refuses a promotion that sets another choice's field": test.#ComponentRender & _stage & {
-	parameter: _direct & {promotion: {type: "task", task: name: "release", gitops: _gitops}}
-	expect: error: =~"promotion type task: gitops is for type gitops"
+"refuses a promotion that sets two choices": test.#ComponentRender & _stage & {
+	parameter: _direct & {promotion: {task: name: "release", gitops: _gitops}}
+	expect: error: =~"promotion" & =~"not allowed"
+}
+
+"refuses the type field of the earlier promotion shape": test.#ComponentRender & _stage & {
+	parameter: _direct & {promotion: {type: "task", task: name: "release"}}
+	expect: error: =~"type: field not allowed"
+}
+
+"refuses a promotion with no choice": test.#ComponentRender & _stage & {
+	parameter: _direct & {promotion: {}}
+	expect: error: =~"promotion needs one of gitops, steps or task"
 }
 
 "refuses a promotion with no steps": test.#ComponentRender & _stage & {
-	parameter: _direct & {promotion: {type: "steps", steps: []}}
+	parameter: _direct & {promotion: steps: []}
 	expect: error: =~"steps"
 }
 
 "refuses a step with neither uses nor a task": test.#ComponentRender & _stage & {
-	parameter: _direct & {promotion: {type: "steps", steps: [{as: "x"}]}}
-	expect: error: =~"step 0 needs exactly one of uses or task"
+	parameter: _direct & {promotion: steps: [{as: "x"}]}
+	expect: error: =~"step 0 needs uses or task"
+}
+
+"refuses a step with both uses and a task": test.#ComponentRender & _stage & {
+	parameter: _direct & {promotion: steps: [{uses: "http", task: name: "deploy"}]}
+	expect: error: =~"promotion.steps" & =~"not allowed"
 }
 
 "refuses a gitops repository over ssh": test.#ComponentRender & _stage & {

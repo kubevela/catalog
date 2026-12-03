@@ -128,7 +128,7 @@ template: {
 	_ns: *parameter.project | context.namespace
 
 	_gitops: [
-		if P.type == "gitops" {
+		if P.gitops != _|_ {
 			let G = P.gitops
 			let Src = "./src"
 			let File = "\(Src)/\(strings.TrimPrefix(G.path, "/"))"
@@ -222,24 +222,6 @@ template: {
 		[],
 	][0]
 
-	// The subscription fields each type takes, beyond name, type and repoURL.
-	_fieldTypes: {
-		strategy: ["image", "git"]
-		allowTagsRegexes: ["image", "git"]
-		ignoreTagsRegexes: ["image", "git"]
-		discoveryLimit: ["image", "git", "chart"]
-		platform: ["image"]
-		branch: ["git"]
-		includePaths: ["git"]
-		excludePaths: ["git"]
-		chart: ["chart"]
-	}
-	_strategies: {
-		image: ["SemVer", "Lexical", "Digest", "NewestBuild"]
-		git: ["NewestFromBranch", "SemVer", "Lexical", "NewestTag"]
-		chart: []
-	}
-
 	output: {
 		apiVersion: "kargo.akuity.io/v1alpha1"
 		kind:       "Warehouse"
@@ -250,28 +232,27 @@ template: {
 			if W.freightCreationCriteria != _|_ {freightCreationCriteria: expression: W.freightCreationCriteria}
 			subscriptions: [for s in W.subscriptions {
 				name: s.name
-				if s.type == "image" {
+				if s.image != _|_ {
 					image: {
-						repoURL:                s.repoURL
-						imageSelectionStrategy: *s.strategy | "SemVer"
-						if s.constraint != _|_ {constraint: s.constraint}
-						for k in ["allowTagsRegexes", "ignoreTagsRegexes", "platform", "discoveryLimit"] if s[k] != _|_ {(k): s[k]}
+						repoURL:                s.image.repoURL
+						imageSelectionStrategy: s.image.strategy
+						for k in ["constraint", "allowTagsRegexes", "ignoreTagsRegexes", "platform", "discoveryLimit"] if s.image[k] != _|_ {(k): s.image[k]}
 					}
 				}
-				if s.type == "git" {
+				if s.git != _|_ {
 					git: {
-						repoURL:                 s.repoURL
-						commitSelectionStrategy: *s.strategy | "NewestFromBranch"
-						if s.constraint != _|_ {semverConstraint: s.constraint}
-						for k in ["branch", "includePaths", "excludePaths", "allowTagsRegexes", "ignoreTagsRegexes", "discoveryLimit"] if s[k] != _|_ {(k): s[k]}
+						repoURL:                 s.git.repoURL
+						commitSelectionStrategy: s.git.strategy
+						if s.git.constraint != _|_ {semverConstraint: s.git.constraint}
+						for k in ["branch", "includePaths", "excludePaths", "allowTagsRegexes", "ignoreTagsRegexes", "discoveryLimit"] if s.git[k] != _|_ {(k): s.git[k]}
 					}
 				}
-				if s.type == "chart" {
+				if s.chart != _|_ {
 					chart: {
-						repoURL: s.repoURL
-						if s.chart != _|_ {name: s.chart}
-						if s.constraint != _|_ {semverConstraint: s.constraint}
-						if s.discoveryLimit != _|_ {discoveryLimit: s.discoveryLimit}
+						repoURL: s.chart.repoURL
+						if s.chart.chart != _|_ {name: s.chart.chart}
+						if s.chart.constraint != _|_ {semverConstraint: s.chart.constraint}
+						if s.chart.discoveryLimit != _|_ {discoveryLimit: s.chart.discoveryLimit}
 					}
 				}
 			}]
@@ -304,16 +285,16 @@ template: {
 					if len(Vars) > 0 {vars: Vars}
 					if P != _|_ {
 						promotionTemplate: spec: steps: [
-							if P.type == "steps" for s in P.steps {
+							if P.steps != _|_ for s in P.steps {
 								if s.uses != _|_ {uses: s.uses}
 								if s.task != _|_ {task: {name: s.task.name, kind: s.task.kind}}
 								for k in ["as", "if", "continueOnError", "retry", "vars", "config"] if s[k] != _|_ {(k): s[k]}
 							},
-							if P.type == "task" {
+							if P.task != _|_ {
 								task: {name: P.task.name, kind: P.task.kind}
 								if P.task.vars != _|_ {vars: P.task.vars}
 							},
-							if P.type == "gitops" for s in _gitops {s},
+							for s in _gitops {s},
 						]
 					}
 					if st.verification != _|_ {verification: st.verification}
@@ -334,45 +315,74 @@ template: {
 		for i, s in W.subscriptions if list.Contains([for x in list.Slice(W.subscriptions, 0, i) {x.name}], s.name) {
 			"subscription name \(s.name) is used twice"
 		},
-		for s in W.subscriptions for k, types in _fieldTypes if s[k] != _|_ if !list.Contains(types, s.type) {
-			"subscription \(s.name) is \([if s.type == "image" {"an"}, "a"][0]) \(s.type) subscription: \(k) is for \(strings.Join(types, " and "))"
+		for s in W.subscriptions if s.git != _|_ if s.git.repoURL !~ "^https?://" {
+			"subscription \(s.name): \(s.git.repoURL) is not an https URL, and Kargo is dropping ssh"
 		},
-		for s in W.subscriptions if s.strategy != _|_ if !list.Contains(_strategies[s.type], s.strategy) {
-			"subscription \(s.name) is \([if s.type == "image" {"an"}, "a"][0]) \(s.type) subscription: strategy \(s.strategy) is not one of \(strings.Join(_strategies[s.type], ", "))"
-		},
-		for s in W.subscriptions if s.type == "git" if s.repoURL !~ "^https?://" {
-			"subscription \(s.name): \(s.repoURL) is not an https URL, and Kargo is dropping ssh"
-		},
-		for s in W.subscriptions if s.type == "chart" if s.repoURL =~ "^oci://" if s.chart != _|_ {
+		for s in W.subscriptions if s.chart != _|_ if s.chart.repoURL =~ "^oci://" if s.chart.chart != _|_ {
 			"subscription \(s.name): an oci:// repoURL is the chart itself: leave chart unset"
 		},
-		for s in W.subscriptions if s.type == "chart" if s.repoURL !~ "^oci://" if s.chart == _|_ {
+		for s in W.subscriptions if s.chart != _|_ if s.chart.repoURL !~ "^oci://" if s.chart.chart == _|_ {
 			"subscription \(s.name): an https chart repository needs chart, the chart's name"
 		},
-		if P != _|_ for k in ["steps", "task", "gitops"] if P[k] != _|_ if k != P.type {
-			"promotion type \(P.type): \(k) is for type \(k)"
-		},
-		if P != _|_ if P[P.type] == _|_ {"promotion type \(P.type) needs \(P.type)"},
-		if P != _|_ if P.type == "steps" if P.steps != _|_ if len(P.steps) == 0 {"promotion steps needs at least one step"},
-		if P != _|_ if P.type == "steps" if P.steps != _|_ for i, s in P.steps if (s.uses != _|_) == (s.task != _|_) {
-			"step \(i) needs exactly one of uses or task"
-		},
-		if P != _|_ if P.type == "gitops" if P.gitops != _|_ if P.gitops.repoURL !~ "^https?://" {
+		if P != _|_ if P.gitops == _|_ && P.steps == _|_ && P.task == _|_ {"promotion needs one of gitops, steps or task"},
+		if P != _|_ if P.steps != _|_ if len(P.steps) == 0 {"promotion steps needs at least one step"},
+		if P != _|_ if P.steps != _|_ for i, s in P.steps if s.uses == _|_ && s.task == _|_ {"step \(i) needs uses or task"},
+		if P != _|_ if P.gitops != _|_ if P.gitops.repoURL !~ "^https?://" {
 			"gitops repoURL \(P.gitops.repoURL) is not an https URL, and Kargo is dropping ssh"
 		},
-		if P != _|_ if P.type == "gitops" if P.gitops != _|_ if P.gitops.writeBranch != _|_ if P.gitops.pullRequest {
+		if P != _|_ if P.gitops != _|_ if P.gitops.writeBranch != _|_ if P.gitops.pullRequest {
 			"gitops writeBranch and pullRequest can't go together: a pull request opens a branch of its own"
 		},
-		if P != _|_ if P.type == "gitops" if P.gitops != _|_ if P.gitops.pullRequestProvider != _|_ if !P.gitops.pullRequest {
+		if P != _|_ if P.gitops != _|_ if P.gitops.pullRequestProvider != _|_ if !P.gitops.pullRequest {
 			"gitops pullRequestProvider is for pullRequest: set pullRequest true, or leave it out"
 		},
-		if P != _|_ if P.type == "gitops" if P.gitops != _|_ for i, im in P.gitops.images if P.gitops.update == "vela-app" if im.component == _|_ {
+		if P != _|_ if P.gitops != _|_ for i, im in P.gitops.images if P.gitops.update == "vela-app" if im.component == _|_ {
 			"gitops image \(i): update vela-app needs component, the index of the component to write to"
 		},
-		if P != _|_ if P.type == "gitops" if P.gitops != _|_ for i, im in P.gitops.images if P.gitops.update == "helm-values" if im.key == _|_ {
+		if P != _|_ if P.gitops != _|_ for i, im in P.gitops.images if P.gitops.update == "helm-values" if im.key == _|_ {
 			"gitops image \(i): update helm-values needs key, where in the file to write"
 		},
 	]
+
+	// The fields every promotion step takes beside uses or task.
+	#Step: {
+		// +usage=Alias later steps read this step's outputs by, under outputs
+		// +ui:label=As
+		as?: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
+		// +usage=A Kargo expression; the step runs only where it is true
+		// +ui:label=If
+		if?: string
+		// +usage=Carry on to the next step if this one fails
+		// +ui:label=Continue on Error
+		continueOnError?: bool
+		// +usage=How long, and how many failures in a row, before the step is given up on
+		// +ui:label=Retry
+		retry?: {
+			// +usage=Give up after this long, as a duration such as 5m
+			// +ui:label=Timeout
+			// +ui:type=Duration
+			timeout?: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
+			// +usage=Give up after this many failures in a row
+			// +ui:label=Error Threshold
+			errorThreshold?: int & >=1
+		}
+		// +usage=Variables for this step alone
+		// +ui:label=Vars
+		// +ui:itemLabel=name
+		vars?: [...#Var]
+		// +usage=The step's configuration, in the shape its reference gives. Values may be Kargo expressions
+		// +ui:type=YAML
+		// +ui:label=Config
+		config?: {...}
+	}
+	#Var: {
+		// +usage=Name of the variable
+		// +ui:label=Name
+		name: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
+		// +usage=Its value. May be a Kargo expression
+		// +ui:label=Value
+		value: string
+	}
 
 	parameter: {
 		// +usage=The Project it belongs to, by name. Default: the Project named for the Application's namespace
@@ -383,50 +393,100 @@ template: {
 		warehouse: {
 			// +usage=What the Warehouse watches for new versions: images, Git repositories or charts. Each new combination of the newest versions it finds is a piece of Freight
 			// +ui:label=Subscriptions
-			subscriptions: [...{
+			// +ui:oneOf
+			// +ui:itemLabel=name
+			subscriptions: [...close({
 				// +usage=Name of the subscription, unique in the Warehouse. Steps and the freight source find what it found by this name
 				// +ui:label=Name
 				name: =~"^[a-zA-Z0-9]([-_.a-zA-Z0-9]*[a-zA-Z0-9])?$"
-				// +usage=What it watches: image (an image repository), git (a Git repository over https) or chart (a chart repository, or an OCI chart)
-				// +ui:label=Type
-				type: *"image" | "git" | "chart"
-				// +usage=The image repository, such as ghcr.io/example/shop; the Git repository, such as https://github.com/example/deploy.git; or the chart repository, such as https://charts.example.com, or OCI chart, such as oci://ghcr.io/example/charts/shop
-				// +ui:label=Repository URL
-				repoURL: string & !=""
-				// +usage=How the newest version is chosen. image: SemVer (default), Lexical, Digest (the newest digest of one tag, the constraint) or NewestBuild. git: NewestFromBranch (default), SemVer, Lexical or NewestTag (tags)
-				// +ui:label=Strategy
-				strategy?: "SemVer" | "Lexical" | "Digest" | "NewestBuild" | "NewestFromBranch" | "NewestTag"
-				// +usage=Versions to consider: a SemVer range such as ^1.4.0, or with strategy Digest the tag to follow
-				// +ui:label=Constraint
-				constraint?: string & !=""
-				// +usage=For image and git: only tags matching one of these regular expressions
-				// +ui:label=Allow Tags
-				allowTagsRegexes?: [...string]
-				// +usage=For image and git: tags matching one of these regular expressions are skipped
-				// +ui:label=Ignore Tags
-				ignoreTagsRegexes?: [...string]
-				// +usage=For image: the platform of a multi-platform image to pick, such as linux/amd64
-				// +ui:label=Platform
-				platform?: =~"^[a-z0-9]+/[a-z0-9]+(/[a-z0-9]+)?$"
-				// +usage=For git: the branch to follow. Default: the repository's default branch
-				// +ui:label=Branch
-				branch?: string & !=""
-				// +usage=For git: only commits touching these paths make new Freight. Paths, or glob: and regex: patterns
-				// +ui:label=Include Paths
-				includePaths?: [...string]
-				// +usage=For git: commits touching only these paths make no new Freight
-				// +ui:label=Exclude Paths
-				excludePaths?: [...string]
-				// +usage=For chart, with an https repository: the chart's name. Leave it unset for an oci:// repoURL, which is the chart itself
+				// +usage=An image repository
+				// +ui:label=Image
+				image: close({
+					// +usage=The image repository, such as ghcr.io/example/shop
+					// +ui:label=Repository URL
+					// +ui:placeholder=ghcr.io/example/shop
+					repoURL: string & !=""
+					// +usage=How the newest version is chosen: SemVer, Lexical, Digest (the newest digest of one tag, the constraint) or NewestBuild
+					// +ui:label=Strategy
+					strategy: *"SemVer" | "Lexical" | "Digest" | "NewestBuild"
+					// +usage=Versions to consider: a SemVer range such as ^1.4.0, or with strategy Digest the tag to follow
+					// +ui:label=Constraint
+					constraint?: string & !=""
+					// +usage=Only tags matching one of these regular expressions
+					// +ui:label=Allow Tags
+					allowTagsRegexes?: [...string]
+					// +usage=Tags matching one of these regular expressions are skipped
+					// +ui:label=Ignore Tags
+					ignoreTagsRegexes?: [...string]
+					// +usage=The platform of a multi-platform image to pick, such as linux/amd64
+					// +ui:label=Platform
+					platform?: =~"^[a-z0-9]+/[a-z0-9]+(/[a-z0-9]+)?$"
+					// +usage=How many of the newest versions to list for choosing in the UI. Default: Kargo's, 20
+					// +ui:label=Discovery Limit
+					discoveryLimit?: int & >=1 & <=100
+				})
+			}) | close({
+				// +usage=Name of the subscription, unique in the Warehouse. Steps and the freight source find what it found by this name
+				// +ui:label=Name
+				name: =~"^[a-zA-Z0-9]([-_.a-zA-Z0-9]*[a-zA-Z0-9])?$"
+				// +usage=A Git repository over https
+				// +ui:label=Git Repository
+				git: close({
+					// +usage=The Git repository, such as https://github.com/example/deploy.git
+					// +ui:label=Repository URL
+					// +ui:placeholder=https://github.com/example/deploy.git
+					repoURL: string & !=""
+					// +usage=How the newest commit is chosen: NewestFromBranch, or by tag with SemVer, Lexical or NewestTag
+					// +ui:label=Strategy
+					strategy: *"NewestFromBranch" | "SemVer" | "Lexical" | "NewestTag"
+					// +usage=Tags to consider, as a SemVer range such as ^1.4.0
+					// +ui:label=Constraint
+					constraint?: string & !=""
+					// +usage=The branch to follow. Default: the repository's default branch
+					// +ui:label=Branch
+					branch?: string & !=""
+					// +usage=Only commits touching these paths make new Freight. Paths, or glob: and regex: patterns
+					// +ui:label=Include Paths
+					includePaths?: [...string]
+					// +usage=Commits touching only these paths make no new Freight
+					// +ui:label=Exclude Paths
+					excludePaths?: [...string]
+					// +usage=Only tags matching one of these regular expressions
+					// +ui:label=Allow Tags
+					allowTagsRegexes?: [...string]
+					// +usage=Tags matching one of these regular expressions are skipped
+					// +ui:label=Ignore Tags
+					ignoreTagsRegexes?: [...string]
+					// +usage=How many of the newest commits or tags to list for choosing in the UI. Default: Kargo's, 20
+					// +ui:label=Discovery Limit
+					discoveryLimit?: int & >=1 & <=100
+				})
+			}) | close({
+				// +usage=Name of the subscription, unique in the Warehouse. Steps and the freight source find what it found by this name
+				// +ui:label=Name
+				name: =~"^[a-zA-Z0-9]([-_.a-zA-Z0-9]*[a-zA-Z0-9])?$"
+				// +usage=A chart repository, or an OCI chart
 				// +ui:label=Chart
-				chart?: string & !=""
-				// +usage=How many of the newest versions to list for choosing in the UI. Default: Kargo's, 20
-				// +ui:label=Discovery Limit
-				discoveryLimit?: int & >=1 & <=100
-			}]
+				chart: close({
+					// +usage=The chart repository, such as https://charts.example.com, or the OCI chart itself, such as oci://ghcr.io/example/charts/shop
+					// +ui:label=Repository URL
+					// +ui:placeholder=https://charts.example.com
+					repoURL: string & !=""
+					// +usage=With an https repository, the chart's name. Leave it unset for an oci:// repoURL, which is the chart itself
+					// +ui:label=Chart
+					chart?: string & !=""
+					// +usage=Versions to consider, as a SemVer range such as ^1.4.0
+					// +ui:label=Constraint
+					constraint?: string & !=""
+					// +usage=How many of the newest versions to list for choosing in the UI. Default: Kargo's, 20
+					// +ui:label=Discovery Limit
+					discoveryLimit?: int & >=1 & <=100
+				})
+			})]
 			// +usage=How often to look for new versions, as a duration such as 5m or 1h. A webhook receiver on the Project makes it look at once
 			// +ui:label=Interval
-			interval: *"5m0s" | =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
+			// +ui:type=Duration
+			interval: *"5m" | =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 			// +usage=Automatic: make Freight as soon as new versions are found. Manual: only list them, for someone to make Freight from in the UI
 			// +ui:label=Freight Creation
 			freightCreation: *"Automatic" | "Manual"
@@ -437,6 +497,7 @@ template: {
 		}
 		// +usage=The stages, in order. Each takes Freight from the one before it unless after names others
 		// +ui:label=Stages
+		// +ui:itemLabel=name
 		stages: [...{
 			// +usage=Name of the stage, unique in the Project
 			// +ui:label=Name
@@ -446,6 +507,7 @@ template: {
 			after?: [...string]
 			// +usage=How long Freight must have been in each of those stages before this one may take it, as a duration such as 1h
 			// +ui:label=Soak Time
+			// +ui:type=Duration
 			soakTime?: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 			// +usage=With more than one stage to take from: All, Freight must have been through every one; OneOf, any one will do
 			// +ui:label=Availability
@@ -455,12 +517,14 @@ template: {
 			autoPromotionSelection?: "NewestFreight" | "MatchUpstream"
 			// +usage=Variables for this stage alone, after the pipeline's
 			// +ui:label=Vars
-			vars?: [...{name: =~"^[a-zA-Z_][a-zA-Z0-9_]*$", value: string}]
+			// +ui:itemLabel=name
+			vars?: [...#Var]
 			// +usage=Verify Freight once promoted into this stage, by running Argo Rollouts analysis. Needs the Argo Rollouts integration
 			// +ui:label=Verification
 			verification?: {
 				// +usage=The analysis to run
 				// +ui:label=Analysis Templates
+				// +ui:itemLabel=name
 				analysisTemplates: [...{
 					// +usage=Name of the template
 					// +ui:label=Name
@@ -471,84 +535,28 @@ template: {
 				}]
 				// +usage=Arguments for the templates
 				// +ui:label=Args
-				args?: [...{name: string & !="", value: string}]
+				// +ui:itemLabel=name
+				args?: [...{
+					// +usage=Name of the argument, as the template declares it
+					// +ui:label=Name
+					name: string & !=""
+					// +usage=Its value
+					// +ui:label=Value
+					value: string
+				}]
 			}
 		}]
 		// +usage=Variables every stage's promotion reads under vars, by name
 		// +ui:label=Vars
-		vars?: [...{
-			// +usage=Name of the variable
-			// +ui:label=Name
-			name: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
-			// +usage=Its value. May be a Kargo expression
-			// +ui:label=Value
-			value: string
-		}]
-		// +usage=How Freight is promoted into each stage, where Kargo expressions read the stage as ctx.stage. gitops (default): write the Freight's images into a file in Git, then have Argo CD sync it. steps: Kargo promotion steps as written. task: run one PromotionTask or ClusterPromotionTask. Leave it unset for a stage that promotes nothing, such as a gate
+		// +ui:itemLabel=name
+		vars?: [...#Var]
+		// +usage=How Freight is promoted into each stage, where Kargo expressions read the stage as ctx.stage: the gitops preset, Kargo promotion steps as written, or one PromotionTask or ClusterPromotionTask. Leave it unset for a stage that promotes nothing, such as a gate
 		// +ui:label=Promotion
-		promotion?: {
-			// +usage=gitops (the preset), steps or task
-			// +ui:label=Type
-			type: *"gitops" | "steps" | "task"
-			// +usage=The steps, run in order
-			// +ui:label=Steps
-			steps?: [...{
-				// +usage=The step to run, such as git-clone, yaml-update, git-push, argocd-update or http. Kargo's promotion steps reference lists them
-				// +ui:label=Uses
-				uses?: string & !=""
-				// +usage=A PromotionTask or ClusterPromotionTask to run in its place, with its steps
-				// +ui:label=Task
-				task?: {
-					// +usage=Name of the task
-					// +ui:label=Name
-					name: string & !=""
-					// +usage=PromotionTask, in the Project, or ClusterPromotionTask
-					// +ui:label=Kind
-					kind: *"PromotionTask" | "ClusterPromotionTask"
-				}
-				// +usage=Alias later steps read this step's outputs by, under outputs
-				// +ui:label=As
-				as?: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
-				// +usage=A Kargo expression; the step runs only where it is true
-				// +ui:label=If
-				if?: string
-				// +usage=Carry on to the next step if this one fails
-				// +ui:label=Continue on Error
-				continueOnError?: bool
-				// +usage=How long, and how many failures in a row, before the step is given up on
-				// +ui:label=Retry
-				retry?: {
-					// +usage=Give up after this long, as a duration such as 5m
-					// +ui:label=Timeout
-					timeout?: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
-					// +usage=Give up after this many failures in a row
-					// +ui:label=Error Threshold
-					errorThreshold?: int & >=1
-				}
-				// +usage=Variables for this step alone
-				// +ui:label=Vars
-				vars?: [...{name: =~"^[a-zA-Z_][a-zA-Z0-9_]*$", value: string}]
-				// +usage=The step's configuration, in the shape its reference gives. Values may be Kargo expressions
-				// +ui:type=YAML
-				// +ui:label=Config
-				config?: {...}
-			}]
-			// +usage=The task to run
-			// +ui:label=Task
-			task?: {
-				// +usage=Name of the task
-				// +ui:label=Name
-				name: string & !=""
-				// +usage=PromotionTask, in the Project, or ClusterPromotionTask
-				// +ui:label=Kind
-				kind: *"PromotionTask" | "ClusterPromotionTask"
-				// +usage=Values for the task's vars
-				// +ui:label=Vars
-				vars?: [...{name: =~"^[a-zA-Z_][a-zA-Z0-9_]*$", value: string}]
-			}
+		// +ui:oneOf
+		promotion?: close({
 			// +usage=Write the Freight's images into a file in a Git repository over https, commit and push, then have Argo CD sync it
 			// +ui:label=GitOps
-			gitops?: {
+			gitops: {
 				// +usage=The Git repository, over https. Kargo pushes with the kargo-credentials Config made for it in the Project
 				// +ui:label=Repository URL
 				// +ui:placeholder=https://github.com/example/deploy.git
@@ -559,11 +567,15 @@ template: {
 				// +usage=The file to change, or with update kustomize the directory of the kustomization, from the repository's root
 				// +ui:label=Path
 				path: string & !=""
-				// +usage=How images are written. kustomize: kustomize edit set image in path. vela-app: into a component property of the KubeVela Application in path. helm-values: into a key of the values file in path
+				// +usage=How images are written: kustomize edit set image in path, into a component property of the KubeVela Application in path, or into a key of the Helm values file in path
 				// +ui:label=Update
+				// +ui:optionLabel=kustomize:Kustomize image
+				// +ui:optionLabel=vela-app:KubeVela Application property
+				// +ui:optionLabel=helm-values:Helm values key
 				update: *"kustomize" | "vela-app" | "helm-values"
 				// +usage=The Freight's images to write
 				// +ui:label=Images
+				// +ui:itemLabel=repoURL
 				images: [...{
 					// +usage=The image repository, as a Warehouse subscribes to it
 					// +ui:label=Repository URL
@@ -571,14 +583,17 @@ template: {
 					// +usage=What to write: Tag, Digest, or with vela-app and helm-values unset, the reference, repository and tag. kustomize writes the tag unless Digest
 					// +ui:label=Value
 					value?: "Tag" | "Digest"
-					// +usage=With vela-app: the index of the component in spec.components
+					// +usage=The index of the component in the Application's spec.components
 					// +ui:label=Component
+					// +ui:showWhen=../update == "vela-app"
 					component?: int & >=0
-					// +usage=With vela-app: the component's property to write
+					// +usage=The component's property to write
 					// +ui:label=Property
+					// +ui:showWhen=../update == "vela-app"
 					property: *"image" | string & !=""
-					// +usage=With helm-values: the key to write, dotted, such as image.tag
+					// +usage=The key to write, dotted, such as image.tag
 					// +ui:label=Key
+					// +ui:showWhen=../update == "helm-values"
 					key?: string & !=""
 				}]
 				// +usage=Push to this branch instead, the stage's own, replaced on each promotion with the cloned branch plus the change. Argo CD then tracks that branch
@@ -587,8 +602,14 @@ template: {
 				// +usage=Push to a branch of its own and open a pull request into branch, then wait for it to merge
 				// +ui:label=Pull Request
 				pullRequest: *false | bool
-				// +usage=The Git host's kind, for the pull request: azure, bitbucket, gitea, github or gitlab. Default: Kargo guesses it from the repository's host name, so a host named otherwise, such as a Gitea at git.example.com, needs it
+				// +usage=The Git host's kind, for the pull request. Default: Kargo guesses it from the repository's host name, so a host named otherwise, such as a Gitea at git.example.com, needs it
 				// +ui:label=Pull Request Provider
+				// +ui:showWhen=pullRequest
+				// +ui:optionLabel=azure:Azure DevOps
+				// +ui:optionLabel=bitbucket:Bitbucket
+				// +ui:optionLabel=gitea:Gitea
+				// +ui:optionLabel=github:GitHub
+				// +ui:optionLabel=gitlab:GitLab
 				pullRequestProvider?: "azure" | "bitbucket" | "gitea" | "github" | "gitlab"
 				// +usage=Commit message. Default: one describing the change
 				// +ui:label=Commit Message
@@ -600,6 +621,47 @@ template: {
 				// +ui:label=Argo CD Namespace
 				argoCDNamespace?: string & !=""
 			}
-		}
+		}) | close({
+			// +usage=Kargo promotion steps, run in order
+			// +ui:label=Steps
+			// +ui:oneOf
+			// +ui:itemLabel=as
+			steps: [...close({
+				// +usage=The step to run, such as git-clone, yaml-update, git-push, argocd-update or http. Kargo's promotion steps reference lists them
+				// +ui:label=Step
+				// +ui:order=0
+				// +ui:docs=https://docs.kargo.io/user-guide/reference-docs/promotion-steps/
+				uses: string & !=""
+				#Step
+			}) | close({
+				// +usage=A PromotionTask or ClusterPromotionTask, run as one step
+				// +ui:label=Task
+				// +ui:order=0
+				task: {
+					// +usage=Name of the task
+					// +ui:label=Name
+					name: string & !=""
+					// +usage=PromotionTask, in the Project, or ClusterPromotionTask
+					// +ui:label=Kind
+					kind: *"PromotionTask" | "ClusterPromotionTask"
+				}
+				#Step
+			})]
+		}) | close({
+			// +usage=One PromotionTask or ClusterPromotionTask, with its vars
+			// +ui:label=Task
+			task: {
+				// +usage=Name of the task
+				// +ui:label=Name
+				name: string & !=""
+				// +usage=PromotionTask, in the Project, or ClusterPromotionTask
+				// +ui:label=Kind
+				kind: *"PromotionTask" | "ClusterPromotionTask"
+				// +usage=Values for the task's vars
+				// +ui:label=Vars
+				// +ui:itemLabel=name
+				vars?: [...#Var]
+			}
+		})
 	}
 }

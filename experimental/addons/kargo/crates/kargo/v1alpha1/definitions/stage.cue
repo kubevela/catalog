@@ -139,7 +139,7 @@ template: {
 	let P = parameter.promotion
 
 	_gitops: [
-		if P.type == "gitops" {
+		if P.gitops != _|_ {
 			let G = P.gitops
 			let Src = "./src"
 			let File = "\(Src)/\(strings.TrimPrefix(G.path, "/"))"
@@ -256,16 +256,16 @@ template: {
 			if parameter.vars != _|_ {vars: parameter.vars}
 			if P != _|_ {
 				promotionTemplate: spec: steps: [
-					if P.type == "steps" for s in P.steps {
+					if P.steps != _|_ for s in P.steps {
 						if s.uses != _|_ {uses: s.uses}
 						if s.task != _|_ {task: {name: s.task.name, kind: s.task.kind}}
 						for k in ["as", "if", "continueOnError", "retry", "vars", "config"] if s[k] != _|_ {(k): s[k]}
 					},
-					if P.type == "task" {
+					if P.task != _|_ {
 						task: {name: P.task.name, kind: P.task.kind}
 						if P.task.vars != _|_ {vars: P.task.vars}
 					},
-					if P.type == "gitops" for s in _gitops {s},
+					for s in _gitops {s},
 				]
 			}
 			if parameter.verification != _|_ {verification: parameter.verification}
@@ -280,30 +280,65 @@ template: {
 		for i, r in parameter.requestedFreight if r.from == "warehouse" if r.stages != _|_ {
 			"requested Freight \(i) takes it directly from warehouse \(r.warehouse): stages is for from stages"
 		},
-		if P != _|_ for k in ["steps", "task", "gitops"] if P[k] != _|_ if k != P.type {
-			"promotion type \(P.type): \(k) is for type \(k)"
-		},
-		if P != _|_ if P[P.type] == _|_ {"promotion type \(P.type) needs \(P.type)"},
-		if P != _|_ if P.type == "steps" if P.steps != _|_ if len(P.steps) == 0 {"promotion steps needs at least one step"},
-		if P != _|_ if P.type == "steps" if P.steps != _|_ for i, s in P.steps if (s.uses != _|_) == (s.task != _|_) {
-			"step \(i) needs exactly one of uses or task"
-		},
-		if P != _|_ if P.type == "gitops" if P.gitops != _|_ if P.gitops.repoURL !~ "^https?://" {
+		if P != _|_ if P.gitops == _|_ && P.steps == _|_ && P.task == _|_ {"promotion needs one of gitops, steps or task"},
+		if P != _|_ if P.steps != _|_ if len(P.steps) == 0 {"promotion steps needs at least one step"},
+		if P != _|_ if P.steps != _|_ for i, s in P.steps if s.uses == _|_ && s.task == _|_ {"step \(i) needs uses or task"},
+		if P != _|_ if P.gitops != _|_ if P.gitops.repoURL !~ "^https?://" {
 			"gitops repoURL \(P.gitops.repoURL) is not an https URL, and Kargo is dropping ssh"
 		},
-		if P != _|_ if P.type == "gitops" if P.gitops != _|_ if P.gitops.writeBranch != _|_ if P.gitops.pullRequest {
+		if P != _|_ if P.gitops != _|_ if P.gitops.writeBranch != _|_ if P.gitops.pullRequest {
 			"gitops writeBranch and pullRequest can't go together: a pull request opens a branch of its own"
 		},
-		if P != _|_ if P.type == "gitops" if P.gitops != _|_ if P.gitops.pullRequestProvider != _|_ if !P.gitops.pullRequest {
+		if P != _|_ if P.gitops != _|_ if P.gitops.pullRequestProvider != _|_ if !P.gitops.pullRequest {
 			"gitops pullRequestProvider is for pullRequest: set pullRequest true, or leave it out"
 		},
-		if P != _|_ if P.type == "gitops" if P.gitops != _|_ for i, im in P.gitops.images if P.gitops.update == "vela-app" if im.component == _|_ {
+		if P != _|_ if P.gitops != _|_ for i, im in P.gitops.images if P.gitops.update == "vela-app" if im.component == _|_ {
 			"gitops image \(i): update vela-app needs component, the index of the component to write to"
 		},
-		if P != _|_ if P.type == "gitops" if P.gitops != _|_ for i, im in P.gitops.images if P.gitops.update == "helm-values" if im.key == _|_ {
+		if P != _|_ if P.gitops != _|_ for i, im in P.gitops.images if P.gitops.update == "helm-values" if im.key == _|_ {
 			"gitops image \(i): update helm-values needs key, where in the file to write"
 		},
 	]
+
+	// The fields every promotion step takes beside uses or task.
+	#Step: {
+		// +usage=Alias later steps read this step's outputs by, under outputs
+		// +ui:label=As
+		as?: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
+		// +usage=A Kargo expression; the step runs only where it is true
+		// +ui:label=If
+		if?: string
+		// +usage=Carry on to the next step if this one fails
+		// +ui:label=Continue on Error
+		continueOnError?: bool
+		// +usage=How long, and how many failures in a row, before the step is given up on
+		// +ui:label=Retry
+		retry?: {
+			// +usage=Give up after this long, as a duration such as 5m
+			// +ui:label=Timeout
+			// +ui:type=Duration
+			timeout?: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
+			// +usage=Give up after this many failures in a row
+			// +ui:label=Error Threshold
+			errorThreshold?: int & >=1
+		}
+		// +usage=Variables for this step alone
+		// +ui:label=Vars
+		// +ui:itemLabel=name
+		vars?: [...#Var]
+		// +usage=The step's configuration, in the shape its reference gives. Values may be Kargo expressions
+		// +ui:type=YAML
+		// +ui:label=Config
+		config?: {...}
+	}
+	#Var: {
+		// +usage=Name of the variable
+		// +ui:label=Name
+		name: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
+		// +usage=Its value. May be a Kargo expression
+		// +ui:label=Value
+		value: string
+	}
 
 	parameter: {
 		// +usage=The Project it belongs to, by name. Default: the Project named for the Application's namespace
@@ -311,101 +346,45 @@ template: {
 		project?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,63}$"
 		// +usage=Where the stage takes Freight from: one entry per Warehouse whose Freight it promotes
 		// +ui:label=Requested Freight
+		// +ui:itemLabel=warehouse
 		requestedFreight: [...{
-			// +usage=The Warehouse the Freight comes from
+			// +usage=The Warehouse the Freight comes from: a warehouse or pipeline component's name
 			// +ui:label=Warehouse
 			warehouse: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,63}$"
 			// +usage=warehouse: straight from the Warehouse. stages: once it has been through the stages named
 			// +ui:label=From
+			// +ui:optionLabel=warehouse:The Warehouse
+			// +ui:optionLabel=stages:Earlier stages
 			from: *"warehouse" | "stages"
 			// +usage=With from stages: the stages it must have been through
 			// +ui:label=Stages
+			// +ui:showWhen=from == "stages"
 			stages?: [...string]
 			// +usage=How long Freight must have been in each of those stages before this one may take it, as a duration such as 1h
 			// +ui:label=Soak Time
+			// +ui:type=Duration
+			// +ui:showWhen=from == "stages"
 			soakTime?: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 			// +usage=With more than one stage to take from: All, Freight must have been through every one; OneOf, any one will do
 			// +ui:label=Availability
+			// +ui:showWhen=from == "stages"
 			availability?: "All" | "OneOf"
 			// +usage=Which Freight auto-promotion picks: NewestFreight, or MatchUpstream, whatever the stage before has
 			// +ui:label=Auto-Promotion Selection
+			// +ui:showWhen=from == "stages"
 			autoPromotionSelection?: "NewestFreight" | "MatchUpstream"
 		}]
 		// +usage=Variables the promotion's steps read under vars, by name
 		// +ui:label=Vars
-		vars?: [...{
-			// +usage=Name of the variable
-			// +ui:label=Name
-			name: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
-			// +usage=Its value. May be a Kargo expression
-			// +ui:label=Value
-			value: string
-		}]
-		// +usage=How Freight is promoted into the stage. gitops (default): write the Freight's images into a file in Git, then have Argo CD sync it. steps: Kargo promotion steps as written. task: run one PromotionTask or ClusterPromotionTask. Leave it unset for a stage that promotes nothing, such as a gate
+		// +ui:itemLabel=name
+		vars?: [...#Var]
+		// +usage=How Freight is promoted into the stage: the gitops preset, Kargo promotion steps as written, or one PromotionTask or ClusterPromotionTask. Leave it unset for a stage that promotes nothing, such as a gate
 		// +ui:label=Promotion
-		promotion?: {
-			// +usage=gitops (the preset), steps or task
-			// +ui:label=Type
-			type: *"gitops" | "steps" | "task"
-			// +usage=The steps, run in order
-			// +ui:label=Steps
-			steps?: [...{
-				// +usage=The step to run, such as git-clone, yaml-update, git-push, argocd-update or http. Kargo's promotion steps reference lists them
-				// +ui:label=Uses
-				uses?: string & !=""
-				// +usage=A PromotionTask or ClusterPromotionTask to run in its place, with its steps
-				// +ui:label=Task
-				task?: {
-					// +usage=Name of the task
-					// +ui:label=Name
-					name: string & !=""
-					// +usage=PromotionTask, in the Project, or ClusterPromotionTask
-					// +ui:label=Kind
-					kind: *"PromotionTask" | "ClusterPromotionTask"
-				}
-				// +usage=Alias later steps read this step's outputs by, under outputs
-				// +ui:label=As
-				as?: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
-				// +usage=A Kargo expression; the step runs only where it is true
-				// +ui:label=If
-				if?: string
-				// +usage=Carry on to the next step if this one fails
-				// +ui:label=Continue on Error
-				continueOnError?: bool
-				// +usage=How long, and how many failures in a row, before the step is given up on
-				// +ui:label=Retry
-				retry?: {
-					// +usage=Give up after this long, as a duration such as 5m
-					// +ui:label=Timeout
-					timeout?: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
-					// +usage=Give up after this many failures in a row
-					// +ui:label=Error Threshold
-					errorThreshold?: int & >=1
-				}
-				// +usage=Variables for this step alone
-				// +ui:label=Vars
-				vars?: [...{name: =~"^[a-zA-Z_][a-zA-Z0-9_]*$", value: string}]
-				// +usage=The step's configuration, in the shape its reference gives. Values may be Kargo expressions
-				// +ui:type=YAML
-				// +ui:label=Config
-				config?: {...}
-			}]
-			// +usage=The task to run
-			// +ui:label=Task
-			task?: {
-				// +usage=Name of the task
-				// +ui:label=Name
-				name: string & !=""
-				// +usage=PromotionTask, in the Project, or ClusterPromotionTask
-				// +ui:label=Kind
-				kind: *"PromotionTask" | "ClusterPromotionTask"
-				// +usage=Values for the task's vars
-				// +ui:label=Vars
-				vars?: [...{name: =~"^[a-zA-Z_][a-zA-Z0-9_]*$", value: string}]
-			}
+		// +ui:oneOf
+		promotion?: close({
 			// +usage=Write the Freight's images into a file in a Git repository over https, commit and push, then have Argo CD sync it
 			// +ui:label=GitOps
-			gitops?: {
+			gitops: {
 				// +usage=The Git repository, over https. Kargo pushes with the kargo-credentials Config made for it in the Project
 				// +ui:label=Repository URL
 				// +ui:placeholder=https://github.com/example/deploy.git
@@ -416,11 +395,15 @@ template: {
 				// +usage=The file to change, or with update kustomize the directory of the kustomization, from the repository's root
 				// +ui:label=Path
 				path: string & !=""
-				// +usage=How images are written. kustomize: kustomize edit set image in path. vela-app: into a component property of the KubeVela Application in path. helm-values: into a key of the values file in path
+				// +usage=How images are written: kustomize edit set image in path, into a component property of the KubeVela Application in path, or into a key of the Helm values file in path
 				// +ui:label=Update
+				// +ui:optionLabel=kustomize:Kustomize image
+				// +ui:optionLabel=vela-app:KubeVela Application property
+				// +ui:optionLabel=helm-values:Helm values key
 				update: *"kustomize" | "vela-app" | "helm-values"
 				// +usage=The Freight's images to write
 				// +ui:label=Images
+				// +ui:itemLabel=repoURL
 				images: [...{
 					// +usage=The image repository, as a Warehouse subscribes to it
 					// +ui:label=Repository URL
@@ -428,14 +411,17 @@ template: {
 					// +usage=What to write: Tag, Digest, or with vela-app and helm-values unset, the reference, repository and tag. kustomize writes the tag unless Digest
 					// +ui:label=Value
 					value?: "Tag" | "Digest"
-					// +usage=With vela-app: the index of the component in spec.components
+					// +usage=The index of the component in the Application's spec.components
 					// +ui:label=Component
+					// +ui:showWhen=../update == "vela-app"
 					component?: int & >=0
-					// +usage=With vela-app: the component's property to write
+					// +usage=The component's property to write
 					// +ui:label=Property
+					// +ui:showWhen=../update == "vela-app"
 					property: *"image" | string & !=""
-					// +usage=With helm-values: the key to write, dotted, such as image.tag
+					// +usage=The key to write, dotted, such as image.tag
 					// +ui:label=Key
+					// +ui:showWhen=../update == "helm-values"
 					key?: string & !=""
 				}]
 				// +usage=Push to this branch instead, the stage's own, replaced on each promotion with the cloned branch plus the change. Argo CD then tracks that branch
@@ -444,8 +430,14 @@ template: {
 				// +usage=Push to a branch of its own and open a pull request into branch, then wait for it to merge
 				// +ui:label=Pull Request
 				pullRequest: *false | bool
-				// +usage=The Git host's kind, for the pull request: azure, bitbucket, gitea, github or gitlab. Default: Kargo guesses it from the repository's host name, so a host named otherwise, such as a Gitea at git.example.com, needs it
+				// +usage=The Git host's kind, for the pull request. Default: Kargo guesses it from the repository's host name, so a host named otherwise, such as a Gitea at git.example.com, needs it
 				// +ui:label=Pull Request Provider
+				// +ui:showWhen=pullRequest
+				// +ui:optionLabel=azure:Azure DevOps
+				// +ui:optionLabel=bitbucket:Bitbucket
+				// +ui:optionLabel=gitea:Gitea
+				// +ui:optionLabel=github:GitHub
+				// +ui:optionLabel=gitlab:GitLab
 				pullRequestProvider?: "azure" | "bitbucket" | "gitea" | "github" | "gitlab"
 				// +usage=Commit message. Default: one describing the change
 				// +ui:label=Commit Message
@@ -457,12 +449,54 @@ template: {
 				// +ui:label=Argo CD Namespace
 				argoCDNamespace?: string & !=""
 			}
-		}
+		}) | close({
+			// +usage=Kargo promotion steps, run in order
+			// +ui:label=Steps
+			// +ui:oneOf
+			// +ui:itemLabel=as
+			steps: [...close({
+				// +usage=The step to run, such as git-clone, yaml-update, git-push, argocd-update or http. Kargo's promotion steps reference lists them
+				// +ui:label=Step
+				// +ui:order=0
+				// +ui:docs=https://docs.kargo.io/user-guide/reference-docs/promotion-steps/
+				uses: string & !=""
+				#Step
+			}) | close({
+				// +usage=A PromotionTask or ClusterPromotionTask, run as one step
+				// +ui:label=Task
+				// +ui:order=0
+				task: {
+					// +usage=Name of the task
+					// +ui:label=Name
+					name: string & !=""
+					// +usage=PromotionTask, in the Project, or ClusterPromotionTask
+					// +ui:label=Kind
+					kind: *"PromotionTask" | "ClusterPromotionTask"
+				}
+				#Step
+			})]
+		}) | close({
+			// +usage=One PromotionTask or ClusterPromotionTask, with its vars
+			// +ui:label=Task
+			task: {
+				// +usage=Name of the task
+				// +ui:label=Name
+				name: string & !=""
+				// +usage=PromotionTask, in the Project, or ClusterPromotionTask
+				// +ui:label=Kind
+				kind: *"PromotionTask" | "ClusterPromotionTask"
+				// +usage=Values for the task's vars
+				// +ui:label=Vars
+				// +ui:itemLabel=name
+				vars?: [...#Var]
+			}
+		})
 		// +usage=Verify Freight once promoted, by running Argo Rollouts analysis. Needs the Argo Rollouts integration
 		// +ui:label=Verification
 		verification?: {
 			// +usage=The analysis to run
 			// +ui:label=Analysis Templates
+			// +ui:itemLabel=name
 			analysisTemplates: [...{
 				// +usage=Name of the template
 				// +ui:label=Name
@@ -473,7 +507,15 @@ template: {
 			}]
 			// +usage=Arguments for the templates
 			// +ui:label=Args
-			args?: [...{name: string & !="", value: string}]
+			// +ui:itemLabel=name
+			args?: [...{
+				// +usage=Name of the argument, as the template declares it
+				// +ui:label=Name
+				name: string & !=""
+				// +usage=Its value
+				// +ui:label=Value
+				value: string
+			}]
 		}
 	}
 }

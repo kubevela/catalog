@@ -267,8 +267,9 @@ spec:
         warehouse:
           subscriptions:
             - name: web
-              repoURL: ghcr.io/example/shop
-              constraint: ^1.0.0
+              image:
+                repoURL: ghcr.io/example/shop
+                constraint: ^1.0.0
         promotion:
           gitops:
             repoURL: https://gitea.example.com/shop/deploy.git
@@ -291,12 +292,12 @@ time, for a shape the pipeline doesn't fit.
 
 ### How a stage promotes
 
-`promotion` says what a promotion does, the same on a pipeline or a single stage:
+`promotion` says what a promotion does, the same on a pipeline or a single stage. It takes one of three:
 
-| `promotion.type` | A promotion |
+| `promotion` sets | A promotion |
 | --- | --- |
-| `gitops` (the default) | clones `repoURL`, writes the Freight's images into `path`, commits and pushes, then has Argo CD sync `argoCDApp` |
-| `steps` | runs Kargo's [promotion steps](https://docs.kargo.io/user-guide/reference-docs/promotion-steps/) as written |
+| `gitops` | clones `repoURL`, writes the Freight's images into `path`, commits and pushes, then has Argo CD sync `argoCDApp` |
+| `steps` | runs Kargo's [promotion steps](https://docs.kargo.io/user-guide/reference-docs/promotion-steps/) as written, each with `uses` or `task` |
 | `task` | runs a PromotionTask, or a ClusterPromotionTask, with values for its vars |
 
 The `gitops` preset writes images three ways, by `update`: `kustomize` sets them in a kustomization's directory,
@@ -363,7 +364,7 @@ The source keys images, charts and commits by the name of the Warehouse subscrip
 - It only reads. Kargo learns nothing of the deployment from it, so Stage health and verification see nothing of the
   component; verify with analysis templates instead.
 - It reads Stages in the Application's own namespace, so the Application lives in the Project's namespace.
-- Kargo promotes only into a Stage with steps, so give the Stage ones that change nothing, such as `type: steps` with
+- Kargo promotes only into a Stage with steps, so give the Stage ones that change nothing, such as `steps` with
   one `compose-output` step.
 - KubeVela refuses an Application whose required property may be absent, and a subscription's key is until the Stage
   has Freight, so guard it with `has()` and a fallback, as above.

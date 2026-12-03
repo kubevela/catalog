@@ -1,6 +1,6 @@
 ## Example
 
-A task any Stage of the `shop` Project can run, setting an image in a kustomize overlay named for the stage. A Stage runs it with `promotion: {type: task, task: {name: kustomize-promote, vars: [...]}}`, giving `repoURL` and `image`.
+A task any Stage of the `shop` Project can run, setting an image in a kustomize overlay named for the stage. A Stage runs it with `promotion: {task: {name: kustomize-promote, vars: [...]}}`, giving `repoURL` and `image`.
 
 ```yaml
 apiVersion: core.oam.dev/v1beta1

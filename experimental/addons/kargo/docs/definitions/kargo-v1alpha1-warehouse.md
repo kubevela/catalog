@@ -15,11 +15,12 @@ spec:
       properties:
         subscriptions:
           - name: web
-            repoURL: ghcr.io/example/shop
-            constraint: ^1.0.0
+            image:
+              repoURL: ghcr.io/example/shop
+              constraint: ^1.0.0
           - name: config
-            type: git
-            repoURL: https://gitea.example.com/shop/deploy.git
-            branch: main
-            includePaths: ["base/"]
+            git:
+              repoURL: https://gitea.example.com/shop/deploy.git
+              branch: main
+              includePaths: ["base/"]
 ```

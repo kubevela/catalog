@@ -50,13 +50,14 @@ _warehouse: yaml.Unmarshal(#"""
 	      properties:
 	        subscriptions:
 	          - name: web
-	            repoURL: ghcr.io/example/shop
-	            constraint: ^1.0.0
+	            image:
+	              repoURL: ghcr.io/example/shop
+	              constraint: ^1.0.0
 	          - name: config
-	            type: git
-	            repoURL: https://gitea.example.com/shop/deploy.git
-	            branch: main
-	            includePaths: ["base/"]
+	            git:
+	              repoURL: https://gitea.example.com/shop/deploy.git
+	              branch: main
+	              includePaths: ["base/"]
 	"""#)
 
 "the warehouse page's example renders": test.#ComponentRender & {
@@ -120,8 +121,9 @@ _pipeline: yaml.Unmarshal(#"""
 	        warehouse:
 	          subscriptions:
 	            - name: web
-	              repoURL: ghcr.io/example/shop
-	              constraint: ^1.0.0
+	              image:
+	                repoURL: ghcr.io/example/shop
+	                constraint: ^1.0.0
 	        promotion:
 	          gitops:
 	            repoURL: https://gitea.example.com/shop/deploy.git

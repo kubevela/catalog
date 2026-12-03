@@ -13,7 +13,7 @@ _promotion: gitops: {
 	argoCDApp: "shop-${{ ctx.stage }}"
 }
 
-_warehouse: subscriptions: [{name: "web", repoURL: "ghcr.io/example/shop", constraint: "^1.4.0"}]
+_warehouse: subscriptions: [{name: "web", image: {repoURL: "ghcr.io/example/shop", constraint: "^1.4.0"}}]
 
 "three stages in a line, each after the one before, sharing one promotion": test.#ComponentRender & _pipeline & {
 	parameter: {
@@ -118,8 +118,8 @@ _warehouse: subscriptions: [{name: "web", repoURL: "ghcr.io/example/shop", const
 }
 
 "refuses a warehouse with another type's fields, as the warehouse definition does": test.#ComponentRender & _pipeline & {
-	parameter: {warehouse: subscriptions: [{name: "web", repoURL: "ghcr.io/example/shop", branch: "main"}], stages: [{name: "dev"}]}
-	expect: error: =~"subscription web is an image subscription: branch is for git"
+	parameter: {warehouse: subscriptions: [{name: "web", image: {repoURL: "ghcr.io/example/shop", branch: "main"}}], stages: [{name: "dev"}]}
+	expect: error: =~"branch: field not allowed"
 }
 
 _observed: {
@@ -225,4 +225,35 @@ _observed: {
 		uses: "argocd-update"
 		config: apps: [{name: "shop-${{ ctx.stage }}", sources: [{desiredRevision: "${{ outputs.commit.commit }}"}]}]
 	}]
+}
+
+"the Warehouse looks for new versions every five minutes by default": test.#ComponentRender & _pipeline & {
+	parameter: {warehouse: _warehouse, stages: [{name: "dev"}]}
+	expect: output: spec: interval: "5m"
+}
+
+"a steps promotion runs the same steps on every stage": test.#ComponentRender & _pipeline & {
+	parameter: {
+		warehouse: _warehouse
+		promotion: steps: [{uses: "http", as: "notify", config: url: "https://hooks.example.com/${{ ctx.stage }}"}, {task: name: "deploy"}]
+		stages: [{name: "dev"}, {name: "prod"}]
+	}
+	expect: outputs: {
+		for s in ["dev", "prod"] {
+			"stage-\(s)": spec: promotionTemplate: spec: steps: [
+				{uses: "http", as: "notify", config: url: "https://hooks.example.com/${{ ctx.stage }}", task?: _|_},
+				{task: {name: "deploy", kind: "PromotionTask"} @exact(), uses?: _|_},
+			] @exact()
+		}
+	}
+}
+
+"a task promotion runs one task on every stage": test.#ComponentRender & _pipeline & {
+	parameter: {warehouse: _warehouse, promotion: task: name: "release", stages: [{name: "dev"}]}
+	expect: outputs: "stage-dev": spec: promotionTemplate: spec: steps: [{task: {name: "release", kind: "PromotionTask"} @exact(), uses?: _|_}] @exact()
+}
+
+"refuses the type field of the earlier promotion shape": test.#ComponentRender & _pipeline & {
+	parameter: {warehouse: _warehouse, promotion: {type: "gitops", gitops: _promotion.gitops}, stages: [{name: "dev"}]}
+	expect: error: =~"type: field not allowed"
 }

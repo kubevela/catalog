@@ -16,8 +16,9 @@ spec:
         warehouse:
           subscriptions:
             - name: web
-              repoURL: ghcr.io/example/shop
-              constraint: ^1.0.0
+              image:
+                repoURL: ghcr.io/example/shop
+                constraint: ^1.0.0
         promotion:
           gitops:
             repoURL: https://gitea.example.com/shop/deploy.git
