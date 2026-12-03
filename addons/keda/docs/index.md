@@ -101,7 +101,7 @@ kubectl get apiservice v1beta1.external.metrics.k8s.io -o jsonpath='{.spec.servi
 ```
 
 KEDA reads Prometheus directly, so it needs no prometheus-adapter beside it, and on Datadog, KEDA's `datadog` trigger
-in `mode: api` reads Datadog's API without the Cluster Agent's metrics API.
+without `clusterAgent` reads Datadog's API without the Cluster Agent's metrics API.
 
 ### The HTTP add-on
 

@@ -73,7 +73,7 @@ template: {
 	errs: [
 		if len(_t.out) == 0 {"autoscaler needs at least one trigger or schedule"},
 		if parameter.maxReplicas < parameter.minReplicas {"maxReplicas \(parameter.maxReplicas) is below minReplicas \(parameter.minReplicas)"},
-		if parameter.idleReplicas != _|_ if parameter.minReplicas == 0 {"idleReplicas needs minReplicas of 1 or more: it is the count below minReplicas KEDA scales to when no trigger is active"},
+		if parameter.scaleToZeroWhenIdle if parameter.minReplicas == 0 {"scaleToZeroWhenIdle needs minReplicas of 1 or more: with minReplicas 0 the workload already scales to zero when no trigger is active"},
 		if _pause.enabled if _pause.scaleIn || _pause.scaleOut {"pause: enabled holds scaling both ways already; set scaleIn or scaleOut alone to hold one way"},
 		if !_pause.enabled if _pause.replicas != _|_ {"pause: replicas needs enabled"},
 		if parameter.transferHPAOwnership if parameter.hpaName == _|_ {"transferHPAOwnership needs hpaName, the HPA KEDA takes over"},
@@ -98,7 +98,7 @@ template: {
 			scaleTargetRef: {apiVersion: context.output.apiVersion, kind: context.output.kind, name: *context.output.metadata.name | context.name}
 			minReplicaCount: parameter.minReplicas
 			maxReplicaCount: parameter.maxReplicas
-			if parameter.idleReplicas != _|_ {idleReplicaCount: parameter.idleReplicas}
+			if parameter.scaleToZeroWhenIdle {idleReplicaCount: 0}
 			pollingInterval: parameter.pollingInterval
 			cooldownPeriod:  parameter.cooldownPeriod
 			if parameter.initialCooldownPeriod != _|_ {initialCooldownPeriod: parameter.initialCooldownPeriod}
@@ -149,16 +149,16 @@ template: {
 	}
 
 	parameter: {
-		// +usage=Fewest replicas while any trigger is active, or always with no idleReplicas. 0 scales the workload to zero when no trigger is active (cpu and memory alone can't wake it)
+		// +usage=Fewest replicas while any trigger is active, or always without scaleToZeroWhenIdle. 0 scales the workload to zero when no trigger is active (cpu and memory alone can't wake it)
 		// +ui:label=Min Replicas
 		minReplicas: *1 | int & >=0
 		// +usage=Most replicas
 		// +ui:label=Max Replicas
 		maxReplicas: *10 | int & >=1
-		// +usage=Replicas to hold while no trigger is active, below minReplicas. KEDA takes 0 only
+		// +usage=Scale to zero while no trigger is active, and back to at least minReplicas once one is. Needs minReplicas of 1 or more
 		// +ui:advanced
-		// +ui:label=Idle Replicas
-		idleReplicas?: 0
+		// +ui:label=Scale to Zero When Idle
+		scaleToZeroWhenIdle: *false | bool
 		// +usage=Seconds between KEDA's checks of each trigger
 		// +ui:label=Polling Interval
 		pollingInterval: *30 | int & >=1
@@ -313,8 +313,10 @@ template: {
 			// +ui:label=Server Address
 			// +ui:placeholder=http://prometheus-server.o11y-system.svc:9090
 			serverAddress: =~"^https?://"
-			// +usage=PromQL returning one number
+			// VelaUX draws one Query row for this and datadog's, so it hides with datadog's clusterAgent on.
+			// +usage=The query: PromQL returning one number, or for datadog a Datadog metrics query read through Datadog's API
 			// +ui:label=Query
+			// +ui:showWhen=clusterAgent == null
 			query: string & =~"."
 			// +usage=The value per replica to scale on
 			// +ui:label=Threshold
@@ -379,6 +381,15 @@ template: {
 			// +ui:label=TLS
 			tls: *false | bool
 		}
+		if type == "rabbitmq" || type == "gcp-pubsub" {
+			// +usage=What the value counts. RabbitMQ: QueueLength (messages waiting) or MessageRate (messages a second, which needs protocol http). GCP Pub/Sub: SubscriptionSize (messages waiting) or OldestUnackedMessageAge (seconds). Default: QueueLength, or SubscriptionSize
+			// +ui:label=Mode
+			// +ui:optionLabel=QueueLength:Queue Length (RabbitMQ)
+			// +ui:optionLabel=MessageRate:Message Rate (RabbitMQ)
+			// +ui:optionLabel=SubscriptionSize:Subscription Size (GCP Pub/Sub)
+			// +ui:optionLabel=OldestUnackedMessageAge:Oldest Unacked Message Age (GCP Pub/Sub)
+			mode?: "QueueLength" | "MessageRate" | "SubscriptionSize" | "OldestUnackedMessageAge"
+		}
 		if type == "rabbitmq" {
 			// +usage=The broker without credentials, such as amqp://rabbitmq.queues.svc:5672/ or http://rabbitmq.queues.svc:15672/. Leave empty to read the whole host, credentials included, through authentication
 			// +ui:label=Host
@@ -386,9 +397,6 @@ template: {
 			// +usage=The queue
 			// +ui:label=Queue Name
 			queueName: string & =~"."
-			// +usage=QueueLength (messages waiting) or MessageRate (messages a second, which needs protocol http)
-			// +ui:label=Mode
-			mode: *"QueueLength" | "MessageRate"
 			// +usage=Messages, or messages a second, per replica
 			// +ui:label=Value
 			value: *20 | number
@@ -470,9 +478,6 @@ template: {
 			// +usage=The topic, when there's no subscription to name
 			// +ui:label=Topic Name
 			topicName?: string
-			// +usage=SubscriptionSize (messages waiting) or OldestUnackedMessageAge (seconds)
-			// +ui:label=Mode
-			mode: *"SubscriptionSize" | "OldestUnackedMessageAge"
 			// +usage=Messages, or seconds, per replica
 			// +ui:label=Value
 			value: *10 | number
@@ -560,33 +565,35 @@ template: {
 			activationValue?: number
 		}
 		if type == "datadog" {
-			// +usage=api reads a query through Datadog's API (keys through authentication); cluster-agent reads a DatadogMetric through the Datadog Cluster Agent
-			// +ui:label=Mode
-			mode: *"api" | "cluster-agent"
-			if mode == "api" {
-				// +usage=The Datadog metrics query
-				// +ui:label=Query
-				query: string & =~"."
-				// +usage=The value per replica to scale on
-				// +ui:label=Query Value
-				queryValue: number
-				// +usage=How a query returning several points is reduced: average or max
-				// +ui:label=Query Aggregator
-				queryAggregator?: "average" | "max"
-				// +usage=The value above which the workload scales up from zero
-				// +ui:label=Activation Query Value
-				activationQueryValue?: number
-				// +usage=Seconds of data the query reads back
-				// +ui:label=Age
-				age?: int & >=0
-			}
-			if mode == "cluster-agent" {
+			// +usage=The query: PromQL returning one number, or for datadog a Datadog metrics query read through Datadog's API
+			// +ui:label=Query
+			// +ui:showWhen=clusterAgent == null
+			query?: string & =~"."
+			// +usage=The value per replica to scale on
+			// +ui:label=Query Value
+			// +ui:showWhen=clusterAgent == null
+			queryValue?: number
+			// +usage=How a query returning several points is reduced: average or max
+			// +ui:label=Query Aggregator
+			// +ui:showWhen=clusterAgent == null
+			queryAggregator?: "average" | "max"
+			// +usage=The value above which the workload scales up from zero
+			// +ui:label=Activation Query Value
+			// +ui:showWhen=clusterAgent == null
+			activationQueryValue?: number
+			// +usage=Seconds of data the query reads back
+			// +ui:label=Age
+			// +ui:showWhen=clusterAgent == null
+			age?: int & >=0
+			// +usage=Read a DatadogMetric through the Datadog Cluster Agent rather than a query through Datadog's API
+			// +ui:label=Cluster Agent
+			clusterAgent?: {
 				// +usage=The DatadogMetric
 				// +ui:label=DatadogMetric Name
-				datadogMetricName: string & =~"."
+				metricName: string & =~"."
 				// +usage=Its namespace
 				// +ui:label=DatadogMetric Namespace
-				datadogMetricNamespace: string & =~"."
+				metricNamespace: string & =~"."
 				// +usage=The value per replica to scale on
 				// +ui:label=Target Value
 				targetValue: number
@@ -697,7 +704,7 @@ template: {
 				if t.type == "rabbitmq" {
 					if t.host != _|_ {host: t.host}
 					queueName: t.queueName
-					mode:      t.mode
+					mode:      *t.mode | "QueueLength"
 					value:     (_s & {in: t.value}).out
 					if t.activationValue != _|_ {activationValue: (_s & {in: t.activationValue}).out}
 					protocol: t.protocol
@@ -733,7 +740,7 @@ template: {
 				if t.type == "gcp-pubsub" {
 					if t.subscriptionName != _|_ {subscriptionName: t.subscriptionName}
 					if t.topicName != _|_ {topicName: t.topicName}
-					mode:  t.mode
+					mode:  *t.mode | "SubscriptionSize"
 					value: (_s & {in: t.value}).out
 					if t.activationValue != _|_ {activationValue: (_s & {in: t.activationValue}).out}
 				}
@@ -765,19 +772,19 @@ template: {
 					value:       (_s & {in: t.value}).out
 					if t.activationValue != _|_ {activationValue: (_s & {in: t.activationValue}).out}
 				}
-				if t.type == "datadog" if t.mode == "api" {
+				if t.type == "datadog" if t.clusterAgent == _|_ {
 					query:      t.query
 					queryValue: (_s & {in: t.queryValue}).out
 					if t.queryAggregator != _|_ {queryAggregator: t.queryAggregator}
 					if t.activationQueryValue != _|_ {activationQueryValue: (_s & {in: t.activationQueryValue}).out}
 					if t.age != _|_ {age: (_s & {in: t.age}).out}
 				}
-				if t.type == "datadog" if t.mode == "cluster-agent" {
+				if t.type == "datadog" if t.clusterAgent != _|_ {
 					useClusterAgentProxy:   "true"
-					datadogMetricName:      t.datadogMetricName
-					datadogMetricNamespace: t.datadogMetricNamespace
-					targetValue:            (_s & {in: t.targetValue}).out
-					if t.activationTargetValue != _|_ {activationTargetValue: (_s & {in: t.activationTargetValue}).out}
+					datadogMetricName:      t.clusterAgent.metricName
+					datadogMetricNamespace: t.clusterAgent.metricNamespace
+					targetValue:            (_s & {in: t.clusterAgent.targetValue}).out
+					if t.clusterAgent.activationTargetValue != _|_ {activationTargetValue: (_s & {in: t.clusterAgent.activationTargetValue}).out}
 				}
 				if t.type == "cron" {
 					timezone:        t.timezone
@@ -825,6 +832,9 @@ template: {
 			]
 		}]
 
+		// The modes each type with one takes.
+		_modes: {rabbitmq: ["QueueLength", "MessageRate"], "gcp-pubsub": ["SubscriptionSize", "OldestUnackedMessageAge"]}
+
 		let Names = [for t in triggers {t.name}, for s in schedules {s.name}]
 		let Crons = [for t in triggers if t.type == "cron" {t}, for s in schedules {s}]
 		problems: [
@@ -837,6 +847,15 @@ template: {
 			},
 			for t in triggers if t.type == "prometheus" if t.authMode != _|_ if t.authMode == "apiKey" {
 				"trigger \(t.name): prometheus takes authMode basic, bearer, tls, custom or oauth, not apiKey"
+			},
+			for t in triggers if _modes[t.type] != _|_ if t.mode != _|_ if !list.Contains(_modes[t.type], t.mode) {
+				"trigger \(t.name): \(t.type) takes mode \(strings.Join(_modes[t.type], " or ")), not \(t.mode)"
+			},
+			for t in triggers if t.type == "datadog" if t.clusterAgent == _|_ for k in ["query", "queryValue"] if t[k] == _|_ {
+				"trigger \(t.name): datadog needs \(k), or clusterAgent to read a DatadogMetric"
+			},
+			for t in triggers if t.type == "datadog" if t.clusterAgent != _|_ for k in ["query", "queryValue", "queryAggregator", "activationQueryValue", "age"] if t[k] != _|_ {
+				"trigger \(t.name): \(k) is for a query through Datadog's API; clusterAgent reads a DatadogMetric"
 			},
 			for t in triggers if t.useCachedMetrics if list.Contains(["cpu", "memory", "cron"], t.type) {
 				"trigger \(t.name): useCachedMetrics doesn't apply to \(t.type), which KEDA doesn't poll"

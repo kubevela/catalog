@@ -15,6 +15,13 @@ template: {
 	_labels: *parameter.selector | {"app.oam.dev/name": context.name}
 	_value: [if parameter.resume {"false"}, "true"][0]
 	_verb: [if parameter.resume {"resume"}, "pause"][0]
+	_both: parameter.name != _|_ && parameter.selector != _|_
+
+	if _both {
+		both: builtin.#Fail & {
+			$params: message: "Give name or selector, not both"
+		}
+	}
 
 	read: {
 		if parameter.name != _|_ {
@@ -37,7 +44,8 @@ template: {
 	}
 
 	_missing: *(read.one.$returns.err != _|_) | false
-	_found: [
+	_found: [if !_both for o in _read {o}]
+	_read: [
 		if parameter.name != _|_ if !_missing if read.one.$returns != _|_ {read.one.$returns.value},
 		for o in *read.all.$returns.values.items | [] {o},
 	]
@@ -93,6 +101,7 @@ template: {
 		name?: =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
 		// +usage=Labels picking which to pause, without a name. Default: every one this Application made
 		// +ui:label=Selector
+		// +ui:showWhen=name == null
 		selector?: [string]: string
 		// +usage=Their namespace. Default: the Application's
 		// +ui:label=Namespace
