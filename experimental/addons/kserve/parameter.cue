@@ -102,12 +102,15 @@ parameter: {
 		// +ui:label=Use HTTPS
 		useHttps?: bool
 		// +usage=Check the endpoint's TLS certificate
+		// +ui:advanced
 		// +ui:label=Verify SSL
 		verifySSL?: bool
 		// +usage=Address a bucket as a host name under the endpoint, rather than as the first part of the path
+		// +ui:advanced
 		// +ui:label=Virtual Bucket
 		useVirtualBucket?: bool
 		// +usage=Read public buckets without credentials
+		// +ui:advanced
 		// +ui:label=Anonymous Credentials
 		useAnonymousCredential?: bool
 	}
