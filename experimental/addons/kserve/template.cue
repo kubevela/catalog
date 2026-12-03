@@ -156,14 +156,21 @@ output: {
 			name: "kserve-hub"
 			properties: selector: [_topology.name]
 		}]
-		workflow: steps: [if len(_chartNames) > 0 {
-			name: "deploy"
-			type: "deploy"
-			properties: policies: ["deploy-kserve", "kserve-charts"]
-		}, {
-			name: "deploy-hub"
-			type: "deploy"
-			properties: policies: ["deploy-kserve-hub", "kserve-hub"]
-		}]
+		// The shared install's steps around these deploy steps; with no chart, the hub's alone.
+		workflow: steps: _install.steps
 	}
+}
+
+// The charts deploy where deploy-kserve places them, and the topology component on the hub, whose rules VelaUX reads.
+_install: {
+	topologies: ["deploy-kserve"]
+	deploySteps: [if len(_chartNames) > 0 {
+		name: "deploy"
+		type: "deploy"
+		properties: policies: ["deploy-kserve", "kserve-charts"]
+	}, {
+		name: "deploy-hub"
+		type: "deploy"
+		properties: policies: ["deploy-kserve-hub", "kserve-hub"]
+	}]
 }

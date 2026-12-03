@@ -120,7 +120,8 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 	addon: ".."
 	expect: {
 		components: "crate-kserve": _crateDefs
-		definitions: {} @exact()
+		// The shared install's check step alone.
+		definitions: {WorkflowStepDefinition: "kserve-install-check": _} @exact()
 		plan: definitions: "kserve/v1alpha1/llm-inference-service": false
 	}
 }
@@ -168,6 +169,10 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 			properties: selector: ["kserve-topology"]
 		}] @contains()
 		workflow: steps: [{
+			// A fresh enable checks nothing else manages the charts' releases first.
+			name: "install-owners"
+			type: "kserve-install-check"
+		}, {
 			name: "deploy"
 			type: "deploy"
 			properties: policies: ["deploy-kserve", "kserve-charts"]
@@ -739,5 +744,18 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 		"kserve-crd": properties: chart: source:             "oci://registry.example.com/kserve/kserve-crd"
 		"kserve-resources": properties: chart: source:       "oci://registry.example.com/kserve/kserve-resources"
 		"kserve-runtime-configs": properties: chart: source: "oci://registry.example.com/kserve/kserve-runtime-configs"
+	}
+}
+
+"on flux and argo, waits for the charts where deploy-kserve places them, after the hub's rules": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: application: spec: {
+		workflow: steps: [{name: "install-owners"}, {name: "deploy"}, {name: "deploy-hub"}, {
+			name: "install-ready"
+			properties: policies: ["deploy-kserve"]
+		}, {name: "crate-kserve"}] @exact()
+		// Its own deploy steps choose its components, so the shared install adds no override for them.
+		policies: [{name: "kserve-components"}] @contains() @not()
 	}
 }
