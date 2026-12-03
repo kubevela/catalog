@@ -31,7 +31,7 @@ func checkConditions(repo string) (problems []string, checked int) {
 	for _, dir := range addons {
 		checked++
 		var files []string
-		for _, pattern := range []string{"definitions/*.cue", "conditional/*.cue", "variants/*/*/*.cue"} {
+		for _, pattern := range []string{"definitions/*.cue", "conditional/*.cue", "variants/*/*/*.cue", "crates/*/*/definitions/*.cue"} {
 			m, _ := filepath.Glob(filepath.Join(dir, pattern))
 			files = append(files, m...)
 		}
