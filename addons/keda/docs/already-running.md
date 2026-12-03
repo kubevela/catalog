@@ -36,13 +36,27 @@ The check reads HelmRelease v2, which Flux serves from 2.3 on. On an older Flux,
 ### Your own Argo CD Application
 
 Let the Application go without deleting what it installed, then enable the addon. Do it in this order: an Application
-deleted with its finalizer has Argo CD delete everything it applied, keda included.
+deleted with its finalizer has Argo CD delete everything it applied, keda included. And do it with no sync
+running, since Argo CD runs a chart's Helm hooks as sync hooks: one still running when the Application goes keeps
+Argo CD's hook finalizer for good, and the addon's install of the same hook waits on it until it times out.
 
 ```shell
 app=my-app   # your Application
+kubectl -n argocd get applications.argoproj.io "$app" -o jsonpath='{.status.operationState.phase}'   # not Running
 kubectl -n argocd patch applications.argoproj.io "$app" --type=json \
   -p '[{"op":"remove","path":"/metadata/finalizers"}]'
 kubectl -n argocd delete applications.argoproj.io "$app"   # keda keeps running
+```
+
+If it went mid-sync anyway, clear the hook finalizer from what Argo CD left in the addon's namespace:
+
+```shell
+namespace=keda   # the addon's namespace by default: use yours
+kubectl -n "$namespace" get jobs,pods,serviceaccounts,roles,rolebindings -o json |
+  jq -r '.items[] | select(.metadata.finalizers // [] | index("argocd.argoproj.io/hook-finalizer")) | "\(.kind)/\(.metadata.name)"' |
+  while read -r ref; do
+    kubectl -n "$namespace" patch "$ref" --type=json -p '[{"op":"remove","path":"/metadata/finalizers"}]'
+  done
 ```
 
 With `installWith=flux` or `argo`, enable the addon now. With `installWith=vela`, Helm won't take over objects that
