@@ -290,7 +290,7 @@ parameter: {
 // +ui:section=Install
 // +ui:label=Install the Chart
 chartInstall: *true | bool
-// +usage=What installs Argo CD: vela (the built-in helmchart component, the default) or flux (a HelmRelease; needs the fluxcd addon 4.0.0 or later, Flux 2.3 or later). Not argo, as Argo CD can't install itself. Don't pair flux with the fluxcd addon on installWith argo: each then runs the other, so neither can be disabled until this addon goes back to installWith vela, and if both go down, neither can bring the other back
+// +usage=What installs Argo CD: vela (the built-in helmchart component, the default) or flux (a HelmRelease; needs the fluxcd addon 4.0.0 or later, Flux 2.3 or later). Not argo, as Argo CD can't install itself. Changing it on a running Argo CD reinstalls it, keeping its CRDs and custom resources. Don't pair flux with the fluxcd addon on installWith argo: each then runs the other, so neither can be disabled until this addon goes back to installWith vela, and if both go down, neither can bring the other back
 // +ui:advanced
 // +ui:section=Install
 // +ui:label=Install With
