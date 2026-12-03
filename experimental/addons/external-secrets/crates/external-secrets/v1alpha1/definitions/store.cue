@@ -246,14 +246,9 @@ template: {
 				// +usage=Defines which service should be used to fetch the secrets
 				// +ui:label=Service
 				service: "SecretsManager" | "ParameterStore" | "CertificateManager"
-				// +usage=AWS STS assume role session tags
+				// +usage=AWS STS assume role session tags. Each item: key, value
 				// +ui:label=Session Tags
-				sessionTags?: [...{
-					// +ui:label=Key
-					key: string
-					// +ui:label=Value
-					value: string
-				}]
+				sessionTags?: [...]
 				// +usage=Controls whether and how STS session tags are added when assuming roles. None (default): no tags are added. Simple: automatically adds esoNamespace (from the ExternalSecret), esoStoreName, and esoStoreKind tags. Custom: adds esoNamespace, esoStoreName, and esoStoreKind plus any tags defined in CustomSessionTags. Note: the IAM role must have sts:TagSession permission when using Simple or Custom. Default: None
 				// +ui:label=Session Tags Policy
 				sessionTagsPolicy?: "None" | "Simple" | "Custom"
@@ -1393,19 +1388,9 @@ template: {
 					// +usage=Optionally restricts which object names and requested properties are allowed to be read
 					// +ui:label=Whitelist
 					whitelist?: {
-						// +usage=A list of allow rules. If rules are set, at least one rule must match for a request to be allowed
+						// +usage=A list of allow rules. If rules are set, at least one rule must match for a request to be allowed. Each item: name (optional), namespace (optional), properties (optional)
 						// +ui:label=Rules
-						rules?: [...{
-							// +usage=An optional regular expression matched against the bare object name. For both SecretStore and ClusterSecretStore this is always the object name without any namespace prefix (e.g. "my-db-spec", not "prod/my-db-spec")
-							// +ui:label=Name
-							name?: string
-							// +usage=An optional regular expression matched against the namespace of the object. Applies only when a ClusterSecretStore is used; it is ignored for SecretStore (where the namespace is fixed to the store namespace)
-							// +ui:label=Namespace
-							namespace?: string
-							// +usage=An optional list of regular expressions matched against requested property keys (for example: "spec.secretValue")
-							// +ui:label=Properties
-							properties?: [...string]
-						}]
+						rules?: [...]
 					}
 				}
 				// +usage=Delinea DevOps Secrets Vault: DevOps Secrets Vault https://docs.delinea.com/online-help/products/devops-secrets-vault/current
@@ -1505,15 +1490,9 @@ template: {
 				// +usage=Fake, for Tests: Configures a store with static key/value pairs
 				// +ui:label=Fake, for Tests
 				fake?: {
+					// +usage=Each item: key, value, version (optional)
 					// +ui:label=Data
-					data: [...{
-						// +ui:label=Key
-						key: string
-						// +ui:label=Value
-						value: string
-						// +ui:label=Version
-						version?: string
-					}]
+					data: [...]
 					// +usage=Defined type for the number of validation results
 					// +ui:label=Validation Result
 					validationResult?: int
@@ -2322,16 +2301,9 @@ template: {
 						// +ui:label=Json Path
 						jsonPath?: string
 					}
-					// +usage=To fill in templates These secrets will be passed to the templating function as key value pairs under the given name
+					// +usage=To fill in templates These secrets will be passed to the templating function as key value pairs under the given name. Each item: name, secretRef
 					// +ui:label=Secrets
-					secrets?: [...{
-						// +usage=Of this secret in templates
-						// +ui:label=Name
-						name: string
-						// +usage=Secret ref to fill in credentials
-						// +ui:label=Secret Ref
-						secretRef: #SecretRef
-					}]
+					secrets?: [...]
 					// +ui:label=Timeout
 					timeout?: string
 					// +usage=Webhook url to call

@@ -178,6 +178,7 @@ class Gen:
         self.dropped = []
         self.fields = 0
         self.refs = 0
+        self.loose = 0
 
     def emit(self, depth, text):
         self.lines.append("\t" * depth + text)
@@ -201,7 +202,14 @@ class Gen:
         if t == "boolean":
             return "bool"
         if t == "array":
-            return "[..." + self.type_of(s.get("items") or {}, depth, path + "[]") + "]"
+            items = s.get("items") or {}
+            if items.get("properties"):
+                # KubeVela 1.12's schema walk panics on a list of objects inside an if, as every provider's block
+                # is, so the store would get no form at all: such a list takes any element, and its help names
+                # the element's fields. ESO's CRD still checks them.
+                self.loose += 1
+                return "[...]"
+            return "[..." + self.type_of(items, depth, path + "[]") + "]"
         if t == "object" or "properties" in s:
             props = s.get("properties")
             if props:
@@ -225,6 +233,11 @@ class Gen:
             self.fields += 1
             optional = k not in req or "default" in c
             u = usage(c.get("description"), c.get("default") if optional else None, k)
+            items = c.get("items") or {}
+            if c.get("type") == "array" and items.get("properties"):
+                req_items = set(items.get("required") or [])
+                each = ", ".join(f + ("" if f in req_items else " (optional)") for f in sorted(items["properties"]))
+                u = (u + ". " if u else "") + "Each item: " + each
             if u:
                 self.emit(depth + 1, "// +usage=" + u)
             self.emit(depth + 1, "// +ui:label=" + label(k))
@@ -300,8 +313,8 @@ def main(argv):
     with open(STORE) as f:
         old = f.read()
     new = splice(splice(old, BEGIN, END, lines), TBEGIN, TEND, refuse)
-    summary = "%d providers (%d common, %d under other), %d fields, %d shared selectors, %d inline secret fields refused" % (
-        len(providers), len(COMMON), len(others), g.fields, g.refs, len(g.dropped))
+    summary = "%d providers (%d common, %d under other), %d fields, %d shared selectors, %d lists of objects untyped, %d inline secret fields refused" % (
+        len(providers), len(COMMON), len(others), g.fields, g.refs, g.loose, len(g.dropped))
     if len(new.encode()) > BUDGET:
         print("store.cue would be %d bytes, over the %d the crate leaves it: share more of the schema (SHARED)" % (
             len(new.encode()), BUDGET), file=sys.stderr)
