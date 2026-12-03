@@ -330,9 +330,11 @@ values?: {...}
 		enabled: *false | bool
 		// +usage=ConfigMaps in vela-system holding migrations of your own, labelled addons.oam.dev/migrations-for: argocd
 		// +ui:label=Your Migrations
+		// +ui:advanced
 		attach?: [...string]
 		// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/addon-migrate
 		// +ui:label=Image
+		// +ui:advanced
 		image?: string
 		// +usage=Deletes what 0.1.0 applied that the chart has no use for and that holds no state, and 0.1.0's definitions that no Application uses. Leaves the argocd Namespace and AppProject default
 		// +ui:label=Clean Up 0.x
