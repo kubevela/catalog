@@ -302,6 +302,18 @@ _defaultAgent: {
 	}
 }
 
+"uk1.datadoghq.com is a Datadog site": test.#AddonRender & {
+	addon: ".."
+	parameter: site: "uk1.datadoghq.com"
+	expect: components: "datadog-agent": properties: objects: [{spec: global: site: "uk1.datadoghq.com"}]
+}
+
+"us2.ddog-gov.com is a Datadog site": test.#AddonRender & {
+	addon: ".."
+	parameter: site: "us2.ddog-gov.com"
+	expect: components: "datadog-operator": properties: values: site: "us2.ddog-gov.com"
+}
+
 "refuses a site Datadog doesn't run": test.#AddonRender & {
 	addon: ".."
 	parameter: site: "datadoghq.io"

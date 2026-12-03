@@ -11,9 +11,9 @@ parameter: {
 	// +ui:label=Credentials Secret
 	// +ui:placeholder=datadog-secret
 	credentialsSecret: *"datadog-secret" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-	// +usage=The Datadog site your organisation is on, as in the address you sign in at: datadoghq.com (US1), us3.datadoghq.com, us5.datadoghq.com, datadoghq.eu (EU1), ap1.datadoghq.com, ap2.datadoghq.com or ddog-gov.com (US1-FED)
+	// +usage=The Datadog site your organisation is on, as in the address you sign in at: datadoghq.com (US1), us3.datadoghq.com, us5.datadoghq.com, datadoghq.eu (EU1), ap1.datadoghq.com, ap2.datadoghq.com, uk1.datadoghq.com, ddog-gov.com (US1-FED) or us2.ddog-gov.com
 	// +ui:label=Site
-	site: *"datadoghq.com" | "us3.datadoghq.com" | "us5.datadoghq.com" | "datadoghq.eu" | "ap1.datadoghq.com" | "ap2.datadoghq.com" | "ddog-gov.com"
+	site: *"datadoghq.com" | "us3.datadoghq.com" | "us5.datadoghq.com" | "datadoghq.eu" | "ap1.datadoghq.com" | "ap2.datadoghq.com" | "uk1.datadoghq.com" | "ddog-gov.com" | "us2.ddog-gov.com"
 	// +usage=Name the cluster reports to Datadog as: lowercase letters, digits, dots and hyphens, starting with a letter. On EKS, GKE and AKS the Cluster Agent finds it, so it may stay empty there; set it on any other cluster that uses features.autoscaling, or the Cluster Agent fails to start. One name covers every cluster the addon deploys to
 	// +ui:label=Cluster Name
 	clusterName?: =~"^[a-z]([-a-z0-9.]*[a-z0-9])?$" & =~"^.{1,80}$"
