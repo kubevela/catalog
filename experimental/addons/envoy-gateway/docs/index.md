@@ -96,6 +96,10 @@ what the parameters set. Nothing checks them, so use it at your own risk.
 and needs `replicas` of 2 or more. Each Gateway's Envoy proxies are a Deployment of their own, which Envoy Gateway
 creates in the addon's namespace.
 
+Already running envoy-gateway, from a `helm install`, your own Argo CD Application or a Flux HelmRelease? [Already
+running envoy-gateway?](/addons/catalog/envoy-gateway/already-running) has what the addon does with it, what it refuses,
+and how to hand it over.
+
 ## A Gateway, and routes to it
 
 `envoy-gateway/v1alpha1/gateway` writes a Gateway that listens on HTTP port 80 by default. `envoy-gateway/v1alpha1/http-route`
