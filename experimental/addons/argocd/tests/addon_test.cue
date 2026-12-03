@@ -183,16 +183,54 @@ _crateDefs: properties: objects: [{
 	expect: components: "crate-argocd": _crateDefs
 }
 
-"refuses Flux as the installer": test.#AddonRender & {
+"the default installs with vela and needs no other addon": test.#AddonRender & {
 	addon: ".."
-	parameter: installWith: "flux"
-	expect: error: =~"the argocd addon installs Argo CD with the vela installer only, not flux: set installWith vela"
+	expect: plan: {
+		scenarios: flux: false
+		dependencies: [{name: "fluxcd"}] @contains() @not()
+	}
 }
 
-"refuses Argo CD installing itself": test.#AddonRender & {
+"installWith flux has a HelmRelease install the argo-cd chart, and needs the fluxcd addon 4.0.0 or later": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: {
+		application: _noChart
+		components: argocd: {
+			type: "k8s-objects"
+			properties: objects: [{
+				apiVersion: "source.toolkit.fluxcd.io/v1"
+				kind:       "HelmRepository"
+				metadata: {name: "argocd", namespace: "vela-system"}
+				spec: url: "https://argoproj.github.io/argo-helm"
+			}, {
+				apiVersion: "helm.toolkit.fluxcd.io/v2"
+				kind:       "HelmRelease"
+				metadata: {name: "argocd", namespace: "vela-system"}
+				spec: {
+					releaseName:     "argocd"
+					targetNamespace: "argocd"
+					chart: spec: {chart: "argo-cd", version: "10.20.2", sourceRef: {kind: "HelmRepository", name: "argocd"}}
+					values: {crds: keep: true, dex: enabled: false, notifications: enabled: false}
+					// keepCRDs marks the chart's templates/ CRDs for Helm to leave at uninstall.
+					postRenderers: [{kustomize: patches: [{target: kind: "CustomResourceDefinition"}]}]
+				}
+			}]
+		}
+		components: "crate-argocd": _crateDefs
+		// Flux keeps the CRDs by their annotation; the keep policy is the vela installer's.
+		application: spec: policies: [{name: "argocd-keep-crds"}] @contains() @not()
+		plan: {
+			scenarios: flux: true
+			dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
+		}
+	}
+}
+
+"refuses Argo CD installing itself, naming the installers it takes": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "argo"
-	expect: error: =~"installs Argo CD with the vela installer only, not argo"
+	expect: error: =~"parameter installWith: conflicting values .*\"argo\""
 }
 
 "a range within the major is accepted": test.#AddonRender & {
