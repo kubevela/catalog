@@ -402,3 +402,91 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 	]
 	expect: phase: "failed"
 }
+
+// A CRD on the cluster, as Argo CD, Helm or anyone else left it. Each case names its own, as the cluster keeps CRDs.
+#CRD: {
+	_plural: string
+	_annotations: {[string]: string}
+	_labels: {[string]: string}
+	out: {
+		apiVersion: "apiextensions.k8s.io/v1"
+		kind:       "CustomResourceDefinition"
+		metadata: {
+			name: "\(_plural).demo.example"
+			if len(_annotations) > 0 {annotations: _annotations}
+			if len(_labels) > 0 {labels: _labels}
+		}
+		spec: {
+			group: "demo.example"
+			names: {plural: _plural, kind: "Demo\(_plural)", listKind: "Demo\(_plural)List"}
+			scope: "Namespaced"
+			versions: [{name: "v1", served: true, storage: true, schema: openAPIV3Schema: {type: "object", "x-kubernetes-preserve-unknown-fields": true}}]
+		}
+	}
+}
+// Argo CD's mark on what an Application applied: <application>:<group>/<kind>:<namespace>/<name>.
+#ArgoTracked: {
+	#CRD
+	_plural: string
+	_app:    *"demo" | string
+	_annotations: "argocd.argoproj.io/tracking-id": "\(_app):apiextensions.k8s.io/CustomResourceDefinition:/\(_plural).demo.example"
+}
+
+"owners on vela has Helm's marks put on the CRDs the addon's own Argo CD Application left, so Helm takes them into the release": test.#WorkflowStepExec & _owners & {
+	resources: [(#ArgoTracked & {_plural: "widgets"}).out, (#ArgoTracked & {_plural: "gadgets", _app: "demo-crds"}).out]
+	expect: {
+		phase:   "running"
+		message: "stamping the CRDs Argo CD left for Helm to take into the releases: gadgets.demo.example (demo-crds), widgets.demo.example (demo)"
+		calls: "vela/kube": "#Apply": [{
+			$params: value: {kind: "ServiceAccount", metadata: {name: "two-charts-adopt-crds", namespace: "vela-system"}}
+		}, {
+			// Only the CRDs it stamps, and only to read and mark them.
+			$params: value: {kind: "ClusterRole", metadata: name: "two-charts-adopt-crds", rules: [{
+				apiGroups: ["apiextensions.k8s.io"]
+				resources: ["customresourcedefinitions"]
+				resourceNames: ["gadgets.demo.example", "widgets.demo.example"]
+				verbs: ["get", "patch"]
+			}] @exact()}
+		}, {
+			$params: value: {kind: "ClusterRoleBinding", metadata: name: "two-charts-adopt-crds"}
+		}, {
+			$params: value: {kind: "Job", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, spec: template: spec: {
+				serviceAccountName: "two-charts-adopt-crds"
+				containers: [{env: [{name: "CRDS", value: "gadgets.demo.example=demo-crds widgets.demo.example=demo"}, {name: "NAMESPACE", value: "demo"}, ...]}]
+			}}
+		}] @exact()
+	}
+}
+
+"owners reads Argo CD's label tracking too, and a CRD labelled for the release": test.#WorkflowStepExec & _owners & {
+	resources: [(#CRD & {_plural: "sprockets", _labels: "app.kubernetes.io/instance": "demo"}).out]
+	expect: message: =~"sprockets\\.demo\\.example \\(demo\\)"
+}
+
+"owners leaves CRDs Helm already owns, another Application's, and every CRD on flux and argo": test.#WorkflowStepExec & _owners & {
+	resources: [
+		(#CRD & {_plural: "cogs", _annotations: {"argocd.argoproj.io/tracking-id": "demo:apiextensions.k8s.io/CustomResourceDefinition:/cogs.demo.example", "meta.helm.sh/release-name": "demo"}}).out,
+		(#ArgoTracked & {_plural: "levers", _app: "someone-else"}).out,
+	]
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": {"#List": _} @exact()
+	}
+}
+
+"owners on flux stamps nothing, as Flux takes over what Argo CD applied": test.#WorkflowStepExec & _owners & {
+	parameter: installWith: "flux"
+	resources: [(#ArgoTracked & {_plural: "pulleys"}).out]
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": {"#List": _} @exact()
+	}
+}
+
+"owners stamps nothing while it refuses another owner": test.#WorkflowStepExec & _owners & {
+	resources: [(#ArgoTracked & {_plural: "springs"}).out, (#App & {_name: "my-demo"}).out]
+	expect: {
+		phase: "failed"
+		calls: "vela/kube": {"#List": _} @exact()
+	}
+}
