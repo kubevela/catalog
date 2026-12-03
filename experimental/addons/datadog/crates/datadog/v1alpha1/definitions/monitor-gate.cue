@@ -139,8 +139,9 @@ template: {
 			{fail: "Timed out after \(parameter.timeout) waiting for monitors: \(strings.Join(list.Concat([_failing, _pending]), "; "))"}
 		},
 		if _ok && _now != _|_ if len(_failing)+len(_pending) > 0 {{wait: "Waiting for monitors: \(strings.Join(list.Concat([_failing, _pending]), "; "))"}},
+		// The message stays the same while nothing changes: a new one resets the engine's backoff to a poll a second.
 		if _ok && _now != _|_ if parameter.mode == "soak" && _since < _duration {
-			{wait: "Soaking for \(parameter.duration): \(_since)s so far, \(len(_mons)) monitors passing"}
+			{wait: "Soaking for \(parameter.duration): \(len(_mons)) monitors passing so far"}
 		},
 		if _ok && _now != _|_ {{done: "\(len(_mons)) monitors passing"}},
 	][0]

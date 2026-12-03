@@ -162,14 +162,14 @@ _gate: {
 	parameter: {monitorTags: ["service:shop"], mode: "soak", duration: "10m"}
 	resources: [_site.out, (_app & {_first: "2026-12-03T10:15:00Z"}).out]
 	mocks: "vela/http": "#HTTPDo": (_list & {_ms: [(_monitor & {_id: 1, _state: "OK", _triggered: 1796292000}).out]}).out
-	expect: {phase: "running", message: "Soaking for 10m: 300s so far, 1 monitors passing"}
+	expect: {phase: "running", message: "Soaking for 10m: 1 monitors passing so far"}
 }
 
 "soak's first run starts the clock": test.#WorkflowStepExec & _gate & {
 	parameter: {monitorTags: ["service:shop"], mode: "soak"}
 	resources: [_site.out, _app.out]
 	mocks: "vela/http": "#HTTPDo": (_list & {_ms: [(_monitor & {_id: 1, _state: "OK"}).out]}).out
-	expect: {phase: "running", message: "Soaking for 10m: 0s so far, 1 monitors passing"}
+	expect: {phase: "running", message: "Soaking for 10m: 1 monitors passing so far"}
 }
 
 "soak passes once duration has passed with every monitor OK": test.#WorkflowStepExec & _gate & {

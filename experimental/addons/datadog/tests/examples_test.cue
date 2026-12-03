@@ -107,7 +107,7 @@ _monitorGate: yaml.Unmarshal(#"""
 	context: stepName: "soak"
 	resources: [_site, (_running & {_from: _monitorGate, _step: "soak"}).out]
 	mocks: "vela/http": "#HTTPDo": {$returns: {statusCode: 200, header: Date: [_date], body: json.Marshal([{id: 1, name: "Shop errors", overall_state: "OK", state: groups: {}}])}}
-	expect: {phase: "running", message: "Soaking for 10m: 180s so far, 1 monitors passing"}
+	expect: {phase: "running", message: "Soaking for 10m: 1 monitors passing so far"}
 }
 
 _sloGate: yaml.Unmarshal(#"""
