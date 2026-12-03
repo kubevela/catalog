@@ -92,8 +92,16 @@ vela addon enable fluxcd installWith=argo
   `argo`.
 - Moving a running Flux from `vela` to `argo` reinstalls it: the `helmchart` release is uninstalled and Argo CD installs
   Flux again, so its controllers are down for a short while. The CRDs, and every Flux object, stay.
-- Moving back from `argo` to `vela` fails: Argo CD applies the chart's objects without Helm's ownership marks, so Helm
-  won't take them over. Disable the addon and enable it again with `installWith=vela` instead.
+- Moving back from `argo` to `vela` is refused: Argo CD applies the chart's objects without Helm's ownership marks, so
+  Helm won't take them over. Either disable the addon and enable it again with `installWith=vela`, which reinstalls
+  Flux and keeps its CRDs and every Flux object, or move it in place by hand, with no reinstall:
+
+  1. Remove the finalizer from the Argo CD Application, so deleting it leaves Flux running:
+     `kubectl -n argocd patch applications.argoproj.io fluxcd --type=json -p '[{"op":"remove","path":"/metadata/finalizers"}]'`
+  2. Label every object the Application lists in its `status.resources` `app.kubernetes.io/managed-by=Helm`, and
+     annotate it `meta.helm.sh/release-name=fluxcd` and `meta.helm.sh/release-namespace=flux-system`.
+  3. `vela addon upgrade fluxcd chartInstall=false installWith=vela`, which deletes the Application.
+  4. `vela addon upgrade fluxcd chartInstall=true`, and Helm takes the objects over in place.
 - Disabling deletes the Argo CD Application, and Argo CD deletes Flux with it, leaving the CRDs (with `keepCRDs`, the
   default) and an empty `flux-system` namespace.
 
