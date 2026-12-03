@@ -25,8 +25,8 @@ template: {
 	_seconds: time.ParseDuration(parameter.duration) div 1000000000
 
 	_refusals: [
-		if parameter.monitorID == _|_ && parameter.monitorTags == _|_ {"Name the monitors to mute, by monitorID or by monitorTags"},
-		if parameter.monitorID != _|_ && parameter.monitorTags != _|_ {"Name the monitors by monitorID or by monitorTags, not both"},
+		if parameter.monitorID != _|_ || parameter.monitorTags != _|_ {"monitorID and monitorTags are now monitors.id and monitors.tags"},
+		if parameter.monitors == _|_ {"Name the monitors to mute as monitors.id or monitors.tags, one of the two"},
 		if _seconds > 4*3600 {"A downtime from mute lasts at most 4h; for longer, use a downtime Datadog keeps on its own"},
 	]
 
@@ -81,8 +81,8 @@ template: {
 							attributes: {
 								scope: parameter.scope
 								monitor_identifier: [
-									if parameter.monitorID != _|_ {{monitor_id: [if (parameter.monitorID & int) != _|_ {parameter.monitorID}, strconv.Atoi(parameter.monitorID)][0]}},
-									if parameter.monitorTags != _|_ {{monitor_tags: parameter.monitorTags}},
+									if parameter.monitors.id != _|_ {{monitor_id: [if (parameter.monitors.id & int) != _|_ {parameter.monitors.id}, strconv.Atoi(parameter.monitors.id)][0]}},
+									if parameter.monitors.tags != _|_ {{monitor_tags: parameter.monitors.tags}},
 								][0]
 								schedule: end: then.end.$returns.date
 								// The marker names the run, so a duplicate from a retry is recognisable.
@@ -145,13 +145,19 @@ template: {
 		// +ui:label=Scope
 		// +ui:placeholder=env:prod AND service:shop
 		scope: =~"\\S"
-		// +usage=Id of the monitor to mute, such as 12345. Name monitors by monitorID or by monitorTags
-		// +ui:label=Monitor ID
-		// +ui:placeholder=12345
-		monitorID?: int & >0 | =~"^[1-9][0-9]*$"
-		// +usage=Mute every monitor carrying all these tags, such as service:shop
-		// +ui:label=Monitor Tags
-		monitorTags?: [...=~"^[A-Za-z0-9_./:-]+$"]
+		// +usage=The monitors to mute: one by id, or every monitor carrying all the tags given
+		// +ui:label=Monitors
+		// +ui:oneOf
+		monitors?: close({
+			// +usage=Id of the monitor, such as 12345
+			// +ui:label=By ID
+			// +ui:placeholder=12345
+			id: int & >0 | =~"^[1-9][0-9]*$"
+		}) | close({
+			// +usage=Tags a monitor must all carry, such as service:shop
+			// +ui:label=By Tags
+			tags: [...=~"^[A-Za-z0-9_./:-]+$"]
+		})
 		// +usage=How long the downtime lasts, at most 4h, such as 30m. It ends by itself then. Default: 30m
 		// +ui:label=Duration
 		// +ui:type=Duration

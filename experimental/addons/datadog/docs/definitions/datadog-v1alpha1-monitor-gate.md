@@ -24,7 +24,8 @@ spec:
       - name: soak
         type: datadog/v1alpha1/monitor-gate
         properties:
-          monitorTags: ["service:shop", "env:prod"]
+          monitors:
+            tags: ["service:shop", "env:prod"]
           mode: soak
           duration: 10m
 ```

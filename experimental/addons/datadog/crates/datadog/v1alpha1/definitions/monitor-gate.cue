@@ -24,8 +24,8 @@ template: {
 	_request: {timeout: "30s", header: "Content-Type": "application/json", headersFromSecret: _keys}
 
 	_refusals: [
-		if parameter.monitorIDs == _|_ && parameter.monitorTags == _|_ {"Name the monitors to gate on, by monitorIDs or by monitorTags"},
-		if parameter.monitorIDs != _|_ && parameter.monitorTags != _|_ {"Name the monitors by monitorIDs or by monitorTags, not both"},
+		if parameter.monitorIDs != _|_ || parameter.monitorTags != _|_ {"monitorIDs and monitorTags are now monitors.ids and monitors.tags"},
+		if parameter.monitors == _|_ {"Name the monitors to gate on as monitors.ids or monitors.tags, one of the two"},
 	]
 
 	site: kube.#Read & {
@@ -48,16 +48,16 @@ template: {
 	// Read only once the Config is known to have an application key, and the parameters are sound.
 	monitors: {
 		if len(_refusals) == 0 if _cfg.hasAppKey == "true" {
-			if parameter.monitorTags != _|_ {
+			if parameter.monitors.tags != _|_ {
 				byTags: http.#HTTPDo & {
 					$params: {
 						method:  "GET"
-						url:     "\(_cfg.apiURL)/api/v1/monitor?monitor_tags=\(strings.Join(parameter.monitorTags, ","))&group_states=all&page=0&page_size=101"
+						url:     "\(_cfg.apiURL)/api/v1/monitor?monitor_tags=\(strings.Join(parameter.monitors.tags, ","))&group_states=all&page=0&page_size=101"
 						request: _request
 					}
 				}
 			}
-			if parameter.monitorIDs != _|_ for id in parameter.monitorIDs {
+			if parameter.monitors.ids != _|_ for id in parameter.monitors.ids {
 				"\(id)": http.#HTTPDo & {
 					$params: {
 						method:  "GET"
@@ -109,7 +109,7 @@ template: {
 
 	// Read only from good answers: an error's body is no monitor.
 	_mons: [
-		if _ok && parameter.monitorTags != _|_ {json.Unmarshal(monitors.byTags.$returns.body)},
+		if _ok && parameter.monitors.tags != _|_ {json.Unmarshal(monitors.byTags.$returns.body)},
 		if _ok {[for k, c in monitors {json.Unmarshal(c.$returns.body)}]},
 		[],
 	][0]
@@ -123,7 +123,7 @@ template: {
 	}]
 	_timeout:  time.ParseDuration(parameter.timeout) div 1000000000
 	_duration: time.ParseDuration(parameter.duration) div 1000000000
-	_what: [if parameter.monitorTags != _|_ {"tagged \(strings.Join(parameter.monitorTags, ", "))"}, "named"][0]
+	_what: [if parameter.monitors.tags != _|_ {"tagged \(strings.Join(parameter.monitors.tags, ", "))"}, "named"][0]
 
 	_outcome: [
 		if len(_refusals) > 0 {{fail: _refusals[0]}},
@@ -158,12 +158,18 @@ template: {
 	}
 
 	parameter: {
-		// +usage=Ids of the monitors to gate on. Name monitors by monitorIDs or by monitorTags
-		// +ui:label=Monitor IDs
-		monitorIDs?: [...int & >0]
-		// +usage=Monitor tags, all of which a monitor must carry, such as service:shop and env:prod. At most 100 monitors may match
-		// +ui:label=Monitor Tags
-		monitorTags?: [...=~"^[A-Za-z0-9_./:-]+$"]
+		// +usage=The monitors to gate on: by id, or every monitor carrying all the tags given
+		// +ui:label=Monitors
+		// +ui:oneOf
+		monitors?: close({
+			// +usage=Ids of the monitors, such as 12345
+			// +ui:label=By ID
+			ids: [...int & >0]
+		}) | close({
+			// +usage=Tags a monitor must all carry, such as service:shop and env:prod. At most 100 monitors may match
+			// +ui:label=By Tags
+			tags: [...=~"^[A-Za-z0-9_./:-]+$"]
+		})
 		// +usage=check reads once and fails unless every monitor passes. wait waits until every monitor passes, up to timeout. soak waits for duration and fails if any monitor triggers meanwhile
 		// +ui:label=Mode
 		// +ui:optionLabel=wait:Wait for them to pass

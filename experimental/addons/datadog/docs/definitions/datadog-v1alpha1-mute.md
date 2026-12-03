@@ -24,7 +24,8 @@ spec:
             valueFrom: downtimeID
         properties:
           scope: env:prod AND service:shop
-          monitorTags: ["service:shop"]
+          monitors:
+            tags: ["service:shop"]
           duration: 30m
           message: Rolling out shop
       - name: deploy

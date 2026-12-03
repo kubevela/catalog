@@ -29,7 +29,7 @@ _mute: {
 }
 
 "makes a downtime ending duration after Datadog's now, marked with the Application and run": test.#WorkflowStepExec & _mute & {
-	parameter: {scope: "env:prod AND service:shop", monitorTags: ["service:shop"], duration: "45m", message: "Deploying shop."}
+	parameter: {scope: "env:prod AND service:shop", monitors: tags: ["service:shop"], duration: "45m", message: "Deploying shop."}
 	resources: [_site.out, _app]
 	mocks: "vela/http": "#HTTPDo": [_clock, _created]
 	expect: {
@@ -59,8 +59,8 @@ _mute: {
 	}
 }
 
-"monitorID mutes one monitor, and the default duration is 30m": test.#WorkflowStepExec & _mute & {
-	parameter: {scope: "*", monitorID: 42, muteFirstRecovery: false}
+"monitors.id mutes one monitor, and the default duration is 30m": test.#WorkflowStepExec & _mute & {
+	parameter: {scope: "*", monitors: id: 42, muteFirstRecovery: false}
 	resources: [_site.out, _app]
 	mocks: "vela/http": "#HTTPDo": [_clock, _created]
 	expect: calls: "vela/http": "#HTTPDo": [_, {$params: request: body: json.Marshal({data: {
@@ -75,8 +75,8 @@ _mute: {
 	}})}]
 }
 
-"monitorID as text, as VelaUX's form writes it, goes to Datadog as a number": test.#WorkflowStepExec & _mute & {
-	parameter: {scope: "*", monitorID: "42"}
+"monitors.id as text, as VelaUX's form writes it, goes to Datadog as a number": test.#WorkflowStepExec & _mute & {
+	parameter: {scope: "*", monitors: id: "42"}
 	resources: [_site.out, _app]
 	mocks: "vela/http": "#HTTPDo": [_clock, _created]
 	expect: calls: "vela/http": "#HTTPDo": [_, {$params: request: body: json.Marshal({data: {
@@ -92,7 +92,7 @@ _mute: {
 }
 
 "over 4h is refused before calling Datadog": test.#WorkflowStepExec & _mute & {
-	parameter: {scope: "*", monitorID: 42, duration: "4h1m"}
+	parameter: {scope: "*", monitors: id: 42, duration: "4h1m"}
 	resources: [_site.out, _app]
 	expect: {
 		phase:   "failed"
@@ -102,7 +102,7 @@ _mute: {
 }
 
 "exactly 4h is allowed": test.#WorkflowStepExec & _mute & {
-	parameter: {scope: "*", monitorID: 42, duration: "4h"}
+	parameter: {scope: "*", monitors: id: 42, duration: "4h"}
 	resources: [_site.out, _app]
 	mocks: "vela/http": "#HTTPDo": [_clock, _created]
 	expect: phase: "succeeded"
@@ -111,17 +111,17 @@ _mute: {
 "neither monitor selector is refused": test.#WorkflowStepExec & _mute & {
 	parameter: scope: "*"
 	resources: [_site.out, _app]
-	expect: {phase: "failed", message: "Name the monitors to mute, by monitorID or by monitorTags", calls: "vela/http"?: _|_}
+	expect: {phase: "failed", message: "Name the monitors to mute as monitors.id or monitors.tags, one of the two", calls: "vela/http"?: _|_}
 }
 
 "both monitor selectors are refused": test.#WorkflowStepExec & _mute & {
-	parameter: {scope: "*", monitorID: 1, monitorTags: ["service:shop"]}
+	parameter: {scope: "*", monitors: {id: 1, tags: ["service:shop"]}}
 	resources: [_site.out, _app]
-	expect: {phase: "failed", message: "Name the monitors by monitorID or by monitorTags, not both", calls: "vela/http"?: _|_}
+	expect: {phase: "failed", message: "Name the monitors to mute as monitors.id or monitors.tags, one of the two", calls: "vela/http"?: _|_}
 }
 
 "a refused key fails naming the permission, and nothing is posted": test.#WorkflowStepExec & _mute & {
-	parameter: {scope: "*", monitorID: 42}
+	parameter: {scope: "*", monitors: id: 42}
 	resources: [_site.out, _app]
 	mocks: "vela/http": "#HTTPDo": {$params: method: "GET", $returns: {statusCode: 403, body: #"{"errors":["Forbidden"]}"#}}
 	expect: {
@@ -132,14 +132,20 @@ _mute: {
 }
 
 "a bad downtime fails with Datadog's message": test.#WorkflowStepExec & _mute & {
-	parameter: {scope: "env:prod AND", monitorID: 42}
+	parameter: {scope: "env:prod AND", monitors: id: 42}
 	resources: [_site.out, _app]
 	mocks: "vela/http": "#HTTPDo": [_clock, {$params: method: "POST", $returns: {statusCode: 400, body: #"{"errors":[{"title":"Invalid scope"}]}"#}}]
 	expect: {phase: "failed", message: "Datadog answered 400: Invalid scope"}
 }
 
 "a Config without an application key fails before calling Datadog": test.#WorkflowStepExec & _mute & {
-	parameter: {scope: "*", monitorID: 42}
+	parameter: {scope: "*", monitors: id: 42}
 	resources: [(_site & {_appKey: "false"}).out, _app]
 	expect: {phase: "failed", message: "The datadog Config has no application key, which mute needs, with monitors_downtime", calls: "vela/http"?: _|_}
+}
+
+"the flat monitorID and monitorTags are refused, naming monitors": test.#WorkflowStepExec & _mute & {
+	parameter: {scope: "*", monitorID: 42}
+	resources: [_site.out, _app]
+	expect: {phase: "failed", message: "monitorID and monitorTags are now monitors.id and monitors.tags", calls: "vela/http"?: _|_}
 }

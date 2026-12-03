@@ -96,7 +96,8 @@ _monitorGate: yaml.Unmarshal(#"""
 	      - name: soak
 	        type: datadog/v1alpha1/monitor-gate
 	        properties:
-	          monitorTags: ["service:shop", "env:prod"]
+	          monitors:
+	            tags: ["service:shop", "env:prod"]
 	          mode: soak
 	          duration: 10m
 	"""#)
@@ -164,7 +165,8 @@ _mute: yaml.Unmarshal(#"""
 	            valueFrom: downtimeID
 	        properties:
 	          scope: env:prod AND service:shop
-	          monitorTags: ["service:shop"]
+	          monitors:
+	            tags: ["service:shop"]
 	          duration: 30m
 	          message: Rolling out shop
 	      - name: deploy

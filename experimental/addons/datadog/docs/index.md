@@ -68,6 +68,7 @@ Steps run in order, so a gate goes where it should hold the workflow:
 - `slo-gate`, before the deploy, stops a rollout while an SLO is breached or low on error budget. It checks once.
 - `monitor-gate`, after the deploy, either waits for monitors to pass (`wait`, the default, up to `timeout`), checks
   them once (`check`), or soaks: it waits `duration` and fails if any monitor triggers in that time (`soak`).
+  It names its monitors under `monitors`, by `ids` or by `tags`, one of the two.
 - `synthetics`, after the deploy, triggers Synthetic tests and waits for their results. Each run counts toward
   Datadog's Synthetics billing, so it triggers once per workflow run, and a step that waits, or a controller that
   restarts, polls the same batch rather than starting another.
@@ -90,7 +91,7 @@ Without an application key the step can't look first, so a retry after Datadog a
 ## Muting monitors
 
 `mute` makes a downtime that ends by itself after `duration`, at most 4 hours, so a workflow that fails half-way never
-leaves monitors muted. `unmute` ends it sooner: pass it `mute`'s `downtimeID` output, as the
+leaves monitors muted. It names them under `monitors`, one by `id` or every monitor carrying the `tags` given. `unmute` ends it sooner: pass it `mute`'s `downtimeID` output, as the
 example on `mute`'s page does. The downtime's message names the
 Application and the run, so you can tell the step's downtimes from others in Datadog.
 
