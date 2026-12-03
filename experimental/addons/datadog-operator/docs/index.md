@@ -165,6 +165,13 @@ To scale on Datadog's own recommendations instead, without an HPA, put the `auto
 
 ## What has been tested
 
-The addon's tests render every definition and installer offline. On a cluster, it has been checked without a Datadog
-key, so for the wiring only: that the operator, the agent and the Cluster Agent come up, that each resource applies,
-and that each reports the operator's errors. Nothing has reached Datadog from it.
+The addon's tests render every definition and installer offline. On a k3d cluster (KubeVela 1.12, Kubernetes 1.35) it
+has been checked without a Datadog key, so for the wiring only, with a dummy key in the Secret: the operator, the node
+agent and the Cluster Agent start (the node agent stays unready on the key), on the cluster itself or on a spoke alone,
+with the chart installed by KubeVela, Flux or Argo CD; chart `2.28.0` installs and moves to `2.33.0`, updating the CRDs
+in place; `replicas`, `resources`, `nodeSelector`, `site`, `clusterName`, `features`, `agentSpec`, `imageRegistry`,
+`keepCRDs` and a `values` override reach the chart or the DatadogAgent; and every definition's example applies. Those
+the operator writes to Datadog report the `apiResources` switch they wait for, then Datadog's answer to the dummy key
+(`403 Forbidden`); `metric` reports the same once an HPA reads it. The `service` trait's tags reached the pods and the
+admission controller injected the tracer; `instrumentation`, `autoscaler` and `agent-profile` went healthy. Nothing has
+reached Datadog from it.
