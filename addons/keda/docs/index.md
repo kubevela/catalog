@@ -273,7 +273,8 @@ KEDA's namespace, on port 8080, and list the host names in `hosts`.
 
 `keda-auto-scaler` renders as it did in 2.x, and now also says what KEDA reports and refuses the other autoscalers
 beside it. It reports no health, as before, and its `idleReplicaCount` of 0 by default scales idle workloads to zero.
-New work is better on `keda/v1alpha1/autoscaler`, which checks its triggers.
+New work is better on `keda/v1alpha1/autoscaler`, which checks its triggers. VelaUX hides `keda-auto-scaler` from its
+trait picker; Applications that use it keep working.
 
 ## Disabling
 

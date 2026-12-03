@@ -11,7 +11,7 @@ allow. This addon installs it with its Helm chart and gives application teams th
 | `keda/v1alpha1/trigger-auth` | component | A TriggerAuthentication or ClusterTriggerAuthentication, from a `keda-credentials` Config and more |
 | `keda/v1alpha1/pause-autoscaling` | workflow step | Pauses or resumes autoscaling for a stretch of a workflow |
 | `keda/v1alpha1/http-autoscaler` | trait, with `httpAddon=true` | Scales on HTTP traffic through the KEDA HTTP add-on, down to zero and back |
-| `keda-auto-scaler` | trait | The 2.x trait, as it was |
+| `keda-auto-scaler` | trait | The 2.x trait, as it was, hidden in VelaUX's picker |
 | `keda-credentials` | config template | Scaler credentials as a Secret keyed by the names KEDA reads |
 
 The crate's definitions are the `v1alpha1` API line of the `keda` crate, so an Application names them in full, as

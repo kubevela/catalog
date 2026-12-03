@@ -26,6 +26,15 @@ _kas: {
 	}
 }
 
+"fallback replicas follow minReplicaCount, and a partial fallback keeps the other default": test.#TraitRender & _kas & {
+	parameter: {
+		triggers: [{type: "cpu", metadata: value: "70"}]
+		minReplicaCount: 2
+		fallback: failureThreshold: 5
+	}
+	expect: outputs: scaler: spec: fallback: {failureThreshold: 5, replicas: 2} @exact()
+}
+
 "says what KEDA reports, active": test.#TraitStatus & _kas & {
 	parameter: triggers: [{type: "cpu", metadata: value: "70"}]
 	observed: outputs: scaler: status: conditions: [{type: "Ready", status: "True"}, {type: "Active", status: "True"}]
