@@ -135,8 +135,8 @@ _crdsJob: {
 
 "refuses a version range, since the Job applies one release's CRDs": test.#AddonRender & {
 	addon: ".."
-	parameter: version: "^2"
-	expect: error: =~"version \\^2 is a range, and the CRDs Job applies one release's CRDs: give an exact version"
+	parameter: version: "^2.8"
+	expect: error: =~"version \\^2.8 is a range, and the CRDs Job applies one release's CRDs: give an exact version"
 }
 
 "refuses a release older than 2.7.0": test.#AddonRender & {
