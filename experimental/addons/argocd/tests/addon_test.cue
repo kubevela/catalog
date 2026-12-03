@@ -50,8 +50,11 @@ _crateDefs: properties: objects: [{
 					repoServer: replicas:     1
 					applicationSet: replicas: 1
 					controller: replicas?:    _|_
-					configs?:                 _|_
-					global?:                  _|_
+					configs: {
+						params?: _|_
+						cm: "resource.customizations.health.core.oam.dev_Application": =~"obj.status.services"
+					}
+					global?: _|_
 				}
 			}
 		}
@@ -249,4 +252,22 @@ _crateDefs: properties: objects: [{
 	addon: ".."
 	parameter: version: ">=9 <11"
 	expect: error: =~"spans more than one major"
+}
+
+// Argo CD reads a KubeVela Application's health through a Lua check the chart writes into argocd-cm.
+"Argo CD reads a KubeVela Application's health from its phase and its services": test.#AddonRender & {
+	addon: ".."
+	expect: components: argocd: properties: values: configs: cm: "resource.customizations.health.core.oam.dev_Application": =~"phase == \"running\" and #unhealthy == 0" & =~"workflowSuspending" & =~"observedGeneration"
+}
+
+"kubeVelaHealth false leaves Argo CD's default for KubeVela Applications": test.#AddonRender & {
+	addon: ".."
+	parameter: kubeVelaHealth: false
+	expect: components: argocd: properties: values: configs?: _|_
+}
+
+"values win over the health check": test.#AddonRender & {
+	addon: ".."
+	parameter: values: configs: cm: "resource.customizations.health.core.oam.dev_Application": "hs = {status = \"Healthy\"}\nreturn hs"
+	expect: components: argocd: properties: values: configs: cm: "resource.customizations.health.core.oam.dev_Application": "hs = {status = \"Healthy\"}\nreturn hs"
 }
