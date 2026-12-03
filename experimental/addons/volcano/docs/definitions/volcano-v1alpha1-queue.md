@@ -4,8 +4,8 @@ idle unless `reclaimable` is false for them. `capability` caps what a queue's jo
 cluster; `guarantee` keeps resources for the queue alone.
 
 Queues are cluster-wide, so write them in an Application of the platform team's. Volcano makes the `default` and
-`root` queues itself, and the component refuses either name. A queue is healthy once it's `Open`, and its status counts
-the jobs running, queued and waiting in it.
+`root` queues itself, and the component refuses either name. A queue is healthy once it's `Open`, and its status says
+how much CPU and memory its jobs hold.
 
 ## Example
 

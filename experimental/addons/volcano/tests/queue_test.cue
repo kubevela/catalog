@@ -73,26 +73,33 @@ _queue: {
 	expect: error: =~"cpu"
 }
 
-"healthy once open, counting its jobs": test.#ComponentStatus & _queue & {
+// Volcano 1.16 reports what a queue holds as allocated, not as job counts.
+"healthy once open, with what it holds": test.#ComponentStatus & _queue & {
 	parameter: {}
-	observed: output: status: {state: "Open", running: 2, pending: 1, inqueue: 3, completed: 7}
+	observed: output: status: {state: "Open", allocated: {cpu: "900m", memory: "192Mi", pods: "3"}, reservation: {}}
 	expect: {
 		healthy: true
-		message: "Open: 2 running, 3 inqueue, 1 pending"
-		details: {state: "Open", running: "2", inqueue: "3", pending: "1", completed: "7"}
+		message: "Open: 900m CPU, 192Mi memory allocated"
+		details: {state: "Open", "allocated.cpu": "900m", "allocated.memory": "192Mi", "allocated.pods": "3"} @exact()
 	}
 }
 
-"the allocated resources are in the details": test.#ComponentStatus & _queue & {
+"open and holding nothing": test.#ComponentStatus & _queue & {
 	parameter: {}
-	observed: output: status: {state: "Open", allocated: {cpu: "6", memory: "12Gi"}}
-	expect: details: {"allocated.cpu": "6", "allocated.memory": "12Gi"}
+	observed: output: status: state: "Open"
+	expect: {healthy: true, message: "Open: nothing allocated"}
+}
+
+"the job counts an older Volcano reports are in the details": test.#ComponentStatus & _queue & {
+	parameter: {}
+	observed: output: status: {state: "Open", running: 2, pending: 1, inqueue: 3, completed: 7}
+	expect: details: {state: "Open", running: "2", inqueue: "3", pending: "1", completed: "7"} @exact()
 }
 
 "not healthy while closed": test.#ComponentStatus & _queue & {
 	parameter: {}
-	observed: output: status: {state: "Closed", running: 0}
-	expect: {healthy: false, message: "Closed: 0 running, 0 inqueue, 0 pending"}
+	observed: output: status: {state: "Closed", allocated: cpu: "0"}
+	expect: {healthy: false, message: "Closed: 0 CPU allocated"}
 }
 
 "not healthy before Volcano opens it": test.#ComponentStatus & _queue & {

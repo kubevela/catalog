@@ -13,20 +13,28 @@ queue: {
 			healthPolicy: #"""
 				isHealth: (*context.output.status.state | "") == "Open"
 				"""#
+			// Volcano 1.16 reports what a queue holds as allocated; older versions also counted its jobs.
 			customStatus: #"""
+				import "strings"
+
 				_s: *context.output.status | {}
+				_a: *_s.allocated | {}
+				_held: [
+					if _a.cpu != _|_ {"\(_a.cpu) CPU"},
+					if _a.memory != _|_ {"\(_a.memory) memory"},
+				]
 				message: [
 					if _s.state == _|_ {"Waiting for Volcano"},
-					"\(_s.state): \(*_s.running | 0) running, \(*_s.inqueue | 0) inqueue, \(*_s.pending | 0) pending",
+					if len(_held) == 0 {"\(_s.state): nothing allocated"},
+					"\(_s.state): \(strings.Join(_held, ", ")) allocated",
 				][0]
 				"""#
 			details: #"""
 				$s: *context.output.status | {}
-				state:     *$s.state | "Unknown"
-				running:   "\(*$s.running | 0)"
-				inqueue:   "\(*$s.inqueue | 0)"
-				pending:   "\(*$s.pending | 0)"
-				completed: "\(*$s.completed | 0)"
+				state: *$s.state | "Unknown"
+				for k in ["running", "inqueue", "pending", "completed"] if $s[k] != _|_ {
+					(k): "\($s[k])"
+				}
 				for r, q in *$s.allocated | {} {
 					"allocated.\(r)": "\(q)"
 				}
