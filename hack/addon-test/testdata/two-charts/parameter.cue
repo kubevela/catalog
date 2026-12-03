@@ -63,9 +63,11 @@ values?: {...}
 		enabled: *false | bool
 		// +usage=ConfigMaps in vela-system holding migrations of your own, labelled addons.oam.dev/migrations-for: two-charts
 		// +ui:label=Your Migrations
+		// +ui:advanced
 		attach?: [...string]
 		// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/addon-migrate
 		// +ui:label=Image
+		// +ui:advanced
 		image?: string
 	}
 	// A field after migration, so the end marker below is no field's trailing comment, which joins its help.
