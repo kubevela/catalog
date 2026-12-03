@@ -2045,7 +2045,7 @@ template: {
 					// +ui:label=URL
 					url: string
 				}
-				// +usage=Kubernetes Custom Resources: Configures this store to sync secrets from arbitrary Kubernetes resources, including both custom resources (CRDs) and core API resources. Resources are selected by API group, version and kind, where group can be "" (empty string) for core resources such as ConfigMap. Reading the core v1 Secret is intentionally blocked — use the Kubernetes provider for that
+				// +usage=Kubernetes Custom Resources: Configures this store to sync secrets from arbitrary Kubernetes resources, including both custom resources (CRDs) and core API resources. Resources are selected by API group, version and kind, where group can be "" (empty string) for core resources such as ConfigMap. Reading the core v1 Secret is intentionally blocked, use the Kubernetes provider for that
 				// +ui:label=Kubernetes Custom Resources
 				crd?: {
 					// +usage=Configures authentication to the Kubernetes API, same as the Kubernetes provider. Required when Server.URL is set (unless using AuthRef)
@@ -2128,7 +2128,7 @@ template: {
 					// +usage=Identifies the CRD by its API group, version and kind
 					// +ui:label=Resource
 					resource: {
-						// +usage=The API group of the resource. Use "" (empty string) for core Kubernetes resources such as ConfigMap; use e.g. "config.example.io" for a CRD. The field is required to be present in the manifest — write `group: ""` explicitly for core resources so typos fail at admission time rather than later at discovery
+						// +usage=The API group of the resource. Use "" (empty string) for core Kubernetes resources such as ConfigMap; use e.g. "config.example.io" for a CRD. The field is required to be present in the manifest, write `group: ""` explicitly for core resources so typos fail at admission time rather than later at discovery
 						// +ui:label=Group
 						group: string
 						// +usage=The Kubernetes resource kind (e.g. "MyCustomResource")

@@ -111,6 +111,8 @@ def usage(desc, default=None, key=None):
     # VelaUX blanks {{...}} in help, and reads text in angle brackets as an HTML tag.
     text = " ".join(s for s in re.split(r"(?<=\.) ", text) if "{{" not in s and "}}" not in s)
     text = re.sub(r"<([^<>]*)>", r"\1", text).replace("<", "").replace(">", "")
+    # The catalog's prose takes no dashes as punctuation.
+    text = re.sub(r"\s*[\u2014\u2013]\s*", ", ", text)
     if len(text) > 400:
         cut = text[:400].rfind(". ")
         text = text[: cut + 1] if cut > 0 else text[:400]
