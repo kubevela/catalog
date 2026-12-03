@@ -1,0 +1,170 @@
+import "vela/test"
+
+_pipeline: {
+	definition: "kargo/v1alpha1/pipeline"
+	context: {name: "shop", namespace: "shop"}
+}
+
+_promotion: gitops: {
+	repoURL: "https://git.example.com/shop/deploy.git"
+	path:    "envs/${{ ctx.stage }}/app.yaml"
+	update:  "vela-app"
+	images: [{repoURL: "ghcr.io/example/shop", component: 0}]
+	argoCDApp: "shop-${{ ctx.stage }}"
+}
+
+_warehouse: subscriptions: [{name: "web", repoURL: "ghcr.io/example/shop", constraint: "^1.4.0"}]
+
+"three stages in a line, each after the one before, sharing one promotion": test.#ComponentRender & _pipeline & {
+	parameter: {
+		warehouse: _warehouse
+		promotion: _promotion
+		stages: [{name: "dev"}, {name: "staging", soakTime: "30m"}, {name: "prod"}]
+	}
+	expect: {
+		output: {
+			kind: "Warehouse"
+			metadata: {name: "shop", namespace: "shop"}
+			spec: subscriptions: [{name: "web", image: {repoURL: "ghcr.io/example/shop", constraint: "^1.4.0"}}]
+		}
+		outputs: {
+			"stage-dev": {
+				kind: "Stage"
+				metadata: {name: "dev", namespace: "shop"}
+				spec: {
+					requestedFreight: [{origin: {kind: "Warehouse", name: "shop"}, sources: {direct: true} @exact()}]
+					promotionTemplate: spec: steps: [{uses: "git-clone"}, {uses: "yaml-update", config: path: "./src/envs/${{ ctx.stage }}/app.yaml"}, _, _, {uses: "argocd-update", config: apps: [{name: "shop-${{ ctx.stage }}"}]}]
+				}
+			}
+			"stage-staging": spec: requestedFreight: [{origin: name: "shop", sources: {stages: ["dev"], requiredSoakTime: "30m"} @exact()}]
+			"stage-prod": spec: requestedFreight: [{sources: {stages: ["staging"]} @exact()}]
+		}
+	}
+}
+
+"two stages, with per-stage vars and verification": test.#ComponentRender & _pipeline & {
+	parameter: {
+		warehouse: _warehouse
+		promotion: _promotion
+		vars: [{name: "team", value: "shop"}]
+		stages: [{name: "dev", vars: [{name: "replicas", value: "1"}]}, {
+			name: "prod"
+			vars: [{name: "replicas", value: "3"}]
+			verification: analysisTemplates: [{name: "smoke"}]
+		}]
+	}
+	expect: outputs: {
+		"stage-dev": spec: {
+			vars: [{name: "team", value: "shop"}, {name: "replicas", value: "1"}]
+			verification?: _|_
+		}
+		"stage-prod": spec: {
+			vars: [{name: "team", value: "shop"}, {name: "replicas", value: "3"}]
+			verification: analysisTemplates: [{name: "smoke", kind: "AnalysisTemplate"}]
+		}
+	}
+}
+
+"after fans out to two stages from one, and in again": test.#ComponentRender & _pipeline & {
+	parameter: {
+		warehouse: _warehouse
+		promotion: _promotion
+		stages: [
+			{name: "dev"},
+			{name: "staging-eu", after: ["dev"]},
+			{name: "staging-us", after: ["dev"]},
+			{name: "prod", after: ["staging-eu", "staging-us"], availability: "All"},
+		]
+	}
+	expect: outputs: {
+		"stage-staging-eu": spec: requestedFreight: [{sources: stages: ["dev"]}]
+		"stage-staging-us": spec: requestedFreight: [{sources: stages: ["dev"]}]
+		"stage-prod": spec: requestedFreight: [{sources: {stages: ["staging-eu", "staging-us"], availabilityStrategy: "All"}}]
+	}
+}
+
+"after empty takes Freight straight from the Warehouse, beside another stage": test.#ComponentRender & _pipeline & {
+	parameter: {
+		warehouse: _warehouse
+		promotion: _promotion
+		stages: [{name: "dev"}, {name: "hotfix", after: []}]
+	}
+	expect: outputs: "stage-hotfix": spec: requestedFreight: [{sources: {direct: true} @exact()}]
+}
+
+"a pipeline with no promotion makes control-flow stages": test.#ComponentRender & _pipeline & {
+	parameter: {warehouse: _warehouse, stages: [{name: "dev"}]}
+	expect: outputs: "stage-dev": spec: promotionTemplate?: _|_
+}
+
+"refuses a stage after one the pipeline doesn't have": test.#ComponentRender & _pipeline & {
+	parameter: {warehouse: _warehouse, promotion: _promotion, stages: [{name: "dev"}, {name: "prod", after: ["staging"]}]}
+	expect: error: =~"stage prod comes after staging, which is not an earlier stage"
+}
+
+"refuses a stage after a later one": test.#ComponentRender & _pipeline & {
+	parameter: {warehouse: _warehouse, promotion: _promotion, stages: [{name: "dev", after: ["prod"]}, {name: "prod"}]}
+	expect: error: =~"stage dev comes after prod, which is not an earlier stage"
+}
+
+"refuses two stages of one name": test.#ComponentRender & _pipeline & {
+	parameter: {warehouse: _warehouse, promotion: _promotion, stages: [{name: "dev"}, {name: "dev"}]}
+	expect: error: =~"stage dev is listed twice"
+}
+
+"refuses a pipeline with no stages": test.#ComponentRender & _pipeline & {
+	parameter: {warehouse: _warehouse, promotion: _promotion, stages: []}
+	expect: error: =~"stages"
+}
+
+"refuses a warehouse with another type's fields, as the warehouse definition does": test.#ComponentRender & _pipeline & {
+	parameter: {warehouse: subscriptions: [{name: "web", repoURL: "ghcr.io/example/shop", branch: "main"}], stages: [{name: "dev"}]}
+	expect: error: =~"subscription web is an image subscription: branch is for git"
+}
+
+_observed: {
+	_wh: *[{type: "Ready", status: "True", reason: "Reconciled"}] | _
+	_prod: *[{type: "Ready", status: "False", reason: "NoFreight", observedGeneration: 1}] | _
+	output: status: {
+		conditions:    _wh
+		lastFreightID: "f7e3a1c0d9b8"
+	}
+	outputs: {
+		"stage-dev": {
+			metadata: generation: 1
+			status: {
+				freightSummary: "f7e3a1c0d9b8"
+				conditions: [{type: "Ready", status: "True", reason: "Verified", observedGeneration: 1}]
+			}
+		}
+		"stage-prod": {
+			metadata: generation: 1
+			status: {
+				freightSummary: "0/1 Fulfilled"
+				conditions:     _prod
+			}
+		}
+	}
+}
+
+"healthy once the Warehouse is ready and every stage reconciled, with each stage's Freight": test.#ComponentStatus & _pipeline & {
+	parameter: {warehouse: _warehouse, promotion: _promotion, stages: [{name: "dev"}, {name: "prod"}]}
+	observed: _observed
+	expect: {
+		healthy: true
+		message: "Newest Freight f7e3a1c0d9b8; dev: f7e3a1c0d9b8, prod: no Freight yet"
+		details: {lastFreight: "f7e3a1c0d9b8", dev: "f7e3a1c0d9b8", prod: "0/1 Fulfilled"}
+	}
+}
+
+"not healthy while a stage cannot be reconciled, naming it": test.#ComponentStatus & _pipeline & {
+	parameter: {warehouse: _warehouse, promotion: _promotion, stages: [{name: "dev"}, {name: "prod"}]}
+	observed: _observed & {_prod: [{type: "Ready", status: "False", reason: "ReconcileError", message: "invalid promotion step", observedGeneration: 1}]}
+	expect: {healthy: false, message: "prod: ReconcileError: invalid promotion step"}
+}
+
+"not healthy while the Warehouse cannot reach its sources": test.#ComponentStatus & _pipeline & {
+	parameter: {warehouse: _warehouse, promotion: _promotion, stages: [{name: "dev"}, {name: "prod"}]}
+	observed: _observed & {_wh: [{type: "Ready", status: "False", reason: "DiscoveryFailed", message: "unauthorized"}]}
+	expect: {healthy: false, message: "Warehouse DiscoveryFailed: unauthorized"}
+}
