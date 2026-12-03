@@ -119,6 +119,9 @@ disabled, as its chart has no way to mark them kept for Argo CD.
 | `helm install keda` into the `keda` namespace | The defaults. The addon adopts the Helm release in place, with no reinstall. |
 | Anything else: your own Flux or Argo CD app, your cloud provider | `chartInstall=false`. The addon installs the definitions only, and KEDA stays where it is. |
 
+[Already running keda?](/addons/catalog/keda/already-running) has what each installer does with a release it finds, what
+the addon refuses, and how to let your own Argo CD Application or Flux HelmRelease go.
+
 ## Scaling a workload
 
 The `keda/v1alpha1/autoscaler` trait makes a ScaledObject for the component's Deployment or StatefulSet. KEDA scales to
