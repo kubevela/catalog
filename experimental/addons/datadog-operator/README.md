@@ -1,0 +1,53 @@
+# Datadog Operator (experimental)
+
+Installs the [Datadog Operator](https://docs.datadoghq.com/containers/datadog_operator/) from Datadog's chart into
+`datadog`, on every cluster, or the ones `clusters` names, and a DatadogAgent from the addon's parameters, which the
+operator turns into the Datadog Agent on every node and the Cluster Agent. Its definitions write the Datadog resources
+service teams own beside their Applications.
+
+It's in the catalog's experimental registry, which the first line adds. Create the keys' Secret first, on every cluster:
+
+```shell
+kubectl create namespace datadog
+kubectl create secret generic datadog-secret -n datadog --from-literal api-key=<API key> --from-literal app-key=<app key>
+vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
+vela addon enable datadog-operator site=datadoghq.eu                      # operator and agent
+vela addon enable datadog-operator apiResources.monitors=true             # and reconcile DatadogMonitors
+vela addon enable datadog-operator installWith=flux                       # through a Flux HelmRelease; needs the fluxcd addon 4.0.0 or later
+```
+
+| Definition | Type | What it is |
+| --- | --- | --- |
+| `datadog-operator/v1alpha1/monitor` | Component | A DatadogMonitor |
+| `datadog-operator/v1alpha1/slo` | Component | A DatadogSLO: metric, monitor or time-slice |
+| `datadog-operator/v1alpha1/dashboard` | Component | A DatadogDashboard |
+| `datadog-operator/v1alpha1/metric` | Component | A DatadogMetric, an HPA's external metric `datadogmetric@<namespace>:<name>` |
+| `datadog-operator/v1alpha1/agent-profile` | Component | A DatadogAgentProfile: agent settings for some nodes |
+| `datadog-operator/v1alpha1/api-test` | Component | A Synthetic API test: HTTP, SSL, DNS or TCP |
+| `datadog-operator/v1alpha1/browser-test` | Component | A Synthetic browser test |
+| `datadog-operator/v1alpha1/catalog-entity` | Component | A Software Catalog system, datastore, queue or API |
+| `datadog-operator/v1alpha1/downtime` | Component | A downtime muting monitors |
+| `datadog-operator/v1alpha1/slo-correction` | Component | A window an SLO leaves out |
+| `datadog-operator/v1alpha1/notification-rule` | Component | A monitor notification rule |
+| `datadog-operator/v1alpha1/notebook` | Component | A notebook |
+| `datadog-operator/v1alpha1/service` | Trait | Unified service tags, and the admission controller's injection |
+| `datadog-operator/v1alpha1/autoscaler` | Trait | A DatadogPodAutoscaler on the workload |
+| `datadog-operator/v1alpha1/instrumentation` | Trait | A DatadogInstrumentation: tracers, checks and logs for the workload |
+| `datadog-operator/v1alpha1/uptime-check` | Trait | A Synthetic HTTP test of the component's endpoint |
+| `datadog-operator/v1alpha1/catalog` | Trait | The component as a Software Catalog service |
+
+The last nine write DatadogGenericResources. Each kind of resource is reconciled only once its `apiResources` switch is
+on; their CRDs install either way.
+
+Needs KubeVela 1.12 or later and Kubernetes 1.20 or later. `version` is the chart's, exact or a range within one major,
+at `2.33.0` or later. The addon never takes a Datadog key: keys in `values` or `agentSpec` are refused, since KubeVela
+records both in the ResourceTracker. Disabling it deletes the DatadogAgent, then the operator, and leaves the CRDs
+(with `keepCRDs`) and the Secret.
+
+See [docs/index.md](docs/index.md) for the guide.
+
+## Tests
+
+```shell
+vela def test experimental/addons/datadog-operator/tests
+```
