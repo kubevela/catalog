@@ -224,7 +224,7 @@ _store: {
 
 "refuses a store with no provider": test.#ComponentRender & _store & {
 	parameter: scope: "namespace"
-	expect: error: =~"a store needs a provider: one of aws, azurekv, gcpsm, vault, openBao, kubernetes, onepasswordSDK or another of ESO's, under provider"
+	expect: error: =~"parameter.provider: field is required but not present"
 }
 
 "refuses two providers at once": test.#ComponentRender & _store & {

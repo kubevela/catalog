@@ -154,9 +154,19 @@ _es: {
 	expect: error: =~"needs data or dataFrom"
 }
 
-"refuses a dataFrom entry that is neither extract nor find, or both": test.#ComponentRender & _es & {
+"refuses a dataFrom entry with both extract and find": test.#ComponentRender & _es & {
 	parameter: {store: name: "vault", dataFrom: [{extract: remoteKey: "a", find: name: "b"}]}
-	expect: error: =~"each dataFrom entry is exactly one of extract or find"
+	expect: error: =~"parameter.dataFrom.0.(extract|find): field not allowed"
+}
+
+"refuses a dataFrom entry with neither extract nor find": test.#ComponentRender & _es & {
+	parameter: {store: name: "vault", dataFrom: [{rewrite: [{regexp: {source: "^a", target: ""}}]}]}
+	expect: error: =~"dataFrom 0 needs extract, or find with name, tags or path"
+}
+
+"rewrites the keys an extract gives": test.#ComponentRender & _es & {
+	parameter: {store: name: "vault", dataFrom: [{extract: remoteKey: "shop/config", rewrite: [{regexp: {source: "^", target: "shop_"}}]}]}
+	expect: output: spec: dataFrom: [{extract: {key: "shop/config"} @exact(), rewrite: [{regexp: {source: "^", target: "shop_"}}]}]
 }
 
 "refuses a namespaced store for a ClusterExternalSecret, which only a ClusterSecretStore serves everywhere": test.#ComponentRender & _es & {
