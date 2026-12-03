@@ -421,9 +421,11 @@ values?: {...}
 		enabled: *false | bool
 		// +usage=ConfigMaps in vela-system holding migrations of your own, labelled addons.oam.dev/migrations-for: keda
 		// +ui:label=Your Migrations
+		// +ui:advanced
 		attach?: [...string]
 		// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/addon-migrate
 		// +ui:label=Image
+		// +ui:advanced
 		image?: string
 		// +usage=Takes over the release the 2.x addon installed with Flux, so the chart upgrades it in place, by suspending the 2.x HelmRelease and recording its release
 		// +ui:label=Take Over 2.x
