@@ -1,7 +1,10 @@
 // This file sorts first on purpose: vela def test's render cases leak the kinds they output into client-go's
 // global scheme, and a step case patching one of those kinds afterwards (an ExternalSecret here) fails in the apply's
 // strategic merge.
-import "vela/test"
+import (
+	"encoding/yaml"
+	"vela/test"
+)
 
 _sync: {
 	definition: "external-secrets/v1alpha1/sync-secret"
@@ -124,4 +127,48 @@ _es: {
 
 "succeeds with nothing to sync when the Application made none": test.#WorkflowStepExec & _sync & {
 	expect: {phase: "succeeded", message: =~"No ExternalSecret in shop to sync"}
+}
+
+// The sync-secret page's example, character for character: change the two together.
+_exSync: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: shop
+	  namespace: shop
+	spec:
+	  components:
+	    - name: shop-db
+	      type: external-secrets/v1alpha1/external-secret
+	      properties:
+	        store:
+	          name: shop-secrets
+	        data:
+	          - key: password
+	            remoteKey: shop/db
+	            property: password
+	    - name: shop
+	      type: webservice
+	      properties:
+	        image: ghcr.io/example/shop:1.4.0
+	  workflow:
+	    steps:
+	      - name: secrets
+	        type: apply-component
+	        properties:
+	          component: shop-db
+	      - name: sync
+	        type: external-secrets/v1alpha1/sync-secret
+	        properties:
+	          name: shop-db
+	      - name: shop
+	        type: apply-component
+	        properties:
+	          component: shop
+	"""#)
+
+"the sync-secret page's example: the step succeeds once ESO has synced shop-db": test.#WorkflowStepExec & _sync & {
+	parameter: _exSync.spec.workflow.steps[1].properties
+	resources: [(_es & {_name: "shop-db", _force: "test-step-id 1-aaa", _synced: "2-bbb"}).out]
+	expect: phase: "succeeded"
 }
