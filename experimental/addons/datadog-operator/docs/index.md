@@ -16,7 +16,8 @@ its own reference page, linked from the [addon's overview](/addons/catalog/datad
 ## Install
 
 The addon is in the catalog's experimental registry, which the first command below adds. Before enabling it, create
-the Secret holding your Datadog keys, in the `datadog` namespace, on every cluster the addon deploys to:
+the Secret holding your Datadog keys, in the `datadog` namespace, on every cluster the addon deploys to. The operator
+reads it as it starts: without it, its pod waits in `CreateContainerConfigError` until the Secret exists.
 
 ```shell
 kubectl create namespace datadog
@@ -31,17 +32,28 @@ vela addon enable datadog-operator site=datadoghq.eu
 
 This installs the Datadog Operator chart `2.33.0` from `https://helm.datadoghq.com` into `datadog`, on every cluster,
 or the ones `clusters` names, then a DatadogAgent named `datadog` beside it. `site` is the Datadog site your
-organisation signs in at; it defaults to `datadoghq.com` (US1). Check it is running:
+organisation signs in at; it defaults to `datadoghq.com` (US1).
+
+The addon reports healthy once the chart is installed and the DatadogAgent applied; it does not wait for the agent, so
+a wrong key or a node the agent can't run on shows in the DatadogAgent, not in the addon's status. Check both:
 
 ```shell
 vela status addon-datadog-operator -n vela-system
 kubectl -n datadog get datadogagent datadog
+kubectl -n datadog get pods
 ```
+
+`AGENT` and `CLUSTER-AGENT` read `Running` once every pod is ready. A node agent that stays `Progressing`, with its
+`agent` container unready, usually has a key Datadog refuses: the operator logs `cannot validate datadog credentials:
+403 Forbidden`, and the agent logs `API Key invalid`. Correct the Secret; the pods pick it up when they restart
+(`kubectl -n datadog rollout restart daemonset/datadog-agent deployment/datadog-cluster-agent`).
 
 The addon needs KubeVela 1.12 or later, and Kubernetes 1.20 or later.
 
 `version` is the chart's version, exact or a range within one major, at `2.28.0` (Datadog Operator 1.31.0) or later:
-the oldest chart whose CRDs take everything the definitions write.
+the oldest chart whose CRDs take everything the definitions write. `vela addon upgrade` keeps every parameter you don't
+give it, so after a range such as `'version=^2.28.0'`, pin an exact version again by naming it: `vela addon upgrade
+datadog-operator version=2.33.0`.
 
 ### Keys
 
@@ -71,8 +83,10 @@ agentSpec:
 
 Set `agent=false` to install the operator alone and write your own DatadogAgent.
 
-`clusterName` is one name for every cluster the addon deploys to. Leave it empty on EKS, GKE and AKS, where the Cluster
-Agent finds each cluster's own; elsewhere, enable the addon per cluster (with `clusters`) to give each its name.
+`clusterName` is one name for every cluster the addon deploys to. On EKS, GKE and AKS the Cluster Agent finds each
+cluster's own, so it can stay empty there. Anywhere else, set it whenever `features.autoscaling` is on: without a
+cluster name the Cluster Agent exits at start (`autoscaling is enabled but no cluster name detected`) and restarts
+until it has one. To give each cluster its own name, enable the addon per cluster, with `clusters`.
 
 ### Which resources the operator reconciles
 
@@ -96,20 +110,58 @@ The operator watches every namespace, so these resources work in whichever names
 
 ### What disabling leaves
 
-Disabling the addon deletes the DatadogAgent first, so the operator removes the agents it made, then the operator. The
-Secret is yours and stays. With `keepCRDs` (the default), the Datadog CRDs stay too, whichever installer, and so does
-every resource in them that an Application still holds; the operator is gone, so nothing reconciles them, and the
-objects they made in Datadog stay in Datadog. Delete those Applications first, while the operator runs, to remove what
-they made in Datadog.
+Disabling the addon deletes the DatadogAgent first and waits until it is gone, which it is only once the operator has
+removed the node agent, the Cluster Agent and their cluster roles. Then the operator goes. This holds for every
+installer, on the hub or on other clusters. `vela addon disable` returns before the agents are gone, and the addon's
+Application goes once they are, about 15 seconds on a one-node cluster.
 
-With `keepCRDs=false`, the vela installer, Flux and Argo CD all delete the CRDs, and every Datadog resource on the
-cluster with them, without the operator removing anything from Datadog.
+Disabling the addon is refused while Applications still use its definitions. Delete them first, while the operator
+runs, so it removes what they made in Datadog. A Datadog resource left in a CRD with no operator is never reconciled,
+and what it made in Datadog stays there.
+
+The Secret is yours and stays. With `keepCRDs` (the default) the Datadog CRDs stay too, whichever installer, with
+anything still in them: with `features.autoscaling`, that includes the cluster-wide DatadogPodAutoscalerClusterProfiles
+`datadog-optimize-balance`, `datadog-optimize-cost` and `datadog-optimize-performance`. With `keepCRDs=false` the vela
+installer, Flux and Argo CD all delete the CRDs, and every Datadog resource on the cluster with them, without the
+operator removing anything from Datadog.
+
+The Cluster Agent makes some objects of its own as it runs, which nothing deletes:
+
+- `MutatingWebhookConfiguration` and `ValidatingWebhookConfiguration` `datadog-webhook`, cluster-wide, pointing at the
+  deleted `datadog-admission-controller` Service. They fail open, so pods are still admitted, but the API server
+  still calls them for every pod it admits;
+- ConfigMaps `datadog-cluster-id`, `datadog-leader-election` and `datadog-token`, and Secret `webhook-certificate`, in
+  `datadog`;
+- the operator's Lease `datadog-operator-lock`, in `datadog`. While it is there, an operator enabled again waits about
+  a minute for it to expire before it starts work.
 
 To remove what is left, on each cluster the addon ran on:
 
+1. Delete the Cluster Agent's webhooks:
+
+   ```shell
+   kubectl delete mutatingwebhookconfiguration,validatingwebhookconfiguration datadog-webhook
+   ```
+
+2. Delete the Datadog CRDs, if `keepCRDs` kept them, and every Datadog resource with them:
+
+   ```shell
+   kubectl get crd -o name | grep datadoghq.com | xargs kubectl delete
+   ```
+
+3. Delete the `datadog` namespace, with the Secret, the Cluster Agent's ConfigMaps and the Lease:
+
+   ```shell
+   kubectl delete namespace datadog
+   ```
+
+If the disable never finishes, the operator went before it could remove the agents (it crashed, or was deleted by
+hand), and the DatadogAgentInternal `datadog` waits on its finalizer. Release it, then delete what the operator would
+have:
+
 ```shell
-kubectl get crd -o name | grep datadoghq.com | xargs kubectl delete
-kubectl delete namespace datadog
+kubectl -n datadog patch datadogagentinternal datadog --type=merge -p '{"metadata":{"finalizers":null}}'
+kubectl get clusterrolebinding,clusterrole -o name | grep '/datadog-' | xargs kubectl delete
 ```
 
 ### Installing with Flux or Argo CD
@@ -158,20 +210,24 @@ components:
 ```
 
 An HPA in the `shop` namespace then scales on it as `metric: {name: "datadogmetric@shop:orders-queue"}`, of type
-`External`. The metric reports healthy once an autoscaler uses it: the Cluster Agent queries it only then.
+`External`. The metric reports healthy once an autoscaler uses it: the Cluster Agent queries it only then, and until
+then it says `Waiting for an autoscaler to use datadogmetric@shop:orders-queue`. If it still says so once an HPA reads
+it, check `features.externalMetrics` is on.
 
 To scale on Datadog's own recommendations instead, without an HPA, put the `autoscaler` trait on the workload, with
-`features.autoscaling`. Use one or the other on a workload, not both, and not beside KubeVela's own `hpa` trait.
+`features.autoscaling`, and `clusterName` off EKS, GKE and AKS (see [The agent](#the-agent)). Use one or the other on a workload, not both, and not beside KubeVela's own `hpa` trait.
 
 ## What has been tested
 
 The addon's tests render every definition and installer offline. On a k3d cluster (KubeVela 1.12, Kubernetes 1.35) it
 has been checked without a Datadog key, so for the wiring only, with a dummy key in the Secret: the operator, the node
-agent and the Cluster Agent start (the node agent stays unready on the key), on the cluster itself or on a spoke alone,
-with the chart installed by KubeVela, Flux or Argo CD; chart `2.28.0` installs and moves to `2.33.0`, updating the CRDs
-in place; `replicas`, `resources`, `nodeSelector`, `site`, `clusterName`, `features`, `agentSpec`, `imageRegistry`,
-`keepCRDs` and a `values` override reach the chart or the DatadogAgent; and every definition's example applies. Those
-the operator writes to Datadog report the `apiResources` switch they wait for, then Datadog's answer to the dummy key
-(`403 Forbidden`); `metric` reports the same once an HPA reads it. The `service` trait's tags reached the pods and the
-admission controller injected the tracer; `instrumentation`, `autoscaler` and `agent-profile` went healthy. Nothing has
-reached Datadog from it.
+agent and the Cluster Agent start (the node agent stays unready on the key, and the addon's status stays healthy), on
+the cluster itself or on a spoke alone, with the chart installed by KubeVela, Flux or Argo CD; chart `2.28.0` installs
+and moves to `2.33.0`, updating the CRDs in place; `replicas`, `resources`, `nodeSelector`, `site`, `clusterName`,
+`features`, `agentSpec`, `imageRegistry`, `keepCRDs` and a `values` override reach the chart or the DatadogAgent; and
+every definition's example applies. Those the operator writes to Datadog report the `apiResources` switch they wait
+for, then Datadog's answer to the dummy key (`403 Forbidden`); `metric` waits for an autoscaler, then reports the same
+once an HPA reads it. The `service` trait's tags reached the pods and the admission controller injected the tracer;
+`instrumentation`, `autoscaler` and `agent-profile` went healthy. Disabling removed the agents before the operator,
+leaving what [What disabling leaves](#what-disabling-leaves) lists, with KubeVela on the cluster itself, with Argo CD,
+and on a spoke; and with Flux in an earlier run. Nothing has reached Datadog from it.

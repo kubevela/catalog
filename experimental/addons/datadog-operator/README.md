@@ -41,8 +41,10 @@ on; their CRDs install either way.
 
 Needs KubeVela 1.12 or later and Kubernetes 1.20 or later. `version` is the chart's, exact or a range within one major,
 at `2.28.0` or later. The addon never takes a Datadog key: keys in `values` or `agentSpec` are refused, since KubeVela
-records both in the ResourceTracker. Disabling it deletes the DatadogAgent, then the operator, and leaves the CRDs
-(with `keepCRDs`) and the Secret.
+records both in the ResourceTracker. `features.autoscaling` needs `clusterName` off EKS, GKE and AKS. The addon's
+status doesn't follow the agent: check `kubectl -n datadog get datadogagent datadog`. Disabling it deletes the
+DatadogAgent and waits for the operator to remove the agents, then the operator, and leaves the CRDs (with
+`keepCRDs`), the Secret, and the Cluster Agent's webhooks and ConfigMaps; the guide lists them and how to remove them.
 
 See [docs/index.md](docs/index.md) for the guide.
 
