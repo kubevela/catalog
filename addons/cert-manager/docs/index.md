@@ -81,11 +81,50 @@ or `releaseName` if you set it.
 
 #### Switching installer
 
+Changing `installWith` on a running addon reinstalls cert-manager: the old installer uninstalls the release and the new
+one installs it again, so cert-manager is down for a few seconds. The CRDs stay, and with them every Issuer,
+Certificate and Secret.
+
 | From | To | What happens |
 | --- | --- | --- |
-| `helm install`, or `vela` | `flux` | Flux adopts the release in place. |
-| `flux` | `argo` | Flux uninstalls the release when its HelmRelease goes, and Argo CD installs again: cert-manager is down for a few seconds. Certificates and CRDs are kept. |
-| `argo` | `vela` | Not supported yet: Helm refuses objects Argo CD applied. |
+| `vela` | `flux` or `argo` | A reinstall: the release goes with the `helmchart` component, and the HelmRelease or Argo CD Application installs it again. |
+| `flux` | `vela` or `argo` | A reinstall: Flux uninstalls the release when its HelmRelease goes. |
+| `argo` | `flux` | A reinstall: Argo CD deletes what it applied when its Application goes. |
+| `argo` | `vela` | Doesn't go through, and cert-manager stays on Argo CD: Argo CD applies the chart without Helm's ownership labels and annotations, so Helm won't take it over. Disable the addon and enable it again with `installWith=vela`, which reinstalls, or move it by hand, below. |
+
+To move from Argo CD to `vela` with no reinstall, have Helm take over what Argo CD applied:
+
+1. Remove the Argo CD Application's finalizer, so deleting it leaves cert-manager running:
+
+   ```shell
+   kubectl -n argocd patch applications.argoproj.io cert-manager --type=json \
+     -p '[{"op":"remove","path":"/metadata/finalizers"}]'
+   ```
+
+2. Mark every object the Application lists as the Helm release's (with `releaseName` set, use it for `cert-manager`
+   in both annotations):
+
+   ```shell
+   kubectl -n argocd get applications.argoproj.io cert-manager -o json |
+     jq -r '.status.resources[] | "\(.kind)\(if (.group // "") != "" then "." + .group else "" end)/\(.name) \(.namespace // "")"' |
+     while read -r ref ns; do
+       kubectl ${ns:+-n "$ns"} label "$ref" app.kubernetes.io/managed-by=Helm --overwrite
+       kubectl ${ns:+-n "$ns"} annotate "$ref" meta.helm.sh/release-name=cert-manager \
+         meta.helm.sh/release-namespace=cert-manager --overwrite
+     done
+   ```
+
+3. Move to `vela` without installing the chart, which deletes the Application and leaves cert-manager as it is:
+
+   ```shell
+   vela addon upgrade cert-manager chartInstall=false installWith=vela
+   ```
+
+4. Install the chart again. Helm adopts the objects in place, keeping the same Deployments:
+
+   ```shell
+   vela addon upgrade cert-manager chartInstall=true
+   ```
 
 `vela addon upgrade` keeps the parameters you set before, so to install the chart after `chartInstall=false`, pass `chartInstall=true` too.
 
