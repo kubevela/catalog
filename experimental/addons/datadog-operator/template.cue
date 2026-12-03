@@ -15,9 +15,9 @@ _install: {
 		source:  "datadog-operator"
 		repoURL: "https://helm.datadoghq.com"
 		version: parameter.version
-		// The chart whose CRDs (DatadogPodAutoscaler v1alpha2, DatadogInstrumentation, the generic resource types) the
-		// crate's definitions are written against.
-		minVersion: "2.33.0"
+		// The oldest chart whose CRDs take everything the crate's definitions write: DatadogInstrumentation's apm and
+		// the software_catalog_entity and slo_correction generic resource types arrive in it.
+		minVersion: "2.28.0"
 	}
 	// Each parameter becomes a default, so the same key in parameter.values wins.
 	values: {

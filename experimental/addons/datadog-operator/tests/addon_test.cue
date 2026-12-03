@@ -216,20 +216,27 @@ _defaultAgent: {
 
 "takes a range within the major, from the oldest chart it knows": test.#AddonRender & {
 	addon: ".."
-	parameter: version: "^2.33.0"
-	expect: components: "datadog-operator": properties: chart: version: "^2.33.0"
+	parameter: version: "^2.28.0"
+	expect: components: "datadog-operator": properties: chart: version: "^2.28.0"
 }
 
-"refuses a chart older than the one whose CRDs the definitions were written against": test.#AddonRender & {
+// 2.28.0 (operator 1.31.0) is the oldest chart whose CRDs take every field and type the definitions write.
+"takes the oldest chart whose CRDs take everything the definitions write": test.#AddonRender & {
 	addon: ".."
-	parameter: version: "2.32.0"
-	expect: error:      =~"version 2.32.0 is older than 2.33.0, the oldest this addon supports"
+	parameter: version: "2.28.0"
+	expect: components: "datadog-operator": properties: chart: version: "2.28.0"
+}
+
+"refuses a chart older than that": test.#AddonRender & {
+	addon: ".."
+	parameter: version: "2.27.0"
+	expect: error:      =~"version 2.27.0 is older than 2.28.0, the oldest this addon supports"
 }
 
 "refuses a range starting below that chart": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "^2"
-	expect: error:      =~"version \\^2 starts below 2.33.0"
+	expect: error:      =~"version \\^2 starts below 2.28.0"
 }
 
 "refuses a range spanning majors": test.#AddonRender & {

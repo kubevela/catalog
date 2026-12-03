@@ -1,5 +1,5 @@
 parameter: {
-	// +usage=Datadog Operator chart version, exact or a range within one major such as ~2.33.0, at 2.33.0 or later. A range upgrades the operator whenever a newer chart in it is published
+	// +usage=Datadog Operator chart version, exact or a range within one major such as ~2.33.0, at 2.28.0 or later. A range upgrades the operator whenever a newer chart in it is published
 	// +ui:label=Datadog Operator Chart Version
 	// +ui:placeholder=2.33.0, or a range such as ~2.33.0
 	version: *"2.33.0" | string

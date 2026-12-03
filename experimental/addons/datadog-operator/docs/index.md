@@ -40,8 +40,8 @@ kubectl -n datadog get datadogagent datadog
 
 The addon needs KubeVela 1.12 or later, and Kubernetes 1.20 or later.
 
-`version` is the chart's version, exact or a range within one major, at `2.33.0` or later: the definitions are written
-against that release's CRDs.
+`version` is the chart's version, exact or a range within one major, at `2.28.0` (Datadog Operator 1.31.0) or later:
+the oldest chart whose CRDs take everything the definitions write.
 
 ### Keys
 

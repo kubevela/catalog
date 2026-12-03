@@ -40,7 +40,7 @@ The last nine write DatadogGenericResources. Each kind of resource is reconciled
 on; their CRDs install either way.
 
 Needs KubeVela 1.12 or later and Kubernetes 1.20 or later. `version` is the chart's, exact or a range within one major,
-at `2.33.0` or later. The addon never takes a Datadog key: keys in `values` or `agentSpec` are refused, since KubeVela
+at `2.28.0` or later. The addon never takes a Datadog key: keys in `values` or `agentSpec` are refused, since KubeVela
 records both in the ResourceTracker. Disabling it deletes the DatadogAgent, then the operator, and leaves the CRDs
 (with `keepCRDs`) and the Secret.
 
