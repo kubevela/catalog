@@ -330,6 +330,9 @@ vela addon enable kueue releaseName=my-kueue
 
 To keep running Kueue another way and use the definitions only, enable the addon with `chartInstall=false`.
 
+[Already running kueue?](/addons/catalog/kueue/already-running) has what each installer does with a release it finds,
+what the addon refuses, and how to let your own Argo CD Application or Flux HelmRelease go.
+
 ## Dashboard
 
 `dashboard=true` runs KueueViz, Kueue's dashboard of queues and workloads, with no ingress. Forward both of its
