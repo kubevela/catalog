@@ -18,7 +18,7 @@ _deployment: {
 	parameter: {}
 	expect: {
 		output: {
-			metadata: annotations?: _|_
+			metadata: annotations: "scheduling.volcano.sh/group-min-member"?: _|_
 			spec: template: {
 				metadata: annotations: {"scheduling.volcano.sh/queue-name": "default"} @exact()
 				spec: {schedulerName: "volcano", priorityClassName?: _|_}

@@ -10,7 +10,7 @@ _queue: {
 	expect: output: {
 		apiVersion: "scheduling.volcano.sh/v1beta1"
 		kind:       "Queue"
-		metadata: {name: "research", namespace?: _|_}
+		metadata: name: "research"
 		spec: {weight: 1, reclaimable: true} @exact()
 	}
 }
@@ -49,13 +49,15 @@ _queue: {
 	expect: error:     =~"queue research can't be its own parent"
 }
 
-"refuses Volcano's own root queue": test.#ComponentRender & _queue & {
+"refuses Volcano's own root queue": test.#ComponentRender & {
+	definition: _queue.definition
 	context: name: "root"
 	parameter: {}
 	expect: error: =~"Volcano makes the root and default queues itself: name the component something else"
 }
 
-"refuses Volcano's own default queue": test.#ComponentRender & _queue & {
+"refuses Volcano's own default queue": test.#ComponentRender & {
+	definition: _queue.definition
 	context: name: "default"
 	parameter: {}
 	expect: error: =~"Volcano makes the root and default queues itself"

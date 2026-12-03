@@ -57,7 +57,7 @@ _nightly: {
 }
 
 "refuses a schedule that isn't cron": test.#ComponentRender & _cron & {
-	parameter: _nightly & {schedule: "nightly"}
+	parameter: {schedule: "nightly", tasks: _nightly.tasks}
 	expect: error: =~"schedule"
 }
 
