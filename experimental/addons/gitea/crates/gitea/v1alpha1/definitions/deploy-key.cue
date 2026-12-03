@@ -154,6 +154,7 @@ template: {
 		title: =~"^[^\\s].*$"
 		// +usage=The public key, in OpenSSH form, such as ssh-ed25519 AAAA... flux. Or set publicKeyRef
 		// +ui:label=Public Key
+		// +ui:showWhen=publicKeyRef == null
 		publicKey?: string
 		// +usage=Secret in the Application's namespace holding the public key, such as the one flux create secret git writes. Or set publicKey
 		// +ui:label=Public Key From

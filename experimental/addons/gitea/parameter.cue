@@ -68,9 +68,9 @@ parameter: {
 			sslMode?: "disable" | "require" | "verify-ca" | "verify-full"
 		}
 	}
-	// +usage=Gitea's volume, holding repositories, attachments and, on sqlite, the database
+	// +usage=Gitea's volume, holding repositories, attachments and, on sqlite, the database. Default: a 10Gi claim of the cluster's default StorageClass
 	// +ui:label=Persistence
-	persistence: {
+	persistence?: {
 		// +usage=Keep data on a PersistentVolumeClaim. Off, it is an emptyDir and goes with the pod
 		// +ui:label=Enabled
 		enabled: *true | bool

@@ -33,6 +33,9 @@ _rootURL: [
 _registry: [if parameter.imageRegistry != _|_ {strings.TrimSuffix(parameter.imageRegistry, "/")}, ""][0]
 _external: parameter.database == "external" && parameter.externalDatabase != _|_
 
+// Gitea's volume is a 10Gi claim unless persistence is set.
+_persistence: *parameter.persistence | {enabled: true, size: "10Gi"}
+
 // Gitea's SSH server is off unless ssh is set.
 _ssh: *parameter.ssh | {enabled: false, serviceType: "ClusterIP"}
 
@@ -120,11 +123,11 @@ _install: {
 			}
 		}
 		persistence: {
-			enabled: *parameter.persistence.enabled | _
-			size:    *parameter.persistence.size | _
-			if parameter.persistence.storageClass != _|_ {storageClass: *parameter.persistence.storageClass | _}
-			if parameter.persistence.existingClaim != _|_ {
-				claimName: *parameter.persistence.existingClaim | _
+			enabled: *_persistence.enabled | _
+			size:    *_persistence.size | _
+			if _persistence.storageClass != _|_ {storageClass: *_persistence.storageClass | _}
+			if _persistence.existingClaim != _|_ {
+				claimName: *_persistence.existingClaim | _
 				create:    *false | _
 			}
 			// Helm and Flux leave a resource carrying the first at uninstall, Argo CD one carrying the second. The chart sets
