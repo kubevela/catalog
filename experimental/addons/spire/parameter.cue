@@ -38,11 +38,11 @@ parameter: {
 	jwtIssuer?: string
 	// +usage=Tornjak, a web UI for the SPIRE server: browse agents and identities, and create registration entries.
 	tornjak: {
-		// +usage=Install Tornjak: its backend beside the SPIRE server and its frontend, on every cluster SPIRE is installed on. The backend has no access control: anything that can reach it, including every pod in the cluster, can read and change what SPIRE issues. Use it to explore, not in production.
+		// +usage=Install Tornjak: its backend beside the SPIRE server and its frontend, on every cluster SPIRE is installed on. The backend has no access control of its own: whatever reaches it can read and change what SPIRE issues. A NetworkPolicy installed with it closes the backend to every pod, on a cluster whose network plugin enforces NetworkPolicies and port ranges; a port-forward still reaches it. Use it to explore, not in production.
 		enabled: *false | bool
 		// +usage=URL the browser reaches the Tornjak backend at. The default suits a port-forward of the backend to local port 10000.
 		apiServerURL: *"http://localhost:10000" | string
-		// +usage=Put Tornjak behind a sign-in with an OIDC provider such as Okta, Keycloak, Entra ID or Dex. An oauth2-proxy then serves the frontend and the backend on one host to signed-in users only, and a NetworkPolicy lets nothing else in the cluster reach the backend. Without it, Tornjak is open to whatever can reach it.
+		// +usage=Put Tornjak behind a sign-in with an OIDC provider such as Okta, Keycloak, Entra ID or Dex. An oauth2-proxy then serves the frontend and the backend on one host to signed-in users only, and a NetworkPolicy lets nothing else in the cluster reach the backend. Without it, nothing is exposed and Tornjak is reached with a port-forward.
 		auth?: {
 			// +usage=Issuer URL of the OIDC provider. For Okta, https://<org>.okta.com or https://<org>.okta.com/oauth2/default.
 			issuerURL: string
@@ -76,6 +76,6 @@ parameter: {
 		// +usage=Do not fail when it, or the key, is missing.
 		optional?: bool
 	}]
-	// +usage=Extra values for the spire Helm chart (https://github.com/spiffe/helm-charts-hardened/tree/main/charts/spire). They are merged with the values the parameters above produce: a value here replaces one from a parameter left at its default, and enabling fails if it contradicts a parameter that was set.
+	// +usage=Extra values for the spire Helm chart (https://github.com/spiffe/helm-charts-hardened/tree/main/charts/spire). They are merged with the values the parameters above produce: a value here replaces one from a parameter left at its default, and enabling fails if it contradicts a parameter that was set, or one of the settings the addon owns: Tornjak, the default identity's format, the controller manager's class, the namespaces and their layout, and, with Tornjak, the server's name.
 	values?: {...}
 }

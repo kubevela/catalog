@@ -50,11 +50,12 @@ without anyone writing SPIRE resources by hand.
   [Using a private registry](#using-a-private-registry).
 - **A trust domain name.** It is the host part of every SPIFFE ID and is awkward to change later. A DNS name you
   control is the usual choice; it does not have to resolve.
+- **Kubernetes 1.22 or later.**
 
 Only for some features:
 
-- Tornjak behind a sign-in: Kubernetes 1.22 or later, an ingress controller, an OIDC application at your identity provider, and a network
-  plugin that enforces NetworkPolicies.
+- Tornjak: a network plugin that enforces NetworkPolicies, port ranges included. Behind a sign-in, also an
+  ingress controller and an OIDC application at your identity provider.
 - Federation: a bundle endpoint the other side can reach, and theirs reachable from your SPIRE server.
 
 ## Install
@@ -112,15 +113,18 @@ its default, and enabling fails if it contradicts a parameter you set:
 vela addon enable experimental/spire trustDomain=prod.acme.io values.spire-server.podLabels.team=identity
 ```
 
-A few things `values` cannot do, because a parameter owns them and the addon's protections depend on them:
-install Tornjak (`tornjak.enabled`), change the default identity's format (`identityTemplate`), change the
-controller manager's class, or move SPIRE out of its namespaces. Enabling fails if it tries.
+A few things `values` cannot do, because the addon owns them and its protections depend on them: install
+Tornjak (`tornjak.enabled`), change the default identity's format (`identityTemplate`), change the controller
+manager's class, move SPIRE out of its namespaces or turn the chart's two-namespace layout off, and, with
+Tornjak installed, rename the server (`spire-server.nameOverride`). Enabling fails if it tries.
 
 ### What is refused when enabling
 
-A parameter that cannot be right, or a combination that cannot work, fails `vela addon enable` with its reason,
-before anything is installed. Every combination found wrong is listed in the one error. The checks on
-combinations are together in `resources/validation.cue`:
+A parameter that cannot be right, or a combination that cannot work, fails `vela addon enable` before anything
+is installed. The checks on combinations are together in `resources/validation.cue`, and every one of them
+that fails is listed in the one error, with its reason. A single parameter that does not fit its pattern is
+reported on its own, by the parameter's name and without a reason, and so is a value in `values` that
+contradicts something the addon owns. What is refused:
 
 - `trustDomain` that is not a name SPIFFE accepts: lowercase letters, digits, dots, hyphens and underscores.
 - A namespace Kubernetes or KubeVela owns (`default`, `kube-system`, `kube-public`, `kube-node-lease`,
@@ -144,8 +148,9 @@ What you pass as a parameter, `values` included, is stored as it is in the addon
 plane, where anyone who may read Applications in `vela-system` can read it. Do not put a secret there. There
 are two ways to keep one out:
 
-- **`valuesFrom`** reads chart values from a Secret in `vela-system`, on the control plane. The Secret holds
-  them as YAML under the key `values.yaml`:
+- **`valuesFrom`** reads chart values from a Secret, or a ConfigMap, in `vela-system`, on the control plane.
+  It holds them as YAML under the key `values.yaml`, or under the one `key` names, and `optional: true` lets
+  the install go on when it is missing:
 
   ```yaml
   apiVersion: v1
@@ -360,6 +365,22 @@ Things to know:
   To accept only `teller`, the server has to check the client's SPIFFE ID, which is in the certificate's URI
   name. Envoy and the SPIFFE libraries do that; plain nginx cannot.
 - Pick which containers get the files with `containers`, and where with `mountPath`.
+
+All of its properties:
+
+| Property | Default | |
+| --- | --- | --- |
+| `mountPath` | `/var/run/secrets/spiffe` | Directory the files are mounted in, read-only. |
+| `containers` | the first container | Containers of the component that get the files. |
+| `certFileName`, `keyFileName`, `bundleFileName` | `tls.crt`, `tls.key`, `ca.crt` | Names of the certificate, key and trust bundle files. |
+| `certFileMode`, `keyFileMode` | `0644` | Modes of the certificate and bundle, and of the key. JWT bundles and tokens follow them. |
+| `includeFederatedDomains` | `false` | Add the bundles of federated trust domains to the bundle file. |
+| `jwtSVIDs` | | Tokens to write, each with an `audience` and a `fileName`. |
+| `jwtBundleFileName` | | Also write the keys that verify JWT SVIDs, as JWKS, under this name. |
+| `runAsUser` | `65532` | User and group the helper runs as. Not root. |
+| `image` | `ghcr.io/spiffe/spiffe-helper:0.12.4` | The helper image. |
+| `resources` | | Resource requests and limits of the helper containers. |
+
 - **Not for Jobs.** The helper keeps running to renew the files, so a Job's pod would never complete. A Job that
   needs an identity can use `spiffe-workload-api` and fetch it itself.
 
@@ -369,7 +390,9 @@ Use this when the software fetches its own SVIDs: a SPIFFE library
 ([go-spiffe](https://github.com/spiffe/go-spiffe), java-spiffe, py-spiffe), Envoy's SDS, or the `spire-agent`
 CLI. They get rotation and peer ID checks for free, and need only the socket.
 
-`spiffe-workload-api` mounts it at `/spiffe-workload-api/spire-agent.sock` and sets `SPIFFE_ENDPOINT_SOCKET`:
+`spiffe-workload-api` mounts it at `/spiffe-workload-api/spire-agent.sock` and sets `SPIFFE_ENDPOINT_SOCKET`.
+Its properties are `mountPath` (default `/spiffe-workload-api`), `containers` (default the first container)
+and `env` (default `true`; `false` leaves the variable unset):
 
 ```yaml
 - name: whoami
@@ -616,7 +639,7 @@ vela addon enable experimental/spire trustDomain=prod.acme.io \
 | --- | --- |
 | `trustDomain` | The trust domain to federate with. |
 | `bundleEndpointURL` | HTTPS URL where it publishes its bundle. |
-| `profile` | `https_spiffe` (the default): the endpoint is verified by its SVID, and needs `endpointSPIFFEID`, usually `spiffe://<trustDomain>/spire/server`, and `trustDomainBundle`, the domain's bundle as JSON, for the first contact. `https_web`: the endpoint is verified by a certificate from a public CA. |
+| `profile` | `https_spiffe` (the default): the endpoint is verified by its SVID. It needs `endpointSPIFFEID`, usually `spiffe://<trustDomain>/spire/server`, and for the first contact the domain's bundle, given as JSON in `trustDomainBundle` unless the server has it another way. `https_web`: the endpoint is verified by a certificate from a public CA. |
 
 A component that lists the domain in `federatesWith` then receives its bundle, and `includeFederatedDomains`
 adds it to `ca.crt`. A domain the addon does not federate with is refused when the Application is applied:
@@ -671,6 +694,10 @@ If SPIRE cannot fetch the other domain's bundle, the component gets **no identit
 The addon is one Application on a KubeVela control plane, so a control plane has **one** SPIRE configuration:
 one trust domain and one `clusterName`. Enabling it again with other parameters does not add a second
 install. It replaces the first.
+
+Installing on more than one cluster from one control plane has not been tested. What follows is how the addon
+is written to behave; check it on your clusters, in particular that the chart is installed on each cluster
+and not only on the control plane's own.
 
 What `clusters` does:
 
@@ -822,7 +849,7 @@ it does: from any other pod, `curl -m 5 http://spire-tornjak-backend.spire-serve
 The policy allows every port of the server but the backend's two, which it writes as port ranges (`endPort`).
 The network plugin has to support those, as Calico and Cilium do. One that enforces NetworkPolicies but not
 port ranges would open only the first port of each range, and the agents could no longer reach the server
-once the sign-in is on.
+once Tornjak is installed, with or without a sign-in.
 
 NetworkPolicies add up: if another policy selects the SPIRE server pods and allows ports 10000 or 10443, that
 traffic is allowed as well. Do not add one that does.
@@ -834,7 +861,9 @@ let through too. Allow only platform administrators to create pods in that names
 
 Without `tornjak.auth`, nothing is exposed outside the cluster, and the NetworkPolicy still closes the
 backend's ports to every pod. Reach it with a port-forward, which does not come through the pod network.
-Forward both parts and open http://localhost:3000:
+The frontend, in your browser, calls the backend at `tornjak.apiServerURL`. Its default,
+`http://localhost:10000`, is the port-forward below; set it if you reach the backend another way. It is not
+used with `tornjak.auth`. Forward both parts and open http://localhost:3000:
 
 ```shell
 kubectl -n spire-server port-forward svc/spire-tornjak-backend 10000:10000 &
@@ -873,6 +902,8 @@ plugin as with a sign-in: the policy closes nothing where NetworkPolicies are no
     kubectl -n <serverNamespace> get pods -l app.kubernetes.io/name=server
     kubectl -n <serverNamespace> delete pod <the one that is not ready>
     ```
+
+    The label is the chart's own; it differs if you renamed the server with `values.spire-server.nameOverride`.
 - **With no server running, changes to SPIRE's resources may stop too.** The controller manager runs in the
   server's pod, and its webhook checks every `ClusterSPIFFEID`. The chart turns that webhook strict after an
   install or upgrade, and KubeVela, applying the chart's resources again, turns it lenient: which one holds at
