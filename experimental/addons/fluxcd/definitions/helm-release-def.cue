@@ -223,18 +223,23 @@ template: {
 	parameter: {
 		repoType: *"helm" | "git" | "oss" | "oci"
 		// +usage=The interval at which to check for repository/bucket and release updates, default to 5m
+		// +ui:advanced
 		pullInterval: *"5m" | string
 		// +usage=The  Interval at which to reconcile the Helm release, default to 30s
+		// +ui:advanced
 		interval: *"30s" | string
 		// +usage=The Git or Helm repository URL, OSS endpoint, accept HTTP/S or SSH address as git url,
 		url: string
 		// +usage=The name of the secret containing authentication credentials
 		secretRef?: string
 		// +usage=The timeout for operations like download index/clone repository, optional
+		// +ui:advanced
 		timeout?: string
 		// +usage=The timeout for operation `helm install`, optional
+		// +ui:advanced
 		installTimeout: *"10m" | string
 		// +usage=The name of the source already existed
+		// +ui:advanced
 		sourceName?: string
 
 		git?: {
@@ -257,6 +262,7 @@ template: {
 			// +usage=The bucket region, optional
 			region?: string
 		}
+		// +ui:advanced
 		helmrepository?: {
 			// +usage=The OIDC provider used for authentication purposes.The generic provider can be used for public repositories or when static credentials are used for authentication, either with spec.secretRef or spec.serviceAccountName
 			provider: *"generic" | "azure" | "aws" | "gcp"
@@ -273,6 +279,7 @@ template: {
 		// +usage=The release name
 		releaseName?: string
 		// +usage=Retry times when install/upgrade fail.
+		// +ui:advanced
 		retries: *3 | int
 		// +usage=Chart values
 		values?: #nestedmap
@@ -289,6 +296,7 @@ template: {
 			// +usage=Optional marks this ValuesReference as optional. When set, a not found error or the values reference is ignored, but any ValuesKey, TargetPath or transient error will still result in a reconciliation failure.
 			optional?: bool
 		}]
+		// +ui:advanced
 		upgradeCRD?: *false | bool
 	}
 

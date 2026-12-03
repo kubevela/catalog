@@ -238,6 +238,7 @@ template: {
 				}
 			}
 			// +usage=FilterTags enables filtering for only a subset of tags based on a set of rules. If no rules are provided, all the tags from the repository will be ordered and compared.
+			// +ui:advanced
 			filterTags?: {
 				// +usage=Extract allows a capture group to be extracted from the specified regular expression pattern, useful before tag evaluation.
 				extract?: string
@@ -245,21 +246,27 @@ template: {
 				pattern?: string
 			}
 			// +usage=Text added to the commit message of each image update
+			// +ui:advanced
 			commitMessage?: string
 			// +usage=Interval is the length of time to wait between scans of the image repository.
+			// +ui:advanced
 			interval: *"5m" | string
 		}
 		// +usage=The interval at which to check for repository/bucket and release updates, default to 5m
+		// +ui:advanced
 		pullInterval: *"5m" | string
 		// +usage=The Git or Helm repository URL, OSS endpoint or OCI repo, accept HTTP/S or SSH address as git url
 		url: string
 		// +usage=The name of the secret containing authentication credentials
 		secretRef?: string
 		// +usage=The timeout for operations like download index/clone repository, optional
+		// +ui:advanced
 		timeout?: string
 		// +usage=The name of the source already existed
+		// +ui:advanced
 		sourceName?: string
 
+		// +ui:advanced
 		decryption?: {
 			// +usage=Determines which decrypt method to use. Defaults to sops
 			provider: string
@@ -303,8 +310,10 @@ template: {
 		//+usage=Whether to delete objects that have already been applyed
 		prune: *true | bool
 		//+usage=This flag tells the controller to suspend subsequent kustomize executions, it does not apply to already started executions. Defaults to false.
+		// +ui:advanced
 		suspend: *false | bool
 		//+usage=Force instructs the controller to recreate resources when patching fails due to an immutable field change.
+		// +ui:advanced
 		force: *false | bool
 		//+usage=TargetNamespace sets or overrides the namespace in the kustomization.yaml file, optional
 		targetNamespace?: string
