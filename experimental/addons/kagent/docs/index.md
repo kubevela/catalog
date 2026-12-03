@@ -123,6 +123,10 @@ on each of them too, after creating the Secret on each:
 vela addon enable kagent clusters='{local,edge-1}'
 ```
 
+Already running kagent, from a `helm install`, your own Argo CD Application or a Flux HelmRelease? [Already running
+kagent?](/addons/catalog/kagent/already-running) has what the addon does with it, what it refuses, and how to hand it
+over.
+
 ## Your first agent
 
 A team brings its own model key, in its own namespace, and declares a model, an MCP server and an agent in one
