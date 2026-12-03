@@ -55,6 +55,7 @@ jobs:
           # its metadata, icon, docs and tests are there.
           hack/addon-install/sync.sh --check
           hack/addon-migrate/sync.sh --check
+          hack/addon-secret-source/sync.sh --check
           hack/addon-check/check.sh
           hack/addon-check/test.sh
 
