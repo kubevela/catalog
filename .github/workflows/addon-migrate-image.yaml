@@ -15,6 +15,9 @@ on:
     paths:
       - "hack/addon-migrate/runner/**"
       - ".github/workflows/addon-migrate-image.yaml"
+      # The runner's tests run each addon's own migrations.
+      - "addons/*/migrations/**"
+      - "experimental/addons/*/migrations/**"
   workflow_dispatch: {}
 
 env:
