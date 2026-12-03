@@ -298,7 +298,8 @@ _crdsJob: {
 		aws: roleArn: "arn:aws:iam::111122223333:role/eso"
 		gcp: serviceAccount: "eso@shop.iam.gserviceaccount.com"
 	}
-	expect: error: =~"podIdentity takes one of aws, azureWorkload or gcp"
+	// Its branches are closed, so a second identity is a field the chosen one does not allow.
+	expect: error: =~"podIdentity\\.(aws|gcp): field not allowed"
 }
 
 "logLevel reaches all three": test.#AddonRender & {

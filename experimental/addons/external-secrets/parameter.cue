@@ -2,6 +2,7 @@ parameter: {
 	// +usage=External Secrets Operator version, exact, at 2.7.0 or later within 2: the chart's, its image's, and the release whose CRDs the addon applies. A range is refused on every installer, since the CRDs come from one release. ESO supports only its newest minor and asks for upgrades one minor at a time
 	// +ui:label=External Secrets Version
 	// +ui:placeholder=2.15.0
+	// +ui:optionsFrom=chart:https://charts.external-secrets.io/external-secrets
 	version: *"2.15.0" | string
 	// +usage=Where the CRDs Job downloads ESO's CRDs, as this URL, then /v and the version, then /deploy/crds/bundle.yaml. Default: the external-secrets repository on GitHub. Set a mirror holding the same layout where clusters can't reach GitHub
 	// +ui:advanced
@@ -14,6 +15,8 @@ parameter: {
 	clusters?: [...string]
 	// +usage=Who issues the webhook's serving certificate. built-in: ESO's own cert-controller, which needs nothing else. cert-manager: a cert-manager Certificate from the issuer named, which needs the cert-manager addon 3.0.0 or later
 	// +ui:label=Webhook Certificates
+	// +ui:optionLabel=built-in:Built-in (ESO's cert-controller)
+	// +ui:optionLabel=cert-manager:cert-manager
 	certificates: *"built-in" | "cert-manager"
 	if certificates == "cert-manager" {
 		// +usage=The cert-manager issuer that signs the webhook's certificate
@@ -28,40 +31,43 @@ parameter: {
 			kind: *"ClusterIssuer" | "Issuer"
 		}
 	}
-	// +usage=A cloud identity for the controller's ServiceAccount, so stores on that cloud sign in with no credentials of their own. Set one
+	// +usage=A cloud identity for the controller's ServiceAccount, so stores on that cloud sign in with no credentials of their own: one of aws, azureWorkload or gcp
 	// +ui:label=Pod Identity
-	podIdentity?: {
+	// +ui:oneOf
+	podIdentity?: close({
 		// +usage=AWS IAM Roles for Service Accounts (IRSA)
 		// +ui:label=AWS
-		aws?: {
+		aws: {
 			// +usage=The IAM role the controller assumes
 			// +ui:label=Role ARN
 			// +ui:placeholder=arn:aws:iam::111122223333:role/external-secrets
 			roleArn: =~"^arn:"
 		}
+	}) | close({
 		// +usage=Azure Workload Identity
 		// +ui:label=Azure Workload Identity
-		azureWorkload?: {
+		azureWorkload: {
 			// +usage=Client ID of the managed identity or app registration the controller signs in as
 			// +ui:label=Client ID
 			clientId: =~"^[0-9a-fA-F-]{36}$"
 		}
+	}) | close({
 		// +usage=GKE Workload Identity
 		// +ui:label=GCP
-		gcp?: {
+		gcp: {
 			// +usage=The Google service account the controller acts as
 			// +ui:label=Service Account
 			// +ui:placeholder=external-secrets@my-project.iam.gserviceaccount.com
 			serviceAccount: =~"@.+\\.iam\\.gserviceaccount\\.com$"
 		}
-	}
+	})
 	// +usage=Replicas of the controller, the webhook and the cert-controller each. More than one elects a leader, so one reconciles at a time
 	// +ui:label=Replicas
 	replicas: *1 | int & >=1
 	// +usage=A PodDisruptionBudget for each, keeping one pod up while nodes drain. Needs replicas of 2 or more
 	// +ui:label=High Availability
 	highAvailability: *false | bool
-	// +usage=ServiceMonitors for Prometheus to scrape the three. Needs the Prometheus operator's CRDs; without them the chart leaves them out
+	// +usage=ServiceMonitors for Prometheus to scrape the controller, the webhook and the cert-controller. Needs the Prometheus operator's CRDs; without them the chart leaves them out
 	// +ui:label=Monitoring
 	monitoring: *false | bool
 	// +usage=What the API server does with a store or ExternalSecret while the webhook can't answer. Fail: refuses it, deletes included. Ignore: lets it through unchecked
@@ -72,11 +78,11 @@ parameter: {
 	// +ui:advanced
 	// +ui:label=Concurrent
 	concurrent: *1 | int & >=1
-	// +usage=How much the three log: info, debug, warn or error
+	// +usage=How much ESO's pods log: info, debug, warn or error
 	// +ui:advanced
 	// +ui:label=Log Level
 	logLevel: *"info" | "debug" | "warn" | "error"
-	// +usage=CPU and memory for the controller. The webhook and cert-controller keep the chart's, none set; values sets theirs
+	// +usage=CPU and memory for the controller. The webhook and cert-controller keep the chart's, none set
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Resources
@@ -85,34 +91,37 @@ parameter: {
 		// +ui:label=Requests
 		requests?: {
 			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=100m
 			// +ui:label=CPU
+			// +ui:type=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=128Mi
+			// +ui:label=Memory
+			// +ui:type=Memory
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 		// +usage=The most it may use
 		// +ui:label=Limits
 		limits?: {
 			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=500m
 			// +ui:label=CPU
+			// +ui:type=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=512Mi
+			// +ui:label=Memory
+			// +ui:type=Memory
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 	}
-	// +usage=Run the three only on nodes with these labels
+	// +usage=Run ESO's pods only on nodes with these labels
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Node Selector
 	nodeSelector?: [string]: string
-	// +usage=Taints the three tolerates, so it can run on nodes kept for it
+	// +usage=Taints ESO's pods tolerate, so they can run on nodes kept for them
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Tolerations
+	// +ui:itemLabel=key
 	tolerations?: [...{
 		// +usage=Taint key; leave empty with operator Exists to tolerate every taint
 		key?: string
@@ -126,7 +135,7 @@ parameter: {
 		// +ui:label=Toleration Seconds
 		tolerationSeconds?: int
 	}]
-	// +usage=Kubernetes affinity rules for the three, as in a pod spec
+	// +usage=Kubernetes affinity rules for ESO's pods, as in a pod spec
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Affinity
@@ -142,6 +151,7 @@ parameter: {
 				nodeSelectorTerms: [...{
 					// +usage=Node labels that must match
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -152,6 +162,7 @@ parameter: {
 					}]
 					// +usage=Node fields that must match, such as metadata.name
 					// +ui:label=Match Fields
+					// +ui:itemLabel=key
 					matchFields?: [...{
 						// +usage=Node field to match, such as metadata.name
 						key: string
@@ -171,6 +182,7 @@ parameter: {
 				preference: {
 					// +usage=Node labels that must match
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -181,6 +193,7 @@ parameter: {
 					}]
 					// +usage=Node fields that must match, such as metadata.name
 					// +ui:label=Match Fields
+					// +ui:itemLabel=key
 					matchFields?: [...{
 						// +usage=Node field to match, such as metadata.name
 						key: string
@@ -197,6 +210,7 @@ parameter: {
 		podAffinity?: {
 			// +usage=Rules that must hold to schedule a pod
 			// +ui:label=Required
+			// +ui:itemLabel=topologyKey
 			requiredDuringSchedulingIgnoredDuringExecution?: [...{
 				// +usage=Pods to place relative to
 				// +ui:label=Label Selector
@@ -206,6 +220,7 @@ parameter: {
 					matchLabels?: [string]: string
 					// +usage=Label rules the pods must meet
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -237,6 +252,7 @@ parameter: {
 						matchLabels?: [string]: string
 						// +usage=Label rules the pods must meet
 						// +ui:label=Match Expressions
+						// +ui:itemLabel=key
 						matchExpressions?: [...{
 							// +usage=Label to match
 							key: string
@@ -259,6 +275,7 @@ parameter: {
 		podAntiAffinity?: {
 			// +usage=Rules that must hold to schedule a pod
 			// +ui:label=Required
+			// +ui:itemLabel=topologyKey
 			requiredDuringSchedulingIgnoredDuringExecution?: [...{
 				// +usage=Pods to place relative to
 				// +ui:label=Label Selector
@@ -268,6 +285,7 @@ parameter: {
 					matchLabels?: [string]: string
 					// +usage=Label rules the pods must meet
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -299,6 +317,7 @@ parameter: {
 						matchLabels?: [string]: string
 						// +usage=Label rules the pods must meet
 						// +ui:label=Match Expressions
+						// +ui:itemLabel=key
 						matchExpressions?: [...{
 							// +usage=Label to match
 							key: string
@@ -317,7 +336,7 @@ parameter: {
 			}]
 		}
 	}
-	// +usage=PriorityClass for the three
+	// +usage=PriorityClass for ESO's pods
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Priority Class
@@ -337,6 +356,9 @@ parameter: {
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Image Flavour
+	// +ui:optionLabel=distroless:Distroless
+	// +ui:optionLabel=ubi:Red Hat UBI
+	// +ui:optionLabel=ubi-boringssl:Red Hat UBI with BoringSSL (FIPS)
 	imageFlavour: *"distroless" | "ubi" | "ubi-boringssl"
 
 	// --- shared install parameters: synced from hack/addon-install/parameter.cue, do not edit ---

@@ -3,7 +3,6 @@ package main
 import "strings"
 
 _certManager: parameter.certificates == "cert-manager"
-_identities: [for k in ["aws", "azureWorkload", "gcp"] if parameter.podIdentity[k] != _|_ {k}]
 _identity: *parameter.podIdentity | {}
 
 _install: {
@@ -90,9 +89,6 @@ _install: {
 
 if parameter.highAvailability if parameter.replicas < 2 {
 	_refuseHA: "highAvailability needs replicas of 2 or more: a PodDisruptionBudget over one replica never lets a node drain": true & false
-}
-if len(_identities) > 1 {
-	_refuseIdentity: "podIdentity takes one of aws, azureWorkload or gcp, and has \(strings.Join(_identities, " and "))": true & false
 }
 
 output: {
