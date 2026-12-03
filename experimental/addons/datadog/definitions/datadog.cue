@@ -135,10 +135,10 @@ template: {
       // +usage=name of host mount volume (default datadog)
       volumeName: *"datadog" | string
 
-      // +usage=source for logging - added as an annotation 'ad.datadoghq.com/<component name>.logs: [{"source":"<this value>"}]', and if logDirectSubmissionIntegrations is given, also assigned to DD_LOGS_DIRECT_SUBMISSION_SOURCE env var.
+      // +usage=source for logging - added as the annotation ad.datadoghq.com/COMPONENT.logs, with this value as its source, and if logDirectSubmissionIntegrations is given, also assigned to DD_LOGS_DIRECT_SUBMISSION_SOURCE env var.
       source?: string
 
-      // +usage=auto-map standard dependencies to <serviceName>-dependency by setting DD_TRACE_SERVICE_MAPPING env var (default false)
+      // +usage=auto-map standard dependencies to serviceName-dependency by setting DD_TRACE_SERVICE_MAPPING env var (default false)
       autoDependencyMap: *false | bool
 
       // +usage=comma-separated list of dependencies to be used by autoDependencyMap (default "http-client,redis,sql-server,kafka,faulthandlingdb")
