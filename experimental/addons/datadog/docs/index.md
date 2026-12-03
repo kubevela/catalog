@@ -75,7 +75,8 @@ Steps run in order, so a gate goes where it should hold the workflow:
 A gate that matches nothing fails, so a typo in a tag or query never lets a rollout through. `timeout` and `duration`
 count from when the step first ran, and Datadog's own clock tells the time, so a soak survives a controller restart.
 
-A step that waits retries with KubeVela's backoff, so it reads Datadog every few seconds at first and less often after.
+A step that waits retries with KubeVela's backoff: once a second at first, then less and less often, down to once a
+minute while nothing changes. So a soak or a wait can run up to a minute past its `duration` or `timeout`.
 A 429 or a 5xx from Datadog waits and tries again; anything else Datadog refuses fails the step with Datadog's reason.
 
 ## Recording deployments
