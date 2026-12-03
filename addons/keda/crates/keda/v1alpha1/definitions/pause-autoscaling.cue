@@ -5,6 +5,7 @@ import (
 
 "pause-autoscaling": {
 	type:        "workflow-step"
+	alias:       "Pause KEDA Autoscaling"
 	description: "Pauses KEDA's autoscaling, or resumes it, for a maintenance window or a migration: one ScaledObject or ScaledJob by name, or every one this Application (or a label selector) picks. A paused ScaledObject holds its workload at the replicas it has."
 }
 

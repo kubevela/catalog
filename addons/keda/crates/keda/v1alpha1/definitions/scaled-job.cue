@@ -5,6 +5,7 @@ import (
 
 "scaled-job": {
 	type:        "component"
+	alias:       "KEDA Scaled Job"
 	description: "Runs a container as Kubernetes Jobs that KEDA starts to match the work waiting, through a ScaledJob: one Job per message, row or build, none while there's nothing to do. For long-running work a Deployment can't stop halfway through."
 	attributes: {
 		workload: type: "autodetects.core.oam.dev"
@@ -35,6 +36,7 @@ import (
 }
 
 template: {
+	_ss: *parameter.scalingStrategy | {strategy: "default"}
 	_t: #Triggers & {
 		triggers: parameter.triggers
 		schedules: []
@@ -46,7 +48,7 @@ template: {
 		for t in parameter.triggers if t.type == "cpu" || t.type == "memory" {
 			"trigger \(t.name): KEDA scales Jobs on work waiting, not on \(t.type); use the autoscaler trait on a Deployment for that"
 		},
-		if parameter.scalingStrategy.strategy != "custom" if parameter.scalingStrategy.queueLengthDeduction != _|_ || parameter.scalingStrategy.runningJobPercentage != _|_ {
+		if _ss.strategy != "custom" if _ss.queueLengthDeduction != _|_ || _ss.runningJobPercentage != _|_ {
 			"scalingStrategy: queueLengthDeduction and runningJobPercentage need strategy custom"
 		},
 		for p in _t.problems {p},
@@ -101,10 +103,10 @@ template: {
 			envSourceContainerName:     context.name
 			if parameter.rollout != "default" {rollout: strategy: parameter.rollout}
 			scalingStrategy: {
-				strategy: parameter.scalingStrategy.strategy
-				if parameter.scalingStrategy.queueLengthDeduction != _|_ {customScalingQueueLengthDeduction: parameter.scalingStrategy.queueLengthDeduction}
-				if parameter.scalingStrategy.runningJobPercentage != _|_ {customScalingRunningJobPercentage: parameter.scalingStrategy.runningJobPercentage}
-				if parameter.scalingStrategy.combine != _|_ {multipleScalersCalculation: parameter.scalingStrategy.combine}
+				strategy: _ss.strategy
+				if _ss.queueLengthDeduction != _|_ {customScalingQueueLengthDeduction: _ss.queueLengthDeduction}
+				if _ss.runningJobPercentage != _|_ {customScalingRunningJobPercentage: _ss.runningJobPercentage}
+				if _ss.combine != _|_ {multipleScalersCalculation: _ss.combine}
 			}
 			triggers: _t.out
 		}
@@ -134,15 +136,37 @@ template: {
 			// +usage=Read it from a Secret or ConfigMap key rather than writing it here
 			// +ui:label=Value From
 			valueFrom?: {
-				secretKeyRef?: {name: string, key: string}
-				configMapKeyRef?: {name: string, key: string}
+				// +usage=A key of a Secret in the component's namespace
+				// +ui:label=Secret Key
+				secretKeyRef?: {
+					// +usage=The Secret's name
+					// +ui:label=Secret
+					// +ui:type=SecretSelect
+					name: string
+					// +usage=The key holding the value
+					// +ui:label=Key
+					// +ui:type=SecretKeySelect
+					key: string
+				}
+				// +usage=A key of a ConfigMap in the component's namespace
+				// +ui:label=ConfigMap Key
+				configMapKeyRef?: {
+					// +usage=The ConfigMap's name
+					// +ui:label=ConfigMap
+					name: string
+					// +usage=The key holding the value
+					// +ui:label=Key
+					key: string
+				}
 			}
 		}]
 		// +usage=CPU each Job's container requests, such as 500m
 		// +ui:label=CPU
+		// +ui:type=CPU
 		cpu?: string
 		// +usage=Memory each Job's container requests, and its limit, such as 512Mi
 		// +ui:label=Memory
+		// +ui:type=Memory
 		memory?: string
 		// +usage=The ServiceAccount the Jobs run as
 		// +ui:advanced
@@ -193,16 +217,18 @@ template: {
 		// +usage=How KEDA counts the Jobs to start
 		// +ui:advanced
 		// +ui:label=Scaling Strategy
-		scalingStrategy: {
+		scalingStrategy?: {
 			// +usage=default subtracts running Jobs from the work waiting; accurate also counts Jobs still pending; eager starts as many as maxReplicas allows; custom uses the two settings below
 			// +ui:label=Strategy
 			strategy: *"default" | "accurate" | "eager" | "custom"
-			// +usage=With custom: Jobs to subtract from the work waiting
-			// +ui:label=Queue Length Deduction
-			queueLengthDeduction?: int
-			// +usage=With custom: the share of running Jobs to subtract, from 0 to 1, such as "0.5"
-			// +ui:label=Running Job Percentage
-			runningJobPercentage?: =~"^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+			if strategy == "custom" {
+				// +usage=Jobs to subtract from the work waiting
+				// +ui:label=Queue Length Deduction
+				queueLengthDeduction?: int
+				// +usage=The share of running Jobs to subtract, from 0 to 1, such as "0.5"
+				// +ui:label=Running Job Percentage
+				runningJobPercentage?: =~"^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+			}
 			// +usage=With several triggers: max, min, avg or sum of what they ask for
 			// +ui:label=Combine
 			combine?: "max" | "min" | "avg" | "sum"
@@ -226,12 +252,29 @@ template: {
 		name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 		// +usage=What to scale on: cpu or memory use, a Prometheus query, a queue or stream's backlog, a metrics API, a count of pods, Datadog, a cron window, or other for any other KEDA scaler
 		// +ui:label=Type
+		// +ui:optionLabel=cpu:CPU
+		// +ui:optionLabel=memory:Memory
+		// +ui:optionLabel=prometheus:Prometheus
+		// +ui:optionLabel=kafka:Kafka
+		// +ui:optionLabel=rabbitmq:RabbitMQ
+		// +ui:optionLabel=aws-sqs-queue:AWS SQS Queue
+		// +ui:optionLabel=redis:Redis List
+		// +ui:optionLabel=redis-streams:Redis Streams
+		// +ui:optionLabel=gcp-pubsub:GCP Pub/Sub
+		// +ui:optionLabel=azure-servicebus:Azure Service Bus
+		// +ui:optionLabel=nats-jetstream:NATS JetStream
+		// +ui:optionLabel=metrics-api:Metrics API
+		// +ui:optionLabel=kubernetes-workload:Kubernetes Workload
+		// +ui:optionLabel=datadog:Datadog
+		// +ui:optionLabel=cron:Cron Window
+		// +ui:optionLabel=other:Other KEDA Scaler
 		type: "cpu" | "memory" | "prometheus" | "kafka" | "rabbitmq" | "aws-sqs-queue" | "redis" | "redis-streams" | "gcp-pubsub" | "azure-servicebus" | "nats-jetstream" | "metrics-api" | "kubernetes-workload" | "datadog" | "cron" | "other"
 		// +usage=The TriggerAuthentication or ClusterTriggerAuthentication holding the credentials this trigger reads, such as one from the keda/v1alpha1/trigger-auth component
 		// +ui:label=Authentication
 		authentication?: {
-			// +usage=Its name
+			// +usage=The TriggerAuthentication's name: a keda/v1alpha1/trigger-auth component's is its own name
 			// +ui:label=Name
+			// +ui:type=ComponentSelect
 			name: =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
 			// +usage=TriggerAuthentication, in this namespace, or ClusterTriggerAuthentication
 			// +ui:label=Kind
@@ -276,9 +319,17 @@ template: {
 			// +usage=Skip checking Prometheus' certificate
 			// +ui:label=Unsafe SSL
 			unsafeSsl: *false | bool
-			// +usage=How the credentials in authentication reach Prometheus: basic, bearer, tls, custom (a header) or oauth
+		}
+		if type == "prometheus" || type == "metrics-api" {
+			// +usage=How the credentials in authentication reach the server: basic, bearer, tls, custom (a header), oauth, or apiKey (metrics-api only)
 			// +ui:label=Auth Mode
-			authMode?: "basic" | "bearer" | "tls" | "custom" | "oauth"
+			// +ui:optionLabel=basic:Basic
+			// +ui:optionLabel=bearer:Bearer Token
+			// +ui:optionLabel=tls:TLS Client Certificate
+			// +ui:optionLabel=apiKey:API Key
+			// +ui:optionLabel=custom:Custom Header
+			// +ui:optionLabel=oauth:OAuth
+			authMode?: "basic" | "bearer" | "tls" | "apiKey" | "custom" | "oauth"
 		}
 		if type == "kafka" {
 			// +usage=Brokers, comma-separated
@@ -305,6 +356,12 @@ template: {
 			allowIdleConsumers: *false | bool
 			// +usage=SASL mechanism; its user and password come through authentication
 			// +ui:label=SASL
+			// +ui:optionLabel=none:None
+			// +ui:optionLabel=plaintext:Plain
+			// +ui:optionLabel=scram_sha256:SCRAM-SHA-256
+			// +ui:optionLabel=scram_sha512:SCRAM-SHA-512
+			// +ui:optionLabel=oauthbearer:OAuth Bearer
+			// +ui:optionLabel=gssapi:GSSAPI (Kerberos)
 			sasl: *"none" | "plaintext" | "scram_sha256" | "scram_sha512" | "oauthbearer" | "gssapi"
 			// +usage=Connect over TLS; any certificates come through authentication
 			// +ui:label=TLS
@@ -356,6 +413,8 @@ template: {
 			scaleOnDelayed: *false | bool
 			// +usage=Whose AWS identity reads the queue: the workload's pods, or KEDA's operator
 			// +ui:label=Identity Owner
+			// +ui:optionLabel=pod:Pod
+			// +ui:optionLabel=operator:KEDA Operator
 			identityOwner?: "pod" | "operator"
 		}
 		if type == "redis" || type == "redis-streams" {
@@ -468,10 +527,11 @@ template: {
 			activationTargetValue?: number
 			// +usage=The response's format
 			// +ui:label=Format
+			// +ui:optionLabel=json:JSON
+			// +ui:optionLabel=xml:XML
+			// +ui:optionLabel=yaml:YAML
+			// +ui:optionLabel=prometheus:Prometheus
 			format: *"json" | "xml" | "yaml" | "prometheus"
-			// +usage=How the credentials in authentication reach the API: basic, bearer, tls, apiKey, custom (a header) or oauth
-			// +ui:label=Auth Mode
-			authMode?: "basic" | "bearer" | "tls" | "apiKey" | "custom" | "oauth"
 			// +usage=Skip checking the API's certificate
 			// +ui:label=Unsafe SSL
 			unsafeSsl: *false | bool
@@ -526,10 +586,12 @@ template: {
 		if type == "cron" {
 			// +usage=When the window opens: five-field cron, minute hour day month weekday
 			// +ui:label=Start
+			// +ui:type=Cron
 			// +ui:placeholder=0 8 * * 1-5
 			start: string
 			// +usage=When it closes, five-field cron
 			// +ui:label=End
+			// +ui:type=Cron
 			// +ui:placeholder=0 20 * * 1-5
 			end: string
 			// +usage=IANA time zone the times are in
@@ -556,10 +618,12 @@ template: {
 		name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 		// +usage=When the window opens: five-field cron, minute hour day month weekday
 		// +ui:label=Start
+		// +ui:type=Cron
 		// +ui:placeholder=0 8 * * 1-5
 		start: string
 		// +usage=When it closes, five-field cron
 		// +ui:label=End
+		// +ui:type=Cron
 		// +ui:placeholder=0 20 * * 1-5
 		end: string
 		// +usage=IANA time zone the times are in
@@ -758,6 +822,9 @@ template: {
 			},
 			for c in Crons for k in ["start", "end"] if c[k] !~ Five if c[k] !~ Six {
 				"\(c.name): \(k) \"\(c[k])\" is not five-field cron (minute hour day month weekday)"
+			},
+			for t in triggers if t.type == "prometheus" if t.authMode != _|_ if t.authMode == "apiKey" {
+				"trigger \(t.name): prometheus takes authMode basic, bearer, tls, custom or oauth, not apiKey"
 			},
 			for t in triggers if t.useCachedMetrics if list.Contains(["cpu", "memory", "cron"], t.type) {
 				"trigger \(t.name): useCachedMetrics doesn't apply to \(t.type), which KEDA doesn't poll"

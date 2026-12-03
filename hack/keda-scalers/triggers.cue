@@ -6,12 +6,29 @@
 	name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	// +usage=What to scale on: cpu or memory use, a Prometheus query, a queue or stream's backlog, a metrics API, a count of pods, Datadog, a cron window, or other for any other KEDA scaler
 	// +ui:label=Type
+	// +ui:optionLabel=cpu:CPU
+	// +ui:optionLabel=memory:Memory
+	// +ui:optionLabel=prometheus:Prometheus
+	// +ui:optionLabel=kafka:Kafka
+	// +ui:optionLabel=rabbitmq:RabbitMQ
+	// +ui:optionLabel=aws-sqs-queue:AWS SQS Queue
+	// +ui:optionLabel=redis:Redis List
+	// +ui:optionLabel=redis-streams:Redis Streams
+	// +ui:optionLabel=gcp-pubsub:GCP Pub/Sub
+	// +ui:optionLabel=azure-servicebus:Azure Service Bus
+	// +ui:optionLabel=nats-jetstream:NATS JetStream
+	// +ui:optionLabel=metrics-api:Metrics API
+	// +ui:optionLabel=kubernetes-workload:Kubernetes Workload
+	// +ui:optionLabel=datadog:Datadog
+	// +ui:optionLabel=cron:Cron Window
+	// +ui:optionLabel=other:Other KEDA Scaler
 	type: "cpu" | "memory" | "prometheus" | "kafka" | "rabbitmq" | "aws-sqs-queue" | "redis" | "redis-streams" | "gcp-pubsub" | "azure-servicebus" | "nats-jetstream" | "metrics-api" | "kubernetes-workload" | "datadog" | "cron" | "other"
 	// +usage=The TriggerAuthentication or ClusterTriggerAuthentication holding the credentials this trigger reads, such as one from the keda/v1alpha1/trigger-auth component
 	// +ui:label=Authentication
 	authentication?: {
-		// +usage=Its name
+		// +usage=The TriggerAuthentication's name: a keda/v1alpha1/trigger-auth component's is its own name
 		// +ui:label=Name
+		// +ui:type=ComponentSelect
 		name: =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
 		// +usage=TriggerAuthentication, in this namespace, or ClusterTriggerAuthentication
 		// +ui:label=Kind
@@ -56,9 +73,17 @@
 		// +usage=Skip checking Prometheus' certificate
 		// +ui:label=Unsafe SSL
 		unsafeSsl: *false | bool
-		// +usage=How the credentials in authentication reach Prometheus: basic, bearer, tls, custom (a header) or oauth
+	}
+	if type == "prometheus" || type == "metrics-api" {
+		// +usage=How the credentials in authentication reach the server: basic, bearer, tls, custom (a header), oauth, or apiKey (metrics-api only)
 		// +ui:label=Auth Mode
-		authMode?: "basic" | "bearer" | "tls" | "custom" | "oauth"
+		// +ui:optionLabel=basic:Basic
+		// +ui:optionLabel=bearer:Bearer Token
+		// +ui:optionLabel=tls:TLS Client Certificate
+		// +ui:optionLabel=apiKey:API Key
+		// +ui:optionLabel=custom:Custom Header
+		// +ui:optionLabel=oauth:OAuth
+		authMode?: "basic" | "bearer" | "tls" | "apiKey" | "custom" | "oauth"
 	}
 	if type == "kafka" {
 		// +usage=Brokers, comma-separated
@@ -85,6 +110,12 @@
 		allowIdleConsumers: *false | bool
 		// +usage=SASL mechanism; its user and password come through authentication
 		// +ui:label=SASL
+		// +ui:optionLabel=none:None
+		// +ui:optionLabel=plaintext:Plain
+		// +ui:optionLabel=scram_sha256:SCRAM-SHA-256
+		// +ui:optionLabel=scram_sha512:SCRAM-SHA-512
+		// +ui:optionLabel=oauthbearer:OAuth Bearer
+		// +ui:optionLabel=gssapi:GSSAPI (Kerberos)
 		sasl: *"none" | "plaintext" | "scram_sha256" | "scram_sha512" | "oauthbearer" | "gssapi"
 		// +usage=Connect over TLS; any certificates come through authentication
 		// +ui:label=TLS
@@ -136,6 +167,8 @@
 		scaleOnDelayed: *false | bool
 		// +usage=Whose AWS identity reads the queue: the workload's pods, or KEDA's operator
 		// +ui:label=Identity Owner
+		// +ui:optionLabel=pod:Pod
+		// +ui:optionLabel=operator:KEDA Operator
 		identityOwner?: "pod" | "operator"
 	}
 	if type == "redis" || type == "redis-streams" {
@@ -248,10 +281,11 @@
 		activationTargetValue?: number
 		// +usage=The response's format
 		// +ui:label=Format
+		// +ui:optionLabel=json:JSON
+		// +ui:optionLabel=xml:XML
+		// +ui:optionLabel=yaml:YAML
+		// +ui:optionLabel=prometheus:Prometheus
 		format: *"json" | "xml" | "yaml" | "prometheus"
-		// +usage=How the credentials in authentication reach the API: basic, bearer, tls, apiKey, custom (a header) or oauth
-		// +ui:label=Auth Mode
-		authMode?: "basic" | "bearer" | "tls" | "apiKey" | "custom" | "oauth"
 		// +usage=Skip checking the API's certificate
 		// +ui:label=Unsafe SSL
 		unsafeSsl: *false | bool
@@ -306,10 +340,12 @@
 	if type == "cron" {
 		// +usage=When the window opens: five-field cron, minute hour day month weekday
 		// +ui:label=Start
+		// +ui:type=Cron
 		// +ui:placeholder=0 8 * * 1-5
 		start: string
 		// +usage=When it closes, five-field cron
 		// +ui:label=End
+		// +ui:type=Cron
 		// +ui:placeholder=0 20 * * 1-5
 		end: string
 		// +usage=IANA time zone the times are in
@@ -336,10 +372,12 @@
 	name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	// +usage=When the window opens: five-field cron, minute hour day month weekday
 	// +ui:label=Start
+	// +ui:type=Cron
 	// +ui:placeholder=0 8 * * 1-5
 	start: string
 	// +usage=When it closes, five-field cron
 	// +ui:label=End
+	// +ui:type=Cron
 	// +ui:placeholder=0 20 * * 1-5
 	end: string
 	// +usage=IANA time zone the times are in
@@ -538,6 +576,9 @@
 		},
 		for c in Crons for k in ["start", "end"] if c[k] !~ Five if c[k] !~ Six {
 			"\(c.name): \(k) \"\(c[k])\" is not five-field cron (minute hour day month weekday)"
+		},
+		for t in triggers if t.type == "prometheus" if t.authMode != _|_ if t.authMode == "apiKey" {
+			"trigger \(t.name): prometheus takes authMode basic, bearer, tls, custom or oauth, not apiKey"
 		},
 		for t in triggers if t.useCachedMetrics if list.Contains(["cpu", "memory", "cron"], t.type) {
 			"trigger \(t.name): useCachedMetrics doesn't apply to \(t.type), which KEDA doesn't poll"

@@ -75,6 +75,19 @@ _cpu: {name: "cpu", type: "cpu", value: 70}
 	}]
 }
 
+"refuses authMode apiKey on prometheus, which only metrics-api takes": test.#TraitRender & _as & {
+	parameter: triggers: [{
+		name:          "requests"
+		type:          "prometheus"
+		serverAddress: "https://prometheus.example.com"
+		query:         "up"
+		threshold:     1
+		authMode:      "apiKey"
+		authentication: name: "prometheus"
+	}]
+	expect: error: =~"trigger requests: prometheus takes authMode basic, bearer, tls, custom or oauth, not apiKey"
+}
+
 "kafka consumer lag, SASL through a ClusterTriggerAuthentication": test.#TraitRender & _as & {
 	parameter: triggers: [{
 		name:             "orders"
@@ -182,6 +195,11 @@ _cpu: {name: "cpu", type: "cpu", value: 70}
 "metrics-api from a JSON endpoint": test.#TraitRender & _as & {
 	parameter: triggers: [{name: "backlog", type: "metrics-api", url: "http://backlog.shop.svc/stats", valueLocation: "queue.depth", targetValue: 25}]
 	expect: outputs: scaledobject: spec: triggers: [{metadata: {url: "http://backlog.shop.svc/stats", valueLocation: "queue.depth", targetValue: "25", format: "json"} @exact()}]
+}
+
+"metrics-api with an API key from a TriggerAuthentication": test.#TraitRender & _as & {
+	parameter: triggers: [{name: "backlog", type: "metrics-api", url: "https://backlog.example.com/stats", valueLocation: "queue.depth", targetValue: 25, authMode: "apiKey", authentication: name: "backlog"}]
+	expect: outputs: scaledobject: spec: triggers: [{metadata: authMode: "apiKey"}]
 }
 
 "kubernetes-workload follows another workload's pods": test.#TraitRender & _as & {

@@ -1,5 +1,6 @@
 "http-autoscaler": {
 	type:        "trait"
+	alias:       "KEDA HTTP Autoscaler"
 	description: "Scales the component's workload on its HTTP traffic with the KEDA HTTP add-on (the keda addon's httpAddon), down to zero when no request comes and back up on the next: an InterceptorRoute and a ScaledObject, plus a proxy Service that callers in the cluster send their requests to. Use it instead of autoscaler, hpa or scaler, not beside them."
 	attributes: {
 		appliesToWorkloads: ["deployments.apps", "statefulsets.apps"]
@@ -162,9 +163,11 @@ template: {
 			targetValue: int & >=1
 			// +usage=The window the rate is counted over
 			// +ui:label=Window
+			// +ui:type=Duration
 			window: *"1m" | =~"^[0-9]+(ms|s|m|h)$"
 			// +usage=The buckets the window is counted in
 			// +ui:label=Granularity
+			// +ui:type=Duration
 			granularity: *"1s" | =~"^[0-9]+(ms|s|m|h)$"
 		}
 		// +usage=Fewest replicas. 0 scales to zero with no traffic, and the interceptor holds the first request while a replica starts
@@ -200,12 +203,15 @@ template: {
 		timeouts?: {
 			// +usage=How long to wait for the workload to be ready, starting from zero
 			// +ui:label=Readiness
+			// +ui:type=Duration
 			readiness?: =~"^[0-9]+(ms|s|m|h)$"
 			// +usage=The whole request
 			// +ui:label=Request
+			// +ui:type=Duration
 			request?: =~"^[0-9]+(ms|s|m|h)$"
 			// +usage=Waiting for the response's headers
 			// +ui:label=Response Header
+			// +ui:type=Duration
 			responseHeader?: =~"^[0-9]+(ms|s|m|h)$"
 		}
 		// +usage=Hold scaling where it is
