@@ -345,7 +345,7 @@ _install: {
 		if parameter.chartInstall && (First || Switched) {
 			name: "install-owners"
 			type: Check
-			properties: {check: "owners", installWith: _with, namespace: NS, charts: Checked}
+			properties: {check: "owners", installWith: _with, namespace: NS, repoURL: _chart.repoURL, charts: [for c in _charts {name: c.name, source: c.source, release: c.release, version: c.version, values: c.values, crds: !c.skipCRDs}]}
 		},
 		for s in _deploySteps {s},
 		if parameter.chartInstall && _with != "vela" {
