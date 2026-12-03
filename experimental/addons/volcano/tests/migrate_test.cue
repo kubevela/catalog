@@ -107,7 +107,8 @@ _from1x: {
 			{apiGroups: [""], resources: ["serviceaccounts"], resourceNames: ["volcano-admission", "volcano-controllers", "volcano-scheduler"], verbs: ["get", "patch"]},
 			{apiGroups: [""], resources: ["services"], resourceNames: ["volcano-admission-service", "volcano-scheduler-service"], verbs: ["get", "patch"]},
 			{apiGroups: ["apps"], resources: ["deployments"], resourceNames: ["volcano-admission", "volcano-controllers", "volcano-scheduler"], verbs: ["get", "patch"]},
-			{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterroles"], resourceNames: ["volcano-admission", "volcano-controllers", "volcano-scheduler"], verbs: ["get", "patch"]},
+			// Stamping a role or its binding means holding what the role grants, or escalate and bind on it.
+				{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterroles"], resourceNames: ["volcano-admission", "volcano-controllers", "volcano-scheduler"], verbs: ["get", "patch", "escalate", "bind"]},
 			{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterrolebindings"], resourceNames: ["volcano-admission-role", "volcano-controllers-role", "volcano-scheduler-role"], verbs: ["get", "patch"]},
 			{apiGroups: ["batch"], resources: ["jobs"], resourceNames: ["volcano-admission-init"], verbs: ["get", "delete"]},
 			{apiGroups: [""], resources: ["namespaces"], resourceNames: ["volcano-monitoring"], verbs: ["get", "delete"]},
