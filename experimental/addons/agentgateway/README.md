@@ -64,6 +64,7 @@ Everything except `vela-mcp` is generic: it works with any MCP server and any su
   ```
 
   Without them the install stops and names the CRDs that are missing. Nothing else is installed until they exist.
+- **Optional: SPIRE**, only if in-cluster agents will sign in with SPIFFE. The `spire` addon installs it; see [An agent that runs in the cluster](#an-agent-that-runs-in-the-cluster-with-spiffe-and-spire).
 
 ## Install
 
@@ -579,7 +580,50 @@ For every provider, take `issuer` and `jwksUrl` for `sign-in` from its `/.well-k
 
 An agent that runs as a pod can be known by where it runs. [SPIRE](https://spiffe.io) gives the pod a short-lived certificate that names it, such as `spiffe://acme.org/ns/support/sa/support-bot`, and renews it. There is no client secret to create, store or rotate.
 
-**What you need.** SPIRE and its CSI driver on the cluster. The `spire` addon installs both, and has the traits that hand an agent its certificate. agentgateway does not depend on it: any SPIRE install with the standard CSI driver works, and nothing here is needed unless you turn `spiffe` on.
+**What you need.** SPIRE and its CSI driver on the cluster. We suggest the [`spire` addon](../spire/README.md): it installs both, and has the traits that hand an agent its certificate. agentgateway does not depend on it, and nothing here is needed unless you turn `spiffe` on.
+
+#### Install SPIRE with the `spire` addon
+
+Do this once per cluster, before turning `spiffe` on.
+
+**Choose a trust domain first.** It is the first part of every SPIFFE ID, as in `spiffe://acme.org/...`, and it is awkward to change later. A DNS name you control is the usual choice; it does not have to resolve.
+
+**Check the cluster has what SPIRE needs:**
+
+- a default StorageClass, because the SPIRE server keeps its data on a volume
+- permission for privileged pods in one namespace, for the parts of SPIRE that run on every node
+
+**Enable the addon**, with your trust domain and a name for the cluster:
+
+```shell
+vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental
+vela addon enable experimental/spire trustDomain=acme.org clusterName=prod
+```
+
+**Wait until SPIRE is running.** The addon reports healthy before its pods are up, so look at them:
+
+```shell
+kubectl get pods -n spire-server
+kubectl get pods -n spire-system
+```
+
+You should see the SPIRE server, and on every node an agent and a CSI driver pod, all `Running`.
+
+After that:
+
+| You get | Used for |
+| --- | --- |
+| The SPIFFE CSI driver | The gateway's proxy reads its certificate through it, when `spiffe` is on |
+| A default identity for every pod, `spiffe://<trust domain>/ns/<namespace>/sa/<service account>` | The ID you put in `workloads` |
+| The `spiffe-helper` trait | Gives an agent its certificate, key and trust bundle as files |
+| The `spiffe-workload-api` trait | For an agent that uses a SPIFFE library and fetches its own certificate |
+| The `spiffe-id` trait | Gives one component an ID of its own |
+
+The `spire` addon's README covers the rest: its parameters, federation, more than one cluster, and its web UI.
+
+**Already running SPIRE another way?** That works too, as long as it has the standard CSI driver, `csi.spiffe.io`. Set `spiffe.className` on the gateway to the class your SPIRE controller manager uses, or set `spiffe.dnsNames: false` and register the gateway's proxy yourself.
+
+#### Use it
 
 **1. The platform team adds a SPIFFE listener to the gateway.**
 
@@ -1354,7 +1398,7 @@ What callers get when a control turns them away:
 | agentgateway | 1.7.0, set by the addon's `version` parameter |
 | Gateway API CRDs | v1.6.3, standard channel |
 | Kubernetes | 1.31 (k3s) |
-| SPIRE, for `spiffe` only | The `spire` addon as proposed in kubevela/catalog#852 |
+| SPIRE, for `spiffe` only | The `spire` addon, 0.1.0 |
 
 The definitions are written for agentgateway 1.7.0's resources. Changing `version` installs another agentgateway, but the definitions and the proxy image `vela-mcp` uses stay as they are, so move versions with care.
 
@@ -1421,7 +1465,7 @@ Every definition has unit tests. The following were also run on a k3d cluster wi
 | `gateway` with `replicas`, `resources` and `logLevel` | The proxy Deployment had them |
 | Removing the addon and installing it again | agentgateway's resources were removed with its CRDs; Applications created theirs again within about five minutes. Gateways and routes were not touched |
 | Agents signing in with client credentials (Keycloak), allowed with `clients`, capped with `perCaller: jwt.azp` | The named agent got in and another did not; an endpoint open only to a group refused both; each agent had its own cap; a token 90 seconds past its expiry got `401` and a new one worked |
-| `spiffe` on a gateway, with SPIRE from the `spire` addon; agents with `spiffe-helper` and `spiffe-id` | A pod with a certificate got through and the gateway's certificate checked out by name; a pod without one could not connect |
+| `spiffe` on a gateway, with SPIRE from the `spire` addon, enabled with `trustDomain` and `clusterName`; agents with `spiffe-helper` and `spiffe-id` | A pod with a certificate got through and the gateway's certificate checked out by name; a pod without one could not connect |
 | `workloads` in `caller-access`, alone and with `groups`; `perCaller: source.spiffeId`; a model and an MCP endpoint on the SPIFFE listener | The named workload and the right group got in, others got `403`; each workload had its own cap |
 | `listener: http` on `sign-in` beside a SPIFFE listener | Tokens were asked for on the main listener only |
 | `spiffe: {}` with no SPIRE on the cluster | The Application failed and named the missing kind; with `dnsNames: false` it reported healthy while the proxy pod could not start |
@@ -1437,6 +1481,7 @@ Not tested:
 - `sign-in`: an HTTPS issuer with a private certificate authority.
 - How limits behave across more than one gateway replica.
 - A SPIRE install other than the `spire` addon, and `listener` on `api-keys` and `external-auth`.
+- The `spire` addon enabled from the registry. It was enabled from its source folder, and its `spiffe-workload-api` trait was not used.
 - A SPIFFE-aware client that checks the gateway's SPIFFE ID rather than its name.
 - A streamed reply through `prompt-guard`.
 - Changing the addon's `version` to move between agentgateway releases.
