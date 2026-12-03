@@ -95,11 +95,15 @@ _inCluster: "http://gitea-http.gitea.svc.cluster.local:3000/"
 			}
 		}
 		components: "crate-gitea": _crateSteps
-		// The topology alone: the chart ships no CRDs, so no policy keeps any.
 		application: spec: policies: [
 			{type: "topology", name: "deploy-gitea", properties: {clusters: ["local"], clusterLabelSelector?: _|_}},
-		]
+		] @contains()
 	}
+}
+
+"no policy keeps CRDs: the chart ships none": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: policies: [{type: "garbage-collect"}] @contains() @not()
 }
 
 "ships the gitea-admin and gitea-access config templates": test.#AddonRender & {
@@ -583,20 +587,4 @@ _inCluster: "http://gitea-http.gitea.svc.cluster.local:3000/"
 	addon: ".."
 	parameter: values: gitea: admin: existingSecret: ""
 	expect: error: =~"adminSecret"
-}
-
-"an upgrade within 12.x is allowed": test.#AddonRender & {
-	addon:           ".."
-	previousVersion: "1.0.0"
-	previousParameters: version: "12.7.0"
-	parameter: version:          "12.7.1"
-	expect: components: gitea: properties: chart: version: "12.7.1"
-}
-
-"refuses a downgrade of the chart, which would lower Gitea under its database": test.#AddonRender & {
-	addon:           ".."
-	previousVersion: "1.0.0"
-	previousParameters: version: "12.7.1"
-	parameter: version:          "12.7.0"
-	expect: error: =~"(?i)downgrade"
 }

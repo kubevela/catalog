@@ -93,18 +93,17 @@ _listed: {
 	expect: {
 		phase:   "succeeded"
 		message: !~"shhh"
-		calls: "vela/http": "#HTTPDo": [{$params: method: "GET"}, {$params: request: body: "{\"active\":false,\"branch_filter\":\"main\",\"config\":{\"content_type\":\"form\",\"secret\":\"shhh\",\"url\":\"\(_receiver)\"},\"events\":[\"push\"],\"type\":\"gogs\"}"}]
+		calls: "vela/http": "#HTTPDo": [{$params: method: "GET"}, {$params: request: body: "{\"branch_filter\":\"main\",\"active\":false,\"config\":{\"secret\":\"shhh\",\"content_type\":\"form\",\"url\":\"\(_receiver)\"},\"events\":[\"push\"],\"type\":\"gogs\"}"}]
 	}
 }
 
 "a missing secret Secret fails the step before anything is sent": test.#WorkflowStepExec & _hookCase & {
 	parameter: secretRef: name: "nowhere"
-	mocks: _access & {"vela/http": "#HTTPDo": [
-		{$params: {method: "GET", url: "\(_hooks)?limit=50"}, $returns: {statusCode: 200, body: "[]"}},
-	]}
+	mocks: _access
 	expect: {
-		phase: "failed"
-		calls: "vela/http": "#HTTPDo"?: [{$params: method: "POST"}] @contains() @not()
+		phase:   "failed"
+		message: =~"reading Secret nowhere"
+		calls: "vela/http"?: _|_
 	}
 }
 
