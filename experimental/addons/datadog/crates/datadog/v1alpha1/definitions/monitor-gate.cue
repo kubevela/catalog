@@ -72,8 +72,9 @@ template: {
 	_bad: [for k, c in monitors if c.$returns.statusCode != 200 {key: k, r: c.$returns}]
 	_ok: _all && len(_bad) == 0
 
-	// #Answer reads a Datadog response: a failure, a wait, or ok. Datadog's v1 errors are strings, v2's objects.
-	#Answer: {
+	// _answer reads a Datadog response: a failure, a wait, or ok. Datadog's v1 errors are strings, v2's objects.
+	// A hidden field, not a #definition: the workflow engine finds none of a step's outputs in a template declaring this one.
+	_answer: {
 		r: {statusCode: int, body: string, ...}
 		perm: string
 		_body: [if json.Valid(r.body) {json.Unmarshal(r.body)}, null][0]
@@ -129,7 +130,7 @@ template: {
 		if site.$returns.value != _|_ if _badSite {{fail: "The \(parameter.credentials) Config names no Datadog site"}},
 		if _cfg.hasAppKey != _|_ if _cfg.hasAppKey != "true" {{fail: "The \(parameter.credentials) Config has no application key, which monitor-gate needs, with monitors_read"}},
 		if _all for b in _bad if b.key != "byTags" && b.r.statusCode == 404 {{fail: "Monitor \(b.key) not found"}},
-		if _all for b in _bad {(#Answer & {r: b.r, perm: "an application key with monitors_read"}).out},
+		if _all for b in _bad {(_answer & {r: b.r, perm: "an application key with monitors_read"}).out},
 		if _ok && _now != _|_ if len(_mons) == 0 {{fail: "No monitors \(_what)"}},
 		if _ok && _now != _|_ if len(_mons) > 100 {{fail: "Over 100 monitors \(_what): narrow the tags"}},
 		if _ok && _now != _|_ if parameter.mode == "soak" && len(_triggered) > 0 {{fail: "Failed the soak: \(strings.Join(_triggered, "; "))"}},

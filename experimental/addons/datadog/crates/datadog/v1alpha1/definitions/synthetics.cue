@@ -119,8 +119,9 @@ template: {
 	_ignored: [for r in _labelled if r.status == "failed" if !r.blocking && parameter.failOn != "any" {r.label}]
 	_passed: [for r in _labelled if r.status == "passed" {r.label}]
 
-	// #Answer reads a Datadog response: a failure, a wait, or ok. Datadog's v1 errors are strings, v2's objects.
-	#Answer: {
+	// _answer reads a Datadog response: a failure, a wait, or ok. Datadog's v1 errors are strings, v2's objects.
+	// A hidden field, not a #definition: the workflow engine finds none of a step's outputs in a template declaring this one.
+	_answer: {
 		r: {statusCode: int, body: string, ...}
 		perm: string
 		_body: [if json.Valid(r.body) {json.Unmarshal(r.body)}, null][0]
@@ -142,9 +143,9 @@ template: {
 		if site.$returns.err != _|_ {{fail: "No datadog-credentials Config named \(parameter.credentials) in namespace \(_ns)"}},
 		if site.$returns.value != _|_ if _badSite {{fail: "The \(parameter.credentials) Config names no Datadog site"}},
 		if _cfg.hasAppKey != _|_ if _cfg.hasAppKey != "true" {{fail: "The \(parameter.credentials) Config has no application key, which synthetics needs, with synthetics_write and synthetics_read"}},
-		if _triggered.statusCode != _|_ if _triggered.statusCode != 200 {(#Answer & {r: _triggered, perm: "an application key with synthetics_write"}).out},
+		if _triggered.statusCode != _|_ if _triggered.statusCode != 200 {(_answer & {r: _triggered, perm: "an application key with synthetics_write"}).out},
 		if _polled.statusCode != _|_ if _polled.statusCode == 404 {{fail: "Synthetics batch \(_pollID) not found"}},
-		if _polled.statusCode != _|_ if _polled.statusCode != 200 {(#Answer & {r: _polled, perm: "an application key with synthetics_read"}).out},
+		if _polled.statusCode != _|_ if _polled.statusCode != 200 {(_answer & {r: _polled, perm: "an application key with synthetics_read"}).out},
 		if _polled.statusCode != _|_ if _now != _|_ if len(_failed) > 0 {
 			{fail: "Synthetic tests failed in batch \(_pollID): \(strings.Join(_failed, "; "))"}
 		},

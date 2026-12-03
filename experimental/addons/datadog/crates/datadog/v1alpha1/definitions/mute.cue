@@ -98,8 +98,9 @@ template: {
 		downtimeID: json.Unmarshal(_created.body).data.id
 	}
 
-	// #Answer reads a Datadog response: a failure, a wait, or ok. Datadog's v1 errors are strings, v2's objects.
-	#Answer: {
+	// _answer reads a Datadog response: a failure, a wait, or ok. Datadog's v1 errors are strings, v2's objects.
+	// A hidden field, not a #definition: the workflow engine finds none of a step's outputs in a template declaring this one.
+	_answer: {
 		r: {statusCode: int, body: string, ...}
 		perm: string
 		_body: [if json.Valid(r.body) {json.Unmarshal(r.body)}, null][0]
@@ -122,9 +123,9 @@ template: {
 		if site.$returns.err != _|_ {{fail: "No datadog-credentials Config named \(parameter.credentials) in namespace \(_ns)"}},
 		if site.$returns.value != _|_ if _badSite {{fail: "The \(parameter.credentials) Config names no Datadog site"}},
 		if _cfg.hasAppKey != _|_ if _cfg.hasAppKey != "true" {{fail: "The \(parameter.credentials) Config has no application key, which mute needs, with monitors_downtime"}},
-		if _clock.statusCode != _|_ if _clock.statusCode != 200 {(#Answer & {r: _clock, perm: "an application key with monitors_downtime"}).out},
+		if _clock.statusCode != _|_ if _clock.statusCode != 200 {(_answer & {r: _clock, perm: "an application key with monitors_downtime"}).out},
 		if _created.statusCode != _|_ if _created.statusCode == 200 {{done: "Muted \(parameter.scope) until \(then.end.$returns.date) with downtime \(json.Unmarshal(_created.body).data.id)"}},
-		if _created.statusCode != _|_ {(#Answer & {r: _created, perm: "an application key with monitors_downtime"}).out},
+		if _created.statusCode != _|_ {(_answer & {r: _created, perm: "an application key with monitors_downtime"}).out},
 	][0]
 
 	if _outcome.fail != _|_ {

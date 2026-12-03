@@ -46,8 +46,9 @@ template: {
 	}
 	_r: then.search.$returns
 
-	// #Answer reads a Datadog response: a failure, a wait, or ok. Datadog's v1 errors are strings, v2's objects.
-	#Answer: {
+	// _answer reads a Datadog response: a failure, a wait, or ok. Datadog's v1 errors are strings, v2's objects.
+	// A hidden field, not a #definition: the workflow engine finds none of a step's outputs in a template declaring this one.
+	_answer: {
 		r: {statusCode: int, body: string, ...}
 		perm: string
 		_body: [if json.Valid(r.body) {json.Unmarshal(r.body)}, null][0]
@@ -84,7 +85,7 @@ template: {
 		if site.$returns.err != _|_ {{fail: "No datadog-credentials Config named \(parameter.credentials) in namespace \(_ns)"}},
 		if site.$returns.value != _|_ if _badSite {{fail: "The \(parameter.credentials) Config names no Datadog site"}},
 		if _cfg.hasAppKey != _|_ if _cfg.hasAppKey != "true" {{fail: "The \(parameter.credentials) Config has no application key, which slo-gate needs, with slos_read"}},
-		if _r.statusCode != _|_ if !_ok {(#Answer & {r: _r, perm: "an application key with slos_read"}).out},
+		if _r.statusCode != _|_ if !_ok {(_answer & {r: _r, perm: "an application key with slos_read"}).out},
 		if _r.statusCode != _|_ if _ok && len(_slos) == 0 {{fail: "No SLOs match \(parameter.query)"}},
 		if _r.statusCode != _|_ if _ok && len(_slos) > 100 {{fail: "Over 100 SLOs match \(parameter.query): narrow the query"}},
 		if _r.statusCode != _|_ if _ok && len(_failing) > 0 {{fail: "SLOs failing over \(parameter.timeframe): \(strings.Join(_failing, "; "))"}},

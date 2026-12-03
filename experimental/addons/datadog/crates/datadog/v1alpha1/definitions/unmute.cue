@@ -48,8 +48,9 @@ template: {
 	}
 	_r: then.end.$returns
 
-	// #Answer reads a Datadog response: a failure, a wait, or ok. Datadog's v1 errors are strings, v2's objects.
-	#Answer: {
+	// _answer reads a Datadog response: a failure, a wait, or ok. Datadog's v1 errors are strings, v2's objects.
+	// A hidden field, not a #definition: the workflow engine finds none of a step's outputs in a template declaring this one.
+	_answer: {
 		r: {statusCode: int, body: string, ...}
 		perm: string
 		_body: [if json.Valid(r.body) {json.Unmarshal(r.body)}, null][0]
@@ -73,7 +74,7 @@ template: {
 		if _cfg.hasAppKey != _|_ if _cfg.hasAppKey != "true" {{fail: "The \(parameter.credentials) Config has no application key, which unmute needs, with monitors_downtime"}},
 		if _r.statusCode != _|_ if _r.statusCode == 204 || _r.statusCode == 200 {{done: "Ended downtime \(parameter.downtimeID)"}},
 		if _r.statusCode != _|_ if _r.statusCode == 404 {{done: "Downtime \(parameter.downtimeID) is already gone"}},
-		if _r.statusCode != _|_ {(#Answer & {r: _r, perm: "an application key with monitors_downtime"}).out},
+		if _r.statusCode != _|_ {(_answer & {r: _r, perm: "an application key with monitors_downtime"}).out},
 	][0]
 
 	if _outcome.fail != _|_ {

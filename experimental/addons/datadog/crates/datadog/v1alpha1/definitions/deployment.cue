@@ -98,8 +98,9 @@ template: {
 		}
 	}
 
-	// #Answer reads a Datadog response: a failure, a wait, or ok. Datadog's v1 errors are strings, v2's objects.
-	#Answer: {
+	// _answer reads a Datadog response: a failure, a wait, or ok. Datadog's v1 errors are strings, v2's objects.
+	// A hidden field, not a #definition: the workflow engine finds none of a step's outputs in a template declaring this one.
+	_answer: {
 		r: {statusCode: int, body: string, ...}
 		perm: string
 		_body: [if json.Valid(r.body) {json.Unmarshal(r.body)}, null][0]
@@ -123,12 +124,12 @@ template: {
 		if app.$returns.err != _|_ {{fail: "Cannot read Application \(context.name): \(app.$returns.err)"}},
 		if lookup.$returns.statusCode != _|_ if _found {{done: "Deployment \(deploymentID) is already recorded in Datadog"}},
 		if lookup.$returns.statusCode != _|_ if !_found && !_post {
-			(#Answer & {r: lookup.$returns, perm: [if _cfg.hasAppKey == "true" {"an application key with dora_metrics_read"}, "a valid API key"][0]}).out
+			(_answer & {r: lookup.$returns, perm: [if _cfg.hasAppKey == "true" {"an application key with dora_metrics_read"}, "a valid API key"][0]}).out
 		},
 		if post.record.$returns.statusCode != _|_ if post.record.$returns.statusCode == 200 || post.record.$returns.statusCode == 202 {
 			{done: "Recorded deployment \(deploymentID) of \(_service) in Datadog"}
 		},
-		if post.record.$returns.statusCode != _|_ {(#Answer & {r: post.record.$returns, perm: "a valid API key"}).out},
+		if post.record.$returns.statusCode != _|_ {(_answer & {r: post.record.$returns, perm: "a valid API key"}).out},
 	][0]
 
 	if _outcome.fail != _|_ {
