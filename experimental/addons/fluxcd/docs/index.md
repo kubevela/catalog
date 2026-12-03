@@ -30,9 +30,9 @@ publishes manifests and the Flux Operator, which the addon installs instead with
 vela status addon-fluxcd -n vela-system
 ```
 
-The addon needs KubeVela 1.12 or later, and Kubernetes 1.35.2 or later, the oldest Flux 2.10 supports. Flux installs
-with KubeVela's own `helmchart` component only: `installWith=flux` would have Flux install itself, so it is refused, and
-so is `argo`.
+The addon needs KubeVela 1.12 or later, and Kubernetes 1.35.2 or later, the oldest Flux 2.10 supports. KubeVela's own
+`helmchart` component installs Flux unless you have Argo CD do it (see
+[Installing Flux with Argo CD](#installing-flux-with-argo-cd)).
 
 ### What runs
 
@@ -74,6 +74,35 @@ disabling deletes the CRDs, and every Flux object with them.
 
 Disabling leaves the `flux-system` namespace either way. After a time on the Flux Operator route it also holds the
 operator's ResourceQuota `critical-pods-flux-system` and Secret `flux-operator-entitlement`.
+
+### Installing Flux with Argo CD
+
+`installWith=argo` has Argo CD install the `flux2` chart (or, with `operator=true`, the Flux Operator's) through an
+Argo CD Application in the `argocd` namespace, in place of the `helmchart` component. It needs the argocd addon 1.0.0 or
+later, which comes in as a dependency if it isn't enabled already.
+
+```shell
+vela addon enable fluxcd installWith=argo
+```
+
+`installWith` takes `vela` or `argo`, never `flux`: Flux can't install itself. A few things work differently on Argo CD:
+
+- The upgrade from 3.x and a switch between the chart and the Flux Operator hand Flux's objects over through the Helm
+  release the `vela` installer keeps, so both are refused on `argo`. Run them with `installWith=vela`, then move to
+  `argo`.
+- Moving a running Flux from `vela` to `argo` reinstalls it: the `helmchart` release is uninstalled and Argo CD installs
+  Flux again, so its controllers are down for a short while. The CRDs, and every Flux object, stay.
+- Moving back from `argo` to `vela` fails: Argo CD applies the chart's objects without Helm's ownership marks, so Helm
+  won't take them over. Disable the addon and enable it again with `installWith=vela` instead.
+- Disabling deletes the Argo CD Application, and Argo CD deletes Flux with it, leaving the CRDs (with `keepCRDs`, the
+  default) and an empty `flux-system` namespace.
+
+**Don't pair it with the argocd addon on `installWith=flux`.** Each then runs the other. It works while both are up,
+but neither addon can be disabled, as each depends on the other, and if both go down, neither can bring the other back.
+The addons can't refuse it, as neither sees the other's parameters. To get out of it, put argocd back on
+`installWith=vela` first (that reinstalls Argo CD, and its Applications stay), then disable the two as usual.
+`vela addon disable --force` is no way out: disabling argocd that way removes Argo CD, so the Application that installed
+Flux keeps Argo CD's finalizer for good and disabling fluxcd never finishes, while Flux runs on with nothing managing it.
 
 ## Installing with the Flux Operator
 

@@ -50,6 +50,9 @@ migration.enabled=true for the addon to take them over in place, moving Flux's o
 today, or disable 3.x first and enable this version fresh
 ```
 
+With `installWith=argo` it is refused too, as the takeover runs through the Helm release the `vela` installer keeps.
+Upgrade with `installWith=vela` first, then move to `argo`.
+
 When the install doesn't look as 3.x made it, `installed-by-3x` stops the upgrade at `migrate-pre`, changing nothing,
 and names what it found. `vela status addon-fluxcd -n vela-system` shows the step as not healthy; the reason is in the
 Job's log:
@@ -121,6 +124,9 @@ switching a running Flux from the flux2 chart to the Flux Operator: moving the r
 delete Flux's controllers, and with keepCRDs off its CRDs and every Flux object with them. Set migration.enabled=true
 for the addon to hand them to the FluxInstance in place, or disable the addon and enable it again with operator=true
 ```
+
+A switch with `installWith=argo` is refused the same way, as it hands Flux's objects over through the Helm releases
+the `vela` installer keeps. Switch with `installWith=vela`, then move to `argo`.
 
 When the install doesn't look as the addon made it on the route it is leaving, `installed-by-chart` or
 `installed-by-operator` stops the switch at `migrate-pre`, changing nothing, and names what it found, read from the
