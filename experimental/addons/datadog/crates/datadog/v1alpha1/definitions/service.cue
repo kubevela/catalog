@@ -109,7 +109,7 @@ template: {
 
 		// +usage=Log source for the container, which picks Datadog's pipeline for its logs, such as nginx or java
 		// +ui:label=Logs Source
-		logsSource?: string & !=""
+		logsSource?: =~"\\S"
 		// +usage=Container to connect. Default: the one named for the component
 		// +ui:label=Container
 		// +ui:advanced

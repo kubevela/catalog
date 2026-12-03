@@ -65,9 +65,10 @@ template: {
 			end: vt.#TimestampToDate & {$params: timestamp: now.$returns.timestamp + _seconds}
 		}
 	}
+	_run: [if app.$returns.value.status.workflow.startTime != _|_ {" run \(app.$returns.value.status.workflow.startTime)"}, ""][0]
 	// Posted only once the end is known: a body json.Marshal builds hides what it still waits on.
 	post: {
-		if then.end.$returns.date != _|_ {
+		if then.end.$returns.date != _|_ if app.$returns != _|_ {
 			create: http.#HTTPDo & {
 				$params: {
 					method: "POST"
@@ -83,7 +84,7 @@ template: {
 								][0]
 								schedule: end: then.end.$returns.date
 								// The marker names the run, so a duplicate from a retry is recognisable.
-								message:                          "\([if parameter.message != _|_ {parameter.message + " "}, ""][0])[kubevela \(_ns)/\(context.name) run \(app.$returns.value.status.workflow.startTime)]"
+								message:                          "\([if parameter.message != _|_ {parameter.message + " "}, ""][0])[kubevela \(_ns)/\(context.name)\(_run)]"
 								mute_first_recovery_notification: parameter.muteFirstRecovery
 							}
 						}})
@@ -140,7 +141,7 @@ template: {
 		// +usage=Which monitor groups to mute, in Datadog's search syntax, such as env:prod AND service:shop. Use * for every group
 		// +ui:label=Scope
 		// +ui:placeholder=env:prod AND service:shop
-		scope: string & !=""
+		scope: =~"\\S"
 		// +usage=Id of the monitor to mute. Name monitors by monitorID or by monitorTags
 		// +ui:label=Monitor ID
 		monitorID?: int & >0

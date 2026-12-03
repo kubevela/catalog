@@ -148,14 +148,14 @@ template: {
 		// +usage=Environment the deployment went to, such as prod or staging
 		// +ui:label=Env
 		// +ui:placeholder=prod
-		env?: string & !=""
+		env?: =~"\\S"
 		// +usage=Version deployed, such as the image tag
 		// +ui:label=Version
 		// +ui:placeholder=1.4.2
-		version?: string & !=""
+		version?: =~"\\S"
 		// +usage=Team that owns the service
 		// +ui:label=Team
-		team?: string & !=""
+		team?: =~"\\S"
 		// +usage=The commit deployed, which lets Datadog compute lead time for changes
 		// +ui:label=Git
 		git?: {
