@@ -1,6 +1,6 @@
 parameter: {
 	// +usage=Kargo version, at 1.12.0 or later within major 1: the chart's and its images'. Exact on installWith vela, which pulls the OCI chart by its version; flux and argo also take a range, such as ~1.12.8
-	// +ui:label=Version
+	// +ui:label=Kargo Version
 	// +ui:placeholder=1.12.8
 	version: *"1.12.8" | string
 	// +usage=Deploy to the named clusters. Leave empty to deploy to the hub alone
@@ -9,10 +9,13 @@ parameter: {
 	clusters?: [...string]
 	// +usage=Where Kargo's TLS certificates come from. cert-manager-addon: the cert-manager addon, enabled with this one, issues them. existing-cert-manager: a cert-manager you already run issues them. own-secrets: you create the TLS Secrets kargo-api-cert, kargo-webhooks-server-cert and kargo-external-webhooks-server-cert in the kargo namespace, and kargo-api-ingress-cert with expose ingress, before enabling
 	// +ui:label=Certificates
+	// +ui:optionLabel=cert-manager-addon:The cert-manager addon
+	// +ui:optionLabel=existing-cert-manager:A cert-manager already running
+	// +ui:optionLabel=own-secrets:My own TLS Secrets
 	certificates: *"cert-manager-addon" | "existing-cert-manager" | "own-secrets"
 	if certificates == "own-secrets" {
 		// +usage=PEM of the CA that signed kargo-webhooks-server-cert, for the API server to trust Kargo's admission webhooks. Leave empty when a CA the API server already trusts signed it
-		// +ui:type=textarea
+		// +ui:type=TextArea
 		// +ui:label=CA Bundle
 		// +ui:placeholder=-----BEGIN CERTIFICATE-----
 		caBundle?: =~"^-----BEGIN CERTIFICATE-----"
@@ -32,6 +35,10 @@ parameter: {
 	host: *"localhost" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*(:[0-9]+)?$"
 	// +usage=How the UI and API are reached from outside the cluster. cluster-ip: not at all, port-forward to the kargo-api Service. node-port or load-balancer: a Service of that type. ingress: an Ingress for host
 	// +ui:label=Expose
+	// +ui:optionLabel=cluster-ip:Cluster IP only
+	// +ui:optionLabel=node-port:Node port
+	// +ui:optionLabel=load-balancer:Load balancer
+	// +ui:optionLabel=ingress:Ingress
 	expose: *"cluster-ip" | "node-port" | "load-balancer" | "ingress"
 	if expose == "ingress" {
 		// +usage=The Ingress for the UI and API
@@ -132,6 +139,10 @@ parameter: {
 	// +usage=How much Kargo logs: ERROR, INFO, DEBUG or TRACE
 	// +ui:advanced
 	// +ui:label=Log Level
+	// +ui:optionLabel=ERROR:Error
+	// +ui:optionLabel=INFO:Info
+	// +ui:optionLabel=DEBUG:Debug
+	// +ui:optionLabel=TRACE:Trace
 	logLevel: *"INFO" | "ERROR" | "DEBUG" | "TRACE"
 	// +usage=CPU and memory for each Kargo pod: the API server, both controllers, both webhooks servers and the garbage collector. Default: the chart's, none set
 	// +ui:advanced
@@ -142,22 +153,24 @@ parameter: {
 		// +ui:label=Requests
 		requests?: {
 			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=500m
+			// +ui:type=CPU
 			// +ui:label=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=512Mi
+			// +ui:type=Memory
+			// +ui:label=Memory
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 		// +usage=The most it may use
 		// +ui:label=Limits
 		limits?: {
 			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=2
+			// +ui:type=CPU
 			// +ui:label=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=512Mi
+			// +ui:type=Memory
+			// +ui:label=Memory
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 	}
@@ -166,12 +179,14 @@ parameter: {
 	// +ui:section=Pods
 	// +ui:label=Node Selector
 	nodeSelector?: [string]: string
-	// +usage=Taints Kargo's pods tolerate, so it can run on nodes kept for it
+	// +usage=Taints Kargo's pods tolerate, so they can run on nodes kept for them
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Tolerations
+	// +ui:itemLabel=key
 	tolerations?: [...{
 		// +usage=Taint key; leave empty with operator Exists to tolerate every taint
+		// +ui:label=Key
 		key?: string
 		// +usage=Equal matches the taint's value; Exists matches any value
 		operator: *"Equal" | "Exists"
@@ -199,6 +214,7 @@ parameter: {
 				nodeSelectorTerms: [...{
 					// +usage=Node labels that must match
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -209,6 +225,7 @@ parameter: {
 					}]
 					// +usage=Node fields that must match, such as metadata.name
 					// +ui:label=Match Fields
+					// +ui:itemLabel=key
 					matchFields?: [...{
 						// +usage=Node field to match, such as metadata.name
 						key: string
@@ -228,6 +245,7 @@ parameter: {
 				preference: {
 					// +usage=Node labels that must match
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -238,6 +256,7 @@ parameter: {
 					}]
 					// +usage=Node fields that must match, such as metadata.name
 					// +ui:label=Match Fields
+					// +ui:itemLabel=key
 					matchFields?: [...{
 						// +usage=Node field to match, such as metadata.name
 						key: string
@@ -263,6 +282,7 @@ parameter: {
 					matchLabels?: [string]: string
 					// +usage=Label rules the pods must meet
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -294,6 +314,7 @@ parameter: {
 						matchLabels?: [string]: string
 						// +usage=Label rules the pods must meet
 						// +ui:label=Match Expressions
+						// +ui:itemLabel=key
 						matchExpressions?: [...{
 							// +usage=Label to match
 							key: string
@@ -325,6 +346,7 @@ parameter: {
 					matchLabels?: [string]: string
 					// +usage=Label rules the pods must meet
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -356,6 +378,7 @@ parameter: {
 						matchLabels?: [string]: string
 						// +usage=Label rules the pods must meet
 						// +ui:label=Match Expressions
+						// +ui:itemLabel=key
 						matchExpressions?: [...{
 							// +usage=Label to match
 							key: string
