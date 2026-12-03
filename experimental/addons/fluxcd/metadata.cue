@@ -17,6 +17,14 @@ scenarios: "source-watcher": {
 	when:        parameter.sourceWatcher
 	example: parameter: sourceWatcher: true
 }
+scenarios: argo: {
+	label: "Installed with Argo CD"
+	when:  parameter.chartInstall && parameter.installWith == "argo"
+	example: parameter: installWith: "argo"
+}
+
+// argocd 1.0.0 is the first to run Argo CD 3.1 or later (OCI sources, server-side apply).
+dependencies: [{name: "argocd", version: ">=1.0.0", scenario: "argo"}]
 
 // Applications name the crate's definitions as fluxcd/v1alpha1/<name>; a plain definition by its object name.
 definitions: [

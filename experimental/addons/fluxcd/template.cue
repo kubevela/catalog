@@ -96,10 +96,6 @@ _install: {
 	}}
 	keepCRDs: parameter.keepCRDs
 
-	// Flux can't install itself, and Argo CD installing Flux is the argocd addon's business, not this one's.
-	if parameter.installWith != "vela" {
-		_refuse: "the fluxcd addon installs Flux with the vela installer only, not \(parameter.installWith): set installWith vela": true & false
-	}
 }
 
 // The FluxInstance the operator installs Flux from: one, named flux, in the operator's namespace. Deleting it
@@ -230,6 +226,13 @@ if _from3xItself if parameter.operator {
 }
 if !_from3xItself if _switch == "to-operator" if !parameter.migration.enabled {
 	_refuseSwitch: "switching a running Flux from the flux2 chart to the Flux Operator: moving the release to the operator's chart would delete Flux's controllers, and with keepCRDs off its CRDs and every Flux object with them. Set migration.enabled=true for the addon to hand them to the FluxInstance in place, or disable the addon and enable it again with operator=true": true & false
+}
+// The takeover and the switches hand Flux's objects over through the Helm release the vela installer keeps.
+if _from3xItself if parameter.chartInstall if parameter.installWith != "vela" {
+	_refuseInstaller: "upgrading from fluxcd 3.x with installWith \(parameter.installWith): the takeover of 3.x's objects runs on the vela installer only. Upgrade with installWith vela and migration.enabled=true first, then switch to \(parameter.installWith)": true & false
+}
+if !_from3xItself if _switch != "" if parameter.installWith != "vela" {
+	_refuseInstaller: "switching Flux between the flux2 chart and the Flux Operator with installWith \(parameter.installWith): the switch hands Flux's objects over through Helm releases the vela installer keeps. Switch with installWith vela, then move to \(parameter.installWith)": true & false
 }
 if _switch == "to-chart" if !parameter.migration.enabled {
 	_refuseSwitch: "switching a running Flux from the Flux Operator to the flux2 chart: deleting the FluxInstance would uninstall Flux's controllers, and with keepCRDs off its CRDs and every Flux object with them. Set migration.enabled=true for the addon to hand them to the chart in place, or disable the addon and enable it again with operator=false": true & false
