@@ -180,7 +180,7 @@ template: {
 
 	parameter: {
 		// +usage=Directory the files are mounted in, read-only, in the component's containers.
-		mountPath: *"/var/run/secrets/spiffe" | (string & =~"^/")
+		mountPath: *"/var/run/secrets/spiffe" | (string & =~"^/.+")
 		// +usage=Names of the containers that get the files. Each has to be a container of the component. Defaults to the component's first container.
 		containers?: [...string]
 		// +usage=File name of the X.509 SVID: the certificate and its intermediates, PEM.

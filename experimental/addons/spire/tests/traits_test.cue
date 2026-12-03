@@ -250,3 +250,18 @@ _helper: _deployment & {definition: "../definitions/spiffe-helper"}
 	parameter: mountPath: "certs"
 	expect: error: =~"mountPath"
 }
+
+"spiffe-helper: the files are not mounted over the container's root": test.#TraitRender & _helper & {
+	parameter: mountPath: "/"
+	expect: error: =~"mountPath"
+}
+
+"workload-api: the socket is mounted at an absolute path": test.#TraitRender & _socket & {
+	parameter: mountPath: "socket"
+	expect: error: =~"mountPath"
+}
+
+"workload-api: the socket is not mounted over the container's root": test.#TraitRender & _socket & {
+	parameter: mountPath: "/"
+	expect: error: =~"mountPath"
+}

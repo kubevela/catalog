@@ -124,9 +124,9 @@ spiffeIDTrait: {
 				// +usage=Add the DNS names of the Services that select the pod to the X.509 SVID. A server whose clients verify its hostname needs them.
 				autoPopulateDNSNames: *false | bool
 				// +usage=Longest lifetime of the X.509 SVID, such as 1h. Defaults to the SPIRE server's.
-				ttl?: string & =~"^([0-9]+(h|m|s))+$"
+				ttl?: string & =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 				// +usage=Longest lifetime of JWT SVIDs, such as 5m. Defaults to the SPIRE server's.
-				jwtTTL?: string & =~"^([0-9]+(h|m|s))+$"
+				jwtTTL?: string & =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 				\#(_federatesParam)
 				// +usage=Extra SPIRE selectors a workload must match, as Go templates, such as k8s:container-name:app. They narrow the identity to some of the pod's containers.
 				workloadSelectors?: [...string]
