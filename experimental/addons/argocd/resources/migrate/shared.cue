@@ -25,6 +25,11 @@ if _migrate.record {
 	_install: releaseFrom: "\(_install.name)-release"
 }
 
+// The phases are the shared install's deploy steps when the runner runs.
+if _migrate.run {
+	_install: deploySteps: _migrate._steps
+}
+
 _migrate: {
 	// topology is the addon's topology policy, which every phase deploys with.
 	topology: string
@@ -237,7 +242,8 @@ _migrate: {
 		properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]
 	}]
 
-	steps: [if run for s in _steps {s}]
+	// steps are the Application's workflow when run: the shared install's, with these phases as its deploy steps.
+	steps: [if run for s in _install.steps {s}]
 	_steps: [{
 		name: "migrate-pre"
 		type: "deploy"
