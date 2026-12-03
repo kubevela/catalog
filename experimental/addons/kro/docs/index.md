@@ -159,6 +159,9 @@ the parameters set. Nothing checks them, so use it at your own risk.
 `replicas` scales the controller, of which one leads at a time. `featureGates` switches kro's alpha features on by name;
 `GraphKind`, for the Graph API, is one of them, and the addon has no definition for Graph yet.
 
+Already running kro, from a `helm install`, your own Argo CD Application or a Flux HelmRelease? [Already running
+kro?](/addons/catalog/kro/already-running) has what the addon does with it, what it refuses, and how to hand it over.
+
 ## A new API, and an instance of it
 
 `kro/v1alpha1/rgd` writes an RGD. Its `schema` names the new kind and gives its spec and status in
