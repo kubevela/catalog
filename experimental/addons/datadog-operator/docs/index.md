@@ -178,6 +178,10 @@ it retries.
 [values for 2.33.0](https://github.com/DataDog/helm-charts/blob/datadog-operator-2.33.0/charts/datadog-operator/values.yaml).
 Every parameter is on the [parameters page](/addons/catalog/datadog-operator/parameters).
 
+Already running datadog-operator, from a `helm install`, your own Argo CD Application or a Flux HelmRelease? [Already
+running datadog-operator?](/addons/catalog/datadog-operator/already-running) has what the addon does with it, what it
+refuses, and how to hand it over.
+
 ## The service trait
 
 `service` tags a component's workload with Datadog's unified service tags (`env`, `service`, `version`), names its
