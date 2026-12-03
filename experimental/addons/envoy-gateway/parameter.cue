@@ -330,9 +330,11 @@ values?: {...}
 		enabled: *false | bool
 		// +usage=ConfigMaps in vela-system holding migrations of your own, labelled addons.oam.dev/migrations-for: envoy-gateway
 		// +ui:label=Your Migrations
+		// +ui:advanced
 		attach?: [...string]
 		// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/addon-migrate
 		// +ui:label=Image
+		// +ui:advanced
 		image?: string
 		// +usage=Deletes v0.1.0's gateway-api-admission webhook, which refuses every Gateway, GatewayClass and HTTPRoute write once its server goes
 		// +ui:label=Admission 0.x
