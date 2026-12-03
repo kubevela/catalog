@@ -15,7 +15,7 @@ template: {
 		metadata: {name: context.name, namespace: "argocd"}
 		spec: {
 			project: "default"
-			source: {repoURL: parameter.repoURL, path: parameter.path, targetRevision: "main"}
+			source: {repoURL: parameter.repoURL, path: parameter.path, targetRevision: "HEAD"}
 			destination: {server: "https://kubernetes.default.svc", namespace: context.namespace}
 		}
 	}
