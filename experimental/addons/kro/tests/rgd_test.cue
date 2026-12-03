@@ -192,3 +192,33 @@ _webApp: {
 	observed: output: status: {}
 	expect: {healthy: false, message: "Waiting for kro"}
 }
+
+"no aggregation role unless asked": test.#ComponentRender & _rgd & {
+	parameter: _webApp & {schema: plural: "webapps"}
+	expect: outputs: "aggregation-role"?: _|_
+}
+
+"an aggregation role for the RGD's own kind and its status, labelled for kro's aggregation": test.#ComponentRender & _rgd & {
+	parameter: _webApp & {
+		schema: {group: "platform.example.com", plural: "webapps"}
+		aggregationRole: true
+	}
+	expect: outputs: "aggregation-role": {
+		apiVersion: "rbac.authorization.k8s.io/v1"
+		kind:       "ClusterRole"
+		metadata: {
+			name: "kro:controller:webapps.platform.example.com"
+			labels: "rbac.kro.run/aggregate-to-controller": "true"
+		}
+		rules: [{
+			apiGroups: ["platform.example.com"]
+			resources: ["webapps", "webapps/status"]
+			verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+		}] @exact()
+	}
+}
+
+"refuses an aggregation role without schema.plural, which kro would derive": test.#ComponentRender & _rgd & {
+	parameter: _webApp & {aggregationRole: true}
+	expect: error: =~"aggregationRole needs schema.plural"
+}
