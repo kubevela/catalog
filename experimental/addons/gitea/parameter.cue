@@ -60,6 +60,7 @@ parameter: {
 				key: *"password" | string
 			}
 			// +usage=For PostgreSQL, how Gitea uses TLS to the database: disable, require, verify-ca or verify-full. Default: the driver's
+			// +ui:advanced
 			// +ui:label=SSL Mode
 			// +ui:optionLabel=disable:Disable
 			// +ui:optionLabel=require:Require

@@ -141,12 +141,14 @@ template: {
 		// +ui:label=URL
 		url: =~"^https?://"
 		// +usage=Payload Gitea sends: gitea, or gogs for receivers that read Gogs' format
+		// +ui:advanced
 		// +ui:label=Type
 		type: *"gitea" | "gogs"
 		// +usage=Events that send it, such as push, create, delete, pull_request or release
 		// +ui:label=Events
 		events: *["push"] | [...string]
 		// +usage=How the payload is encoded
+		// +ui:advanced
 		// +ui:label=Content Type
 		// +ui:optionLabel=json:JSON
 		// +ui:optionLabel=form:Form
@@ -162,6 +164,7 @@ template: {
 			key: *"secret" | string
 		}
 		// +usage=Send the hook
+		// +ui:advanced
 		// +ui:label=Active
 		active: *true | bool
 		// +usage=Branches whose pushes send it, as a glob such as main or release/*. Default: Gitea's, every branch

@@ -189,9 +189,11 @@ template: {
 		// +ui:label=Description
 		description?: string
 		// +usage=Default branch of an empty repository. Default: Gitea's, main. Ignored with seedFrom, which keeps the source's
+		// +ui:advanced
 		// +ui:label=Default Branch
 		defaultBranch?: string
 		// +usage=Clone URL of a public repository to copy into the new one, once, when it is made. Gitea clones it, so Gitea must reach it; a later run never pulls from it again
+		// +ui:advanced
 		// +ui:label=Seed From
 		// +ui:placeholder=https://github.com/example/demo.git
 		seedFrom?: =~"^https?://"
