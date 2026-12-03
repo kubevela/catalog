@@ -4,6 +4,8 @@
 // edit hack/addon-install/check.cue. An addon ships it as a step definition, the one kind applied ahead of its
 // Application.
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"list"
 	"strings"
@@ -95,6 +97,104 @@ template: {
 		]
 		if _listed && len(_problems) > 0 {
 			refuse: builtin.#Fail & {$params: message: _problems[0]}
+		}
+
+		// Helm won't take a CRD that carries no Helm ownership into a release, and Argo CD applies a chart's CRDs without
+		// it and leaves them when its Application goes. So on vela, the CRDs the addon's own Application applied, by
+		// Argo CD's tracking annotation or label, or labelled for a release, get Helm's marks first. Flux takes over what
+		// Argo CD applied as it is. A Job stamps them: patched from a step, they would be recorded as the addon's and
+		// deleted with it.
+		_crds: {
+			if parameter.installWith == "vela" {
+				list: kube.#List & {$params: resource: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition"}}
+			}
+		}
+		_left: [if parameter.installWith == "vela" if _crds.list.$returns != _|_ if _crds.list.$returns.err == _|_ if _crds.list.$returns.values.items != _|_
+			for d in _crds.list.$returns.values.items
+			let A = [if d.metadata.annotations != _|_ {d.metadata.annotations}, {}][0]
+			let L = [if d.metadata.labels != _|_ {d.metadata.labels}, {}][0]
+			if A["meta.helm.sh/release-name"] == _|_
+			let Tracking = [if A["argocd.argoproj.io/tracking-id"] != _|_ {A["argocd.argoproj.io/tracking-id"]}, ""][0]
+			let Instance = [if L["app.kubernetes.io/instance"] != _|_ {L["app.kubernetes.io/instance"]}, ""][0]
+			for c in Charts if strings.HasPrefix(Tracking, "\(c.name):apiextensions.k8s.io/CustomResourceDefinition:") || Instance == c.name || Instance == c.release {
+				name:    d.metadata.name
+				release: c.release
+			}]
+		if _listed && len(_problems) == 0 && len(_left) > 0 {
+			let Name = "__ADDON__-adopt-crds"
+			let Pairs = strings.Join([for d in _left {"\(d.name)=\(d.release)"}], " ")
+			_stamp: account: kube.#Apply & {$params: value: {
+				apiVersion: "v1"
+				kind:       "ServiceAccount"
+				metadata: {name: Name, namespace: "vela-system"}
+			}}
+			if _stamp.account.$returns != _|_ {
+				_stamp: role: kube.#Apply & {$params: value: {
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "ClusterRole"
+					metadata: name: Name
+					rules: [{
+						apiGroups: ["apiextensions.k8s.io"]
+						resources: ["customresourcedefinitions"]
+						resourceNames: [for d in _left {d.name}]
+						verbs: ["get", "patch"]
+					}]
+				}}
+			}
+			if _stamp.role != _|_ if _stamp.role.$returns != _|_ {
+				_stamp: binding: kube.#Apply & {$params: value: {
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "ClusterRoleBinding"
+					metadata: name: Name
+					roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: Name}
+					subjects: [{kind: "ServiceAccount", name: Name, namespace: "vela-system"}]
+				}}
+			}
+			// A Job's pod template can't change, so another set of CRDs is another Job.
+			let Job = "\(Name)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(Pairs + NS)), 0, 10))"
+			if _stamp.binding != _|_ if _stamp.binding.$returns != _|_ {
+				_stamp: job: kube.#Apply & {$params: value: {
+					apiVersion: "batch/v1"
+					kind:       "Job"
+					metadata: {name: Job, namespace: "vela-system"}
+					spec: {
+						backoffLimit: 3
+						template: spec: {
+							serviceAccountName: Name
+							restartPolicy:      "Never"
+							securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}
+							containers: [{
+								name: "stamp"
+								// Pinned by digest: kubectl.
+								image: "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
+								command: ["sh", "-c", """
+									set -eu
+									for pair in $CRDS; do
+										crd=${pair%%=*} release=${pair#*=}
+										kubectl label crd "$crd" app.kubernetes.io/managed-by=Helm --overwrite
+										kubectl annotate crd "$crd" meta.helm.sh/release-name="$release" meta.helm.sh/release-namespace="$NAMESPACE" --overwrite
+									done
+									"""]
+								env: [{name: "CRDS", value: Pairs}, {name: "NAMESPACE", value: NS}, {name: "HOME", value: "/tmp"}]
+								securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}
+								volumeMounts: [{name: "tmp", mountPath: "/tmp"}]
+							}]
+							volumes: [{name: "tmp", emptyDir: {}}]
+						}
+					}
+				}}
+			}
+			let Done = [if _stamp.job != _|_ if _stamp.job.$returns != _|_ if _stamp.job.$returns.value != _|_ if _stamp.job.$returns.value.status != _|_ {_stamp.job.$returns.value.status}, {}][0]
+			let Failed = [if Done.conditions != _|_ for c in Done.conditions if c.type == "Failed" if c.status == "True" {c}]
+			if len(Failed) > 0 {
+				stampFailed: builtin.#Fail & {$params: message: "stamping the CRDs Argo CD left for Helm failed, in Job vela-system/\(Job): \([if Failed[0].message != _|_ {Failed[0].message}, Failed[0].reason][0])"}
+			}
+			stamp: builtin.#ConditionalWait & {
+				$params: {
+					continue: [if Done.succeeded != _|_ {Done.succeeded > 0}, false][0]
+					message:  "stamping the CRDs Argo CD left for Helm to take into the releases: \(strings.Join([for d in _left {"\(d.name) (\(d.release))"}], ", "))"
+				}
+			}
 		}
 	}
 
