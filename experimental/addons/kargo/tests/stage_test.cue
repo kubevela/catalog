@@ -126,11 +126,41 @@ _gitops: {
 		}, {
 			uses: "argocd-update"
 			config: apps: [{
-				name: "shop-prod"
-				sources: [{repoURL: "https://git.example.com/shop/deploy.git", desiredRevision: "${{ outputs.commit.commit }}"}]
+				name:     "shop-prod"
+				sources?: _|_
 			}]
 		}] @exact()
 	}
+}
+
+// Other stages commit to a shared branch after this one, so Argo CD moves past this stage's commit: pinning the
+// revision would turn the stage unhealthy on every later promotion.
+"gitops on a shared branch syncs Argo CD without pinning it to the stage's commit": test.#ComponentRender & _stage & {
+	parameter: _direct & {promotion: gitops: _gitops & {
+		update: "vela-app"
+		images: [{repoURL: "ghcr.io/example/shop", component: 0}]
+		argoCDApp: "shop-prod"
+	}}
+	expect: output: spec: promotionTemplate: spec: steps: [_, _, _, _, {
+		uses: "argocd-update"
+		config: apps: [{name: "shop-prod", sources?: _|_}]
+	}]
+}
+
+"gitops on a stage branch pins Argo CD to the stage's commit": test.#ComponentRender & _stage & {
+	parameter: _direct & {promotion: gitops: _gitops & {
+		update:      "vela-app"
+		writeBranch: "env/prod"
+		images: [{repoURL: "ghcr.io/example/shop", component: 0}]
+		argoCDApp: "shop-prod"
+	}}
+	expect: output: spec: promotionTemplate: spec: steps: [_, _, _, _, {
+		uses: "argocd-update"
+		config: apps: [{
+			name: "shop-prod"
+			sources: [{repoURL: "https://git.example.com/shop/deploy.git", desiredRevision: "${{ outputs.commit.commit }}", updateTargetRevision: false}]
+		}]
+	}]
 }
 
 "gitops vela-app writes a tag alone into another property": test.#ComponentRender & _stage & {
@@ -225,7 +255,7 @@ _gitops: {
 			config: apps: [{
 				name:      "shop-prod"
 				namespace: "gitops"
-				sources: [{repoURL: "https://git.example.com/shop/deploy.git", desiredRevision: "${{ outputs.waitForPR.commit }}"}]
+				sources?:  _|_
 			}]
 		}] @exact()
 	}

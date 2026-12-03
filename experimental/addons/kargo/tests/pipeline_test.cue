@@ -33,7 +33,7 @@ _warehouse: subscriptions: [{name: "web", repoURL: "ghcr.io/example/shop", const
 				metadata: {name: "dev", namespace: "shop"}
 				spec: {
 					requestedFreight: [{origin: {kind: "Warehouse", name: "shop"}, sources: {direct: true} @exact()}]
-					promotionTemplate: spec: steps: [{uses: "git-clone"}, {uses: "yaml-update", config: path: "./src/envs/${{ ctx.stage }}/app.yaml"}, _, _, {uses: "argocd-update", config: apps: [{name: "shop-${{ ctx.stage }}"}]}]
+					promotionTemplate: spec: steps: [{uses: "git-clone"}, {uses: "yaml-update", config: path: "./src/envs/${{ ctx.stage }}/app.yaml"}, _, _, {uses: "argocd-update", config: apps: [{name: "shop-${{ ctx.stage }}", sources?: _|_}]}]
 				}
 			}
 			"stage-staging": spec: requestedFreight: [{origin: name: "shop", sources: {stages: ["dev"], requiredSoakTime: "30m"} @exact()}]
@@ -167,4 +167,19 @@ _observed: {
 	parameter: {warehouse: _warehouse, promotion: _promotion, stages: [{name: "dev"}, {name: "prod"}]}
 	observed: _observed & {_wh: [{type: "Ready", status: "False", reason: "DiscoveryFailed", message: "unauthorized"}]}
 	expect: {healthy: false, message: "Warehouse DiscoveryFailed: unauthorized"}
+}
+
+"stage branches from an expression pin Argo CD to each stage's commit": test.#ComponentRender & _pipeline & {
+	parameter: {
+		warehouse: _warehouse
+		promotion: gitops: _promotion.gitops & {writeBranch: "env/${{ ctx.stage }}"}
+		stages: [{name: "dev"}]
+	}
+	expect: outputs: "stage-dev": spec: promotionTemplate: spec: steps: [_, _, _, {
+		uses: "git-push"
+		config: {path: "./src", targetBranch: "env/${{ ctx.stage }}", force: true}
+	}, {
+		uses: "argocd-update"
+		config: apps: [{name: "shop-${{ ctx.stage }}", sources: [{desiredRevision: "${{ outputs.commit.commit }}"}]}]
+	}]
 }
