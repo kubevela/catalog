@@ -285,12 +285,16 @@ _freight: yaml.Unmarshal(#"""
 	    - name: shop
 	      type: webservice
 	      properties:
-	        image: $(source.release.images.web.reference)
+	        image: '$(has(source.release.images.web.reference) ? source.release.images.web.reference : "ghcr.io/example/shop:1.4.0")'
 	        port: 8080
 	"""#)
 
+// The admission webhook refuses an expression that may be absent feeding a required parameter, and a key of images
+// may be, so the example guards it; unguarded, the case names no definition and fails.
+_freightGuarded: _freight.spec.components[0].properties.image =~ "^\\$\\(has\\(source\\.release\\.images\\.web\\.reference\\) \\? "
+
 "the freight page's example resolves": test.#SourceExec & {
-	definition: _freight.spec.sources[0].type
+	definition: [if _freightGuarded {_freight.spec.sources[0].type}, "the example's image is not guarded with has()"][0]
 	context: {name: _freight.spec.sources[0].name, namespace: _freight.metadata.namespace}
 	parameter: _freight.spec.sources[0].properties
 	crds: ["crds/kargo.yaml"]
