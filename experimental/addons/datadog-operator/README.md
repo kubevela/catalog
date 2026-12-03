@@ -31,12 +31,15 @@ vela addon enable datadog-operator installWith=flux                       # thro
 | `datadog-operator/v1alpha1/notification-rule` | Component | A monitor notification rule |
 | `datadog-operator/v1alpha1/notebook` | Component | A notebook |
 | `datadog-operator/v1alpha1/service` | Trait | Unified service tags, the logs source, and the admission controller's `DD_` variables |
+| `datadog-operator/v1alpha1/monitors` | Trait | Preset and custom DatadogMonitors for the workload: restarts, CrashLoopBackOff, unavailable replicas, APM error rate and latency |
+| `datadog-operator/v1alpha1/slos` | Trait | Availability and latency DatadogSLOs for the workload's service, from its APM trace metrics |
 | `datadog-operator/v1alpha1/autoscaler` | Trait | A DatadogPodAutoscaler on the workload |
 | `datadog-operator/v1alpha1/instrumentation` | Trait | A DatadogInstrumentation: tracers, checks and logs for the workload |
 | `datadog-operator/v1alpha1/uptime-check` | Trait | A Synthetic HTTP test of the component's endpoint |
 | `datadog-operator/v1alpha1/catalog` | Trait | The component as a Software Catalog service |
 
-The last nine write DatadogGenericResources. Each kind of resource is reconciled only once its `apiResources` switch is
+The synthetic tests, catalog entries, downtimes, SLO corrections, notification rules and notebooks write
+DatadogGenericResources. Each kind of resource is reconciled only once its `apiResources` switch is
 on; their CRDs install either way.
 
 Needs KubeVela 1.12 or later and Kubernetes 1.20 or later. `version` is the chart's, exact or a range within one major,

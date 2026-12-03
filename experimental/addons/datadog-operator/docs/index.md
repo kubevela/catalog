@@ -96,8 +96,8 @@ nothing picks them up.
 
 | `apiResources` | Definitions it serves |
 | --- | --- |
-| `monitors` | `monitor` |
-| `slos` | `slo` |
+| `monitors` | `monitor`, the `monitors` trait |
+| `slos` | `slo`, the `slos` trait |
 | `dashboards` | `dashboard` |
 | `agentProfiles` | `agent-profile` |
 | `genericResources` | `uptime-check`, `api-test`, `browser-test`, `catalog`, `catalog-entity`, `downtime`, `slo-correction`, `notification-rule`, `notebook` |
@@ -206,6 +206,55 @@ traits:
           java: "1"
 ```
 
+## Monitors and SLOs for a workload
+
+The `monitors` trait gives a workload the monitors most services want without writing a query, one DatadogMonitor
+each, named `<component>-<preset>`:
+
+| Preset | On by default | Alerts when |
+| --- | --- | --- |
+| `restarts` | yes | the workload's containers restart more than `critical` times (3) in the window |
+| `crashLoop` | yes | a container waits in `CrashLoopBackOff` |
+| `unavailable` | yes | replicas stay unavailable for the whole window; not for Jobs and CronJobs |
+| `errorRate` | no | more than `critical` percent (5) of the service's requests fail |
+| `latency` | no | a percentile (p99) of the service's request latency passes `critical` seconds (1) |
+
+The Kubernetes presets read the cluster's kube-state metrics, scoped to the workload's namespace and name. The APM
+presets read the service's trace metrics, `trace.<operation>.hits`, `.errors` and the `trace.<operation>` latency
+distribution, scoped to `service` (the component's name unless set) and `env`, as the `service` trait tags them, so
+they need the service traced. `operation` is the span name the tracer gives the service's requests: `http.request`
+unless set, `servlet.request` for Java, `express.request` for Express, `flask.request` for Flask. Check the name in
+APM's service page if a monitor reports no data.
+
+`recipients` (`@slack-...`, `@pagerduty-...`, an email) go at the end of every monitor's message, and `priority` and
+`tags` reach every monitor, which also carries `service:` and `env:` tags. `custom` adds monitors of your own in the
+`monitor` component's shape, named `<component>-<name>`. The trait is healthy once Datadog has every monitor; one
+alerting is its state, in the trait's details, and never makes the Application unhealthy.
+
+The `slos` trait does the same for SLOs, from the same trace metrics, with no queries to write: `availability`, the
+share of requests without an error (a metric SLO), and `latency`, the share of minutes in which p99 (or p95) stays
+under `threshold` seconds (a time-slice SLO), each with its `target`, `warning` and `timeframe`, named
+`<component>-availability` and `<component>-latency`. It is `slos` beside the `slo` component, since one crate line
+can't hold two definitions of one name.
+
+```yaml
+traits:
+  - type: datadog-operator/v1alpha1/monitors
+    properties:
+      env: prod
+      recipients: ["@slack-shop-alerts"]
+      errorRate:
+        enabled: true
+  - type: datadog-operator/v1alpha1/slos
+    properties:
+      env: prod
+      availability:
+        target: 99.9
+```
+
+Both need their `apiResources` switch, `monitors` and `slos`. The `monitor` and `slo` components stay for anything
+the traits don't cover, and for monitors not tied to one workload.
+
 ## Autoscaling on a Datadog metric
 
 A `metric` component makes a Datadog query an external metric, which a HorizontalPodAutoscaler reads as
@@ -237,6 +286,9 @@ and moves to `2.33.0`, updating the CRDs in place; `replicas`, `resources`, `nod
 `features`, `agentSpec`, `imageRegistry`, `keepCRDs` and a `values` override reach the chart or the DatadogAgent; and
 every definition's example applies. Those the operator writes to Datadog report the `apiResources` switch they wait
 for, then Datadog's answer to the dummy key (`403 Forbidden`); `metric` waits for an autoscaler, then reports the same
-once an HPA reads it. The `service` trait's tags reached the pods; `instrumentation`, `autoscaler` and `agent-profile` went healthy. Disabling removed the agents before the operator,
+once an HPA reads it. The `service` trait's tags and `DD_` variables reached the pods with no tracer; `instrumentation`'s
+`apm.tracers` alone injected the Python tracer, once the pods restarted; `autoscaler` and `agent-profile` went healthy.
+The `monitors` and `slos` traits' examples made five DatadogMonitors and two DatadogSLOs with the queries above, waited
+for `apiResources.monitors` and `apiResources.slos`, then reported Datadog's `403 Forbidden` for each. Disabling removed the agents before the operator,
 leaving what [What disabling leaves](#what-disabling-leaves) lists, with KubeVela on the cluster itself, with Argo CD,
 and on a spoke; and with Flux in an earlier run. Nothing has reached Datadog from it.
