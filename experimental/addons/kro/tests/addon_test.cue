@@ -9,7 +9,7 @@ _crateDefs: properties: objects: [{
 		properties: {
 			objects: [{
 				kind: "ComponentDefinition"
-				metadata: name: "kro-v1alpha1-resource-graph-definition"
+				metadata: name: "kro-v1alpha1-rgd"
 				spec: {crate: "kro", apiVersion: "v1alpha1"}
 			}, {
 				kind: "ComponentDefinition"

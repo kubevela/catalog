@@ -1,7 +1,7 @@
 import "vela/test"
 
 _rgd: {
-	definition: "../crates/kro/v1alpha1/definitions/resource-graph-definition"
+	definition: "../crates/kro/v1alpha1/definitions/rgd"
 	context: {name: "web-app", namespace: "platform"}
 }
 
