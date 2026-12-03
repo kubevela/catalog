@@ -4,6 +4,7 @@ parameter: {
 	namespace: *"keda" | string
 	// +usage=KEDA chart version, exact or a range within one major such as ~2.21.0, at 2.20.0 or later. A range upgrades KEDA whenever a newer chart in it is published. KEDA 2.21 needs Kubernetes 1.34 or later, 2.20 needs 1.33
 	// +ui:label=KEDA Chart Version
+	// +ui:optionsFrom=chart:https://kedacore.github.io/charts/keda
 	// +ui:placeholder=2.21.1, or a range such as ~2.21.0
 	version: *"2.21.1" | string
 	// +usage=Deploy to the named clusters. Leave empty to deploy to every cluster
@@ -36,6 +37,7 @@ parameter: {
 	if httpAddon {
 		// +usage=HTTP add-on chart version, exact, at 0.14.0 or later: its releases are numbered apart from KEDA's
 		// +ui:label=HTTP Add-on Chart Version
+		// +ui:optionsFrom=chart:https://kedacore.github.io/charts/keda-add-ons-http
 		// +ui:placeholder=0.16.0
 		httpAddonVersion: *"0.16.0" | =~"^0\\.(1[4-9]|[2-9][0-9])\\.[0-9]+$"
 	}
@@ -68,7 +70,7 @@ parameter: {
 		// +ui:label=Audience
 		audience: =~"."
 	}]
-	// +usage=Cloud identity for KEDA's own ServiceAccount, which TriggerAuthentications with podIdentity then use to reach the cloud's queues and metrics
+	// +usage=Cloud identity for KEDA's own ServiceAccount, which TriggerAuthentications with podIdentity then use to reach the cloud's queues and metrics. Set one or more: one ServiceAccount can carry each cloud's
 	// +ui:advanced
 	// +ui:section=KEDA
 	// +ui:label=Pod Identity
@@ -115,20 +117,24 @@ parameter: {
 		// +ui:label=Requests
 		requests?: {
 			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=10m
+			// +ui:label=CPU
+			// +ui:type=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=64Mi
+			// +ui:label=Memory
+			// +ui:type=Memory
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 		// +usage=The most each pod may use
 		// +ui:label=Limits
 		limits?: {
 			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=100m
+			// +ui:label=CPU
+			// +ui:type=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=256Mi
+			// +ui:label=Memory
+			// +ui:type=Memory
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 	}
@@ -141,6 +147,7 @@ parameter: {
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Tolerations
+	// +ui:itemLabel=key
 	tolerations?: [...{
 		// +usage=Taint key; leave empty with operator Exists to tolerate every taint
 		key?: string
@@ -151,6 +158,7 @@ parameter: {
 		// +usage=Taint effect to tolerate; leave empty for every effect
 		effect?: "NoSchedule" | "PreferNoSchedule" | "NoExecute"
 		// +usage=With effect NoExecute, how long the pod stays on a node after the taint appears
+		// +ui:label=Toleration Seconds
 		tolerationSeconds?: int
 	}]
 	// +usage=Kubernetes affinity rules for KEDA's pods, as in a pod spec
@@ -169,6 +177,7 @@ parameter: {
 				nodeSelectorTerms: [...{
 					// +usage=Node labels that must match
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -179,6 +188,7 @@ parameter: {
 					}]
 					// +usage=Node fields that must match, such as metadata.name
 					// +ui:label=Match Fields
+					// +ui:itemLabel=key
 					matchFields?: [...{
 						// +usage=Node field to match, such as metadata.name
 						key: string
@@ -198,6 +208,7 @@ parameter: {
 				preference: {
 					// +usage=Node labels that must match
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -208,6 +219,7 @@ parameter: {
 					}]
 					// +usage=Node fields that must match, such as metadata.name
 					// +ui:label=Match Fields
+					// +ui:itemLabel=key
 					matchFields?: [...{
 						// +usage=Node field to match, such as metadata.name
 						key: string
@@ -224,6 +236,7 @@ parameter: {
 		podAffinity?: {
 			// +usage=Rules that must hold to schedule a pod
 			// +ui:label=Required
+			// +ui:itemLabel=topologyKey
 			requiredDuringSchedulingIgnoredDuringExecution?: [...{
 				// +usage=Pods to place relative to
 				// +ui:label=Label Selector
@@ -233,6 +246,7 @@ parameter: {
 					matchLabels?: [string]: string
 					// +usage=Label rules the pods must meet
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -264,6 +278,7 @@ parameter: {
 						matchLabels?: [string]: string
 						// +usage=Label rules the pods must meet
 						// +ui:label=Match Expressions
+						// +ui:itemLabel=key
 						matchExpressions?: [...{
 							// +usage=Label to match
 							key: string
@@ -286,6 +301,7 @@ parameter: {
 		podAntiAffinity?: {
 			// +usage=Rules that must hold to schedule a pod
 			// +ui:label=Required
+			// +ui:itemLabel=topologyKey
 			requiredDuringSchedulingIgnoredDuringExecution?: [...{
 				// +usage=Pods to place relative to
 				// +ui:label=Label Selector
@@ -295,6 +311,7 @@ parameter: {
 					matchLabels?: [string]: string
 					// +usage=Label rules the pods must meet
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -326,6 +343,7 @@ parameter: {
 						matchLabels?: [string]: string
 						// +usage=Label rules the pods must meet
 						// +ui:label=Match Expressions
+						// +ui:itemLabel=key
 						matchExpressions?: [...{
 							// +usage=Label to match
 							key: string
