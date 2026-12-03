@@ -213,11 +213,14 @@ template: {
 		let Synced = [if Op.syncResult != _|_ {Op.syncResult}, {}][0]
 		let OpCurrent = Source == json.Marshal([if Synced.sources != _|_ {Synced.sources}, if Synced.source != _|_ {Synced.source}, null][0])
 		let Errors = [if S.conditions != _|_ for c in S.conditions if c.type =~ "Error$" {c}]
+		// Argo CD's repo-server refusing connections, as it does while it starts, is no answer about the chart.
+		let Unreachable = len(Errors) > 0 && [if Errors[0].message != _|_ {Errors[0].message}, ""][0] =~ "code = Unavailable|connection refused"
 		state: [
 			if Current && Health == "Healthy" && Sync == "Synced" {{phase: "ready", message: ""}},
 			if OpCurrent if Op.phase != _|_ if Op.phase == "Failed" || Op.phase == "Error" {
 				{phase: "failed", message: "\(_what) sync \(strings.ToLower(Op.phase)): \([if Op.message != _|_ {Op.message}, ""][0])"}
 			},
+			if Current && Unreachable {{phase: "waiting", message: "\(_what): Argo CD's repo-server isn't answering yet: \(Errors[0].message)"}},
 			if Current && len(Errors) > 0 {{phase: "failed", message: "\(_what): \(Errors[0].type): \(Errors[0].message)"}},
 			if !Current {{phase: "waiting", message: "\(_what): Argo CD hasn't compared its current source yet"}},
 			{phase: "waiting", message: "\(_what) is \(Health) and \(Sync)\(HealthMessage)"},
