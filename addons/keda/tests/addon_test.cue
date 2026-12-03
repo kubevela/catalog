@@ -292,6 +292,18 @@ _keep: "helm.sh/resource-policy": "keep"
 	}
 }
 
+"tokenAudiences lets KEDA mint each ServiceAccount's token for its one audience": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		restrictSecretAccess: true
+		tokenAudiences: [{name: "vault-login", namespace: "shop", audience: "vault"}]
+	}
+	expect: components: keda: properties: values: permissions: operator: restrict: {
+		secret: true
+		serviceAccountTokenCreationRoles: [{name: "vault-login", namespace: "shop", audience: "vault"}] @exact()
+	}
+}
+
 "podIdentity aws turns on IRSA with the role": test.#AddonRender & {
 	addon: ".."
 	parameter: podIdentity: aws: roleArn: "arn:aws:iam::111122223333:role/keda"

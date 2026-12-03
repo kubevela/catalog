@@ -51,6 +51,23 @@ parameter: {
 	// +ui:section=KEDA
 	// +ui:label=Restrict Secret Access
 	restrictSecretAccess: *false | bool
+	// +usage=ServiceAccounts KEDA may mint tokens for, each with the one audience its endpoint accepts: for a vault trigger-auth naming a ServiceAccount, or boundServiceAccountTokens. KEDA 2.21 and later refuse a token for any other
+	// +ui:advanced
+	// +ui:section=KEDA
+	// +ui:label=Token Audiences
+	// +ui:rowKey=name
+	// +ui:itemLabel=name
+	tokenAudiences?: [...{
+		// +usage=The ServiceAccount
+		// +ui:label=Name
+		name: =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+		// +usage=Its namespace
+		// +ui:label=Namespace
+		namespace: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+		// +usage=The audience its endpoint accepts, such as vault. Never one the Kubernetes API server accepts
+		// +ui:label=Audience
+		audience: =~"."
+	}]
 	// +usage=Cloud identity for KEDA's own ServiceAccount, which TriggerAuthentications with podIdentity then use to reach the cloud's queues and metrics
 	// +ui:advanced
 	// +ui:section=KEDA

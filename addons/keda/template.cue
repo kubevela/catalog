@@ -47,6 +47,9 @@ _install: {
 					metricServer: restrict: secret: *true | _
 				}
 			}
+			if parameter.tokenAudiences != _|_ {
+				permissions: operator: restrict: serviceAccountTokenCreationRoles: *[for t in parameter.tokenAudiences {name: t.name, namespace: t.namespace, audience: t.audience}] | _
+			}
 			if parameter.podIdentity != _|_ {
 				podIdentity: {
 					if parameter.podIdentity.aws != _|_ {
