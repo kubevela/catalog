@@ -137,6 +137,9 @@ func TestAddonTakeovers(t *testing.T) {
 	addons := []addonUpgrade{
 		{addon: "cert-manager", namespace: "cert-manager", hrNamespace: "cert-manager", hrName: "cert-manager",
 			targetNamespace: "cert-manager", chartVersion: "v1.9.1", target: "1.19.2", release: "cert-manager-cert-manager"},
+		// The 0.0.1 addon set no targetNamespace, so Flux named the release after the HelmRelease.
+		{addon: "crossplane", namespace: "vela-system", hrNamespace: "vela-system", hrName: "crossplane",
+			chartVersion: "1.20.0", target: "2.0.8", release: "crossplane"},
 	}
 	// fluxcd 3.x served HelmRelease as v2beta1 only; fluxcd 4.0 serves v2 only.
 	for _, flux := range []string{"v2beta1", "v2"} {
