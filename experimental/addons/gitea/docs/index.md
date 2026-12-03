@@ -36,6 +36,17 @@ so the password never passes through KubeVela. A Secret of that name you made in
 and never overwritten. On `clusters` other than the hub, the Config's Secret has to be in each cluster's
 `vela-system` too.
 
+What the copy Job, `gitea-admin-copy`, may do:
+
+- **Read one Secret.** In `vela-system` it may read only the Secret `adminSecret` names, nothing else there.
+- **Write Secrets in `gitea`.** Kubernetes RBAC can't limit `create` to one name, so its account may create any Secret
+  in the `gitea` namespace; updating is limited to the admin Secret's name. Its Role and binding come with the chart and
+  go with it.
+- **Run briefly.** It runs when the addon is enabled and again whenever `adminSecret` changes, and exits as soon as the
+  copy is made. Until the Config exists it waits, checking every 10 seconds.
+- **Step aside for your own Secret.** A Secret of that name you make in `gitea` yourself works without the copy: the
+  Job sees it wasn't copied, leaves it alone and exits.
+
 `vela addon enable` waits for Gitea to be ready, so it returns once the Config is made, or times out if it never is;
 Gitea itself keeps waiting either way. The Config's name must be the one `adminSecret` names, `gitea-admin` by
 default. Keep the password somewhere safe: the Config is sensitive, so neither `vela config` nor VelaUX shows it
