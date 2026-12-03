@@ -1,7 +1,10 @@
 // This file sorts first on purpose: vela def test's render cases leak the kinds they output into client-go's
 // global scheme, and a step case patching one of those kinds afterwards (a ScaledObject here) fails in the apply's
 // strategic merge.
-import "vela/test"
+import (
+	"encoding/yaml"
+	"vela/test"
+)
 
 _pa: {
 	definition: "keda/v1alpha1/pause-autoscaling"
@@ -87,4 +90,62 @@ _so: {
 "fails on a name that isn't there": test.#WorkflowStepExec & _pa & {
 	parameter: name: "web"
 	expect: {phase: "failed", message: =~"^No ScaledObject web in [-a-z0-9]+ to pause$"}
+}
+
+// The pause-autoscaling page's example.
+
+_pausePage: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: shop
+	  namespace: shop
+	spec:
+	  components:
+	    - name: web
+	      type: webservice
+	      properties:
+	        image: ghcr.io/example/shop-web:1.9
+	      traits:
+	        - type: keda/v1alpha1/autoscaler
+	          properties:
+	            triggers:
+	              - name: cpu
+	                type: cpu
+	                value: 70
+	  workflow:
+	    steps:
+	      - name: hold-scaling
+	        type: keda/v1alpha1/pause-autoscaling
+	      - name: deploy
+	        type: deploy
+	        properties:
+	          policies: []
+	      - name: resume-scaling
+	        type: keda/v1alpha1/pause-autoscaling
+	        properties:
+	          resume: true
+	"""#)
+
+"the pause-autoscaling page's example pauses the Application's ScaledObject, and resumes it": test.#WorkflowStepExec & {
+	definition: _pausePage.spec.workflow.steps[0].type
+	crds: ["crds/keda.yaml"]
+	context: appName: _pausePage.metadata.name
+	resources: [(_so & {_name: _pausePage.spec.components[0].name}).out]
+	expect: {
+		phase: "succeeded"
+		resources: [{apiVersion: "keda.sh/v1alpha1", kind: "ScaledObject", metadata: {name: "web", annotations: "autoscaling.keda.sh/paused": "true"}}]
+	}
+}
+
+"the pause-autoscaling page's example resumes": test.#WorkflowStepExec & {
+	definition: _pausePage.spec.workflow.steps[2].type
+	crds: ["crds/keda.yaml"]
+	context: appName: _pausePage.metadata.name
+	parameter: _pausePage.spec.workflow.steps[2].properties
+	resources: [(_so & {_name: "web", _ann: "autoscaling.keda.sh/paused": "true"}).out]
+	expect: {
+		phase: "succeeded"
+		resources: [{apiVersion: "keda.sh/v1alpha1", kind: "ScaledObject", metadata: {name: "web", annotations: "autoscaling.keda.sh/paused": "false"}}]
+	}
 }

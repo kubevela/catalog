@@ -56,6 +56,8 @@ jobs:
           hack/addon-install/sync.sh --check
           hack/addon-migrate/sync.sh --check
           hack/addon-secret-source/sync.sh --check
+          # keda's trigger block and KEDA's scaler schema for the version it pins.
+          hack/keda-scalers/sync.sh --check
           hack/addon-check/check.sh
           hack/addon-check/test.sh
 

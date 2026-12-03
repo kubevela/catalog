@@ -120,7 +120,7 @@ template: {
 		// +usage=Arguments to the command
 		// +ui:label=Args
 		args?: [...string]
-		// +usage=Environment variables. A trigger of type other can read a setting from one, as <setting>FromEnv
+		// +usage=Environment variables. A trigger of type other can read a setting from one, naming the variable in the setting with FromEnv on the end, such as ownerFromEnv
 		// +ui:label=Env
 		// +ui:rowKey=name
 		// +ui:itemLabel=name

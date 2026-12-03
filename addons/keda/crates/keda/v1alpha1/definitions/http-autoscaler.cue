@@ -148,7 +148,7 @@ template: {
 		// +usage=Path prefixes to route, such as /api. Default: every path
 		// +ui:label=Paths
 		paths?: [...=~"^/"]
-		// +usage=Make <service>-proxy, a Service in this namespace sending to the interceptor, and route its host names. Callers in the cluster send to it instead of the Service, on port 8080
+		// +usage=Make a Service in this namespace that sends to the interceptor, named after the target Service with -proxy on the end, and route its host names. Callers in the cluster send to it instead of the Service, on port 8080
 		// +ui:label=Proxy Service
 		proxyService: *true | bool
 		// +usage=Concurrent requests per replica to scale on. Default: 100, when requestRate isn't set either
