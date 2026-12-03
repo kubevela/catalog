@@ -1,7 +1,9 @@
 ## Upgrading from 1.0.0
 
 The experimental volcano 1.0.0 applied Volcano's manifests itself, with no chart, its images at `:latest`, so what a
-1.0.0 cluster runs depends on when it last pulled them. 2.0.0 takes that install over and upgrades it in place, so
+1.0.0 cluster runs depends on when it last pulled them. As released, it no longer runs: today's `:latest` images need
+access its manifests never grant (leases for leader election, among others), so Volcano's controllers and scheduler
+never start, queues never open, and every Volcano Job is refused. Upgrading to 2.0.0 fixes those installs too. 2.0.0 takes that install over and upgrades it in place, so
 Volcano's CRDs, and every Volcano Job, Queue and PodGroup in them, stay where they are, and Volcano `1.16.1` runs them:
 
 ```shell

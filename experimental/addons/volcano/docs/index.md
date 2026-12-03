@@ -152,5 +152,6 @@ fields and report health.
 ## Upgrading
 
 An upgrade from 1.0.0, which applied Volcano's manifests itself, takes them over in place with
-`migration.enabled=true`, keeping every Volcano Job and Queue: see
+`migration.enabled=true`, keeping every Volcano Job and Queue. 1.0.0 as released doesn't run on today's Volcano images,
+which need access its manifests lack, so the upgrade is also the fix for an install whose queues never open: see
 [Upgrading from 1.0.0](/addons/catalog/volcano/upgrading#upgrading-from-100).
