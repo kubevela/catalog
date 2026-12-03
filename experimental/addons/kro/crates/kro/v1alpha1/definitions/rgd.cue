@@ -86,7 +86,7 @@ template: {
 			// +ui:placeholder=platform.example.com
 			group: *"kro.run" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 			// +usage=Version of the new kind, such as v1alpha1 or v1. Default: v1alpha1
-			// +ui:label=Version
+			// +ui:label=Kind Version
 			apiVersion: *"v1alpha1" | =~"^v[0-9]+(alpha[0-9]+|beta[0-9]+)?$"
 			// +usage=Namespaced for instances in a namespace, or Cluster for cluster-wide ones
 			// +ui:label=Scope

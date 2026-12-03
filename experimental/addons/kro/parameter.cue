@@ -24,10 +24,31 @@ parameter: {
 	// +usage=Expose kro's metrics to Prometheus with a Service and a ServiceMonitor. Needs the Prometheus operator's CRDs
 	// +ui:label=Monitoring
 	monitoring: *false | bool
-	// +usage=kro's alpha features, by name, on or off, such as CELOmitFunction, DeletionPolicy, GraphKind, InstanceConditionEvents or InstanceConditionMetrics. Default: all off
+	// +usage=kro's alpha features, each on or off. Default: all off. A later gate the addon doesn't list can be set by name too
 	// +ui:advanced
 	// +ui:label=Feature Gates
-	featureGates?: [string]: bool
+	featureGates?: {
+		// +usage=omit() in a resource template's CEL, to leave the field out instead of writing a value. Off, an RGD using it is refused
+		// +ui:label=CEL Omit Function
+		CELOmitFunction?: bool
+		// +usage=Stricter checks, when an RGD's schema changes, on the parts of the CRD the default comparison doesn't cover
+		// +ui:advanced
+		// +ui:label=Conservative CRD Comparison
+		ConservativeCRDComparison?: bool
+		// +usage=The kro.run/deletion-policy annotation on an RGD's resource templates. Off, an RGD setting it is refused and kro deletes every resource it manages
+		// +ui:label=Deletion Policy
+		DeletionPolicy?: bool
+		// +usage=The Graph controller, for the experimental kro.run Graph kind. The addon has no definition for Graph yet
+		// +ui:label=Graph Kind
+		GraphKind?: bool
+		// +usage=A Kubernetes Event on an instance each time one of its conditions changes
+		// +ui:label=Instance Condition Events
+		InstanceConditionEvents?: bool
+		// +usage=A Prometheus gauge per instance condition, and a log line on every status change
+		// +ui:label=Instance Condition Metrics
+		InstanceConditionMetrics?: bool
+		[string]: bool
+	}
 	// +usage=How much the kro controller logs: info, debug or error
 	// +ui:advanced
 	// +ui:label=Log Level

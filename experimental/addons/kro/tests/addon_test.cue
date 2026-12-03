@@ -202,6 +202,18 @@ _crdsJob: {
 	expect: components: kro: properties: values: config: featureGates: {CELOmitFunction: true, InstanceConditionEvents: false}
 }
 
+"featureGates takes a gate the addon doesn't name, beside the ones it does": test.#AddonRender & {
+	addon: ".."
+	parameter: featureGates: {GraphKind: true, SomeLaterGate: true}
+	expect: components: kro: properties: values: config: featureGates: {GraphKind: true, SomeLaterGate: true}
+}
+
+"refuses a feature gate that isn't on or off": test.#AddonRender & {
+	addon: ".."
+	parameter: featureGates: GraphKind: "true"
+	expect: error: =~"GraphKind"
+}
+
 "logLevel reaches the controller": test.#AddonRender & {
 	addon: ".."
 	parameter: logLevel: "debug"
