@@ -1,7 +1,7 @@
 name: agentgateway
 version: 0.1.0
 description: "Gateway for AI traffic. Routes requests to LLM providers, MCP tool servers and agents, with access rules for tools, configured through the Kubernetes Gateway API."
-icon: https://raw.githubusercontent.com/agentgateway/website/refs/heads/main/static/favicon.svg
+icon: https://raw.githubusercontent.com/agentgateway/website/e463ace87078db8dd8c9498798398220083825a2/static/favicon.svg
 url: https://agentgateway.dev
 
 tags:

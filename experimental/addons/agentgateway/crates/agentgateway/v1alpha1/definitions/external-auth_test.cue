@@ -106,3 +106,38 @@ _gw: {
 	}
 	expect: outputs: "external-auth": spec: strategy?: _|_
 }
+
+"on a component that is not a gateway it covers that component's own endpoint": test.#TraitRender & {
+	definition: "external-auth"
+	context: name: "openai"
+	workload: {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayBackend"
+		metadata: name: "openai"
+	}
+	parameter: {service: {name: "opa", port: 9191}}
+	expect: outputs: "external-auth": spec: {
+		targetRefs: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: "openai"}]
+		strategy?: _|_
+	}
+}
+
+"gateway names another gateway to cover": test.#TraitRender & {
+	definition: "external-auth"
+	context: name: "openai"
+	workload: {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayBackend"
+		metadata: name: "openai"
+	}
+	parameter: {service: {name: "opa", port: 9191}, gateway: "ai-gateway"}
+	expect: outputs: "external-auth": spec: {
+		targetRefs: [{kind: "Gateway", name: "ai-gateway"}]
+		strategy: inheritance: "Override"
+	}
+}
+
+"gateway and route together are refused": test.#TraitRender & _gw & {
+	parameter: {service: {name: "opa", port: 9191}, gateway: "ai-gateway", route: "tools"}
+	expect: error: _
+}

@@ -117,6 +117,9 @@ template: {
 	_errorOnASharedGatewayRequestNameMustStartWithYourNamespace: true
 	_errorOnASharedGatewayRequestNameMustStartWithYourNamespace: !_shared || parameter.requestName == _|_ || strings.HasPrefix(parameter.requestName, _ownPrefix)
 
+	_errorOllamaNeedsBaseURL: true
+	_errorOllamaNeedsBaseURL: parameter.provider != "Ollama" || parameter.baseURL != _|_
+
 	parameter: {
 		// +usage=The gateway that serves this model. Its models setting must be true
 		gateway: {

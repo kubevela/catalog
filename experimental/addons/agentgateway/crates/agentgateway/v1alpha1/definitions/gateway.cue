@@ -51,12 +51,13 @@ template: {
 				name:  context.name
 			}
 			listeners: [{
-				name: "http"
 				port: parameter.port
 				if parameter.tlsSecret == _|_ {
+					name:     "http"
 					protocol: "HTTP"
 				}
 				if parameter.tlsSecret != _|_ {
+					name:     "https"
 					protocol: "HTTPS"
 					tls: certificateRefs: [{name: parameter.tlsSecret}]
 				}
@@ -92,12 +93,23 @@ template: {
 		apiVersion: "agentgateway.dev/v1alpha1"
 		kind:       "AgentgatewayParameters"
 		metadata: name: context.name
-		spec: service: spec: {
-			if parameter.exposure == "Cluster" {
-				type: "ClusterIP"
+		spec: {
+			service: spec: {
+				if parameter.exposure == "Cluster" {
+					type: "ClusterIP"
+				}
+				if parameter.exposure == "External" {
+					type: "LoadBalancer"
+				}
 			}
-			if parameter.exposure == "External" {
-				type: "LoadBalancer"
+			if parameter.replicas != _|_ {
+				deployment: spec: replicas: parameter.replicas
+			}
+			if parameter.resources != _|_ {
+				resources: parameter.resources
+			}
+			if parameter.logLevel != _|_ {
+				logging: level: parameter.logLevel
 			}
 		}
 	}
@@ -115,6 +127,15 @@ template: {
 		allowNamespaces?: [...string]
 		// +usage=Serve models by name on the gateway's /v1 API, so that model and model-router components can attach to it. Endpoints made with routes keep working
 		models: *false | bool
+		// +usage=Number of proxy pods. One when not set. Limits from usage-limit are counted by each pod on its own
+		replicas?: int
+		// +usage=CPU and memory for each proxy pod, as Kubernetes requests and limits
+		resources?: {
+			requests?: [string]: string
+			limits?: [string]: string
+		}
+		// +usage=How much the proxy logs, such as info or debug. Every request is logged at info
+		logLevel?: string
 		// +usage=GatewayClass to use. The addon installs agentgateway
 		gatewayClassName: *"agentgateway" | string
 	}

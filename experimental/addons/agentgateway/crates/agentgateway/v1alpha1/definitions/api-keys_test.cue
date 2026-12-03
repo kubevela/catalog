@@ -88,3 +88,38 @@ _gw: {
 	}
 	expect: error: _
 }
+
+"on a component that is not a gateway it covers that component's own endpoint": test.#TraitRender & {
+	definition: "api-keys"
+	context: name: "openai"
+	workload: {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayBackend"
+		metadata: name: "openai"
+	}
+	parameter: {secret: "agent-keys"}
+	expect: outputs: "api-keys": spec: {
+		targetRefs: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: "openai"}]
+		strategy?: _|_
+	}
+}
+
+"gateway names another gateway to cover": test.#TraitRender & {
+	definition: "api-keys"
+	context: name: "openai"
+	workload: {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayBackend"
+		metadata: name: "openai"
+	}
+	parameter: {secret: "agent-keys", gateway: "ai-gateway"}
+	expect: outputs: "api-keys": spec: {
+		targetRefs: [{kind: "Gateway", name: "ai-gateway"}]
+		strategy: inheritance: "Override"
+	}
+}
+
+"gateway and route together are refused": test.#TraitRender & _gw & {
+	parameter: {secret: "agent-keys", gateway: "ai-gateway", route: "tools"}
+	expect: error: _
+}

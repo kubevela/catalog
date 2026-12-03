@@ -79,3 +79,44 @@ _llm: {
 "neither tokens nor requests is refused when the trait renders": test.#TraitRender & _llm & {
 	expect: error: _
 }
+
+"on a gateway component it covers the whole gateway": test.#TraitRender & {
+	definition: "usage-limit"
+	context: name: "ai-gateway"
+	workload: {
+		apiVersion: "gateway.networking.k8s.io/v1"
+		kind:       "Gateway"
+		metadata: name: "ai-gateway"
+	}
+	parameter: {tokens: 1000}
+	expect: outputs: "usage-limit": spec: targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}]
+}
+
+"gateway and route together are refused": test.#TraitRender & {
+	definition: "usage-limit"
+	context: name: "ai-gateway"
+	workload: {
+		apiVersion: "gateway.networking.k8s.io/v1"
+		kind:       "Gateway"
+		metadata: name: "ai-gateway"
+	}
+	parameter: {tokens: 1000, gateway: "ai-gateway", route: "tools"}
+	expect: error: _
+}
+
+"on a gateway component the limit is enforced without naming the gateway": test.#TraitRender & {
+	definition: "usage-limit"
+	context: name: "ai-gateway"
+	workload: {
+		apiVersion: "gateway.networking.k8s.io/v1"
+		kind:       "Gateway"
+		metadata: name: "ai-gateway"
+	}
+	parameter: tokens: 1000
+	expect: outputs: "usage-limit": spec: strategy: inheritance: "Override"
+}
+
+"burst without requests is refused": test.#TraitRender & _llm & {
+	parameter: {tokens: 1000, burst: 5}
+	expect: error: _
+}

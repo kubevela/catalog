@@ -25,8 +25,15 @@
 						}
 					}
 				}
-				if attached {
-					message: "Prompts and replies are being checked"
+				_guard: context.outputs["prompt-guard"].spec.backend.ai.promptGuard
+				if attached && _guard.response == _|_ {
+					message: "Prompts are checked before they reach the model"
+				}
+				if attached && _guard.response != _|_ && _guard.request != _|_ {
+					message: "Prompts are checked before they reach the model. Replies are masked, except streamed ones"
+				}
+				if attached && _guard.response != _|_ && _guard.request == _|_ {
+					message: "Replies are masked, except streamed ones"
 				}
 				if !attached {
 					message: "The guard is not in force yet. Check that the backend it names exists and is on a gateway"
@@ -75,6 +82,9 @@ template: {
 	}
 
 	#PersonalData: "CreditCard" | "Email" | "PhoneNumber" | "Ssn" | "CaSin"
+
+	_errorSetAtLeastOneOfRefuseRefusePersonalDataAndMaskInReplies: true
+	_errorSetAtLeastOneOfRefuseRefusePersonalDataAndMaskInReplies: len(parameter.refuse)+len(parameter.refusePersonalData)+len(parameter.maskInReplies) > 0
 
 	parameter: {
 		// +usage=Regular expressions. A prompt that matches any of them is refused

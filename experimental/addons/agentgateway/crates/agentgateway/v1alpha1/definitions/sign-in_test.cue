@@ -45,7 +45,6 @@ _gw: {
 		issuer: "https://id.example.com"
 		jwks:   "{\"keys\":[]}"
 		audiences: ["mcp"]
-		mode:      "Optional"
 		keepToken: true
 		mcp: {
 			provider: "Keycloak"
@@ -58,7 +57,7 @@ _gw: {
 		targetRefs: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: "tools"}]
 		strategy?: _|_
 		traffic: jwtAuthentication: {
-			mode:          "Optional"
+			mode:          "Strict"
 			preserveToken: true
 			mcp: {
 				provider: "Keycloak"
@@ -185,4 +184,60 @@ _gw: {
 		audiences: ["ai-gateway"]
 	}
 	expect: error: _
+}
+
+"on a component that is not a gateway it covers that component's own endpoint": test.#TraitRender & {
+	definition: "sign-in"
+	context: name: "openai"
+	workload: {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayBackend"
+		metadata: name: "openai"
+	}
+	parameter: {issuer: "https://id.example.com", jwksUrl: "https://id.example.com/certs", audiences: ["a"]}
+	expect: outputs: "sign-in": spec: {
+		targetRefs: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: "openai"}]
+		strategy?: _|_
+	}
+}
+
+"gateway names another gateway to cover": test.#TraitRender & {
+	definition: "sign-in"
+	context: name: "openai"
+	workload: {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayBackend"
+		metadata: name: "openai"
+	}
+	parameter: {issuer: "https://id.example.com", jwksUrl: "https://id.example.com/certs", audiences: ["a"], gateway: "ai-gateway"}
+	expect: outputs: "sign-in": spec: {
+		targetRefs: [{kind: "Gateway", name: "ai-gateway"}]
+		strategy: inheritance: "Override"
+	}
+}
+
+"gateway and route together are refused": test.#TraitRender & _gw & {
+	parameter: {issuer: "https://id.example.com", jwksUrl: "https://id.example.com/certs", audiences: ["a"], gateway: "ai-gateway", route: "tools"}
+	expect: error: _
+}
+
+"the MCP sign-in flow with a mode other than Strict is refused": test.#TraitRender & _gw & {
+	parameter: {
+		issuer:  "https://id.example.com"
+		jwksUrl: "https://id.example.com/certs"
+		audiences: ["a"]
+		mode: "Optional"
+		mcp: provider: "Keycloak"
+	}
+	expect: error: _
+}
+
+"mode is passed through": test.#TraitRender & _gw & {
+	parameter: {
+		issuer:  "https://id.example.com"
+		jwksUrl: "https://id.example.com/certs"
+		audiences: ["a"]
+		mode: "Optional"
+	}
+	expect: outputs: "sign-in": spec: traffic: jwtAuthentication: mode: "Optional"
 }

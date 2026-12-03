@@ -50,7 +50,8 @@ Everything except `vela-mcp` is generic: it works with any MCP server and any su
 - [Reference](#reference), one section per definition
 - [Connecting a client](#connecting-a-client)
 - [Checking that it works](#checking-that-it-works)
-- [Good to know](#good-to-know), [Not covered yet](#not-covered-yet) and [What was tested](#what-was-tested)
+- [Good to know](#good-to-know), [Versions](#versions) and [Removing and upgrading](#removing-and-upgrading)
+- [Not covered yet](#not-covered-yet) and [What was tested](#what-was-tested)
 
 ## Before you install
 
@@ -149,6 +150,7 @@ A gateway holds provider keys and reaches your tools, so the defaults lean safe.
 - **Sign-in is not on until you add it.** A gateway without `sign-in` or `api-keys` serves anyone who can reach it, and adds your provider key to their requests.
 - **Traffic is plain HTTP unless you set `tlsSecret`.**
 - **Choose who may attach.** Prefer `allowNamespaces` over `allowRoutesFrom: All`.
+- **An MCP server outside the cluster is called over plain HTTP unless you set `tls: true`** on it.
 - **A team can point an endpoint at any host** the gateway can reach, with `host` on `mcp-backend` and `llm-backend`, or `url` on a decision service.
 - **These guards live in the definitions.** Someone who can create agentgateway or Gateway API resources directly, without an Application, is not bound by them. Limit that with Kubernetes RBAC.
 - **NetworkPolicy needs a cluster network that enforces it.**
@@ -234,6 +236,8 @@ Use `mcp-backend` when you do not deploy the server yourself. It covers three ca
         - name: issues
           host: mcp.issues.example.com
           port: 443
+          tls: true
+          authSecret: issues-token
 ```
 
 **Several servers behind one address**, so an agent is configured once and sees every tool:
@@ -246,7 +250,7 @@ Use `mcp-backend` when you do not deploy the server yourself. It covers three ca
       servers:
         - {name: docs, service: docs-search, port: 8080}
         - {name: tickets, service: tickets-mcp, port: 8080}
-        - {name: issues, host: mcp.issues.example.com, port: 443}
+        - {name: issues, host: mcp.issues.example.com, port: 443, tls: true}
     traits:
       - type: agentgateway/v1alpha1/tool-access
         properties:
@@ -271,7 +275,7 @@ components:
     type: agentgateway/v1alpha1/llm-backend
     properties:
       gateway: {name: ai-gateway, namespace: platform}
-      provider: openai
+      provider: OpenAI
       apiKeySecret: openai-key
     traits:
       - type: agentgateway/v1alpha1/usage-limit
@@ -438,7 +442,7 @@ What you can control, and where.
 | Cap how many calls a model gets | `usage-limit` on an `llm-backend` | `requests`, `burst` and `per` |
 | Make every app use a cheaper model | `llm-backend` | `model`, which overrides what the client asks for |
 | Keep provider keys out of apps | `llm-backend` | `apiKeySecret` |
-| Use your own hosted model | `llm-backend` | `host`, `port`, `apiPath` |
+| Use your own hosted model | `llm-backend` | `host`, `port`, `serverPath` |
 | Choose which tools an agent sees | `tool-access` | `allow` |
 | Different tools for different servers or users | `tool-access` | `expressions` |
 | Keep sensitive data out of prompts | `prompt-guard` | `refuse`, `refusePersonalData` |
@@ -505,6 +509,9 @@ components:
 | `allowRoutesFrom` | `Same` | Which namespaces may attach endpoints: `Same` for only the application's namespace, `All` for every namespace |
 | `allowNamespaces` | | Names of the namespaces that may attach endpoints, for a gateway shared with chosen teams. Used instead of `allowRoutesFrom`. Include the gateway's own namespace if it has endpoints too |
 | `models` | `false` | Serve models by name on the gateway's `/v1` API, so `model` and `model-router` components can attach. Endpoints made with routes keep working |
+| `replicas` | one | Number of proxy pods. Limits from `usage-limit` are counted by each pod on its own |
+| `resources` | agentgateway's | CPU and memory for each proxy pod, as Kubernetes `requests` and `limits` |
+| `logLevel` | agentgateway's | How much the proxy logs, such as `info` or `debug`. Every request is logged at `info` |
 | `gatewayClassName` | `agentgateway` | GatewayClass to use |
 
 **Status.** `Listening on <address>:<port>` once the proxy is programmed. With `exposure: Cluster` the address is the Service's cluster address.
@@ -545,6 +552,8 @@ components:
 
 **Status.** `Served at /mcp/payments/docs-search on gateway ai-gateway`.
 
+It goes on the component that runs your server. On a `gateway`, `mcp-backend`, `llm-backend` or `model` component it is refused.
+
 ### mcp-backend
 
 **What it is for.** The MCP servers already exist, in the cluster or outside it, and you want one endpoint in front of one or several. With several, clients get all their tools from one URL.
@@ -563,6 +572,8 @@ components:
         - name: issues
           host: mcp.issues.example.com
           port: 443
+          tls: true
+          authSecret: issues-token
 ```
 
 | Parameter | Default | Description |
@@ -575,10 +586,14 @@ components:
 | `servers[].host` | | Host name or IP address of the server. Set this or `service` |
 | `servers[].port` | required | Port of the server |
 | `servers[].protocol` | `StreamableHTTP` | `StreamableHTTP` or `SSE` |
-| `servers[].path` | | URL path of the MCP endpoint on the server, when it is not the usual one |
+| `servers[].serverPath` | | URL path of the MCP endpoint on the server, when it is not the usual one |
+| `servers[].tls` | `false` | Talk to the server over HTTPS, checking its certificate against the public certificate authorities. Set it for servers outside the cluster on port 443; without it the gateway speaks plain HTTP and such a server refuses it |
+| `servers[].authSecret` | | Secret in the application's namespace whose `Authorization` key holds the credential the server asks for. The gateway adds it to every request |
 | `signInFlow` | `false` | Also serve the paths MCP clients read to log users in. Set it to `true` when a `sign-in` trait with `mcp` protects this endpoint |
 
 **Status.** `Served at /mcp/payments/tools on gateway ai-gateway`.
+
+Give at least one server, and for each exactly one of `service` and `host`.
 
 **Tool names.** With more than one server, clients see each tool as `<server>_<tool>`, for example `docs_search` and `issues_create`.
 
@@ -636,7 +651,7 @@ components:
     properties:
       gateway:
         name: ai-gateway
-      provider: openai
+      provider: OpenAI
       apiKeySecret: openai-key
 ```
 
@@ -644,15 +659,15 @@ components:
 | --- | --- | --- |
 | `gateway.name` | required | Name of the gateway |
 | `gateway.namespace` | the application's | Namespace of the gateway |
-| `provider` | required | `openai`, `anthropic` or `gemini` |
+| `provider` | required | `OpenAI`, `Anthropic` or `Gemini` |
 | `path` | `/llm/<namespace>/<component name>` | URL path the provider is served on. On a gateway in another namespace it must start with `/llm/<your namespace>/` |
 | `model` | | Model to use for every request, whatever the client asks for. The client chooses when not set |
 | `apiKeySecret` | | Secret in the application's namespace holding the provider's API key under `Authorization` |
-| `host` | | Host of a self-hosted server that speaks the provider's API |
+| `host` | | Host of a self-hosted server that speaks the provider's API. Set it together with `port` |
 | `port` | | Port to send requests to, used with `host` |
-| `apiPath` | `/v1/chat/completions` | URL path of the chat API on `host`, used with `host` |
+| `serverPath` | `/v1/chat/completions` for OpenAI | URL path of the chat API on `host`. Required with `host` for other providers |
 
-**Status.** `openai served at /llm/payments/openai on gateway ai-gateway`.
+**Status.** `OpenAI served at /llm/payments/openai on gateway ai-gateway`.
 
 **Call it.** Send a chat request to the endpoint's path:
 
@@ -665,7 +680,7 @@ curl http://localhost:8080/llm/<namespace>/openai \
 **A self-hosted model.** Point `host` and `port` at a server that speaks the OpenAI API, such as vLLM or Ollama. No key is needed unless the server asks for one:
 
 ```yaml
-      provider: openai
+      provider: OpenAI
       host: vllm.models.svc.cluster.local
       port: 8000
 ```
@@ -692,11 +707,11 @@ Add it to an `llm-backend`:
 | `per` | `Minutes` | The period: `Seconds`, `Minutes` or `Hours` |
 | `burst` | | Extra requests allowed in a short burst above the `requests` cap |
 | `perCaller` | | CEL expression that names the caller, such as `jwt.sub` or `request.headers["x-team"]`. Each caller then gets the caps separately. Everyone shares them when not set |
-| `route` | the component's name | Name of the HTTPRoute to limit, when it is not the one this component created |
-| `gateway` | | Name of a gateway to limit as a whole instead of one route. Use it for models served by `model` and `model-router`, which have no route of their own |
-| `enforce` | `true` | With `gateway`, stop endpoints from replacing the limit with their own. Set it to `false` to make it only a default |
+| `route` | | Name of one HTTPRoute to limit. Not needed on an endpoint component, whose own route is covered |
+| `gateway` | | Name of a gateway to limit as a whole, models included. Not needed on a `gateway` component |
+| `enforce` | `true` | On a gateway, stop endpoints from replacing the limit with their own. Set it to `false` to make it only a default |
 
-Set `tokens`, `requests` or both; with neither the Application is refused.
+Set `tokens`, `requests` or both; with neither the Application is refused. `burst` needs `requests`.
 
 **Status.** `1 limit(s) in force`.
 
@@ -710,7 +725,9 @@ Set `tokens`, `requests` or both; with neither the Application is refused.
 | `api-keys` | Any field of the key's metadata, such as `apiKey.agent` or `apiKey.group` |
 | Nothing | A header the caller sends, such as `request.headers["x-team"]`. Callers can lie about it |
 
-**Model traffic only.** On an MCP endpoint the limit is accepted but agentgateway 1.7.0 does not enforce it. Use this trait on an `llm-backend`, or with `gateway` for models.
+**Model traffic only.** On an MCP endpoint the limit is accepted but agentgateway 1.7.0 does not enforce it. Use this trait on an `llm-backend`, or on a `gateway` for models.
+
+**Every request counts**, including ones `prompt-guard` refuses.
 
 ### prompt-guard
 
@@ -735,7 +752,9 @@ Add it to an `llm-backend`:
 | `message` | `The request was refused by the gateway's prompt guard` | What a refused caller is told |
 | `backend` | the component's name | Name of the backend to guard, when it is not the one this component created |
 
-**Status.** `Prompts and replies are being checked`.
+**Status.** `Prompts are checked before they reach the model`, with `Replies are masked, except streamed ones` when `maskInReplies` is set.
+
+Set at least one of `refuse`, `refusePersonalData` and `maskInReplies`.
 
 **What callers see.** `403` with the message. The prompt is not sent to the provider.
 
@@ -743,7 +762,9 @@ Add it to an `llm-backend`:
 
 ### sign-in
 
-**What it is for.** Checks that every caller has a valid token (a JWT) from your OIDC identity provider. Add it to a `gateway` to cover everything on it, or set `route` to cover one endpoint.
+**What it is for.** Checks that every caller has a valid token (a JWT) from your OIDC identity provider.
+
+**What it covers.** This is the same for `sign-in`, `api-keys`, `external-auth`, `caller-access` and `usage-limit`. On a `gateway` component the trait covers the whole gateway. On any other component it covers that component's own endpoint. Set `gateway` or `route` only to point it somewhere else; setting both is refused.
 
 ```yaml
 components:
@@ -769,11 +790,11 @@ Both values are in your provider's `/.well-known/openid-configuration` document,
 | `enforce` | `true` | On a gateway, stop endpoints from replacing this with their own `sign-in`. Set it to `false` to make it only a default. Has no effect with `route` |
 | `mode` | `Strict` | `Strict` refuses requests without a valid token. `Optional` lets requests without a token through but refuses bad tokens. `Permissive` refuses nobody and only reads valid tokens |
 | `keepToken` | `false` | Pass the caller's token on to the server behind the gateway. The gateway removes it when false |
-| `mcp.provider` | | Serve the MCP sign-in flow for this provider: `Auth0`, `Authentik`, `Descope`, `Entra`, `Keycloak` or `Okta` |
+| `mcp.provider` | | Serve the MCP sign-in flow for this provider: `Auth0`, `Authentik`, `Descope`, `Entra`, `Keycloak` or `Okta`. Needs `mode: Strict` |
 | `mcp.clientId` | | A client ID registered with the provider for MCP clients to use |
 | `mcp.resourceMetadata` | | Fields for the metadata document MCP clients read, such as `resource` and `scopesSupported` |
-| `gateway` | the component's name | Name of the gateway to protect |
-| `route` | | Name of one HTTPRoute to protect instead of the whole gateway. An endpoint's route has its component's name |
+| `gateway` | | Name of a gateway to protect as a whole. Not needed on a `gateway` component |
+| `route` | | Name of one HTTPRoute to protect. Not needed on an endpoint component, whose own route is covered |
 
 **Status.** `Callers must present a token from <issuer>`.
 
@@ -836,8 +857,8 @@ stringData:
 | `header` | `Authorization`, with a `Bearer ` prefix | Header the key is read from, as its whole value |
 | `mode` | `Strict` | `Strict` refuses requests without a valid key. `Optional` lets requests without a key through but refuses bad keys. `Permissive` refuses nobody |
 | `enforce` | `true` | On a gateway, stop endpoints from replacing this with their own `api-keys`. Has no effect with `route` |
-| `gateway` | the component's name | Name of the gateway to protect |
-| `route` | | Name of one HTTPRoute to protect instead of the whole gateway |
+| `gateway` | | Name of a gateway to protect as a whole. Not needed on a `gateway` component |
+| `route` | | Name of one HTTPRoute to protect. Not needed on an endpoint component, whose own route is covered |
 
 **Status.** `Callers must present an API key`.
 
@@ -870,8 +891,8 @@ A rule on an endpoint adds to a rule on its gateway. A caller must pass both, so
 | `subjects` | `[]` | Token subjects (the `sub` claim) allowed to call, for naming single users or agents |
 | `keyGroups` | `[]` | API key groups allowed to call, read from `group` in the key's metadata. Used with `api-keys` |
 | `expressions` | `[]` | CEL expressions for anything else, such as `request.headers["x-team"] == "a"` |
-| `route` | the component's name | Name of the HTTPRoute to protect, when it is not the one this component created |
-| `gateway` | | Name of a gateway to protect as a whole instead of one route. Use it for models served by `model` and `model-router` |
+| `route` | | Name of one HTTPRoute to protect. Not needed on an endpoint component, whose own route is covered |
+| `gateway` | | Name of a gateway to protect as a whole, models included. Not needed on a `gateway` component |
 
 Within one trait, a caller is allowed when any one rule matches. Set at least one; with none the Application is refused.
 
@@ -908,8 +929,8 @@ Group names, subjects and the claim name are written into the rule as quoted str
 | `sendBodyBytes` | the body is not sent | Send the request body too, up to this many bytes. Larger requests are refused |
 | `failOpen` | `false` | Let requests through when the service cannot be reached. They are refused when false |
 | `enforce` | `true` | On a gateway, stop endpoints from replacing this with their own `external-auth`. Has no effect with `route` |
-| `gateway` | the component's name | Name of the gateway to protect |
-| `route` | | Name of one HTTPRoute to protect instead of the whole gateway |
+| `gateway` | | Name of a gateway to protect as a whole. Not needed on a `gateway` component |
+| `route` | | Name of one HTTPRoute to protect. Not needed on an endpoint component, whose own route is covered |
 
 **Status.** `Every request is checked with opa:9191`.
 
@@ -942,7 +963,7 @@ Clients now ask for the model `fast`. You can change what is behind that name wi
 | `provider` | required | The provider that serves the model, such as `OpenAI`, `Anthropic`, `Gemini`, `Mistral`, `Groq` or `Ollama`. `vela show` lists them all |
 | `requestName` | the component's name | The model name clients ask for. May end or start with `*` to match many names, such as `oss/*`. On a gateway in another namespace the default is `<namespace>/<component name>`, and a name you set must start with `<namespace>/` |
 | `upstreamModel` | the name the client asked for | The model name sent to the provider |
-| `baseURL` | the provider's public address | Address of a server that speaks the provider's API, including the base path, such as `http://vllm.models.svc.cluster.local:8000/v1` |
+| `baseURL` | the provider's public address; required for `Ollama` | Address of a server that speaks the provider's API, including the base path, such as `http://vllm.models.svc.cluster.local:8000/v1` |
 | `apiKeySecret` | | Secret in the application's namespace holding the provider's API key under `Authorization` |
 | `internal` | `false` | Hide the model from clients, so only a `model-router` can choose it |
 | `allowIf` | everyone | CEL expressions that say who may use the model, such as `"ml" in jwt.groups` |
@@ -987,7 +1008,7 @@ Clients now ask for the model `fast`. You can change what is behind that name wi
         - {model: candidate, weight: 10}
 ```
 
-**By asking a decision service.** The gateway sends the conversation to a service, and the service answers with JSON that names the model. This is where a decision model fits, such as a router that scores how hard a prompt is with Jev.
+**By asking a decision service.** The gateway sends the conversation to a service, and the service answers with JSON that names the model. This is where a decision model fits, such as a router that scores how hard a prompt is with Jev, the model agentgateway's own routing example uses.
 
 ```yaml
       decisionService:
@@ -1019,6 +1040,8 @@ The service receives `{"messages": [...]}` and answers `{"model": "small"}`. The
 | `decisionService.rememberBy` | `[]` | CEL expressions whose values identify requests that share an answer, such as `request.headers["x-session-id"]` |
 
 **Status.** `Clients ask gateway ai-gateway for model auto; the gateway picks the real model`. When a model it names is missing, the message says which.
+
+**Refused when applied:** none or more than one of the four ways; a decision service without exactly one of `url` and `service`; `rememberFor` without `rememberBy`; a tier without `when` that is not the last.
 
 **On a gateway in another namespace** clients ask for the router as `<namespace>/<component name>`.
 
@@ -1115,6 +1138,7 @@ shows each component and trait with its message. The common ones:
 | `Served at ... on gateway ...` | The endpoint is live |
 | `Gateway ... has not accepted the route` | The gateway does not exist, or does not allow routes from this namespace. Set `allowRoutesFrom: All` on it, or fix the name |
 | `The agentgateway controller has not accepted the backend` | The backend's settings are invalid. `kubectl describe agentgatewaybackend <name>` says why |
+| `The endpoint is not working: ...` | Something the endpoint needs is missing, such as the Secret named in `apiKeySecret`. The message says what |
 | `The rule is not in force yet`, `The limit is not in force yet`, `The guard is not in force yet` | The endpoint the trait names does not exist, or is not on a gateway |
 | `Waiting for the agentgateway controller to start the proxy` | The gateway is new, or the addon is not installed |
 | `Sign-in is not in force yet`, `API keys are not checked yet`, `The check is not in force yet` | The gateway or route the trait names does not exist |
@@ -1135,10 +1159,27 @@ What callers get when a control turns them away:
 
 - **Paths.** An endpoint is served at `/mcp/<namespace>/<component name>`, and a provider at `/llm/<namespace>/<component name>`, unless you set `path`. Two teams with the same component name therefore do not collide.
 - **Refused Applications.** When settings do not make sense together, the Application is refused when you apply it, and the error names the rule, for example `_errorSetExactlyOneOfJwksUrlAndJwks` or `_errorOnASharedGatewayPathMustStartWithMcpAndYourNamespace`.
-- **Removing the addon removes agentgateway's CRDs**, and with them every backend and access rule on the cluster. Applications create theirs again once the addon is back. The Gateway API CRDs are never touched.
 - **agentgateway's CRDs are installed by Helm and only watched by KubeVela.** Two of them are too large for KubeVela to apply itself.
 - **`sign-in` on a gateway and on an endpoint.** The gateway's is used. The endpoint's is used only when the gateway's has `enforce: false`.
 - **After the agentgateway controller restarts**, applications can show as unhealthy for a few minutes although their resources are accepted. KubeVela corrects it on its next check.
+
+## Versions
+
+| | Tested with |
+| --- | --- |
+| KubeVela | v1.12.0-alpha.3 |
+| agentgateway | 1.7.0, set by the addon's `version` parameter |
+| Gateway API CRDs | v1.6.3, standard channel |
+| Kubernetes | 1.31 (k3s) |
+
+The definitions are written for agentgateway 1.7.0's resources. Changing `version` installs another agentgateway, but the definitions and the proxy image `vela-mcp` uses stay as they are, so move versions with care.
+
+## Removing and upgrading
+
+- **Removing the addon removes agentgateway and its CRDs.** Every agentgateway resource on the cluster goes with them: backends, policies and models. Gateways and routes stay, because the Gateway API CRDs are not the addon's.
+- **While the addon is gone, Applications that use the definitions do not work.** Their endpoints have no backend or policy.
+- **Installing it again brings Applications back by themselves.** KubeVela creates their agentgateway resources again on its next check, within about five minutes. Until then their endpoints have no backend or policy.
+- **Upgrading agentgateway** by changing `version` has not been tested.
 
 ## Not covered yet
 
@@ -1154,6 +1195,9 @@ agentgateway does more than these definitions expose. For the rest, use its own 
 - **Agent-to-agent traffic.**
 - **Guardrail services**, such as OpenAI moderation, Bedrock Guardrails and Model Armor. `prompt-guard` covers patterns and built-in personal data kinds.
 - **Providers that need more than a key**, such as Bedrock, Vertex AI and Azure.
+- **A private certificate authority, or a client certificate, for a server behind the gateway.** `tls: true` trusts the public authorities only.
+- **Tracing and metrics settings.** The proxy logs every request; `logLevel` is the only knob here.
+- **Keeping agentgateway's CRDs when the addon is removed.**
 
 ## What was tested
 
@@ -1180,6 +1224,15 @@ Every definition has unit tests. The following were also run on a k3d cluster wi
 | Two teams with the same component name on one gateway; a path or model name outside the team's namespace | Both endpoints worked on their own paths; the Application asking for another team's path or name was refused |
 | `vela-mcp` reached directly from another pod, and through the gateway | Direct connections failed; the gateway worked. With `networkPolicy: false` the direct connection worked |
 | `sign-in` with `mcp` on an enforced gateway, `signInFlow` on an endpoint in another namespace | The discovery documents were served for that endpoint |
+| `mcp-route` and `tool-access` on a server you run; `mcp-backend` in front of two servers with rules by server | Tools were filtered as set, and named `<server>_<tool>` behind the two-server endpoint |
+| `mcp-backend` to a public server on port 443, with and without `tls`; `authSecret` | With `tls` its tools were listed; without it the server refused plain HTTP; the credential reached the server |
+| `llm-backend` with `apiKeySecret`, `model`, `host` and `port` | The server got the key from the Secret and the forced model name |
+| `prompt-guard`: `refuse`, `refusePersonalData`, `maskInReplies` | Matching prompts got `403`; an email address in a reply sent in one piece was masked |
+| `usage-limit` on one endpoint, by requests | The request after the cap got `429` |
+| A trait with no `gateway` or `route` on a gateway component and on an endpoint component | Each attached to its own component's gateway or route |
+| An endpoint whose `apiKeySecret` does not exist | Reported unhealthy, with the missing Secret named |
+| `gateway` with `replicas`, `resources` and `logLevel` | The proxy Deployment had them |
+| Removing the addon and installing it again | agentgateway's resources were removed with its CRDs; Applications created theirs again within about five minutes. Gateways and routes were not touched |
 
 Not tested:
 
@@ -1189,7 +1242,10 @@ Not tested:
 - A decision service built on Jev. A small stand-in service was used.
 - `external-auth`: `returnHeaders`, and a `service` in another namespace.
 - `sign-in`: an HTTPS issuer with a private certificate authority.
-- More than one gateway replica.
+- How limits behave across more than one gateway replica.
+- A streamed reply through `prompt-guard`.
+- Changing the addon's `version` to move between agentgateway releases.
+- Installing on more than one cluster with `clusters`.
 - `exposure: External` on a cloud cluster, and `tlsSecret`.
 - `enforce` on `api-keys` and `external-auth` against a competing endpoint policy. They use the same setting as `sign-in` and `usage-limit`, which were tested.
 - Which model answers when two namespaces register the same name with resources made outside these definitions. The definitions prevent it.
@@ -1217,3 +1273,5 @@ The definitions have unit tests beside them, and the addon has one at its root. 
 ```shell
 vela def test experimental/addons/agentgateway
 ```
+
+CI runs them on every pull request, with `hack/addon-def-test/run.sh`.

@@ -53,7 +53,7 @@ _tools: {
 		path: "/mcp/team-a/all"
 		servers: [
 			{name: "docs", service: "docs-mcp", port: 8080},
-			{name: "search", host: "search.example.com", port: 443, protocol: "SSE", path: "/sse"},
+			{name: "search", host: "search.example.com", port: 443, protocol: "SSE", serverPath: "/sse"},
 		]
 	}
 	expect: {
@@ -104,4 +104,77 @@ _tools: {
 		path: "/"
 	}
 	expect: error: _
+}
+
+"no servers is refused": test.#ComponentRender & {
+	definition: "mcp-backend"
+	context: {name: "tools", namespace: "team-a"}
+	parameter: {
+		gateway: name: "ai-gateway"
+		servers: []
+	}
+	expect: error: _
+}
+
+"a server with both service and host is refused": test.#ComponentRender & {
+	definition: "mcp-backend"
+	context: {name: "tools", namespace: "team-a"}
+	parameter: {
+		gateway: name: "ai-gateway"
+		servers: [{name: "docs", service: "docs-mcp", host: "docs.example.com", port: 8080}]
+	}
+	expect: error: _
+}
+
+"a server with neither service nor host is refused": test.#ComponentRender & {
+	definition: "mcp-backend"
+	context: {name: "tools", namespace: "team-a"}
+	parameter: {
+		gateway: name: "ai-gateway"
+		servers: [{name: "docs", port: 8080}]
+	}
+	expect: error: _
+}
+
+"an outside server over HTTPS, with a credential from a Secret": test.#ComponentRender & {
+	definition: "mcp-backend"
+	context: {name: "tools", namespace: "team-a"}
+	parameter: {
+		gateway: name: "ai-gateway"
+		servers: [{name: "issues", host: "mcp.issues.example.com", port: 443, tls: true, authSecret: "issues-token", serverPath: "/mcp"}]
+	}
+	expect: output: spec: mcp: targets: [{
+		name: "issues"
+		static: {
+			host: "mcp.issues.example.com"
+			port: 443
+			path: "/mcp"
+			policies: {
+				tls: {}
+				auth: secretRef: name: "issues-token"
+			}
+		}
+	}]
+}
+
+"a plain server has no TLS or credential settings": test.#ComponentRender & _tools & {
+	expect: output: spec: mcp: targets: [{static: policies?: _|_}]
+}
+
+"healthy is false, and the message says why, when the route points at something missing": test.#ComponentStatus & _tools & {
+	observed: {
+		output: status: _accepted
+		outputs: route: status: parents: [{
+			parentRef: name: "ai-gateway"
+			controllerName: "agentgateway.dev/agentgateway"
+			conditions: [
+				{type: "Accepted", status: "True", reason: "Accepted", message: "", lastTransitionTime: "2026-11-30T00:00:00Z"},
+				{type: "ResolvedRefs", status: "False", reason: "BackendNotFound", message: "backend tools not found", lastTransitionTime: "2026-11-30T00:00:00Z"},
+			]
+		}]
+	}
+	expect: {
+		healthy: false
+		message: "The endpoint is not working: backend tools not found"
+	}
 }

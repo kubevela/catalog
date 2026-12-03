@@ -38,6 +38,23 @@
 }
 
 template: {
+	// What the trait covers. gateway or route says so outright. Otherwise it is
+	// the component the trait is on: the whole gateway on a gateway component,
+	// and that component's own endpoint on anything else.
+	_onGateway:   context.output.kind == "Gateway"
+	_gatewayName: *context.name | string
+	if parameter.gateway != _|_ {
+		_gatewayName: parameter.gateway
+	}
+	_routeName: *context.name | string
+	if parameter.route != _|_ {
+		_routeName: parameter.route
+	}
+	_toGateway: parameter.gateway != _|_ || (parameter.route == _|_ && _onGateway)
+	_named: [if parameter.gateway != _|_ {1}, if parameter.route != _|_ {1}]
+	_errorSetOnlyOneOfGatewayAndRoute: true
+	_errorSetOnlyOneOfGatewayAndRoute: len(_named) < 2
+
 	outputs: "usage-limit": {
 		apiVersion: "agentgateway.dev/v1alpha1"
 		kind:       "AgentgatewayPolicy"
@@ -45,16 +62,16 @@ template: {
 		spec: {
 			targetRefs: [{
 				group: "gateway.networking.k8s.io"
-				if parameter.gateway == _|_ {
-					kind: "HTTPRoute"
-					name: parameter.route
-				}
-				if parameter.gateway != _|_ {
+				if _toGateway {
 					kind: "Gateway"
-					name: parameter.gateway
+					name: _gatewayName
+				}
+				if !_toGateway {
+					kind: "HTTPRoute"
+					name: _routeName
 				}
 			}]
-			if parameter.gateway != _|_ if parameter.enforce {
+			if _toGateway if parameter.enforce {
 				// The gateway's limit wins over a limit on a route.
 				strategy: inheritance: "Override"
 			}
@@ -89,6 +106,9 @@ template: {
 	_errorSetTokensOrRequests: true
 	_errorSetTokensOrRequests: len(_caps) > 0
 
+	_errorBurstNeedsRequests: true
+	_errorBurstNeedsRequests: parameter.burst == _|_ || parameter.requests != _|_
+
 	parameter: {
 		// +usage=LLM tokens allowed in each period. Set this, requests, or both
 		tokens?: int
@@ -100,11 +120,11 @@ template: {
 		burst?: int
 		// +usage=CEL expression that names the caller, such as jwt.sub or request.headers["x-team"]. Each caller then gets the caps separately. Everyone shares them when not set
 		perCaller?: string
-		// +usage=Name of the HTTPRoute to limit. The component's own name when not set, which is what llm-backend creates
-		route: *context.name | string
-		// +usage=Name of a Gateway to limit as a whole instead of one route. Use it for models served by model and model-router, which have no route of their own
+		// +usage=Name of one HTTPRoute to limit. Not needed on an endpoint component (mcp-route, mcp-backend, llm-backend), whose own route is covered when neither route nor gateway is set
+		route?: string
+		// +usage=Name of a Gateway to limit as a whole, models included. Not needed on a gateway component, which is covered when neither is set
 		gateway?: string
-		// +usage=With gateway, stop endpoints from replacing the limit with their own. Set it to false to make it only a default
+		// +usage=On a gateway, stop endpoints from replacing the limit with their own. Set it to false to make it only a default
 		enforce: *true | bool
 	}
 }

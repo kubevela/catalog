@@ -15,27 +15,62 @@ import (
 						accepted: true
 					}
 				}
-				routed: *false | bool
+				routed:  *false | bool
+				problem: *"" | string
+				backendProblem: *"" | string
+				if context.output.status != _|_ if context.output.status.conditions != _|_ {
+					for c in context.output.status.conditions if c.type == "Accepted" && c.reason == "PartiallyValid" {
+						backendProblem: c.message
+					}
+				}
 				if context.outputs.route.status != _|_ if context.outputs.route.status.parents != _|_ {
 					for p in context.outputs.route.status.parents if p.conditions != _|_ {
 						for c in p.conditions if c.type == "Accepted" && c.status == "True" {
 							routed: true
 						}
+						for c in p.conditions if c.type == "ResolvedRefs" && c.status == "False" {
+							problem: c.message
+						}
 					}
 				}
-				isHealth: accepted && routed
+				isHealth: accepted && routed && problem == "" && backendProblem == ""
 				"""#
 			customStatus: #"""
-				routed: *false | bool
+				accepted: *false | bool
+				if context.output.status != _|_ if context.output.status.conditions != _|_ {
+					for c in context.output.status.conditions if c.type == "Accepted" && c.status == "True" {
+						accepted: true
+					}
+				}
+				routed:  *false | bool
+				problem: *"" | string
+				backendProblem: *"" | string
+				if context.output.status != _|_ if context.output.status.conditions != _|_ {
+					for c in context.output.status.conditions if c.type == "Accepted" && c.reason == "PartiallyValid" {
+						backendProblem: c.message
+					}
+				}
 				if context.outputs.route.status != _|_ if context.outputs.route.status.parents != _|_ {
 					for p in context.outputs.route.status.parents if p.conditions != _|_ {
 						for c in p.conditions if c.type == "Accepted" && c.status == "True" {
 							routed: true
 						}
+						for c in p.conditions if c.type == "ResolvedRefs" && c.status == "False" {
+							problem: c.message
+						}
 					}
 				}
-				if routed {
+				if routed && accepted && problem == "" && backendProblem == "" {
 					message: "\(parameter.provider) served at \(context.outputs.route.spec.rules[0].matches[0].path.value) on gateway \(parameter.gateway.name)"
+				}
+				if routed && accepted && backendProblem != "" {
+					message: "The endpoint is not working: \(backendProblem)"
+				}
+				if routed && accepted && backendProblem == "" && problem != "" {
+					message: "The endpoint is not working: \(problem)"
+				}
+				if routed && !accepted {
+					message: "The agentgateway controller has not accepted the backend. Run kubectl describe agentgatewaybackend \(context.name) to see why"
 				}
 				if !routed {
 					message: "Gateway \(parameter.gateway.name) has not accepted the route. Check that the gateway exists and allows routes from this namespace"
@@ -52,14 +87,19 @@ template: {
 		metadata: name: context.name
 		spec: {
 			ai: provider: {
-				"\(parameter.provider)": {
+				"\(_providerKey[parameter.provider])": {
 					if parameter.model != _|_ {
 						model: parameter.model
 					}
 				}
 				if parameter.host != _|_ {
 					host: parameter.host
-					path: parameter.apiPath
+					if parameter.serverPath != _|_ {
+						path: parameter.serverPath
+					}
+					if parameter.serverPath == _|_ {
+						path: "/v1/chat/completions"
+					}
 				}
 				if parameter.port != _|_ {
 					port: parameter.port
@@ -104,6 +144,12 @@ template: {
 	_errorOnASharedGatewayPathMustStartWithLlmAndYourNamespace: true
 	_errorOnASharedGatewayPathMustStartWithLlmAndYourNamespace: !_shared || strings.HasPrefix(parameter.path, _ownPrefix)
 
+	_providerKey: {OpenAI: "openai", Anthropic: "anthropic", Gemini: "gemini"}
+	_errorHostAndPortGoTogether: true
+	_errorHostAndPortGoTogether: (parameter.host != _|_) == (parameter.port != _|_)
+	_errorASelfHostedServerForThisProviderNeedsServerPath: true
+	_errorASelfHostedServerForThisProviderNeedsServerPath: parameter.host == _|_ || parameter.provider == "OpenAI" || parameter.serverPath != _|_
+
 	parameter: {
 		// +usage=The gateway that serves this provider
 		gateway: {
@@ -114,8 +160,8 @@ template: {
 		}
 		// +usage=URL path the provider is served on. /llm/<the application's namespace>/<the component's name> when not set, so teams on one gateway do not collide. On a gateway in another namespace the path must start with /llm/<the application's namespace>/
 		path: *"/llm/\(context.namespace)/\(context.name)" | string
-		// +usage=The LLM provider
-		provider: "openai" | "anthropic" | "gemini"
+		// +usage=The LLM provider, named as the model component names it
+		provider: "OpenAI" | "Anthropic" | "Gemini"
 		// +usage=Model to use for every request, whatever the client asks for. The client chooses when not set
 		model?: string
 		// +usage=Name of a Secret in the application's namespace that holds the provider's API key under the key Authorization
@@ -124,7 +170,7 @@ template: {
 		host?: string
 		// +usage=Port to send requests to, used with host
 		port?: int
-		// +usage=URL path of the chat API on host, used with host. The gateway sends every request there
-		apiPath: *"/v1/chat/completions" | string
+		// +usage=URL path of the chat API on host, used with host. /v1/chat/completions for OpenAI when not set; required for other providers
+		serverPath?: string
 	}
 }

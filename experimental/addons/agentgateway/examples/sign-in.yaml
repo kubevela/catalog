@@ -59,7 +59,7 @@ spec:
       properties:
         gateway:
           name: ai-gateway
-        provider: openai
+        provider: OpenAI
         apiKeySecret: openai-key
       traits:
         # Each signed-in user may spend 50,000 tokens an hour.

@@ -44,6 +44,23 @@
 }
 
 template: {
+	// What the trait covers. gateway or route says so outright. Otherwise it is
+	// the component the trait is on: the whole gateway on a gateway component,
+	// and that component's own endpoint on anything else.
+	_onGateway:   context.output.kind == "Gateway"
+	_gatewayName: *context.name | string
+	if parameter.gateway != _|_ {
+		_gatewayName: parameter.gateway
+	}
+	_routeName: *context.name | string
+	if parameter.route != _|_ {
+		_routeName: parameter.route
+	}
+	_toGateway: parameter.gateway != _|_ || (parameter.route == _|_ && _onGateway)
+	_named: [if parameter.gateway != _|_ {1}, if parameter.route != _|_ {1}]
+	_errorSetOnlyOneOfGatewayAndRoute: true
+	_errorSetOnlyOneOfGatewayAndRoute: len(_named) < 2
+
 	outputs: "sign-in": {
 		apiVersion: "agentgateway.dev/v1alpha1"
 		kind:       "AgentgatewayPolicy"
@@ -51,16 +68,16 @@ template: {
 		spec: {
 			targetRefs: [{
 				group: "gateway.networking.k8s.io"
-				if parameter.route == _|_ {
+				if _toGateway {
 					kind: "Gateway"
-					name: parameter.gateway
+					name: _gatewayName
 				}
-				if parameter.route != _|_ {
+				if !_toGateway {
 					kind: "HTTPRoute"
-					name: parameter.route
+					name: _routeName
 				}
 			}]
-			if parameter.route == _|_ if parameter.enforce {
+			if _toGateway if parameter.enforce {
 				// The gateway's policy wins over the same kind of policy on a route.
 				strategy: inheritance: "Override"
 			}
@@ -99,6 +116,9 @@ template: {
 	_errorSetAudiencesOrSetAnyAudienceToTrue: true
 	_errorSetAudiencesOrSetAnyAudienceToTrue: len(_audiences) > 0 || parameter.anyAudience
 
+	_errorTheMcpSignInFlowNeedsModeStrict: true
+	_errorTheMcpSignInFlowNeedsModeStrict: parameter.mcp == _|_ || parameter.mode == "Strict"
+
 	parameter: {
 		// +usage=The issuer of the tokens, exactly as it appears in the token's iss claim. For OIDC this is the provider's issuer URL
 		issuer: string
@@ -125,9 +145,9 @@ template: {
 			// +usage=Fields for the resource metadata document MCP clients read, such as resource and scopesSupported
 			resourceMetadata?: {...}
 		}
-		// +usage=Name of the Gateway to protect. The component's own name when not set, which is what the gateway component creates
-		gateway: *context.name | string
-		// +usage=Name of one HTTPRoute to protect instead of the whole gateway. Endpoints made by mcp-route, mcp-backend and llm-backend have a route named after their component
+		// +usage=Name of a Gateway to protect as a whole. Not needed on a gateway component, which is covered when neither gateway nor route is set
+		gateway?: string
+		// +usage=Name of one HTTPRoute to protect. Not needed on an endpoint component (mcp-route, mcp-backend, llm-backend), whose own route is covered when neither gateway nor route is set
 		route?: string
 	}
 }

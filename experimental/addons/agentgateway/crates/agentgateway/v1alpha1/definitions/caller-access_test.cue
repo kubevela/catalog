@@ -97,3 +97,27 @@ _ep: {
 		message: =~"^The rule is not in force yet"
 	}
 }
+
+"on a gateway component it covers the whole gateway": test.#TraitRender & {
+	definition: "caller-access"
+	context: name: "ai-gateway"
+	workload: {
+		apiVersion: "gateway.networking.k8s.io/v1"
+		kind:       "Gateway"
+		metadata: name: "ai-gateway"
+	}
+	parameter: {groups: ["payments"]}
+	expect: outputs: "caller-access": spec: targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}]
+}
+
+"gateway and route together are refused": test.#TraitRender & {
+	definition: "caller-access"
+	context: name: "ai-gateway"
+	workload: {
+		apiVersion: "gateway.networking.k8s.io/v1"
+		kind:       "Gateway"
+		metadata: name: "ai-gateway"
+	}
+	parameter: {groups: ["payments"], gateway: "ai-gateway", route: "tools"}
+	expect: error: _
+}

@@ -166,6 +166,19 @@ template: {
 	_errorSetExactlyOneOfTiersFailoverSplitAndDecisionService: true
 	_errorSetExactlyOneOfTiersFailoverSplitAndDecisionService: len(_ways) == 1
 
+	_decisionTargets: [if parameter.decisionService != _|_ if parameter.decisionService.url != _|_ {1}, if parameter.decisionService != _|_ if parameter.decisionService.service != _|_ {1}]
+	_errorDecisionServiceNeedsExactlyOneOfUrlAndService: true
+	_errorDecisionServiceNeedsExactlyOneOfUrlAndService: parameter.decisionService == _|_ || len(_decisionTargets) == 1
+	_rememberBy: [if parameter.decisionService != _|_ for k in parameter.decisionService.rememberBy {k}]
+	_remembers: [if parameter.decisionService != _|_ if parameter.decisionService.rememberFor != _|_ {1}]
+	_errorRememberForNeedsRememberBy: true
+	_errorRememberForNeedsRememberBy: len(_remembers) == 0 || len(_rememberBy) > 0
+	// Every tier but the last needs a when; a tier without one catches everything after it.
+	_tierCount: len([if parameter.tiers != _|_ for t in parameter.tiers {1}])
+	_openTiersBeforeLast: [if parameter.tiers != _|_ for i, t in parameter.tiers if t.when == _|_ && i < _tierCount-1 {i}]
+	_errorOnlyTheLastTierMayLeaveOutWhen: true
+	_errorOnlyTheLastTierMayLeaveOutWhen: len(_openTiersBeforeLast) == 0
+
 	parameter: {
 		// +usage=The gateway that serves this model. Its models setting must be true
 		gateway: {

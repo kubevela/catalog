@@ -160,3 +160,11 @@ _m: {
 	}
 	expect: output: spec: match: model: "team-a/oss/*"
 }
+
+"Ollama without baseURL is refused": test.#ComponentRender & _m & {
+	parameter: {
+		gateway: name: "ai-gateway"
+		provider: "Ollama"
+	}
+	expect: error: _
+}

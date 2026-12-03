@@ -15,15 +15,25 @@ import (
 						accepted: true
 					}
 				}
-				routed: *false | bool
+				routed:  *false | bool
+				problem: *"" | string
+				backendProblem: *"" | string
+				if context.output.status != _|_ if context.output.status.conditions != _|_ {
+					for c in context.output.status.conditions if c.type == "Accepted" && c.reason == "PartiallyValid" {
+						backendProblem: c.message
+					}
+				}
 				if context.outputs.route.status != _|_ if context.outputs.route.status.parents != _|_ {
 					for p in context.outputs.route.status.parents if p.conditions != _|_ {
 						for c in p.conditions if c.type == "Accepted" && c.status == "True" {
 							routed: true
 						}
+						for c in p.conditions if c.type == "ResolvedRefs" && c.status == "False" {
+							problem: c.message
+						}
 					}
 				}
-				isHealth: accepted && routed
+				isHealth: accepted && routed && problem == "" && backendProblem == ""
 				"""#
 			customStatus: #"""
 				accepted: *false | bool
@@ -32,21 +42,37 @@ import (
 						accepted: true
 					}
 				}
-				routed: *false | bool
+				routed:  *false | bool
+				problem: *"" | string
+				backendProblem: *"" | string
+				if context.output.status != _|_ if context.output.status.conditions != _|_ {
+					for c in context.output.status.conditions if c.type == "Accepted" && c.reason == "PartiallyValid" {
+						backendProblem: c.message
+					}
+				}
 				if context.outputs.route.status != _|_ if context.outputs.route.status.parents != _|_ {
 					for p in context.outputs.route.status.parents if p.conditions != _|_ {
 						for c in p.conditions if c.type == "Accepted" && c.status == "True" {
 							routed: true
 						}
+						for c in p.conditions if c.type == "ResolvedRefs" && c.status == "False" {
+							problem: c.message
+						}
 					}
 				}
-				if accepted && routed {
+				if routed && accepted && problem == "" && backendProblem == "" {
 					message: "Served at \(context.outputs.route.spec.rules[0].matches[0].path.value) on gateway \(parameter.gateway.name)"
 				}
-				if !accepted {
-					message: "The agentgateway controller has not accepted the backend"
+				if routed && accepted && backendProblem != "" {
+					message: "The endpoint is not working: \(backendProblem)"
 				}
-				if accepted && !routed {
+				if routed && accepted && backendProblem == "" && problem != "" {
+					message: "The endpoint is not working: \(problem)"
+				}
+				if routed && !accepted {
+					message: "The agentgateway controller has not accepted the backend. Run kubectl describe agentgatewaybackend \(context.name) to see why"
+				}
+				if !routed {
 					message: "Gateway \(parameter.gateway.name) has not accepted the route. Check that the gateway exists and allows routes from this namespace"
 				}
 				"""#
@@ -70,8 +96,18 @@ template: {
 				}
 				port:     s.port
 				protocol: s.protocol
-				if s.path != _|_ {
-					path: s.path
+				if s.serverPath != _|_ {
+					path: s.serverPath
+				}
+				if s.tls || s.authSecret != _|_ {
+					policies: {
+						if s.tls {
+							tls: {}
+						}
+						if s.authSecret != _|_ {
+							auth: secretRef: name: s.authSecret
+						}
+					}
 				}
 			}
 		}]
@@ -118,6 +154,12 @@ template: {
 	_errorOnASharedGatewayPathMustStartWithMcpAndYourNamespace: true
 	_errorOnASharedGatewayPathMustStartWithMcpAndYourNamespace: !_shared || strings.HasPrefix(parameter.path, _ownPrefix)
 
+	_errorSetAtLeastOneServer: true
+	_errorSetAtLeastOneServer: len(parameter.servers) > 0
+	_badServers: [for s in parameter.servers if (s.service != _|_) == (s.host != _|_) {s.name}]
+	_errorEachServerNeedsExactlyOneOfServiceAndHost: true
+	_errorEachServerNeedsExactlyOneOfServiceAndHost: len(_badServers) == 0
+
 	parameter: {
 		// +usage=The gateway that serves this endpoint
 		gateway: {
@@ -143,7 +185,11 @@ template: {
 			// +usage=How the gateway talks to the server
 			protocol: *"StreamableHTTP" | "SSE"
 			// +usage=URL path of the MCP endpoint on the server, when it is not the protocol's usual one
-			path?: string
+			serverPath?: string
+			// +usage=Talk to the server over HTTPS, checking its certificate against the public certificate authorities. Set it for servers outside the cluster on port 443
+			tls: *false | bool
+			// +usage=Name of a Secret in the application's namespace whose Authorization key holds the credential the server asks for. The gateway adds it to every request
+			authSecret?: string
 		}]
 	}
 }

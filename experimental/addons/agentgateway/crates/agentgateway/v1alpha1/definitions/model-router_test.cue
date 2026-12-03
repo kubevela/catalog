@@ -188,3 +188,41 @@ _r: {
 	}
 	expect: error: _
 }
+
+"a decision service with neither url nor service is refused": test.#ComponentRender & _r & {
+	parameter: {
+		gateway: name: "ai-gateway"
+		decisionService: fallback: model: "small"
+	}
+	expect: error: _
+}
+
+"a decision service with both url and service is refused": test.#ComponentRender & _r & {
+	parameter: {
+		gateway: name: "ai-gateway"
+		decisionService: {
+			url: "http://router:8000/route"
+			service: {name: "router", port: 8000}
+		}
+	}
+	expect: error: _
+}
+
+"rememberFor without rememberBy is refused": test.#ComponentRender & _r & {
+	parameter: {
+		gateway: name: "ai-gateway"
+		decisionService: {
+			url:         "http://router:8000/route"
+			rememberFor: "10m"
+		}
+	}
+	expect: error: _
+}
+
+"a tier without when that is not the last one is refused": test.#ComponentRender & _r & {
+	parameter: {
+		gateway: name: "ai-gateway"
+		tiers: [{model: "small"}, {when: "true", model: "large"}]
+	}
+	expect: error: _
+}

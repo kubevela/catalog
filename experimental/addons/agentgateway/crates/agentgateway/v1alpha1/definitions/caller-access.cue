@@ -42,6 +42,23 @@ import (
 }
 
 template: {
+	// What the trait covers. gateway or route says so outright. Otherwise it is
+	// the component the trait is on: the whole gateway on a gateway component,
+	// and that component's own endpoint on anything else.
+	_onGateway:   context.output.kind == "Gateway"
+	_gatewayName: *context.name | string
+	if parameter.gateway != _|_ {
+		_gatewayName: parameter.gateway
+	}
+	_routeName: *context.name | string
+	if parameter.route != _|_ {
+		_routeName: parameter.route
+	}
+	_toGateway: parameter.gateway != _|_ || (parameter.route == _|_ && _onGateway)
+	_named: [if parameter.gateway != _|_ {1}, if parameter.route != _|_ {1}]
+	_errorSetOnlyOneOfGatewayAndRoute: true
+	_errorSetOnlyOneOfGatewayAndRoute: len(_named) < 2
+
 	outputs: "caller-access": {
 		apiVersion: "agentgateway.dev/v1alpha1"
 		kind:       "AgentgatewayPolicy"
@@ -49,13 +66,13 @@ template: {
 		spec: {
 			targetRefs: [{
 				group: "gateway.networking.k8s.io"
-				if parameter.gateway == _|_ {
-					kind: "HTTPRoute"
-					name: parameter.route
-				}
-				if parameter.gateway != _|_ {
+				if _toGateway {
 					kind: "Gateway"
-					name: parameter.gateway
+					name: _gatewayName
+				}
+				if !_toGateway {
+					kind: "HTTPRoute"
+					name: _routeName
 				}
 			}]
 			// One Require rule: agentgateway demands every Require rule from every
@@ -98,9 +115,9 @@ template: {
 		keyGroups: *[] | [...string]
 		// +usage=CEL expressions for anything else, such as request.headers["x-team"] == "a". A caller is allowed when any expression, group, subject or key group matches. Set at least one rule in total
 		expressions: *[] | [...string]
-		// +usage=Name of the HTTPRoute to protect. The component's own name when not set, which is what mcp-route, mcp-backend and llm-backend create
-		route: *context.name | string
-		// +usage=Name of a Gateway to protect as a whole instead of one route. Use it for models served by model and model-router, which have no route of their own
+		// +usage=Name of one HTTPRoute to protect. Not needed on an endpoint component (mcp-route, mcp-backend, llm-backend), whose own route is covered when neither route nor gateway is set
+		route?: string
+		// +usage=Name of a Gateway to protect as a whole, models included. Not needed on a gateway component, which is covered when neither is set
 		gateway?: string
 	}
 }

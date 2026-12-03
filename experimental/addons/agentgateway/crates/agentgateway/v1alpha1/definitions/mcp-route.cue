@@ -16,27 +16,62 @@ import (
 						accepted: true
 					}
 				}
-				routed: *false | bool
+				routed:  *false | bool
+				problem: *"" | string
+				backendProblem: *"" | string
+				if context.outputs.backend.status != _|_ if context.outputs.backend.status.conditions != _|_ {
+					for c in context.outputs.backend.status.conditions if c.type == "Accepted" && c.reason == "PartiallyValid" {
+						backendProblem: c.message
+					}
+				}
 				if context.outputs.route.status != _|_ if context.outputs.route.status.parents != _|_ {
 					for p in context.outputs.route.status.parents if p.conditions != _|_ {
 						for c in p.conditions if c.type == "Accepted" && c.status == "True" {
 							routed: true
 						}
+						for c in p.conditions if c.type == "ResolvedRefs" && c.status == "False" {
+							problem: c.message
+						}
 					}
 				}
-				isHealth: accepted && routed
+				isHealth: accepted && routed && problem == "" && backendProblem == ""
 				"""#
 			customStatus: #"""
-				routed: *false | bool
+				accepted: *false | bool
+				if context.outputs.backend.status != _|_ if context.outputs.backend.status.conditions != _|_ {
+					for c in context.outputs.backend.status.conditions if c.type == "Accepted" && c.status == "True" {
+						accepted: true
+					}
+				}
+				routed:  *false | bool
+				problem: *"" | string
+				backendProblem: *"" | string
+				if context.outputs.backend.status != _|_ if context.outputs.backend.status.conditions != _|_ {
+					for c in context.outputs.backend.status.conditions if c.type == "Accepted" && c.reason == "PartiallyValid" {
+						backendProblem: c.message
+					}
+				}
 				if context.outputs.route.status != _|_ if context.outputs.route.status.parents != _|_ {
 					for p in context.outputs.route.status.parents if p.conditions != _|_ {
 						for c in p.conditions if c.type == "Accepted" && c.status == "True" {
 							routed: true
 						}
+						for c in p.conditions if c.type == "ResolvedRefs" && c.status == "False" {
+							problem: c.message
+						}
 					}
 				}
-				if routed {
+				if routed && accepted && problem == "" && backendProblem == "" {
 					message: "Served at \(context.outputs.route.spec.rules[0].matches[0].path.value) on gateway \(parameter.gateway.name)"
+				}
+				if routed && accepted && backendProblem != "" {
+					message: "The endpoint is not working: \(backendProblem)"
+				}
+				if routed && accepted && backendProblem == "" && problem != "" {
+					message: "The endpoint is not working: \(problem)"
+				}
+				if routed && !accepted {
+					message: "The agentgateway controller has not accepted the backend. Run kubectl describe agentgatewaybackend \(context.name) to see why"
 				}
 				if !routed {
 					message: "Gateway \(parameter.gateway.name) has not accepted the route. Check that the gateway exists and allows routes from this namespace"
@@ -104,6 +139,11 @@ template: {
 	_shared: _gatewayNamespace != context.namespace
 	_errorOnASharedGatewayPathMustStartWithMcpAndYourNamespace: true
 	_errorOnASharedGatewayPathMustStartWithMcpAndYourNamespace: !_shared || strings.HasPrefix(parameter.path, _ownPrefix)
+
+	// This trait goes on the component that runs your MCP server. A gateway or an
+	// endpoint component already makes its own route, with the same name.
+	_errorMcpRouteGoesOnTheComponentThatRunsYourServer: true
+	_errorMcpRouteGoesOnTheComponentThatRunsYourServer: context.output.kind != "AgentgatewayBackend" && context.output.kind != "Gateway" && context.output.kind != "AgentgatewayModel"
 
 	parameter: {
 		// +usage=The gateway that serves this endpoint

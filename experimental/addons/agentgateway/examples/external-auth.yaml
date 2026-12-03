@@ -28,7 +28,7 @@ spec:
     spec:
       containers:
         - name: opa
-          image: openpolicyagent/opa:latest-envoy
+          image: openpolicyagent/opa:1.23.0-envoy
           args:
             - run
             - --server

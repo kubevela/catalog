@@ -120,3 +120,34 @@ import "vela/test"
 		}
 	}]
 }
+
+"replicas, resources and log level reach the proxy": test.#ComponentRender & {
+	definition: "gateway"
+	context: name: "ai-gateway"
+	parameter: {
+		replicas: 3
+		resources: requests: {cpu: "200m", memory: "256Mi"}
+		logLevel: "debug"
+	}
+	expect: outputs: parameters: spec: {
+		deployment: spec: replicas: 3
+		resources: requests: {cpu: "200m", memory: "256Mi"}
+		logging: level: "debug"
+	}
+}
+
+"without them the proxy keeps agentgateway's defaults": test.#ComponentRender & {
+	definition: "gateway"
+	context: name: "ai-gateway"
+	expect: outputs: parameters: spec: {
+		deployment?: _|_
+		resources?:  _|_
+		logging?:    _|_
+	}
+}
+
+"the listener is named after what it speaks": test.#ComponentRender & {
+	definition: "gateway"
+	parameter: tlsSecret: "gateway-cert"
+	expect: output: spec: listeners: [{name: "https"}]
+}

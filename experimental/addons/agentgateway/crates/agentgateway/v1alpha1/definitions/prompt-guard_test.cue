@@ -43,3 +43,36 @@ _llm: {
 	parameter: refusePersonalData: ["Passport"]
 	expect: error: _
 }
+
+"nothing to check is refused when the trait renders": test.#TraitRender & _llm & {
+	expect: error: _
+}
+
+"the message says what is checked: prompts only": test.#TraitStatus & _llm & {
+	parameter: refuse: ["secret"]
+	observed: outputs: "prompt-guard": status: ancestors: [{
+		ancestorRef: {group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}
+		controllerName: "agentgateway.dev/agentgateway"
+		conditions: [{type: "Attached", status: "True", reason: "Attached", message: "", lastTransitionTime: "2026-11-30T00:00:00Z"}]
+	}]
+	expect: {
+		healthy: true
+		message: "Prompts are checked before they reach the model"
+	}
+}
+
+"the message says what is checked: replies too, and that streamed ones are not masked": test.#TraitStatus & _llm & {
+	parameter: {
+		refuse: ["secret"]
+		maskInReplies: ["Email"]
+	}
+	observed: outputs: "prompt-guard": status: ancestors: [{
+		ancestorRef: {group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}
+		controllerName: "agentgateway.dev/agentgateway"
+		conditions: [{type: "Attached", status: "True", reason: "Attached", message: "", lastTransitionTime: "2026-11-30T00:00:00Z"}]
+	}]
+	expect: {
+		healthy: true
+		message: "Prompts are checked before they reach the model. Replies are masked, except streamed ones"
+	}
+}

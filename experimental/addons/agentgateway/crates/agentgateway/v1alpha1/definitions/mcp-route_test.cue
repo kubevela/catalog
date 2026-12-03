@@ -96,3 +96,18 @@ _server: {
 	parameter: path: "/docs"
 	expect: outputs: route: spec: rules: [{matches: [{path: value: "/docs"}]}]
 }
+
+"on a gateway or an endpoint component it is refused: it goes on the component that runs your server": test.#TraitRender & {
+	definition: "mcp-route"
+	context: {name: "openai", namespace: "team-a"}
+	workload: {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayBackend"
+		metadata: name: "openai"
+	}
+	parameter: {
+		gateway: name: "ai-gateway"
+		port: 8080
+	}
+	expect: error: _
+}

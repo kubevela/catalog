@@ -14,7 +14,7 @@ spec:
       properties:
         gateway:
           name: ai-gateway
-        provider: openai
+        provider: OpenAI
         apiKeySecret: openai-key
       traits:
         - type: agentgateway/v1alpha1/usage-limit
