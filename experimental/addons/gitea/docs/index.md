@@ -101,8 +101,8 @@ release name holds `gitea`.
 
 ### SSH
 
-Gitea's SSH server is off, since Flux, Argo CD and Kargo all read and write over https. `ssh.enabled=true` turns it on,
-with its own Service, `gitea-ssh`, whose type is `ssh.serviceType` (`ClusterIP` by default, so in-cluster only). Deploy
+Gitea's SSH server is off, since Flux, Argo CD and Kargo all read and write over https. Setting `ssh` turns it on
+(`ssh.enabled=true` is enough), with its own Service, `gitea-ssh`, whose type is `ssh.serviceType` (`ClusterIP` by default, so in-cluster only). Deploy
 keys are for SSH, so the `deploy-key` step needs it.
 
 ## Data

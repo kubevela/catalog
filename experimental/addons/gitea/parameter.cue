@@ -1,7 +1,7 @@
 parameter: {
 	// +usage=Gitea chart version: exact, or a range within major 12 at 12.7.0 or later, such as ^12.7.0. A range upgrades Gitea whenever a newer chart in it is published, hence the exact default. Chart 13 is refused: its values differ, and a later addon maps them
 	// +ui:label=Gitea Chart Version
-	// +ui:placeholder=12.7.0
+	// +ui:optionsFrom=chart:https://dl.gitea.com/charts/gitea
 	version: *"12.7.0" | string
 	// +usage=Gitea's own version, the image tag. Default: 1.27.3, the last 1.27 release, three security releases past the 1.27.0 chart 12.7.0 ships. Gitea migrates its database on start and refuses one a newer Gitea wrote, so never lower it
 	// +ui:advanced
@@ -14,6 +14,7 @@ parameter: {
 	clusters?: [...string]
 	// +usage=Secret in the gitea namespace holding the admin account's username and password: a Config of the gitea-admin template, made before the addon. Gitea sits waiting for it until it exists. Naming another one is how to change the admin
 	// +ui:label=Admin Secret
+	// +ui:optionsFrom=configs:gitea-admin
 	adminSecret: *"gitea-admin" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 	// +usage=The admin account's email address
 	// +ui:label=Admin Email
@@ -21,9 +22,14 @@ parameter: {
 	// +usage=How the admin password follows the Secret. keepUpdated: set from the Secret each time Gitea starts, so a password changed in Gitea comes back on the next restart. initialOnlyNoReset: set once, when the account is made. initialOnlyRequireReset: set once, and changed at the first sign-in
 	// +ui:advanced
 	// +ui:label=Admin Password Mode
+	// +ui:optionLabel=keepUpdated:Reset on every start
+	// +ui:optionLabel=initialOnlyNoReset:Set once
+	// +ui:optionLabel=initialOnlyRequireReset:Set once, change at first sign-in
 	adminPasswordMode: *"keepUpdated" | "initialOnlyNoReset" | "initialOnlyRequireReset"
 	// +usage=Where Gitea keeps its data. sqlite: a file on Gitea's volume, nothing else to run. external: a PostgreSQL, MySQL or SQL Server database you run, set in externalDatabase
 	// +ui:label=Database
+	// +ui:optionLabel=sqlite:SQLite
+	// +ui:optionLabel=external:External
 	database: *"sqlite" | "external"
 	if database == "external" {
 		// +usage=The database Gitea connects to
@@ -31,6 +37,9 @@ parameter: {
 		externalDatabase?: {
 			// +usage=The kind of database
 			// +ui:label=Type
+			// +ui:optionLabel=postgres:PostgreSQL
+			// +ui:optionLabel=mysql:MySQL
+			// +ui:optionLabel=mssql:SQL Server
 			type: *"postgres" | "mysql" | "mssql"
 			// +usage=Host and port of the database
 			// +ui:label=Host
@@ -52,6 +61,10 @@ parameter: {
 			}
 			// +usage=For PostgreSQL, how Gitea uses TLS to the database: disable, require, verify-ca or verify-full. Default: the driver's
 			// +ui:label=SSL Mode
+			// +ui:optionLabel=disable:Disable
+			// +ui:optionLabel=require:Require
+			// +ui:optionLabel=verify-ca:Verify CA
+			// +ui:optionLabel=verify-full:Verify Full
 			sslMode?: "disable" | "require" | "verify-ca" | "verify-full"
 		}
 	}
@@ -63,20 +76,28 @@ parameter: {
 		enabled: *true | bool
 		// +usage=Size of the claim the chart makes
 		// +ui:label=Size
-		// +ui:placeholder=10Gi
+		// +ui:showWhen=enabled
 		size: *"10Gi" | =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		// +usage=StorageClass of the claim the chart makes. Default: the cluster's
 		// +ui:label=Storage Class
+		// +ui:showWhen=enabled
 		storageClass?: string
-		// +usage=An existing claim in the gitea namespace to use instead of making one
+		// +usage=An existing claim in the gitea namespace to use instead of making one, which size and storageClass then don't apply to
 		// +ui:label=Existing Claim
+		// +ui:showWhen=enabled
 		existingClaim?: string
 	}
 	// +usage=Keep the claim the chart made, and every repository on it, when the addon is disabled, on every installer. Off, disabling deletes them
 	// +ui:label=Keep Data
 	keepData: *true | bool
-	// +usage=How Gitea is reached. port-forward: inside the cluster only, at http://gitea-http.gitea.svc.cluster.local:3000, and from a laptop through kubectl port-forward. node-port: on a port of every node. load-balancer: through a load balancer. ingress: an Ingress for host. gateway: a Gateway API HTTPRoute for host
+	// +usage=How Gitea is reached: inside the cluster only (port-forward), on a port of every node, through a load balancer, or an Ingress or Gateway API HTTPRoute for host
 	// +ui:label=Expose
+	// +ui:optionLabel=port-forward:In the cluster (port-forward)
+	// +ui:optionLabel=node-port:Node port
+	// +ui:optionLabel=load-balancer:Load balancer
+	// +ui:optionLabel=ingress:Ingress
+	// +ui:optionLabel=gateway:Gateway API
+	// +ui:docs=https://kubevela.io/addons/catalog/gitea/guide#reaching-gitea
 	expose: *"port-forward" | "node-port" | "load-balancer" | "ingress" | "gateway"
 	if expose == "node-port" {
 		// +usage=Node port for Gitea's web and API, from 30000 to 32767. Default: one the cluster picks
@@ -120,7 +141,7 @@ parameter: {
 			tls: *false | bool
 		}
 	}
-	// +usage=Host name Gitea is reached at: needed with expose ingress and gateway, and for node-port and load-balancer the node's or load balancer's address. It sets Gitea's domain, and with it the clone URLs it shows
+	// +usage=Host name Gitea is reached at, which its clone URLs show. Needed with expose ingress and gateway
 	// +ui:label=Host
 	// +ui:placeholder=git.example.com
 	host?: =~"^[A-Za-z0-9]([-A-Za-z0-9.]*[A-Za-z0-9])?$"
@@ -129,17 +150,20 @@ parameter: {
 	// +ui:label=Root URL
 	// +ui:placeholder=https://git.example.com/
 	rootURL?: =~"^https?://"
-	// +usage=Gitea's SSH server, for git over SSH. Off by default: Flux, Argo CD and Kargo all read and write over https
+	// +usage=Gitea's SSH server, for git over SSH. Default: off, as Flux, Argo CD and Kargo all read and write over https
 	// +ui:label=SSH
-	ssh: {
+	ssh?: {
 		// +usage=Run Gitea's SSH server
 		// +ui:label=Enabled
-		enabled: *false | bool
+		enabled: *true | bool
 		// +usage=Type of the SSH Service
 		// +ui:label=Service Type
+		// +ui:showWhen=enabled
 		serviceType: *"ClusterIP" | "NodePort" | "LoadBalancer"
-		// +usage=Node port for SSH, with serviceType NodePort, from 30000 to 32767
+		// +usage=Node port for SSH, from 30000 to 32767. Default: one the cluster picks
 		// +ui:label=Node Port
+		// +ui:showWhen=enabled
+		// +ui:showWhen=serviceType == "NodePort"
 		nodePort?: int & >=30000 & <=32767
 	}
 	// +usage=Let anyone who reaches Gitea sign up. Off by default, so only the admin makes accounts
@@ -148,15 +172,16 @@ parameter: {
 	// +usage=Let a git push to a repository that doesn't exist make it, for users and organisations alike
 	// +ui:label=Push to Create
 	pushToCreate: *false | bool
-	// +usage=Hosts Gitea may send webhooks to, joined into its webhook.ALLOWED_HOST_LIST: names such as private (every private address, which in-cluster receivers have), external, loopback, *, or host and CIDR patterns. Default: Gitea's own, external, so a webhook to a receiver inside the cluster needs private. Gitea 28 changes this setting
+	// +usage=Hosts Gitea may send webhooks to, such as private for a receiver in the cluster. Default: Gitea's own, external
 	// +ui:advanced
 	// +ui:label=Webhook Allowed Hosts
+	// +ui:docs=https://kubevela.io/addons/catalog/gitea/guide#webhooks-to-receivers-in-the-cluster
 	webhookAllowedHosts?: [...string]
 	// +usage=Expose Gitea's metrics with a ServiceMonitor. Needs the Prometheus operator's CRDs, or the install fails
 	// +ui:advanced
 	// +ui:label=Monitoring
 	monitoring: *false | bool
-	// +usage=How much Gitea logs
+	// +usage=How much Gitea logs: Error, Warn, Info or Debug
 	// +ui:advanced
 	// +ui:label=Log Level
 	logLevel: *"Info" | "Debug" | "Warn" | "Error"
@@ -169,22 +194,24 @@ parameter: {
 		// +ui:label=Requests
 		requests?: {
 			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=500m
 			// +ui:label=CPU
+			// +ui:type=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=512Mi
+			// +ui:label=Memory
+			// +ui:type=Memory
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 		// +usage=The most it may use
 		// +ui:label=Limits
 		limits?: {
 			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=2
 			// +ui:label=CPU
+			// +ui:type=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=512Mi
+			// +ui:label=Memory
+			// +ui:type=Memory
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 	}
@@ -197,6 +224,7 @@ parameter: {
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Tolerations
+	// +ui:itemLabel=key
 	tolerations?: [...{
 		// +usage=Taint key; leave empty with operator Exists to tolerate every taint
 		key?: string
@@ -226,6 +254,7 @@ parameter: {
 				nodeSelectorTerms: [...{
 					// +usage=Node labels that must match
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -236,6 +265,7 @@ parameter: {
 					}]
 					// +usage=Node fields that must match, such as metadata.name
 					// +ui:label=Match Fields
+					// +ui:itemLabel=key
 					matchFields?: [...{
 						// +usage=Node field to match, such as metadata.name
 						key: string
@@ -255,6 +285,7 @@ parameter: {
 				preference: {
 					// +usage=Node labels that must match
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -265,6 +296,7 @@ parameter: {
 					}]
 					// +usage=Node fields that must match, such as metadata.name
 					// +ui:label=Match Fields
+					// +ui:itemLabel=key
 					matchFields?: [...{
 						// +usage=Node field to match, such as metadata.name
 						key: string
@@ -290,6 +322,7 @@ parameter: {
 					matchLabels?: [string]: string
 					// +usage=Label rules the pods must meet
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -321,6 +354,7 @@ parameter: {
 						matchLabels?: [string]: string
 						// +usage=Label rules the pods must meet
 						// +ui:label=Match Expressions
+						// +ui:itemLabel=key
 						matchExpressions?: [...{
 							// +usage=Label to match
 							key: string
@@ -352,6 +386,7 @@ parameter: {
 					matchLabels?: [string]: string
 					// +usage=Label rules the pods must meet
 					// +ui:label=Match Expressions
+					// +ui:itemLabel=key
 					matchExpressions?: [...{
 						// +usage=Label to match
 						key: string
@@ -383,6 +418,7 @@ parameter: {
 						matchLabels?: [string]: string
 						// +usage=Label rules the pods must meet
 						// +ui:label=Match Expressions
+						// +ui:itemLabel=key
 						matchExpressions?: [...{
 							// +usage=Label to match
 							key: string

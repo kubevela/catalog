@@ -462,6 +462,24 @@ _inCluster: "http://gitea-http.gitea.svc.cluster.local:3000/"
 	}
 }
 
+"ssh set without enabled turns Gitea's SSH server on": test.#AddonRender & {
+	addon: ".."
+	parameter: ssh: serviceType: "LoadBalancer"
+	expect: components: gitea: properties: values: {
+		gitea: config: server: {DISABLE_SSH: false, START_SSH_SERVER: true}
+		service: ssh: {type: "LoadBalancer", clusterIP: null}
+	}
+}
+
+"ssh with enabled false keeps Gitea's SSH server off": test.#AddonRender & {
+	addon: ".."
+	parameter: ssh: enabled: false
+	expect: components: gitea: properties: values: {
+		gitea: config: server: {DISABLE_SSH: true, START_SSH_SERVER: false}
+		service: ssh: {type: "ClusterIP", clusterIP?: _|_}
+	}
+}
+
 "registration opens sign-up": test.#AddonRender & {
 	addon: ".."
 	parameter: registration: true

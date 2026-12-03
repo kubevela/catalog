@@ -28,6 +28,9 @@ _rootURL: [
 _registry: [if parameter.imageRegistry != _|_ {strings.TrimSuffix(parameter.imageRegistry, "/")}, ""][0]
 _external: parameter.database == "external" && parameter.externalDatabase != _|_
 
+// Gitea's SSH server is off unless ssh is set.
+_ssh: *parameter.ssh | {enabled: false, serviceType: "ClusterIP"}
+
 _install: {
 	name: "gitea"
 	// Fixed, so the in-cluster URL and the namespace the gitea-admin Config goes in are always the same.
@@ -80,8 +83,8 @@ _install: {
 					DOMAIN:           *_domain | _
 					ROOT_URL:         *_rootURL | _
 					SSH_DOMAIN:       *_domain | _
-					DISABLE_SSH:      *!parameter.ssh.enabled | _
-					START_SSH_SERVER: *parameter.ssh.enabled | _
+					DISABLE_SSH:      *!_ssh.enabled | _
+					START_SSH_SERVER: *_ssh.enabled | _
 				}
 				service: DISABLE_REGISTRATION: *!parameter.registration | _
 				repository: {
@@ -130,9 +133,9 @@ _install: {
 				if parameter.expose == "node-port" if parameter.nodePort != _|_ {nodePort: *parameter.nodePort | _}
 			}
 			ssh: {
-				type: *parameter.ssh.serviceType | _
-				if parameter.ssh.serviceType != "ClusterIP" {clusterIP: *null | _}
-				if parameter.ssh.nodePort != _|_ {nodePort: *parameter.ssh.nodePort | _}
+				type: *_ssh.serviceType | _
+				if _ssh.serviceType != "ClusterIP" {clusterIP: *null | _}
+				if _ssh.nodePort != _|_ {nodePort: *_ssh.nodePort | _}
 			}
 		}
 		ingress: {
