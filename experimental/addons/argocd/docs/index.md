@@ -105,6 +105,10 @@ applied), then disable the two as usual. `vela addon disable --force` is no way 
 installed Flux keeps Argo CD's finalizer for good and disabling fluxcd never finishes, while Flux runs on with nothing
 managing it.
 
+Already running argocd, from a `helm install`, your own Argo CD Application or a Flux HelmRelease? [Already running
+argocd?](/addons/catalog/argocd/already-running) has what the addon does with it, what it refuses, and how to hand it
+over.
+
 ## Delivering with Argo CD
 
 `argocd/v1alpha1/application` writes an Argo CD Application into `argocd` and reports its sync and health:
