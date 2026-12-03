@@ -4,6 +4,7 @@
 // edit hack/addon-install/check.cue. An addon ships it as a step definition, the one kind applied ahead of its
 // Application.
 import (
+	"encoding/json"
 	"list"
 	"strings"
 	"vela/builtin"
@@ -169,7 +170,13 @@ template: {
 		// _chart is the HelmChart it installs from, where Flux has made one.
 		_chart: {...}
 		_what: string
-		let ChartConditions = [if _chart.status != _|_ if _chart.status.conditions != _|_ if [if _chart.status.observedGeneration != _|_ {_chart.status.observedGeneration}, -1][0] == [if _chart.metadata.generation != _|_ {_chart.metadata.generation}, 0][0] {_chart.status.conditions}, []][0]
+		// A HelmChart speaks for the release only once it carries the release's chart and version, as helm-controller
+		// updates it after a change, and fetched for its own generation.
+		let Want = [if _v.spec.chart != _|_ if _v.spec.chart.spec != _|_ {_v.spec.chart.spec}, {}][0]
+		let Have = [if _chart.spec != _|_ {_chart.spec}, {}][0]
+		let ChartFor = [if Want.chart != _|_ {Want.chart}, ""][0] == [if Have.chart != _|_ {Have.chart}, "-"][0] && [if Want.version != _|_ {Want.version}, "*"][0] == [if Have.version != _|_ {Have.version}, "*"][0]
+		let ChartFetched = [if _chart.status != _|_ if _chart.status.observedGeneration != _|_ {_chart.status.observedGeneration}, -1][0] == [if _chart.metadata.generation != _|_ {_chart.metadata.generation}, 0][0]
+		let ChartConditions = [if ChartFor && ChartFetched if _chart.status.conditions != _|_ {_chart.status.conditions}, []][0]
 		let ChartStalled = [for c in ChartConditions if c.type == "Stalled" if c.status == "True" {c}]
 		let Conditions = [if _v.status != _|_ if _v.status.conditions != _|_ {_v.status.conditions}, []][0]
 		let Ready = [for c in Conditions if c.type == "Ready" {c}, {status: "Unknown", reason: "", message: "not reconciled yet"}][0]
@@ -189,7 +196,7 @@ template: {
 	#FluxFailures: ["InstallFailed", "UpgradeFailed", "RollbackFailed", "UninstallFailed", "TestFailed"]
 
 	// #Argo reads an Argo CD Application: ready once Healthy and Synced, failed when its last sync failed or Argo CD
-	// can't render the chart (a version or repository it can't find).
+	// can't render the chart (a version or repository it can't find), each for the source the spec has now.
 	#Argo: {
 		_v: {...}
 		_what: string
@@ -197,14 +204,22 @@ template: {
 		let Health = [if S.health != _|_ if S.health.status != _|_ {S.health.status}, "Unknown"][0]
 		let HealthMessage = [if S.health != _|_ if S.health.message != _|_ {": \(S.health.message)"}, ""][0]
 		let Sync = [if S.sync != _|_ if S.sync.status != _|_ {S.sync.status}, "Unknown"][0]
+		// Argo CD judges the source it last compared, which lags a change to the Application: its health, sync and
+		// errors speak for the spec only once that source is the spec's, and a sync's only once it synced that source.
+		let Source = json.Marshal([if _v.spec.sources != _|_ {_v.spec.sources}, if _v.spec.source != _|_ {_v.spec.source}, {}][0])
+		let Compared = [if S.sync != _|_ if S.sync.comparedTo != _|_ {S.sync.comparedTo}, {}][0]
+		let Current = Source == json.Marshal([if Compared.sources != _|_ {Compared.sources}, if Compared.source != _|_ {Compared.source}, null][0])
 		let Op = [if S.operationState != _|_ {S.operationState}, {}][0]
+		let Synced = [if Op.syncResult != _|_ {Op.syncResult}, {}][0]
+		let OpCurrent = Source == json.Marshal([if Synced.sources != _|_ {Synced.sources}, if Synced.source != _|_ {Synced.source}, null][0])
 		let Errors = [if S.conditions != _|_ for c in S.conditions if c.type =~ "Error$" {c}]
 		state: [
-			if Health == "Healthy" && Sync == "Synced" {{phase: "ready", message: ""}},
-			if Op.phase != _|_ if Op.phase == "Failed" || Op.phase == "Error" {
+			if Current && Health == "Healthy" && Sync == "Synced" {{phase: "ready", message: ""}},
+			if OpCurrent if Op.phase != _|_ if Op.phase == "Failed" || Op.phase == "Error" {
 				{phase: "failed", message: "\(_what) sync \(strings.ToLower(Op.phase)): \([if Op.message != _|_ {Op.message}, ""][0])"}
 			},
-			if len(Errors) > 0 {{phase: "failed", message: "\(_what): \(Errors[0].type): \(Errors[0].message)"}},
+			if Current && len(Errors) > 0 {{phase: "failed", message: "\(_what): \(Errors[0].type): \(Errors[0].message)"}},
+			if !Current {{phase: "waiting", message: "\(_what): Argo CD hasn't compared its current source yet"}},
 			{phase: "waiting", message: "\(_what) is \(Health) and \(Sync)\(HealthMessage)"},
 		][0]
 	}
