@@ -189,12 +189,21 @@ template: {
 				if G.pullRequest {
 					uses: "git-open-pr"
 					as:   "openPR"
-					config: {repoURL: G.repoURL, sourceBranch: "${{ outputs.push.branch }}", targetBranch: G.branch}
+					config: {
+						repoURL:      G.repoURL
+						sourceBranch: "${{ outputs.push.branch }}"
+						targetBranch: G.branch
+						if G.pullRequestProvider != _|_ {provider: G.pullRequestProvider}
+					}
 				},
 				if G.pullRequest {
 					uses: "git-wait-for-pr"
 					as:   "waitForPR"
-					config: {repoURL: G.repoURL, prNumber: "${{ outputs.openPR.pr.id }}"}
+					config: {
+						repoURL:  G.repoURL
+						prNumber: "${{ outputs.openPR.pr.id }}"
+						if G.pullRequestProvider != _|_ {provider: G.pullRequestProvider}
+					}
 				},
 				if G.argoCDApp != _|_ {
 					uses: "argocd-update"
@@ -353,6 +362,9 @@ template: {
 		},
 		if P != _|_ if P.type == "gitops" if P.gitops != _|_ if P.gitops.writeBranch != _|_ if P.gitops.pullRequest {
 			"gitops writeBranch and pullRequest can't go together: a pull request opens a branch of its own"
+		},
+		if P != _|_ if P.type == "gitops" if P.gitops != _|_ if P.gitops.pullRequestProvider != _|_ if !P.gitops.pullRequest {
+			"gitops pullRequestProvider is for pullRequest: set pullRequest true, or leave it out"
 		},
 		if P != _|_ if P.type == "gitops" if P.gitops != _|_ for i, im in P.gitops.images if P.gitops.update == "vela-app" if im.component == _|_ {
 			"gitops image \(i): update vela-app needs component, the index of the component to write to"
@@ -575,6 +587,9 @@ template: {
 				// +usage=Push to a branch of its own and open a pull request into branch, then wait for it to merge
 				// +ui:label=Pull Request
 				pullRequest: *false | bool
+				// +usage=The Git host's kind, for the pull request: azure, bitbucket, gitea, github or gitlab. Default: Kargo guesses it from the repository's host name, so a host named otherwise, such as a Gitea at git.example.com, needs it
+				// +ui:label=Pull Request Provider
+				pullRequestProvider?: "azure" | "bitbucket" | "gitea" | "github" | "gitlab"
 				// +usage=Commit message. Default: one describing the change
 				// +ui:label=Commit Message
 				commitMessage?: string & !=""

@@ -298,7 +298,10 @@ time, for a shape the pipeline doesn't fit.
 The `gitops` preset writes images three ways, by `update`: `kustomize` sets them in a kustomization's directory,
 `vela-app` writes them into a component property of a KubeVela Application in Git (`property`, `image` by default, of
 component number `component`), and `helm-values` writes them into a key of a values file. `writeBranch` pushes to a
-branch of the stage's own instead, and `pullRequest` opens a pull request and waits for it to merge.
+branch of the stage's own instead, and `pullRequest` opens a pull request and waits for it to merge. Kargo works out
+which Git host it is talking to from the host name (one containing `github`, `gitlab` or `gitea`, or Azure DevOps's own), so
+for a host named otherwise, such as a Gitea at `git.example.com`, set `pullRequestProvider` to `azure`, `bitbucket`,
+`gitea`, `github` or `gitlab`.
 
 The stage's health is its Argo CD Application's. With `writeBranch` it is also pinned to the stage's commit, so the
 stage is healthy only once Argo CD runs it; in a pipeline, `writeBranch: env/${{ ctx.stage }}` gives each stage a
