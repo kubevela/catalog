@@ -3,7 +3,9 @@
 //
 // The addon's template sets _install.name, .namespace, .chart and .values, or .charts in place of .values for more
 // than one chart, and _install.crdJob where a Job applies the CRDs. It lists _install.components and _install.policies
-// in its Application's (by comprehension: addons compile without the CUE upgrade that allows list +).
+// in its Application's (by comprehension: addons compile without the CUE upgrade that allows list +). Installing a
+// chart, this sets the Application's workflow to _install.steps: the addon's own deploy steps go in
+// _install.deploySteps, never in its workflow.
 package main
 
 import (
@@ -36,7 +38,7 @@ _install: {
 	}
 	// values are the addon's own, as defaults the user's values can override. Empty with charts.
 	values: {...}
-	// charts, when set, are the charts to install from chart.repoURL at chart.version, in order, in place of
+	// charts, when set, are the charts to install from chart.repoURL at chart.version (or their own), in order, in place of
 	// chart.source alone. The user's values are then keyed by chart name, and releaseName is refused for more than one.
 	charts?: [...#Chart]
 	#Chart: {
@@ -44,6 +46,8 @@ _install: {
 		name: string
 		// source is the chart in the repository.
 		source: *name | string
+		// version is the chart's own version, for a chart released on a line of its own; chart.version otherwise.
+		version?: string
 		values: {...}
 		// after names the earlier charts this one waits for.
 		after: *[] | [...string]
@@ -99,10 +103,11 @@ _install: {
 
 	// _charts are the charts to install, in order, each with the values and release it gets.
 	_charts: [
-		if charts == _|_ {name: N, source: chart.source, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, release: R},
+		if charts == _|_ {name: N, source: chart.source, version: _chart.version, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, release: R},
 		if charts != _|_ for c in charts {
 			name:   c.name
 			source: c.source
+			version: [if c.version != _|_ {c.version}, _chart.version][0]
 			values: c.values
 			if parameter.values != _|_ if parameter.values[c.name] != _|_ {
 				values: parameter.values[c.name]
@@ -310,6 +315,53 @@ _install: {
 		first: [if crdJob != _|_ {_crds.job.name}]
 	}
 
+	// The workflow: a check that nothing else manages the releases, where this install is new to them; the steps that
+	// apply the Application; then, on flux and argo, a wait until Flux or Argo CD has the charts up, which their
+	// HelmReleases and Applications, healthy once applied, don't give. Both checks are the step definition the addon
+	// ships from hack/addon-install/check.cue, the one kind applied ahead of the Application.
+	//
+	// deploySteps, when the addon or its migrations set them, replace the default: a deploy step per topology policy
+	// with every override policy, as KubeVela writes for an addon with no workflow, limited to the addon's own
+	// components by an override. KubeVela adds the components a crate needs, and their steps, to a workflow the addon
+	// writes.
+	deploySteps?: [...{...}]
+	// topologies place the charts: the wait reads their HelmReleases or Applications on those clusters.
+	topologies: *Topologies | [...string]
+	let Check = "\(context.metadata.name)-install-check"
+	let Own = "\(context.metadata.name)-components"
+	let Checked = [for c in _charts {name: c.name, source: c.source, release: c.release}]
+	let Previous = [if context.addon.previousParameters != _|_ {context.addon.previousParameters}, {}][0]
+	// A first install of the charts: a fresh enable, or charts switched on after definitions alone.
+	let First = (context.addon.previousParameters == _|_ && context.addon.previousVersion == _|_) || [if Previous.chartInstall != _|_ {Previous.chartInstall}, true][0] == false
+	let Switched = context.addon.previousParameters != _|_ && [if Previous.installWith != _|_ {Previous.installWith}, "vela"][0] != _with
+	let Overrides = [for p in output.spec.policies if p.type == "override" {p.name}]
+	let Topologies = [for p in output.spec.policies if p.type == "topology" {p.name}]
+	_deploySteps: [
+		if deploySteps != _|_ for s in deploySteps {s},
+		if deploySteps == _|_ for t in Topologies {name: "deploy-\(t)", type: "deploy", properties: policies: [for o in Overrides {o}, t]},
+		if deploySteps == _|_ if len(Topologies) == 0 {name: "deploy", type: "deploy", properties: policies: Overrides},
+	]
+	steps: [
+		if parameter.chartInstall && (First || Switched) {
+			name: "install-owners"
+			type: Check
+			properties: {check: "owners", installWith: _with, namespace: NS, charts: Checked}
+		},
+		for s in _deploySteps {s},
+		if parameter.chartInstall && _with != "vela" {
+			name: "install-ready"
+			type: Check
+			// Flux gives an install or upgrade 5 minutes, and installs the charts in order.
+			timeout: "\(5*(len(_charts)+1))m"
+			properties: {check: "ready", installWith: _with, namespace: NS, charts: Checked, policies: topologies}
+		},
+	]
+	_ownComponents: {
+		name: Own
+		type: "override"
+		properties: selector: [for c in output.spec.components {c.name}]
+	}
+
 	// Every installer names the release the same, in the target namespace. Switching installer is still a reinstall: the
 	// old installer uninstalls the release, and the new one installs it again. The CRDs, and every custom resource, stay.
 	components: [
@@ -321,10 +373,10 @@ _install: {
 			properties: {
 				// helmchart reads an OCI chart as one reference in source, and fetches any repoURL as an index.yaml.
 				if _chart.repoURL =~ "^oci://" {
-					chart: {source: "\(strings.TrimSuffix(_chart.repoURL, "/"))/\(c.source)", version: _chart.version}
+					chart: {source: "\(strings.TrimSuffix(_chart.repoURL, "/"))/\(c.source)", version: c.version}
 				}
 				if _chart.repoURL !~ "^oci://" {
-					chart: {source: c.source, repoURL: _chart.repoURL, version: _chart.version}
+					chart: {source: c.source, repoURL: _chart.repoURL, version: c.version}
 				}
 				release: {name: c.release, namespace: NS}
 				values: c.values
@@ -360,7 +412,7 @@ _install: {
 					storageNamespace: NS
 					chart: spec: {
 						chart:   c.source
-						version: _chart.version
+						version: c.version
 						sourceRef: {kind: "HelmRepository", name: N, namespace: "vela-system"}
 					}
 					// Flux installs a release once those it depends on are Ready.
@@ -413,7 +465,7 @@ _install: {
 							repoURL: _chart.repoURL
 							chart:   c.source
 						}
-						targetRevision: _chart.version
+						targetRevision: c.version
 						helm: {
 							releaseName: c.release
 							values:      yaml.Marshal(c.values)
@@ -435,17 +487,30 @@ _install: {
 		},
 		if parameter.chartInstall && crdJob != _|_ for c in _crds.components {c},
 	]
+	// A chart that waits for another may hold objects only the other's controller can finalize (an operator's own
+	// custom resources), so the vela installer uninstalls the charts in the reverse of their order.
+	let Ordered = len([for c in _charts if len(c.after) > 0 {c}]) > 0
 	// KubeVela deletes what it applied when the addon is disabled, CRDs included, and every
 	// custom resource with them, unless this policy keeps them.
 	policies: [
-		if parameter.chartInstall && _with == "vela" && keepCRDs {
-			name: "\(N)-keep-crds"
+		if parameter.chartInstall && _with == "vela" && (keepCRDs || Ordered) {
+			name: [if keepCRDs {"\(N)-keep-crds"}, "\(N)-gc-order"][0]
 			type: "garbage-collect"
-			properties: rules: [{
-				selector: {componentNames: Names, resourceTypes: ["CustomResourceDefinition"]}
-				strategy: "never"
-			}]
+			properties: {
+				if Ordered {order: "dependency"}
+				if keepCRDs {
+					rules: [{
+						selector: {componentNames: Names, resourceTypes: ["CustomResourceDefinition"]}
+						strategy: "never"
+					}]
+				}
+			}
 		},
 		if parameter.chartInstall && crdJob != _|_ for p in _crds.policies {p},
+		if parameter.chartInstall && deploySteps == _|_ {_ownComponents},
 	]
+}
+
+if parameter.chartInstall if len(_install.steps) > 0 {
+	output: spec: workflow: steps: _install.steps
 }

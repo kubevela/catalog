@@ -108,7 +108,8 @@ _defaultAgent: {
 			properties: objects: [_defaultAgent]
 		}
 		components: "crate-datadog-operator": _crateDefs
-		definitions: {} @exact()
+		// The shared install's check step alone.
+		definitions: {WorkflowStepDefinition: "datadog-operator-install-check": _} @exact()
 		plan: scenarios: {agent: true, flux: false, argo: false}
 	}
 }
