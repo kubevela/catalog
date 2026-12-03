@@ -6,12 +6,12 @@ SQLite or a database you run, with its data on a volume the addon keeps when it 
 repositories, webhooks and deploy keys through Gitea's API.
 
 It's in the catalog's experimental registry, which the first line adds. The admin account comes from a Config of the
-addon's `gitea-admin` template, made in the `gitea` namespace; Gitea waits for it.
+addon's `gitea-admin` template in `vela-system`, which the addon copies into `gitea`; Gitea waits for it.
 
 ```shell
 vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
 vela addon enable gitea                            # Gitea 1.27.3 on chart 12.7.0, inside the cluster only
-vela config create gitea-admin --template gitea-admin --namespace gitea \
+vela config create gitea-admin --template gitea-admin \
   username=gitea_admin password="$(openssl rand -base64 24)"
 vela addon enable gitea expose=ingress host=git.example.com   # reached through an Ingress
 vela addon enable gitea installWith=flux           # through a Flux HelmRelease; needs the fluxcd addon 4.0.0 or later
@@ -25,7 +25,7 @@ vela addon enable gitea installWith=flux           # through a Flux HelmRelease;
 
 | Config template | Scope | What it holds |
 | --- | --- | --- |
-| `gitea-admin` | system, sensitive | The admin account's username and password, as the Secret `adminSecret` names |
+| `gitea-admin` | system, sensitive | The admin account's username and password, as the Secret `adminSecret` names, copied into `gitea` |
 | `gitea-access` | project | Gitea's URL, a username and an access token, which the steps authenticate with |
 
 The steps are the `v1alpha1` API line of the `gitea` crate, so an Application names each in full, as
@@ -34,7 +34,7 @@ The steps are the `v1alpha1` API line of the `gitea` crate, so an Application na
 Needs KubeVela 1.12 or later. Registration and SSH are off, and the chart's own PostgreSQL and Valkey subcharts are
 never installed. Passwords and tokens in `values` are refused, since KubeVela would keep them in plain text. `version` is
 the chart's, exact or a range within major 12 at `12.7.0` or later. Disabling the addon leaves Gitea's volume, and every
-repository on it, unless `keepData=false`, plus the admin Secret and the `gitea` namespace.
+repository on it, unless `keepData=false`, plus the `gitea-admin` Config and the `gitea` namespace.
 
 See [docs/index.md](docs/index.md) for the guide.
 

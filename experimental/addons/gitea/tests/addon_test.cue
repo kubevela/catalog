@@ -245,6 +245,91 @@ _inCluster: "http://gitea-http.gitea.svc.cluster.local:3000/"
 	expect: error: =~"latest"
 }
 
+// The admin Config's Secret: made in vela-system, where VelaUX and vela config create put a system Config, and copied
+// into gitea by a Job, so the credentials never pass through KubeVela.
+_adminCopyJob: {
+	#secret: *"gitea-admin" | string
+	name:    =~"^gitea-admin-copy-[0-9a-f]{10}$"
+	type:    "task"
+	dependsOn: ["gitea-admin-copy-access"]
+	properties: {
+		image:   =~"^alpine/k8s:[0-9.]+@sha256:[0-9a-f]{64}$"
+		restart: "OnFailure"
+		cmd: ["sh", "-c", =~"get secret .{1,3}SECRET.{1,3} -n vela-system" & =~"addons.oam.dev/copied-from" & !~"stringData"]
+		env: [{name: "HOME", value: "/tmp"}, {name: "SECRET", value: #secret}, {name: "NAMESPACE", value: "gitea"}, {name: "ROLE", value: "gitea-admin-copy"}] @exact()
+	}
+	traits: [{type: "service-account", properties: name: "gitea-admin-copy"}, {type: "json-patch"}]
+}
+
+// The chart's Role and RoleBinding, in gitea, letting the Job write that one Secret.
+_adminCopyChartObjects: [{
+	kind: "Role"
+	metadata: name: "gitea-admin-copy"
+	rules: [
+		{apiGroups: [""], resources: ["secrets"], resourceNames: ["gitea-admin"], verbs: ["get", "update", "patch"]},
+		{apiGroups: [""], resources: ["secrets"], verbs: ["create"]},
+		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["roles"], resourceNames: ["gitea-admin-copy"], verbs: ["get"]},
+	] @exact()
+}, {
+	kind: "RoleBinding"
+	roleRef: {kind: "Role", name: "gitea-admin-copy"}
+	subjects: [{kind: "ServiceAccount", name: "gitea-admin-copy", namespace: "vela-system"}] @exact()
+}]
+
+"a Job copies the admin Config's Secret from vela-system into gitea": test.#AddonRender & {
+	addon: ".."
+	expect: {
+		components: gitea: properties: values: extraDeploy: _adminCopyChartObjects
+		components: "gitea-admin-copy-access": {
+			type: "k8s-objects"
+			properties: objects: [{
+				kind: "ServiceAccount"
+				metadata: {name: "gitea-admin-copy", namespace: "vela-system"}
+			}, {
+				kind: "Role"
+				metadata: {name: "gitea-admin-copy", namespace: "vela-system"}
+				rules: [{apiGroups: [""], resources: ["secrets"], resourceNames: ["gitea-admin"], verbs: ["get"]}] @exact()
+			}, {
+				kind: "RoleBinding"
+				metadata: {name: "gitea-admin-copy", namespace: "vela-system"}
+				subjects: [{kind: "ServiceAccount", name: "gitea-admin-copy", namespace: "vela-system"}] @exact()
+			}] @exact()
+		}
+		application: spec: {
+			components: [_adminCopyJob] @contains()
+			policies: [{name: "gitea-admin-copy-clean-up", type: "garbage-collect", properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]}] @contains()
+		}
+	}
+}
+
+"another adminSecret is another copy Job, with access to that Secret alone": test.#AddonRender & {
+	addon: ".."
+	parameter: adminSecret: "gitea-admin-2"
+	expect: {
+		components: gitea: properties: values: extraDeploy: [{rules: [{resourceNames: ["gitea-admin-2"]}, _, _]}, _]
+		components: "gitea-admin-copy-access": properties: objects: [_, {rules: [{resourceNames: ["gitea-admin-2"]}]}, _]
+		application: spec: components: [_adminCopyJob & {#secret: "gitea-admin-2"}] @contains()
+	}
+}
+
+"flux carries the copy's Role in the chart's values": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: {
+		components: gitea: properties: objects: [_, {kind: "HelmRelease", spec: values: extraDeploy: _adminCopyChartObjects}]
+		components: "gitea-admin-copy-access": type: "k8s-objects"
+	}
+}
+
+"chartInstall false copies nothing": test.#AddonRender & {
+	addon: ".."
+	parameter: chartInstall: false
+	expect: {
+		components: "gitea-admin-copy-access"?: _|_
+		application: spec: components: [{type: "task"}] @contains() @not()
+	}
+}
+
 "adminSecret, adminEmail and adminPasswordMode reach the chart's admin": test.#AddonRender & {
 	addon: ".."
 	parameter: {adminSecret: "gitea-admin-2", adminEmail: "ops@example.com", adminPasswordMode: "initialOnlyNoReset"}

@@ -12,7 +12,7 @@ parameter: {
 	// +ui:optionsFrom=clusters
 	// +ui:label=Clusters
 	clusters?: [...string]
-	// +usage=Secret in the gitea namespace holding the admin account's username and password: a Config of the gitea-admin template, made before the addon. Gitea sits waiting for it until it exists. Naming another one is how to change the admin
+	// +usage=The gitea-admin Config holding the admin account's username and password, in vela-system, which the addon copies into gitea. Gitea waits for it until it exists. A Secret of that name made in gitea by hand is used as it is. Naming another one is how to change the admin
 	// +ui:label=Admin Secret
 	// +ui:optionsFrom=configs:gitea-admin
 	adminSecret: *"gitea-admin" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"

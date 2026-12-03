@@ -1,7 +1,7 @@
 metadata: {
 	name:        "gitea-admin"
 	alias:       "Gitea Admin Account"
-	description: "The Gitea admin account's username and password, as the Secret the gitea addon's adminSecret names. Create it in the gitea namespace, before the addon"
+	description: "The Gitea admin account's username and password, as the Secret the gitea addon's adminSecret names. Create it in vela-system, and the addon copies it into gitea"
 	sensitive:   true
 	scope:       "system"
 }
