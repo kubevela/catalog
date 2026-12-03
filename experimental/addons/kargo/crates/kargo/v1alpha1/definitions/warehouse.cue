@@ -122,15 +122,19 @@ template: {
 				// +ui:label=Constraint
 				constraint?: string & !=""
 				// +usage=Only tags matching one of these regular expressions
+				// +ui:advanced
 				// +ui:label=Allow Tags
 				allowTagsRegexes?: [...string]
 				// +usage=Tags matching one of these regular expressions are skipped
+				// +ui:advanced
 				// +ui:label=Ignore Tags
 				ignoreTagsRegexes?: [...string]
 				// +usage=The platform of a multi-platform image to pick, such as linux/amd64
+				// +ui:advanced
 				// +ui:label=Platform
 				platform?: =~"^[a-z0-9]+/[a-z0-9]+(/[a-z0-9]+)?$"
 				// +usage=How many of the newest versions to list for choosing in the UI. Default: Kargo's, 20
+				// +ui:advanced
 				// +ui:label=Discovery Limit
 				discoveryLimit?: int & >=1 & <=100
 			})
@@ -155,18 +159,23 @@ template: {
 				// +ui:label=Branch
 				branch?: string & !=""
 				// +usage=Only commits touching these paths make new Freight. Paths, or glob: and regex: patterns
+				// +ui:advanced
 				// +ui:label=Include Paths
 				includePaths?: [...string]
 				// +usage=Commits touching only these paths make no new Freight
+				// +ui:advanced
 				// +ui:label=Exclude Paths
 				excludePaths?: [...string]
 				// +usage=Only tags matching one of these regular expressions
+				// +ui:advanced
 				// +ui:label=Allow Tags
 				allowTagsRegexes?: [...string]
 				// +usage=Tags matching one of these regular expressions are skipped
+				// +ui:advanced
 				// +ui:label=Ignore Tags
 				ignoreTagsRegexes?: [...string]
 				// +usage=How many of the newest commits or tags to list for choosing in the UI. Default: Kargo's, 20
+				// +ui:advanced
 				// +ui:label=Discovery Limit
 				discoveryLimit?: int & >=1 & <=100
 			})

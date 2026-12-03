@@ -67,9 +67,11 @@ parameter: {
 		// +ui:label=Client ID
 		clientID: string
 		// +usage=Client ID of the kargo CLI, where it differs from the UI's
+		// +ui:advanced
 		// +ui:label=CLI Client ID
 		cliClientID?: string
 		// +usage=Scopes to ask for beside openid, profile and email, such as groups. Default: groups
+		// +ui:advanced
 		// +ui:label=Additional Scopes
 		additionalScopes?: [...string]
 		// +usage=Claims making someone a Kargo admin, by claim name then values, such as groups: [platform]

@@ -307,12 +307,15 @@ template: {
 		// +ui:label=As
 		as?: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
 		// +usage=A Kargo expression; the step runs only where it is true
+		// +ui:advanced
 		// +ui:label=If
 		if?: string
 		// +usage=Carry on to the next step if this one fails
+		// +ui:advanced
 		// +ui:label=Continue on Error
 		continueOnError?: bool
 		// +usage=How long, and how many failures in a row, before the step is given up on
+		// +ui:advanced
 		// +ui:label=Retry
 		retry?: {
 			// +usage=Give up after this long, as a duration such as 5m
@@ -427,12 +430,14 @@ template: {
 					key?: string & !=""
 				}]
 				// +usage=Push to this branch instead, the stage's own, replaced on each promotion with the cloned branch plus the change. Argo CD then tracks that branch
+				// +ui:advanced
 				// +ui:label=Write Branch
 				writeBranch?: string & !=""
 				// +usage=Push to a branch of its own and open a pull request into branch, then wait for it to merge
 				// +ui:label=Pull Request
 				pullRequest: *false | bool
 				// +usage=The Git host's kind, for the pull request. Default: Kargo guesses it from the repository's host name, so a host named otherwise, such as a Gitea at git.example.com, needs it
+				// +ui:advanced
 				// +ui:label=Pull Request Provider
 				// +ui:showWhen=pullRequest
 				// +ui:optionLabel=azure:Azure DevOps
@@ -442,12 +447,14 @@ template: {
 				// +ui:optionLabel=gitlab:GitLab
 				pullRequestProvider?: "azure" | "bitbucket" | "gitea" | "github" | "gitlab"
 				// +usage=Commit message. Default: one describing the change
+				// +ui:advanced
 				// +ui:label=Commit Message
 				commitMessage?: string & !=""
 				// +usage=Argo CD Application to sync after the push, and whose health the stage then reports. With writeBranch, the stage is healthy only once it runs the stage's commit. It needs the authorized-stage trait naming this stage
 				// +ui:label=Argo CD Application
 				argoCDApp?: string & !=""
 				// +usage=Namespace of that Application. Default: the one the kargo addon's argoCDNamespace gives
+				// +ui:advanced
 				// +ui:label=Argo CD Namespace
 				argoCDNamespace?: string & !=""
 			}

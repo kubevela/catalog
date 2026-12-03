@@ -351,12 +351,15 @@ template: {
 		// +ui:label=As
 		as?: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
 		// +usage=A Kargo expression; the step runs only where it is true
+		// +ui:advanced
 		// +ui:label=If
 		if?: string
 		// +usage=Carry on to the next step if this one fails
+		// +ui:advanced
 		// +ui:label=Continue on Error
 		continueOnError?: bool
 		// +usage=How long, and how many failures in a row, before the step is given up on
+		// +ui:advanced
 		// +ui:label=Retry
 		retry?: {
 			// +usage=Give up after this long, as a duration such as 5m
@@ -414,15 +417,19 @@ template: {
 					// +ui:label=Constraint
 					constraint?: string & !=""
 					// +usage=Only tags matching one of these regular expressions
+					// +ui:advanced
 					// +ui:label=Allow Tags
 					allowTagsRegexes?: [...string]
 					// +usage=Tags matching one of these regular expressions are skipped
+					// +ui:advanced
 					// +ui:label=Ignore Tags
 					ignoreTagsRegexes?: [...string]
 					// +usage=The platform of a multi-platform image to pick, such as linux/amd64
+					// +ui:advanced
 					// +ui:label=Platform
 					platform?: =~"^[a-z0-9]+/[a-z0-9]+(/[a-z0-9]+)?$"
 					// +usage=How many of the newest versions to list for choosing in the UI. Default: Kargo's, 20
+					// +ui:advanced
 					// +ui:label=Discovery Limit
 					discoveryLimit?: int & >=1 & <=100
 				})
@@ -447,18 +454,23 @@ template: {
 					// +ui:label=Branch
 					branch?: string & !=""
 					// +usage=Only commits touching these paths make new Freight. Paths, or glob: and regex: patterns
+					// +ui:advanced
 					// +ui:label=Include Paths
 					includePaths?: [...string]
 					// +usage=Commits touching only these paths make no new Freight
+					// +ui:advanced
 					// +ui:label=Exclude Paths
 					excludePaths?: [...string]
 					// +usage=Only tags matching one of these regular expressions
+					// +ui:advanced
 					// +ui:label=Allow Tags
 					allowTagsRegexes?: [...string]
 					// +usage=Tags matching one of these regular expressions are skipped
+					// +ui:advanced
 					// +ui:label=Ignore Tags
 					ignoreTagsRegexes?: [...string]
 					// +usage=How many of the newest commits or tags to list for choosing in the UI. Default: Kargo's, 20
+					// +ui:advanced
 					// +ui:label=Discovery Limit
 					discoveryLimit?: int & >=1 & <=100
 				})
@@ -507,16 +519,20 @@ template: {
 			// +ui:label=After
 			after?: [...string]
 			// +usage=How long Freight must have been in each of those stages before this one may take it, as a duration such as 1h
+			// +ui:advanced
 			// +ui:label=Soak Time
 			// +ui:type=Duration
 			soakTime?: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 			// +usage=With more than one stage to take from: All, Freight must have been through every one; OneOf, any one will do
+			// +ui:advanced
 			// +ui:label=Availability
 			availability?: "All" | "OneOf"
 			// +usage=Which Freight auto-promotion picks: NewestFreight, or MatchUpstream, whatever the stage before has
+			// +ui:advanced
 			// +ui:label=Auto-Promotion Selection
 			autoPromotionSelection?: "NewestFreight" | "MatchUpstream"
 			// +usage=Variables for this stage alone, after the pipeline's
+			// +ui:advanced
 			// +ui:label=Vars
 			// +ui:itemLabel=name
 			vars?: [...#Var]
@@ -598,12 +614,14 @@ template: {
 					key?: string & !=""
 				}]
 				// +usage=Push to this branch instead, the stage's own, replaced on each promotion with the cloned branch plus the change. Argo CD then tracks that branch
+				// +ui:advanced
 				// +ui:label=Write Branch
 				writeBranch?: string & !=""
 				// +usage=Push to a branch of its own and open a pull request into branch, then wait for it to merge
 				// +ui:label=Pull Request
 				pullRequest: *false | bool
 				// +usage=The Git host's kind, for the pull request. Default: Kargo guesses it from the repository's host name, so a host named otherwise, such as a Gitea at git.example.com, needs it
+				// +ui:advanced
 				// +ui:label=Pull Request Provider
 				// +ui:showWhen=pullRequest
 				// +ui:optionLabel=azure:Azure DevOps
@@ -613,12 +631,14 @@ template: {
 				// +ui:optionLabel=gitlab:GitLab
 				pullRequestProvider?: "azure" | "bitbucket" | "gitea" | "github" | "gitlab"
 				// +usage=Commit message. Default: one describing the change
+				// +ui:advanced
 				// +ui:label=Commit Message
 				commitMessage?: string & !=""
 				// +usage=Argo CD Application to sync after the push, and whose health the stage then reports. With writeBranch, the stage is healthy only once it runs the stage's commit. It needs the authorized-stage trait naming this stage
 				// +ui:label=Argo CD Application
 				argoCDApp?: string & !=""
 				// +usage=Namespace of that Application. Default: the one the kargo addon's argoCDNamespace gives
+				// +ui:advanced
 				// +ui:label=Argo CD Namespace
 				argoCDNamespace?: string & !=""
 			}

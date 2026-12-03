@@ -68,12 +68,15 @@ template: {
 			// +ui:label=As
 			as?: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
 			// +usage=A Kargo expression; the step runs only where it is true
+			// +ui:advanced
 			// +ui:label=If
 			if?: string
 			// +usage=Carry on to the next step if this one fails
+			// +ui:advanced
 			// +ui:label=Continue on Error
 			continueOnError?: bool
 			// +usage=How long, and how many failures in a row, before the step is given up on
+			// +ui:advanced
 			// +ui:label=Retry
 			retry?: {
 				// +usage=Give up after this long, as a duration such as 5m
