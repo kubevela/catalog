@@ -12,7 +12,7 @@ then create instances of them. kro overlaps KubeVela's own definitions, so the a
 their APIs in kro, or that use APIs someone else wrote in it.
 
 The addon's definitions are the `v1alpha1` API line of the `kro` crate, so an Application names each one in full, as
-`kro/v1alpha1/resource-graph-definition`; the installed definition is `kro-v1alpha1-resource-graph-definition`. See
+`kro/v1alpha1/rgd`; the installed definition is `kro-v1alpha1-rgd`. See
 [Type rules](/docs/platform-engineers/crate/crate-install#type-rules) for how a crate's definitions are named. Each has
 its own reference page, linked from the [addon's overview](/addons/catalog/kro/).
 
@@ -32,7 +32,8 @@ This installs kro `0.10.0`, from the project's chart in its OCI registry, `oci:/
 vela status addon-kro -n vela-system
 ```
 
-The addon needs KubeVela 1.12 or later, and Kubernetes 1.35 or later.
+The addon needs KubeVela 1.12 or later, and kro's chart needs Kubernetes 1.35 or later, so the addon is refused on
+an older cluster unless `chartInstall=false`, which installs the definitions alone, beside a kro you run another way.
 
 `version` takes kro's version with or without the `v`: `0.10.0` and `v0.10.0` both install the chart tagged `0.10.0`,
 since the chart's OCI tags have no `v` while kro's releases do. It is exact, at `0.10.0` or later within 0.10: the
@@ -126,7 +127,7 @@ the parameters set. Nothing checks them, so use it at your own risk.
 
 ## A new API, and an instance of it
 
-`kro/v1alpha1/resource-graph-definition` writes an RGD. Its `schema` names the new kind and gives its spec and status in
+`kro/v1alpha1/rgd` writes an RGD. Its `schema` names the new kind and gives its spec and status in
 kro's [SimpleSchema](https://kro.run/docs/concepts/rgd/schema), and `resources` lists what each instance gets, each a
 `template` with CEL expressions in `${...}`. In VelaUX the schema's spec and status and each template are YAML editors.
 
@@ -139,7 +140,7 @@ metadata:
 spec:
   components:
     - name: web-app
-      type: kro/v1alpha1/resource-graph-definition
+      type: kro/v1alpha1/rgd
       properties:
         schema:
           kind: WebApp

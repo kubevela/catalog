@@ -10,5 +10,3 @@ tags:
 
 system:
   vela: ">=1.12.0"
-  # kro states no floor: the oldest Kubernetes minor upstream still supports.
-  kubernetes: ">=1.35.0"

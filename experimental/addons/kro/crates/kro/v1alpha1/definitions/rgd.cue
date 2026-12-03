@@ -1,4 +1,4 @@
-"resource-graph-definition": {
+rgd: {
 	type:        "component"
 	description: "A kro ResourceGraphDefinition: a new API, from a schema, whose every instance kro creates and manages a group of resources for, in dependency order."
 	attributes: {

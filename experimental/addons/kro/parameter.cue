@@ -1,6 +1,6 @@
 parameter: {
 	// +usage=kro version, exact, at 0.10.0 or later within 0.10: the chart's, its controller image's, and the release whose CRDs the addon applies. Written with or without the v. A range is refused on every installer, since the CRDs come from one release
-	// +ui:label=Version
+	// +ui:label=kro Version
 	// +ui:placeholder=0.10.0
 	version: *"0.10.0" | string
 	// +usage=Where the CRDs Job downloads kro's CRDs, as this URL, then /v and the version, then /helm/crds/ and each file. Default: the kro repository on GitHub. Set a mirror holding the same layout where clusters can't reach GitHub
@@ -41,22 +41,22 @@ parameter: {
 		// +ui:label=Requests
 		requests?: {
 			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=500m
+			// +ui:placeholder=256m
 			// +ui:label=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=512Mi
+			// +ui:placeholder=128Mi
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 		// +usage=The most it may use
 		// +ui:label=Limits
 		limits?: {
 			// +usage=CPU, in cores (0.5) or millicores (500m)
-			// +ui:placeholder=2
+			// +ui:placeholder=1000m
 			// +ui:label=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=512Mi
+			// +ui:placeholder=1024Mi
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 	}

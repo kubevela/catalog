@@ -15,16 +15,17 @@ vela addon enable kro installWith=flux             # through a Flux HelmRelease;
 
 | Definition | Type | What it is |
 | --- | --- | --- |
-| `kro/v1alpha1/resource-graph-definition` | Component | A ResourceGraphDefinition: a new API from a schema, and the resources each instance gets |
+| `kro/v1alpha1/rgd` | Component | A ResourceGraphDefinition: a new API from a schema, and the resources each instance gets |
 | `kro/v1alpha1/instance` | Component | An instance of any kind an RGD made, with its spec |
 
 The definitions are the `v1alpha1` API line of the `kro` crate, so an Application names each in full, as
 `type: kro/v1alpha1/instance`.
 
-Needs KubeVela 1.12 or later and Kubernetes 1.35 or later. `version` is an exact kro version within 0.10, at `0.10.0`
-or later, with or without the `v`. The CRDs come from that release's tag in kro's GitHub repository, applied by a Job
-before the chart on every install and upgrade, so each cluster needs to reach `raw.githubusercontent.com`, or a mirror
-named in `crdsURL`. Disabling the addon leaves the CRDs, and every RGD, instance and resource kro made.
+Needs KubeVela 1.12 or later, and Kubernetes 1.35 or later for kro's chart (`chartInstall=false` installs the
+definitions alone on an older cluster). `version` is an exact kro version within 0.10, at `0.10.0` or later, with or
+without the `v`. The CRDs come from that release's tag in kro's GitHub repository, applied by a Job before the chart on
+every install and upgrade, so each cluster needs to reach `raw.githubusercontent.com`, or a mirror named in `crdsURL`.
+Disabling the addon leaves the CRDs, and every RGD, instance and resource kro made.
 
 See [docs/index.md](docs/index.md) for the guide.
 
