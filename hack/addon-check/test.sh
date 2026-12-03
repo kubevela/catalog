@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests check.sh against a chart repository served from a temporary directory.
 #
-# Each case is a catalog of one addon in its own temporary tree, holding a copy of check.sh, tags.txt and, where the
-# case needs them, homes.yaml, a definition and a crate; its chart repository is served on 127.0.0.1.
+# Each case is a catalog of one addon in its own temporary tree, holding a copy of check.sh, examples.py, tags.txt and,
+# where the case needs them, homes.yaml, untested-examples.txt, a definition, a crate and a definition page; its chart repository is served on 127.0.0.1.
 #
 #   hack/addon-check/test.sh        run every case
 #   hack/addon-check/test.sh -v     also print check.sh's output for each case
@@ -62,7 +62,7 @@ run_case() {
 	local name=$1 chart=$2 url=$3 homes=$4 want=$5 definition=${6:-} setup=${7:-} root="$tmp/case-$((passed + failed))"
 	local addon="$root/addons/demo"
 	mkdir -p "$root/hack/addon-check" "$addon/resources" "$addon/docs" "$addon/tests"
-	cp "$src/check.sh" "$src/tags.txt" "$root/hack/addon-check/"
+	cp "$src/check.sh" "$src/examples.py" "$src/tags.txt" "$root/hack/addon-check/"
 	[ -z "$homes" ] || printf '%s\n' "$homes" >"$root/hack/addon-check/homes.yaml"
 	if [ -n "$definition" ]; then
 		mkdir -p "$addon/definitions"
@@ -160,6 +160,38 @@ run_case "a line's definition declares no crate of its own" homed https://homed.
 	"" crate_identity
 run_case "vela's lint refuses an entry for an undeclared scenario" homed https://homed.example.com "" \
 	"vela lint: addon demo: metadata.cue:" "" unknown_scenario
+
+# page <addon> <section heading> [the Application's component name]: docs/definitions/demo-v1alpha1-gadget.md, its
+# example (lines 6 to 11) in that section.
+page() {
+	mkdir -p "$1/docs/definitions"
+	printf '%s\n\nA gadget.\n\n```yaml\napiVersion: core.oam.dev/v1beta1\nkind: Application\nspec:\n  components:\n    - name: %s\n      type: demo/v1alpha1/gadget\n```\n' \
+		"$2" "${3:-g}" >"$1/docs/definitions/demo-v1alpha1-gadget.md"
+}
+# held <addon> [component name]: tests/examples_test.cue holds the example from line 3, its own indentation stripped.
+held() {
+	printf 'import "encoding/yaml"\n\n_gadget: yaml.Unmarshal(#"""\n\tapiVersion: core.oam.dev/v1beta1\n\tkind: Application\n\tspec:\n\t  components:\n\t    - name: %s\n\t      type: demo/v1alpha1/gadget\n\t"""#)\n' \
+		"${2:-g}" >"$1/tests/examples_test.cue"
+}
+untested() { printf '# exempt\ndemo\n' >"$1/../../hack/addon-check/untested-examples.txt"; }
+example_held() { page "$1" "## Example" && held "$1"; }
+example_unheld() { page "$1" "## Example"; }
+example_differs() { page "$1" "## Examples" && held "$1" other; }
+example_elsewhere() { page "$1" "## Status"; }
+example_unheld_listed() { example_unheld "$1" && untested "$1"; }
+example_held_listed() { example_held "$1" && untested "$1"; }
+
+run_case "a page's example a test holds passes" homed https://homed.example.com "" pass "" example_held
+run_case "a page's example no test holds is refused" homed https://homed.example.com "" \
+	"docs/definitions/demo-v1alpha1-gadget.md:6: example in no test" "" example_unheld
+run_case "a page's example that differs from its test names the test" homed https://homed.example.com "" \
+	"docs/definitions/demo-v1alpha1-gadget.md:10: example differs from _gadget (tests/examples_test.cue:3) at its line 5: page '    - name: g', test '    - name: other'" \
+	"" example_differs
+run_case "yaml outside the Example section is not an example" homed https://homed.example.com "" pass "" example_elsewhere
+run_case "an addon listed as untested passes with an untested example" homed https://homed.example.com "" pass "" \
+	example_unheld_listed
+run_case "an addon listed as untested whose examples are tested is refused" homed https://homed.example.com "" \
+	"every example is tested: remove demo from hack/addon-check/untested-examples.txt" "" example_held_listed
 
 echo "addon-check tests: $passed passed, $failed failed"
 [ "$failed" = 0 ]

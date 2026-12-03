@@ -12,6 +12,10 @@
 #                   page under docs/ links the site by absolute URL (/docs/..., /addons/...,
 #                   never to a .md file), and its own pages and images relatively, inside docs/
 #   tests/          at least one *_test.cue, run with vela def test
+#   examples        each yaml block under "## Example" or "## Examples" on a docs/definitions/ page is held word for
+#                   word in a raw string (#"""..."""#) in tests/*_test.cue, so a test renders what the page shows;
+#                   a mismatch names the string's field and the first line that differs (examples.py). An addon in
+#                   hack/addon-check/untested-examples.txt is exempt until its examples are all tested
 #   +usage          no text in angle brackets, which VelaUX renders as an HTML tag
 #   crates          crates/<crate>/ is the addon's own crate, named for the addon: _crate.cue sets
 #                   crate and version, each line v<N>/ has a _version.cue setting that apiVersion,
@@ -40,7 +44,7 @@ for arg in "$@"; do
 	--no-icons) icons=0 ;;
 	-v) verbose=1 ;;
 	-h | --help)
-		sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -271,6 +275,8 @@ if not glob.glob(os.path.join(addon, "tests", "*_test.cue")):
 print("\n".join(out))
 EOF
 )
+	examples=$(python3 -B "$root/hack/addon-check/examples.py" "$addon" "$root/hack/addon-check/untested-examples.txt" 2>&1) || true
+	problems=$(printf '%s\n%s\n' "$problems" "$examples" | sed '/^$/d')
 	if [ -z "$problems" ] && [ "${lintfailed:-0}" = 0 ]; then
 		passed=$((passed + 1))
 		[ "$verbose" = 1 ] && echo "ok   $name"
