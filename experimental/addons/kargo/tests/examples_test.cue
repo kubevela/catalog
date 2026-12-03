@@ -279,6 +279,7 @@ _freight: yaml.Unmarshal(#"""
 	  sources:
 	    - name: release
 	      type: kargo/v1alpha1/freight
+	      autoUpdate: true
 	      properties:
 	        stage: prod
 	  components:

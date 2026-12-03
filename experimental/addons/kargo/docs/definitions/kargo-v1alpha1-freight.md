@@ -1,6 +1,6 @@
 ## Example
 
-Deploys whatever image the `prod` Stage has now: when Kargo promotes new Freight into it, the component picks the new image up within a minute, and until the Stage has Freight it deploys `1.4.0`. KubeVela refuses an Application whose required property may be absent, so guard the image with `has()`. Kargo promotes only into a Stage with steps, so give it ones that change nothing, such as `type: steps` with one `compose-output`.
+Deploys whatever image the `prod` Stage has now: when Kargo promotes new Freight into it, the component picks the new image up within a minute (`autoUpdate`), and until the Stage has Freight it deploys `1.4.0`. KubeVela refuses an Application whose required property may be absent, so guard the image with `has()`. Kargo promotes only into a Stage with steps, so give it ones that change nothing, such as `type: steps` with one `compose-output`.
 
 ```yaml
 apiVersion: core.oam.dev/v1beta1
@@ -13,6 +13,7 @@ spec:
   sources:
     - name: release
       type: kargo/v1alpha1/freight
+      autoUpdate: true
       properties:
         stage: prod
   components:

@@ -332,6 +332,7 @@ spec:
   sources:
     - name: release
       type: kargo/v1alpha1/freight
+      autoUpdate: true
       properties:
         stage: prod
   components:
@@ -351,7 +352,10 @@ The source keys images, charts and commits by the name of the Warehouse subscrip
   one `compose-output` step.
 - KubeVela refuses an Application whose required property may be absent, and a subscription's key is until the Stage
   has Freight, so guard it with `has()` and a fallback, as above.
-- It caches for a minute, so a new version reaches the component within a minute or so of its promotion.
+- `autoUpdate: true` on the source has KubeVela re-dispatch the component when the Freight changes, without a new
+  workflow run; it caches for a minute, so a new version reaches the component within a minute or so of its
+  promotion. Without it, and without KubeVela's `EnableSourceAutoUpdate` feature gate, the source resolves once per
+  workflow run, and a promotion waits for the next one.
 
 ## Waiting for Freight in a workflow
 
