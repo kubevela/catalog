@@ -46,6 +46,7 @@ _defaults: {
 		argocd: {integrationEnabled: true, namespace: "argocd"}
 		rollouts: integrationEnabled: true
 		metrics: {enabled: false, serviceMonitor: enabled: false}
+		allowCredentialsOverHTTP: false
 		gitClient?: _|_
 		resources?: _|_
 	}
@@ -443,6 +444,12 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 		email: "release@example.com"
 		signingKeySecret: {name: "kargo-gpg", type: "gpg"}
 	}
+}
+
+"credentialsOverHTTP lets Kargo send credentials to a Git server or registry on plain HTTP, such as one in the cluster": test.#AddonRender & {
+	addon: ".."
+	parameter: credentialsOverHTTP: true
+	expect: components: kargo: properties: values: controller: allowCredentialsOverHTTP: true
 }
 
 // Operations.
