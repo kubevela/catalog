@@ -380,3 +380,25 @@ _before: {repoURL: "https://charts.example.com", chart: "demo", targetRevision: 
 		message: "Application argocd/demo-crds is Healthy and OutOfSync"
 	}
 }
+
+// Argo CD's repo-server, starting beside the addon (argocd enabled as its dependency in the same run), refuses
+// connections for a while; Argo CD reports that as a ComparisonError that clears once it answers.
+_unavailable: "Failed to load target state: failed to generate manifest for source 1 of 1: rpc error: code = Unavailable desc = connection error: desc = \"transport: Error while dialing: dial tcp 10.43.180.92:8081: connect: connection refused\""
+
+"ready waits while Argo CD's repo-server isn't answering, rather than failing": test.#WorkflowStepExec & _argo & {
+	resources: [
+		(#MyApp & {_name: "demo-crds", _status: {health: status: "Healthy", sync: status: "Synced"}}).out,
+		(#MyApp & {_name: "demo", _status: {health: status: "Healthy", sync: status: "Unknown", conditions: [{type: "ComparisonError", message: _unavailable}]}}).out,
+	]
+	expect: {
+		phase:   "running"
+		message: "Application argocd/demo: Argo CD's repo-server isn't answering yet: \(_unavailable)"
+	}
+}
+
+"ready still fails on a ComparisonError Argo CD's repo-server gave, such as a version it can't find": test.#WorkflowStepExec & _argo & {
+	resources: [
+		(#MyApp & {_name: "demo", _status: {sync: status: "Unknown", conditions: [{type: "ComparisonError", message: "Failed to load target state: failed to generate manifest for source 1 of 1: rpc error: code = Unknown desc = error fetching chart: chart \"demo\" version \"9.9.9\" not found"}]}}).out,
+	]
+	expect: phase: "failed"
+}
