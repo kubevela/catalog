@@ -283,7 +283,7 @@ time, for a shape the pipeline doesn't fit.
 
 | `promotion.type` | A promotion |
 | --- | --- |
-| `gitops` (the default) | clones `repoURL`, writes the Freight's images into `path`, commits and pushes, then has Argo CD sync `argoCDApp` to that commit |
+| `gitops` (the default) | clones `repoURL`, writes the Freight's images into `path`, commits and pushes, then has Argo CD sync `argoCDApp` |
 | `steps` | runs Kargo's [promotion steps](https://docs.kargo.io/user-guide/reference-docs/promotion-steps/) as written |
 | `task` | runs a PromotionTask, or a ClusterPromotionTask, with values for its vars |
 
@@ -291,6 +291,11 @@ The `gitops` preset writes images three ways, by `update`: `kustomize` sets them
 `vela-app` writes them into a component property of a KubeVela Application in Git (`property`, `image` by default, of
 component number `component`), and `helm-values` writes them into a key of a values file. `writeBranch` pushes to a
 branch of the stage's own instead, and `pullRequest` opens a pull request and waits for it to merge.
+
+The stage's health is its Argo CD Application's. With `writeBranch` it is also pinned to the stage's commit, so the
+stage is healthy only once Argo CD runs it; in a pipeline, `writeBranch: env/${{ ctx.stage }}` gives each stage a
+branch. Stages sharing a branch aren't pinned: each later promotion moves Argo CD past the commits before it, and
+Kargo would read every earlier stage as unhealthy.
 
 Kargo updates an Argo CD Application only when the Application names the Stage that may: attach
 `kargo/v1alpha1/authorized-stage` to it.

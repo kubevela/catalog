@@ -153,7 +153,6 @@ template: {
 					"${{ \(F).RepoURL }}:${{ \(F).Tag }}",
 				][0]
 			}
-			let Rev = [if G.pullRequest {"${{ outputs.waitForPR.commit }}"}, "${{ outputs.commit.commit }}"][0]
 			[{
 				uses: "git-clone"
 				config: {repoURL: G.repoURL, checkout: [{branch: G.branch, path: Src}]}
@@ -213,7 +212,11 @@ template: {
 					config: apps: [{
 						name: G.argoCDApp
 						if G.argoCDNamespace != _|_ {namespace: G.argoCDNamespace}
-						sources: [{repoURL: G.repoURL, desiredRevision: Rev, updateTargetRevision: false}]
+						// Pinned only on the stage's own branch: on a shared one, later commits move Argo CD past this
+						// stage's, and Kargo reads a pinned Application that has moved on as unhealthy.
+						if G.writeBranch != _|_ {
+							sources: [{repoURL: G.repoURL, desiredRevision: "${{ outputs.commit.commit }}", updateTargetRevision: false}]
+						}
 					}]
 				},
 			]
@@ -432,7 +435,7 @@ template: {
 				// +usage=Commit message. Default: one describing the change
 				// +ui:label=Commit Message
 				commitMessage?: string & !=""
-				// +usage=Argo CD Application to sync to the pushed commit, and whose health the stage then reports. It needs the authorized-stage trait naming this stage
+				// +usage=Argo CD Application to sync after the push, and whose health the stage then reports. With writeBranch, the stage is healthy only once it runs the stage's commit. It needs the authorized-stage trait naming this stage
 				// +ui:label=Argo CD Application
 				argoCDApp?: string & !=""
 				// +usage=Namespace of that Application. Default: the one the kargo addon's argoCDNamespace gives
