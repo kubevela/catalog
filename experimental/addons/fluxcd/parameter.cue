@@ -342,7 +342,7 @@ parameter: {
 // +ui:section=Install
 // +ui:label=Install the Chart
 chartInstall: *true | bool
-// +usage=What installs Flux: vela (the built-in helmchart component, the default) or argo (an Argo CD Application; needs the argocd addon 1.0.0 or later, Argo CD 3.1 or later). Not flux, as Flux can't install itself. Don't pair argo with the argocd addon on installWith flux: each would wait on the other to start, and neither can be disabled without --force
+// +usage=What installs Flux: vela (the built-in helmchart component, the default) or argo (an Argo CD Application; needs the argocd addon 1.0.0 or later, Argo CD 3.1 or later). Not flux, as Flux can't install itself. Don't pair argo with the argocd addon on installWith flux: each then runs the other, so neither can be disabled until argocd goes back to installWith vela, and if both go down, neither can bring the other back
 // +ui:advanced
 // +ui:section=Install
 // +ui:label=Install With
