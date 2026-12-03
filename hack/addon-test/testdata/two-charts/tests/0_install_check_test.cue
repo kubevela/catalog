@@ -215,7 +215,7 @@ _ready2: {type: "Ready", status: "True", reason: "InstallSucceeded", message: "H
 "ready fails on a chart version Flux can't find, which only the HelmChart says": test.#WorkflowStepExec & _flux & {
 	resources: [
 		(#Mine & {_name: "demo-crds", _status: {observedGeneration: 1, conditions: [_ready2]}}).out,
-		(#Mine & {_name: "demo", _status: {
+		(#Mine & {_name: "demo", _spec: chart: spec: version: "9.9.9", _status: {
 			observedGeneration: -1
 			helmChart:          "vela-system/vela-system-demo"
 			conditions: [{type: "Ready", status: "False", reason: "SourceNotReady", message: "HelmChart 'vela-system/vela-system-demo' is not ready"}]
@@ -231,6 +231,28 @@ _ready2: {type: "Ready", status: "True", reason: "InstallSucceeded", message: "H
 	expect: {
 		phase:   "failed"
 		message: "HelmRelease vela-system/demo: its HelmChart vela-system/vela-system-demo stalled: no 'demo' chart with version matching '9.9.9' found"
+	}
+}
+
+"ready waits on a HelmChart still stalled on the version the HelmRelease had before": test.#WorkflowStepExec & _flux & {
+	resources: [
+		(#Mine & {_name: "demo-crds", _status: {observedGeneration: 1, conditions: [_ready2]}}).out,
+		(#Mine & {_name: "demo", _spec: chart: spec: version: "1.0.0", _status: {
+			observedGeneration: -1
+			helmChart:          "vela-system/vela-system-demo"
+			conditions: [{type: "Ready", status: "False", reason: "SourceNotReady", message: "HelmChart 'vela-system/vela-system-demo' is not ready"}]
+		}}).out,
+		{
+			apiVersion: "source.toolkit.fluxcd.io/v1"
+			kind:       "HelmChart"
+			metadata: {name: "vela-system-demo", namespace: "vela-system"}
+			spec: {chart: "demo", version: "9.9.9", sourceRef: {kind: "HelmRepository", name: "demo"}}
+			status: {observedGeneration: 1, conditions: [{type: "Stalled", status: "True", reason: "InvalidChartReference", message: "no 'demo' chart with version matching '9.9.9' found"}]}
+		},
+	]
+	expect: {
+		phase:   "running"
+		message: "HelmRelease vela-system/demo: HelmChart 'vela-system/vela-system-demo' is not ready"
 	}
 }
 
@@ -276,8 +298,15 @@ _ready2: {type: "Ready", status: "True", reason: "InstallSucceeded", message: "H
 #MyApp: #App & {
 	_labels: "app.oam.dev/name": "addon-two-charts"
 	_status: {...}
-	out: status: _status
+	// The source Argo CD last compared, and last synced: the spec's, unless a case says otherwise.
+	_compared: *out.spec.source | {...}
+	_synced:   *_compared | {...}
+	out: status: _status & {sync: comparedTo: {source: _compared, destination: out.spec.destination}}
+	if _status.operationState != _|_ {
+		out: status: operationState: syncResult: source: _synced
+	}
 }
+_before: {repoURL: "https://charts.example.com", chart: "demo", targetRevision: "0.9.0"}
 
 "ready succeeds once every chart's Application is Healthy and Synced": test.#WorkflowStepExec & _argo & {
 	resources: [
@@ -316,5 +345,37 @@ _ready2: {type: "Ready", status: "True", reason: "InstallSucceeded", message: "H
 	expect: {
 		phase:   "failed"
 		message: "Application argocd/demo: ComparisonError: Failed to load target state: chart demo version 9.9.9 not found"
+	}
+}
+
+"ready waits on Healthy and Synced for the source the Application had before": test.#WorkflowStepExec & _argo & {
+	resources: [
+		(#MyApp & {_name: "demo-crds", _status: {health: status: "Healthy", sync: status: "Synced"}}).out,
+		(#MyApp & {_name: "demo", _compared: _before, _status: {health: status: "Healthy", sync: status: "Synced"}}).out,
+	]
+	expect: {
+		phase:   "running"
+		message: "Application argocd/demo: Argo CD hasn't compared its current source yet"
+	}
+}
+
+"ready waits on a ComparisonError from the source the Application had before, such as the version that failed it": test.#WorkflowStepExec & _argo & {
+	resources: [
+		(#MyApp & {_name: "demo-crds", _status: {health: status: "Healthy", sync: status: "Synced"}}).out,
+		(#MyApp & {_name: "demo", _compared: _before, _status: {sync: status: "Unknown", conditions: [{type: "ComparisonError", message: "Failed to load target state: chart demo version 0.9.0 not found"}]}}).out,
+	]
+	expect: {
+		phase:   "running"
+		message: "Application argocd/demo: Argo CD hasn't compared its current source yet"
+	}
+}
+
+"ready waits on a failed sync of the source the Application had before": test.#WorkflowStepExec & _argo & {
+	resources: [
+		(#MyApp & {_name: "demo-crds", _synced: _before, _status: {health: status: "Healthy", sync: status: "OutOfSync", operationState: {phase: "Failed", message: "one or more objects failed to apply"}}}).out,
+	]
+	expect: {
+		phase:   "running"
+		message: "Application argocd/demo-crds is Healthy and OutOfSync"
 	}
 }
