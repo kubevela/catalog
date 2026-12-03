@@ -43,7 +43,7 @@ Both are in the experimental registry for now (`vela addon registry add experime
 --endpoint=https://kubevela.github.io/catalog/experimental/`), and an older one already enabled is refused: upgrade it
 first.
 
-Flux adopts an existing release in place. Moving from Flux to Argo CD reinstalls cert-manager (a few seconds down; certificates and CRDs kept), and from Argo CD back to `vela` is not supported yet.
+Changing `installWith` on a running addon reinstalls cert-manager (a few seconds down; CRDs and certificates kept). Argo CD back to `vela` doesn't go through, as Helm won't take over what Argo CD applied: disable and enable again, or move it by hand as the docs describe.
 
 ```shell
 vela addon enable cert-manager installWith=flux
