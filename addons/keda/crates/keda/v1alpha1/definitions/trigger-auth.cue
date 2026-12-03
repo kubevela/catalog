@@ -235,9 +235,11 @@ template: {
 			// +ui:label=Role
 			role: =~"."
 			// +usage=Where Kubernetes auth is mounted
+			// +ui:advanced
 			// +ui:label=Mount
 			mount: *"kubernetes" | string
 			// +usage=The Vault Enterprise namespace
+			// +ui:advanced
 			// +ui:label=Namespace
 			namespace?: string
 			// +usage=A ServiceAccount in the scaled workload's namespace to sign in as. Leave empty to sign in as KEDA's operator, whose token KEDA 2.21 gives the audience vault. A named one needs an entry in the keda addon's tokenAudiences
