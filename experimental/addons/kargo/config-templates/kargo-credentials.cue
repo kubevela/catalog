@@ -27,6 +27,9 @@ template: {
 	parameter: {
 		// +usage=What the credentials are for: git (a Git repository over https), image (an image registry) or helm (a chart repository, or an OCI registry of charts)
 		// +ui:label=Type
+		// +ui:optionLabel=git:Git repository
+		// +ui:optionLabel=image:Image registry
+		// +ui:optionLabel=helm:Chart repository
 		type: *"git" | "image" | "helm"
 		// +usage=The repository they are for, such as https://github.com/example/deploy.git, ghcr.io/example/shop or oci://ghcr.io/example/charts. With repoURLIsRegex, a regular expression matching every such URL
 		// +ui:label=Repository URL
@@ -39,6 +42,7 @@ template: {
 		username: =~"."
 		// +usage=Password or access token
 		// +ui:label=Password
+		// +ui:type=Password
 		password: =~"."
 	}
 }

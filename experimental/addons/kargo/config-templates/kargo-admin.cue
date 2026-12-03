@@ -23,11 +23,15 @@ template: {
 	}
 
 	parameter: {
-		// +usage=bcrypt hash of the admin password, as htpasswd -bnBC 10 "" YOUR-PASSWORD | tr -d ':\n' prints it
+		// +usage=bcrypt hash of the admin password. Generate makes a password, shows it once to copy, and fills in its hash; or use htpasswd -bnBC 10 "" YOUR-PASSWORD | tr -d ':\n'
 		// +ui:label=Password Hash
+		// +ui:type=Password
+		// +ui:generate=bcrypt
 		passwordHash: =~"^\\$2[aby]?\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$"
-		// +usage=Key Kargo signs the admin's tokens with, 32 characters or more, such as openssl rand -base64 48 | tr -d '=+/' | head -c 32 prints. A new key signs out every admin session
+		// +usage=Key Kargo signs the admin's tokens with, 32 characters or more. A new key signs out every admin session
 		// +ui:label=Token Signing Key
+		// +ui:type=Password
+		// +ui:generate=hex32
 		tokenSigningKey: =~"^.{32,}$"
 	}
 }
