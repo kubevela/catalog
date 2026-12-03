@@ -202,6 +202,9 @@ vela addon enable hami releaseName=my-hami
 
 To keep running HAMi another way and use the trait only, enable the addon with `chartInstall=false`.
 
+[Already running hami?](/addons/catalog/hami/already-running) has what each installer does with a release it finds, what
+the addon refuses, and how to let your own Argo CD Application or Flux HelmRelease go.
+
 ## Known limitations
 
 - **NVIDIA cards only.** HAMi supports other vendors' accelerators, but the addon's parameters and the
