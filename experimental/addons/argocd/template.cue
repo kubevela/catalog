@@ -64,10 +64,6 @@ _install: {
 	}
 	keepCRDs: parameter.keepCRDs
 
-	// Argo CD can't install itself, and Flux installing Argo CD is the fluxcd addon's business, not this one's.
-	if parameter.installWith != "vela" {
-		_refuse: "the argocd addon installs Argo CD with the vela installer only, not \(parameter.installWith): set installWith vela": true & false
-	}
 	if parameter.highAvailability && parameter.replicas < 2 {
 		_refuseHA: "highAvailability needs replicas of 2 or more: a PodDisruptionBudget over one pod blocks every drain": true & false
 	}

@@ -290,12 +290,11 @@ parameter: {
 // +ui:section=Install
 // +ui:label=Install the Chart
 chartInstall: *true | bool
-// +usage=What installs the chart: vela (the built-in helmchart component, the default), flux (a HelmRelease; needs the fluxcd addon 4.0.0 or later, Flux 2.3 or later) or argo (an Argo CD Application; needs the argocd addon 1.0.0 or later, Argo CD 3.1 or later)
+// +usage=What installs Argo CD: vela (the built-in helmchart component, the default) or flux (a HelmRelease; needs the fluxcd addon 4.0.0 or later, Flux 2.3 or later). Not argo, as Argo CD can't install itself. Don't pair flux with the fluxcd addon on installWith argo: each would wait on the other to start, and neither can be disabled without --force
 // +ui:advanced
 // +ui:section=Install
-// +ui:hidden
 // +ui:label=Install With
-installWith: *"vela" | "flux" | "argo"
+installWith: *"vela" | "flux"
 // +usage=Helm release to install or take over, if not the addon's own name. Upgrading from an addon that installed through the fluxcd addon, name its release after its namespace and the addon, joined by a hyphen, such as cert-manager-cert-manager for cert-manager in its default namespace. Refused on an addon that installs more than one chart, whose releases keep their charts' names
 // +ui:advanced
 // +ui:section=Install
