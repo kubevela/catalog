@@ -118,17 +118,22 @@ _webApp: {
 
 "refuses a resource with neither a template nor an externalRef": test.#ComponentRender & _rgd & {
 	parameter: {schema: kind: "WebApp", resources: [{id: "deployment"}]}
-	expect: error: =~"resource deployment needs exactly one of template or externalRef"
+	expect: error: =~"parameter.resources.0: incomplete value"
 }
 
 "refuses a resource with both a template and an externalRef": test.#ComponentRender & _rgd & {
 	parameter: {schema: kind: "WebApp", resources: [{id: "config", template: {kind: "ConfigMap"}, externalRef: {apiVersion: "v1", kind: "ConfigMap", metadata: name: "x"}}]}
-	expect: error: =~"resource config needs exactly one of template or externalRef"
+	expect: error: =~"parameter.resources.0.externalRef: field not allowed"
 }
 
 "refuses an externalRef with neither a name nor a selector": test.#ComponentRender & _rgd & {
 	parameter: {schema: kind: "WebApp", resources: [{id: "config", externalRef: {apiVersion: "v1", kind: "ConfigMap", metadata: namespace: "platform"}}]}
-	expect: error: =~"resource config's externalRef needs exactly one of metadata.name or metadata.selector"
+	expect: error: =~"parameter.resources.0.externalRef.metadata: incomplete value"
+}
+
+"refuses an externalRef with both a name and a selector": test.#ComponentRender & _rgd & {
+	parameter: {schema: kind: "WebApp", resources: [{id: "config", externalRef: {apiVersion: "v1", kind: "ConfigMap", metadata: {name: "x", selector: matchLabels: app: "x"}}}]}
+	expect: error: =~"parameter.resources.0.externalRef.metadata.selector: field not allowed"
 }
 
 "refuses two resources with one id": test.#ComponentRender & _rgd & {
