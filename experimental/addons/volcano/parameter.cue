@@ -326,9 +326,11 @@ values?: {...}
 		enabled: *false | bool
 		// +usage=ConfigMaps in vela-system holding migrations of your own, labelled addons.oam.dev/migrations-for: volcano
 		// +ui:label=Your Migrations
+		// +ui:advanced
 		attach?: [...string]
 		// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/addon-migrate
 		// +ui:label=Image
+		// +ui:advanced
 		image?: string
 		// +usage=Deletes 1.0.0's seven admission webhook configurations, which fail closed, the pod ones on every pod in the cluster, and point at paths Volcano 1.16 no longer serves by default. The chart makes its own
 		// +ui:label=Admission 1.x
