@@ -1,6 +1,6 @@
 metric: {
 	type:        "component"
-	description: "A DatadogMetric: a Datadog query the Cluster Agent serves to HorizontalPodAutoscalers as the external metric datadogmetric@<namespace>:<name>."
+	description: "A DatadogMetric: a Datadog query the Cluster Agent serves to HorizontalPodAutoscalers as an external metric, named datadogmetric@ followed by its namespace, a colon and its name."
 	attributes: {
 		workload: {
 			definition: {
@@ -20,13 +20,11 @@ metric: {
 				_ns: [if context.output.metadata.namespace != _|_ {context.output.metadata.namespace}, if context.namespace != _|_ {context.namespace}, ""][0]
 				_name: "datadogmetric@\(_ns):\(context.name)"
 				_valid: [for c in _conditions if c.type == "Valid" && c.status == "True" {c}]
-				_inactive: [for c in _conditions if c.type == "Active" && c.status != "True" {c}]
 				_errors: [for c in _conditions if c.type == "Error" && c.status == "True" {c}]
 				message: [
 					for c in _errors if c.message != _|_ {"Error: \(c.message)"},
 					if len(_valid) > 0 {"\(*context.output.status.currentValue | ""), as \(_name)"},
-					if len(_inactive) > 0 {"Waiting for an autoscaler to use \(_name)"},
-					"Waiting for the Datadog Cluster Agent: its external metrics server is on with the addon's features.externalMetrics",
+					"Waiting for an autoscaler to use \(_name)",
 				][0]
 				"""#
 			details: #"""
@@ -55,7 +53,7 @@ template: {
 	#Duration: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 
 	parameter: {
-		// +usage=Datadog metric query giving one value, such as avg:rabbitmq.queue.messages{queue:orders}. An HPA reads it as the external metric datadogmetric@<namespace>:<component name>
+		// +usage=Datadog metric query giving one value, such as avg:rabbitmq.queue.messages{queue:orders}. An HPA reads it as the external metric the status names, such as datadogmetric@shop:orders-queue
 		// +ui:label=Query
 		// +ui:placeholder=avg:rabbitmq.queue.messages{queue:orders}
 		query: string
