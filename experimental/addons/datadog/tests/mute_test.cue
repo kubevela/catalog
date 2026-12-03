@@ -75,6 +75,22 @@ _mute: {
 	}})}]
 }
 
+"monitorID as text, as VelaUX's form writes it, goes to Datadog as a number": test.#WorkflowStepExec & _mute & {
+	parameter: {scope: "*", monitorID: "42"}
+	resources: [_site.out, _app]
+	mocks: "vela/http": "#HTTPDo": [_clock, _created]
+	expect: calls: "vela/http": "#HTTPDo": [_, {$params: request: body: json.Marshal({data: {
+		type: "downtime"
+		attributes: {
+			scope: "*"
+			monitor_identifier: monitor_id: 42
+			schedule: end: "2026-12-03T10:50:00Z"
+			message:                          "[kubevela shop/shop run 2026-12-03T10:00:00Z]"
+			mute_first_recovery_notification: true
+		}
+	}})}]
+}
+
 "over 4h is refused before calling Datadog": test.#WorkflowStepExec & _mute & {
 	parameter: {scope: "*", monitorID: 42, duration: "4h1m"}
 	resources: [_site.out, _app]

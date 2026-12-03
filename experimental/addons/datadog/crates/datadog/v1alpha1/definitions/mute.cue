@@ -1,5 +1,6 @@
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 	"vela/builtin"
@@ -79,7 +80,7 @@ template: {
 							attributes: {
 								scope: parameter.scope
 								monitor_identifier: [
-									if parameter.monitorID != _|_ {{monitor_id: parameter.monitorID}},
+									if parameter.monitorID != _|_ {{monitor_id: [if (parameter.monitorID & int) != _|_ {parameter.monitorID}, strconv.Atoi(parameter.monitorID)][0]}},
 									if parameter.monitorTags != _|_ {{monitor_tags: parameter.monitorTags}},
 								][0]
 								schedule: end: then.end.$returns.date
@@ -143,9 +144,10 @@ template: {
 		// +ui:label=Scope
 		// +ui:placeholder=env:prod AND service:shop
 		scope: =~"\\S"
-		// +usage=Id of the monitor to mute. Name monitors by monitorID or by monitorTags
+		// +usage=Id of the monitor to mute, such as 12345. Name monitors by monitorID or by monitorTags
 		// +ui:label=Monitor ID
-		monitorID?: int & >0
+		// +ui:placeholder=12345
+		monitorID?: int & >0 | =~"^[1-9][0-9]*$"
 		// +usage=Mute every monitor carrying all these tags, such as service:shop
 		// +ui:label=Monitor Tags
 		monitorTags?: [...=~"^[A-Za-z0-9_./:-]+$"]
