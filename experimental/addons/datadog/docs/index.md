@@ -111,3 +111,11 @@ controller does, for clusters that run the agent without it.
 The `datadog` trait from earlier versions of the addon is still installed, so Applications that use it keep working,
 but it isn't documented any more; move to `datadog/v1alpha1/service`, which takes `env`, `version` and the service
 name in the same way.
+
+## What disabling leaves
+
+Disabling the addon is refused while Applications still use its definitions; delete them first. Disabling removes the
+definitions and the `datadog-credentials` template. Configs made from it stay, with their Secrets and `-site`
+ConfigMaps, since they're yours: delete them with `vela config delete`. What the sources cached stays in `vela-system`,
+as Secrets named for the source, holding what they read and never a key, until KubeVela's source cache clean-up finds
+them unused past their time to live.
