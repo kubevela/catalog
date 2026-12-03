@@ -27,6 +27,36 @@ template: {
 		targetContainers: [context.output.spec.template.spec.containers[0].name]
 	}
 
+	// Checks that take more than one property, so that what cannot work is
+	// refused with its reason when the application is deployed. They read
+	// the properties only: KubeVela also evaluates this template with no
+	// component, to work out the properties' schema, and a check on the
+	// component's containers fails there.
+	fileNames: list.Concat([
+		[parameter.certFileName, parameter.keyFileName, parameter.bundleFileName],
+		[if parameter.jwtBundleFileName != _|_ {parameter.jwtBundleFileName}],
+		[if parameter.jwtSVIDs != _|_ for j in parameter.jwtSVIDs {j.fileName}],
+	])
+	fileNameSet: {for f in fileNames {"\(f)": true}}
+	// Each entry is the sentence of a check that does not hold.
+	failedChecks: [
+		// targetContainers is named here only so that it stays in use when
+		// the patch below is replaced by the failure: KubeVela otherwise
+		// reports it as unused, in place of the sentence.
+		if len(targetContainers) >= 0 && len(fileNameSet) != len(fileNames) {
+			"the files need names of their own, and two are the same among certFileName, keyFileName, bundleFileName, jwtBundleFileName and the jwtSVIDs file names"
+		},
+		if parameter.runAsUser <= 0 {
+			"runAsUser has to be a user other than root, a number above 0"
+		},
+	]
+	// Has no fields: looking the failed checks up in it is what fails the
+	// render, with their sentences as the name of the missing field.
+	invalidProperties: {}
+	if len(failedChecks) > 0 {
+		patch: invalidProperties[strings.Join(failedChecks, " | ")]
+	}
+
 	configName: "\(context.name)-spiffe-helper"
 	socketDir:  "/spiffe-workload-api"
 	helperDir:  "/spiffe-certs"
@@ -150,7 +180,7 @@ template: {
 
 	parameter: {
 		// +usage=Directory the files are mounted in, read-only, in the component's containers.
-		mountPath: *"/var/run/secrets/spiffe" | string
+		mountPath: *"/var/run/secrets/spiffe" | (string & =~"^/")
 		// +usage=Names of the containers that get the files. Each has to be a container of the component. Defaults to the component's first container.
 		containers?: [...string]
 		// +usage=File name of the X.509 SVID: the certificate and its intermediates, PEM.
@@ -171,11 +201,11 @@ template: {
 		// +usage=File name to write the JWT bundle (JWKS) to. Not written by default.
 		jwtBundleFileName?: string
 		// +usage=Mode of the certificate, bundle and JWT bundle files, octal.
-		certFileMode: *"0644" | string
+		certFileMode: *"0644" | (string & =~"^0[0-7]{3}$")
 		// +usage=Mode of the private key file and of JWT SVID files, octal. The default lets a container running as any user read it; the volume is in memory and only the containers named above mount it. Tighten it when the helper and the component run as the same user.
-		keyFileMode: *"0644" | string
+		keyFileMode: *"0644" | (string & =~"^0[0-7]{3}$")
 		// +usage=User and group the helper containers run as. Any user but root; the files it writes are readable by others through certFileMode and keyFileMode.
-		runAsUser: *65532 | (int & >0)
+		runAsUser: *65532 | int
 		// +usage=The spiffe-helper image.
 		image: *"ghcr.io/spiffe/spiffe-helper:0.12.4" | string
 		// +usage=Resource requests and limits of the helper containers.

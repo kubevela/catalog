@@ -204,8 +204,12 @@ _helper: _deployment & {definition: "../definitions/spiffe-helper"}
 		containers: [_, _, {
 			name: "spiffe-helper"
 			securityContext: {
-				runAsNonRoot: true
-				runAsUser:    65532
+				allowPrivilegeEscalation: false
+				readOnlyRootFilesystem:   true
+				runAsNonRoot:             true
+				runAsUser:                65532
+				runAsGroup:               65532
+				capabilities: drop: ["ALL"]
 				seccompProfile: type: "RuntimeDefault"
 			}
 		}]
@@ -221,4 +225,28 @@ _helper: _deployment & {definition: "../definitions/spiffe-helper"}
 // the pods.
 "spiffe-helper: the pod template carries a hash of the configuration": test.#TraitRender & _helper & {
 	expect: output: spec: template: metadata: annotations: "spiffe-helper/config-hash": =~"^[0-9a-f]{64}$"
+}
+
+// What cannot work is refused when the application is deployed, with its
+// reason, where it used to fail on something unrelated.
+"spiffe-helper: two files cannot have one name": test.#TraitRender & _helper & {
+	parameter: {
+		keyFileName: "tls.crt"
+	}
+	expect: error: =~"the files need names of their own"
+}
+
+"spiffe-helper: a token file cannot take the certificate's name": test.#TraitRender & _helper & {
+	parameter: jwtSVIDs: [{audience: "sts.amazonaws.com", fileName: "tls.crt"}]
+	expect: error: =~"the files need names of their own"
+}
+
+"spiffe-helper: a file mode has to be one": test.#TraitRender & _helper & {
+	parameter: keyFileMode: "rw-r--r--"
+	expect: error: =~"keyFileMode"
+}
+
+"spiffe-helper: the files are mounted at an absolute path": test.#TraitRender & _helper & {
+	parameter: mountPath: "certs"
+	expect: error: =~"mountPath"
 }

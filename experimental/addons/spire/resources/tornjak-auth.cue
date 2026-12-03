@@ -47,20 +47,16 @@ tornjakAuth: {
 								"--client-id=\(parameter.tornjak.auth.clientID)",
 								"--redirect-url=https://\(parameter.tornjak.auth.host)/oauth2/callback",
 								"--scope=\(parameter.tornjak.auth.scope)",
-								if parameter.tornjak.auth.emailDomains != _|_ for d in parameter.tornjak.auth.emailDomains {
+								for d in _signInDomains {
 									"--email-domain=\(d)"
 								},
 								// With groups alone, any address in one of them.
-								if parameter.tornjak.auth.emailDomains == _|_ && parameter.tornjak.auth.allowedGroups != _|_ {
+								if len(_signInDomains) == 0 && len(_signInGroups) > 0 {
 									"--email-domain=*"
 								},
-								// Neither: refuse to render, by referring to
-								// the missing field, and so admit nobody by
-								// accident or everybody by default.
-								if parameter.tornjak.auth.emailDomains == _|_ && parameter.tornjak.auth.allowedGroups == _|_ {
-									"--email-domain=\(parameter.tornjak.auth.emailDomains[0])"
-								},
-								if parameter.tornjak.auth.allowedGroups != _|_ for g in parameter.tornjak.auth.allowedGroups {
+								// validation.cue refuses the case where
+								// neither names anyone.
+								for g in _signInGroups {
 									"--allowed-group=\(g)"
 								},
 								"--http-address=0.0.0.0:\(_authPort)",

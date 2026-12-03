@@ -109,16 +109,34 @@ kubectl -n spire-system get pods     # a spire-agent and a spiffe-csi-driver pod
 its default, and enabling fails if it contradicts a parameter you set:
 
 ```shell
-vela addon enable experimental/spire trustDomain=prod.acme.io values.spire-server.replicaCount=3
+vela addon enable experimental/spire trustDomain=prod.acme.io values.spire-server.podLabels.team=identity
 ```
 
 A few things `values` cannot do, because a parameter owns them and the addon's protections depend on them:
 install Tornjak (`tornjak.enabled`), change the default identity's format (`identityTemplate`), change the
 controller manager's class, or move SPIRE out of its namespaces. Enabling fails if it tries.
 
-`trustDomain` has to be a name SPIFFE accepts: lowercase letters, digits, dots, hyphens and underscores. The
-namespaces cannot be ones Kubernetes or KubeVela owns (`default`, `kube-system`, `kube-public`,
-`kube-node-lease`, `vela-system`), since the addon sets the Pod Security level of the namespaces it is given.
+### What is refused when enabling
+
+A parameter that cannot be right, or a combination that cannot work, fails `vela addon enable` with its reason,
+before anything is installed. Every combination found wrong is listed in the one error. The checks on
+combinations are together in `resources/validation.cue`:
+
+- `trustDomain` that is not a name SPIFFE accepts: lowercase letters, digits, dots, hyphens and underscores.
+- A namespace Kubernetes or KubeVela owns (`default`, `kube-system`, `kube-public`, `kube-node-lease`,
+  `vela-system`), since the addon sets the Pod Security level of the namespaces it is given.
+- `tornjak.auth` without `tornjak.enabled`, `tornjak.apiServerURL` together with `tornjak.auth`, and a sign-in
+  where neither `emailDomains` nor `allowedGroups` names anyone.
+- A federation entry with `https_spiffe` and no `endpointSPIFFEID`, with `https_web` and one, with this
+  cluster's own trust domain, or with a trust domain another entry already has.
+- More than one server replica on the server's embedded database: give `values.spire-server.dataStore.sql.databaseType`
+  with `values.spire-server.replicaCount`, in `values` and not only in a Secret, which the addon cannot read.
+- An `identityTemplate` that is not a SPIFFE ID or leaves the pod's namespace out.
+- A value in `values` for something a parameter owns, as above.
+
+The traits do the same for an application: `spiffe-helper` refuses two files with one name, a file mode or a
+mount path that is not one, and running as root; `spiffe-id` refuses a property it does not have, a lifetime
+that is not a duration, and a trust domain the addon does not federate with.
 
 ### Secrets
 
@@ -151,6 +169,8 @@ are two ways to keep one out:
   ```
 
   The Application then names the Secret and not the password. `values` overrides what a Secret gives.
+  The addon cannot read the Secret, so it decides nothing from it: give the number of server replicas in
+  `values`, or set `restartOnUpgrade` yourself.
 - **The chart's own references to Secrets**, where it has them. For the database password that is
   `values.spire-server.dataStore.sql.externalSecret` (`enabled`, `name`, `key`), which points the server at a
   Secret in its own namespace.
@@ -793,8 +813,8 @@ hostname to signed-in users only, and a NetworkPolicy lets nothing but the proxy
 | `image` | `quay.io/oauth2-proxy/oauth2-proxy:v7.15.6` | The proxy image. |
 
 Everyone who may sign in gets all of Tornjak, including creating entries: the proxy decides who gets in, not what
-they may do. So who that is has to be said: enabling fails unless `emailDomains`, `allowedGroups` or both are
-set. Keep the set small.
+they may do. So who that is has to be said: enabling fails unless `emailDomains`, `allowedGroups` or both
+name someone, and an empty list names nobody. Keep the set small.
 
 The NetworkPolicy protects the backend only if the cluster's network plugin enforces NetworkPolicies. Check that
 it does: from any other pod, `curl -m 5 http://spire-tornjak-backend.spire-server:10000/` should fail to connect.

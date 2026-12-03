@@ -127,7 +127,10 @@ import "vela/test"
 	addon: ".."
 	parameter: values: {
 		global: spire: caSubject: organization: "Acme"
-		"spire-server": replicaCount: 3
+		"spire-server": {
+			replicaCount: 3
+			dataStore: sql: databaseType: "postgres"
+		}
 	}
 	expect: components: spire: properties: values: {
 		global: spire: {
@@ -234,7 +237,20 @@ _oktaAny: _okta & {tornjak: auth: emailDomains: ["*"]}
 "auth: who may sign in has to be said": test.#AddonRender & {
 	addon: ".."
 	parameter: _okta
-	expect: error: =~"emailDomains"
+	expect: error: =~"tornjak.auth needs emailDomains or allowedGroups"
+}
+
+// An empty list names nobody, and must not turn into everybody.
+"auth: an empty list of groups is not a list of groups": test.#AddonRender & {
+	addon: ".."
+	parameter: _okta & {tornjak: auth: allowedGroups: []}
+	expect: error: =~"tornjak.auth needs emailDomains or allowedGroups"
+}
+
+"auth: nor an empty list of domains": test.#AddonRender & {
+	addon: ".."
+	parameter: _okta & {tornjak: auth: {emailDomains: [], allowedGroups: []}}
+	expect: error: =~"tornjak.auth needs emailDomains or allowedGroups"
 }
 
 "auth: with groups alone, any address in one of them": test.#AddonRender & {
@@ -286,29 +302,42 @@ _oktaAny: _okta & {tornjak: auth: emailDomains: ["*"]}
 "the trust domain has to be one SPIFFE accepts": test.#AddonRender & {
 	addon: ".."
 	parameter: trustDomain: "Not A Domain!"
-	expect: error: =~"disjunction|trustDomain"
+	expect: error: =~"trustDomain"
 }
 
 "SPIRE cannot be installed into a namespace Kubernetes or KubeVela owns": test.#AddonRender & {
 	addon: ".."
 	parameter: serverNamespace: "default"
-	expect: error: =~"namespaces\\.(server|system)\\.name: undefined field"
+	expect: error: =~"serverNamespace cannot be one Kubernetes or KubeVela owns"
 }
 
 "nor its node parts": test.#AddonRender & {
 	addon: ".."
 	parameter: namespace: "kube-system"
-	expect: error: =~"namespaces\\.(server|system)\\.name: undefined field"
+	expect: error: =~"undefined field: \"namespace cannot be one Kubernetes or KubeVela owns"
 }
 
-"auth settings alone install nothing": test.#AddonRender & {
+// It used to install nothing and say nothing.
+"auth settings without tornjak.enabled are refused": test.#AddonRender & {
 	addon: ".."
-	parameter: tornjak: auth: _okta.tornjak.auth
-	expect: components: {
-		"tornjak-auth"?:   _|_
-		"tornjak-policy"?: _|_
-		spire: properties: values: "tornjak-frontend": enabled: false
+	parameter: tornjak: auth: _oktaAny.tornjak.auth
+	expect: error: =~"tornjak.auth is set but tornjak.enabled is not"
+}
+
+"auth: a backend URL of the browser's own is not used behind the sign-in": test.#AddonRender & {
+	addon: ".."
+	parameter: _oktaAny & {tornjak: apiServerURL: "https://tornjak-api.acme.io"}
+	expect: error: =~"tornjak.apiServerURL is not used with tornjak.auth"
+}
+
+// Every combination that cannot work is reported at once, each with its reason.
+"several wrong combinations are reported together": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		namespace: "kube-system"
+		tornjak: auth: _oktaAny.tornjak.auth
 	}
+	expect: error: =~"(namespace cannot be one Kubernetes.* \\| .*tornjak.auth is set but tornjak.enabled is not|tornjak.auth is set but tornjak.enabled is not.* \\| .*namespace cannot be one Kubernetes)"
 }
 
 "tornjak with auth is served by a sign-in proxy on one host": test.#AddonRender & {
@@ -595,7 +624,7 @@ _partner: {
 "federation: https_spiffe without the endpoint's ID is rejected": test.#AddonRender & {
 	addon: ".."
 	parameter: federation: partner: _partner
-	expect: error: =~"endpointSPIFFEID"
+	expect: error: =~"federation.partner: the https_spiffe profile needs endpointSPIFFEID"
 }
 
 "federation: the bundle endpoint has to be HTTPS": test.#AddonRender & {
@@ -850,7 +879,10 @@ _partner: {
 // replaces them one at a time.
 "with several server replicas the pods are not restarted at an upgrade": test.#AddonRender & {
 	addon: ".."
-	parameter: values: "spire-server": replicaCount: 3
+	parameter: values: "spire-server": {
+		replicaCount: 3
+		dataStore: sql: databaseType: "postgres"
+	}
 	expect: components: spire: properties: {
 		options: recreatePods: false
 		values: "spire-server": replicaCount: 3
@@ -861,7 +893,40 @@ _partner: {
 	addon: ".."
 	parameter: {
 		restartOnUpgrade: true
-		values: "spire-server": replicaCount: 3
+		values: "spire-server": {
+			replicaCount: 3
+			dataStore: sql: databaseType: "postgres"
+		}
 	}
 	expect: components: spire: properties: options: recreatePods: true
+}
+
+"several server replicas need a database of their own to share": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "spire-server": replicaCount: 3
+	expect: error: =~"replicaCount is above 1 with the server's embedded database"
+}
+
+"federation: https_web takes no endpoint ID": test.#AddonRender & {
+	addon: ".."
+	parameter: federation: partner: _partner & {profile: "https_web", endpointSPIFFEID: "spiffe://partner.example/spire/server"}
+	expect: error: =~"federation.partner: endpointSPIFFEID is not used with the https_web profile"
+}
+
+"federation: not with this cluster's own trust domain": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		trustDomain: "partner.example"
+		federation: partner: _partner & {profile: "https_web"}
+	}
+	expect: error: =~"federation.partner: trustDomain is this cluster's own trust domain"
+}
+
+"federation: a trust domain is federated with once": test.#AddonRender & {
+	addon: ".."
+	parameter: federation: {
+		one: _partner & {profile: "https_web"}
+		two: _partner & {profile: "https_web"}
+	}
+	expect: error: =~"federation: each trust domain can be federated with once"
 }

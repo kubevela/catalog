@@ -49,7 +49,7 @@ template: {
 
 	parameter: {
 		// +usage=Directory the socket is mounted in. The socket is the file spire-agent.sock in it.
-		mountPath: *"/spiffe-workload-api" | string
+		mountPath: *"/spiffe-workload-api" | (string & =~"^/")
 		// +usage=Names of the containers that get the socket. Each has to be a container of the component. Defaults to the component's first container.
 		containers?: [...string]
 		// +usage=Set SPIFFE_ENDPOINT_SOCKET in those containers, which the SPIFFE libraries read to find the socket.

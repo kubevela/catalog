@@ -1,7 +1,5 @@
 package main
 
-import "list"
-
 _chartRepo: "https://spiffe.github.io/helm-charts-hardened/"
 
 // The class the controller manager answers to. The definitions this addon
@@ -13,9 +11,6 @@ _className: "vela-spire"
 // namespace of their own and the server, with its signing keys, is kept out
 // of the one namespace that has to allow privileged pods.
 _oneNamespace: parameter.serverNamespace == parameter.namespace
-
-_reservedNamespaces: ["default", "kube-system", "kube-public", "kube-node-lease", "vela-system"]
-_reservedNamespaceRefused: {}
 
 #namespace: {
 	#name:  string
@@ -69,15 +64,6 @@ _values: {
 		namespaces: {
 			system: name: "\(parameter.namespace)"
 			server: name: "\(parameter.serverNamespace)"
-			// A namespace of Kubernetes' or KubeVela's own is refused: the
-			// addon would change its Pod Security level. Referring to a
-			// field that does not exist is what fails the render.
-			if list.Contains(_reservedNamespaces, parameter.namespace) {
-				system: name: _reservedNamespaceRefused[parameter.namespace]
-			}
-			if list.Contains(_reservedNamespaces, parameter.serverNamespace) {
-				server: name: _reservedNamespaceRefused[parameter.serverNamespace]
-			}
 		}
 		if parameter.jwtIssuer != _|_ {
 			jwtIssuer: parameter.jwtIssuer
@@ -220,12 +206,9 @@ spireFederation: {
 			bundleEndpointURL: f.bundleEndpointURL
 			bundleEndpointProfile: {
 				type: f.profile
-				// Required with https_spiffe: referring to it unguarded makes
-				// the render fail when it is missing.
-				if f.profile == "https_spiffe" {
-					endpointSPIFFEID: f.endpointSPIFFEID
-				}
-				if f.profile != "https_spiffe" && f.endpointSPIFFEID != _|_ {
+				// validation.cue requires it with https_spiffe and refuses
+				// it with https_web.
+				if f.endpointSPIFFEID != _|_ {
 					endpointSPIFFEID: f.endpointSPIFFEID
 				}
 			}
