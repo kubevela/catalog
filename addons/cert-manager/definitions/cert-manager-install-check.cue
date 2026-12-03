@@ -101,9 +101,10 @@ template: {
 
 		// Helm won't take a CRD that carries no Helm ownership into a release, and Argo CD applies a chart's CRDs without
 		// it and leaves them when its Application goes. So on vela, the CRDs the addon's own Application applied, by
-		// Argo CD's tracking annotation or label, or labelled for a release, get Helm's marks first. Flux takes over what
-		// Argo CD applied as it is. A Job stamps them: patched from a step, they would be recorded as the addon's and
-		// deleted with it.
+		// Argo CD's tracking annotation or label, or labelled for a release, get Helm's marks first. Argo CD drops its
+		// annotation from what it keeps, so where only its managed fields are left, the Job renders the charts and
+		// stamps those of them they render. Flux takes over what Argo CD applied as it is. A Job stamps them: patched
+		// from a step, they would be recorded as the addon's and deleted with it.
 		_crds: {
 			if parameter.installWith == "vela" {
 				list: kube.#List & {$params: resource: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition"}}
@@ -120,9 +121,31 @@ template: {
 				name:    d.metadata.name
 				release: c.release
 			}]
-		if _listed && len(_problems) == 0 && len(_left) > 0 {
+		let Stamped = [for d in _left {d.name}]
+		_managed: [if parameter.installWith == "vela" if _crds.list.$returns != _|_ if _crds.list.$returns.err == _|_ if _crds.list.$returns.values.items != _|_
+			for d in _crds.list.$returns.values.items
+			let A = [if d.metadata.annotations != _|_ {d.metadata.annotations}, {}][0]
+			if A["meta.helm.sh/release-name"] == _|_
+			if !list.Contains(Stamped, d.metadata.name)
+			let M = [if d.metadata.managedFields != _|_ for f in d.metadata.managedFields if f.manager != _|_ {f.manager}]
+			if list.Contains(M, "argocd-controller") {d.metadata.name}]
+		if _listed && len(_problems) == 0 && len(_left)+len(_managed) > 0 {
 			let Name = "cert-manager-adopt-crds"
 			let Pairs = strings.Join([for d in _left {"\(d.name)=\(d.release)"}], " ")
+			let Candidates = strings.Join(_managed, " ")
+			// helmchart reads an OCI chart as one reference, and any other through its repository's index.
+			let Repo = [if parameter.repoURL != _|_ {parameter.repoURL}, ""][0]
+			let Rendered = json.Marshal([for c in Charts {
+				release: c.release
+				if Repo =~ "^oci://" {chart: "\(strings.TrimSuffix(Repo, "/"))/\(c.source)", repo: ""}
+				if Repo !~ "^oci://" {chart: c.source, repo: Repo}
+				version: [if c.version != _|_ {c.version}, ""][0]
+				crds: [if c.crds != _|_ {c.crds}, true][0]
+			}])
+			let Inputs = {
+				"charts.json": Rendered
+				for i, c in Charts {"values-\(i).json": json.Marshal([if c.values != _|_ {c.values}, {}][0])}
+			}
 			_stamp: account: kube.#Apply & {$params: value: {
 				apiVersion: "v1"
 				kind:       "ServiceAccount"
@@ -136,7 +159,7 @@ template: {
 					rules: [{
 						apiGroups: ["apiextensions.k8s.io"]
 						resources: ["customresourcedefinitions"]
-						resourceNames: [for d in _left {d.name}]
+						resourceNames: list.Concat([Stamped, _managed])
 						verbs: ["get", "patch"]
 					}]
 				}}
@@ -150,9 +173,23 @@ template: {
 					subjects: [{kind: "ServiceAccount", name: Name, namespace: "vela-system"}]
 				}}
 			}
-			// A Job's pod template can't change, so another set of CRDs is another Job.
-			let Job = "\(Name)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(Pairs + NS)), 0, 10))"
-			if _stamp.binding != _|_ if _stamp.binding.$returns != _|_ {
+			// A Job's pod template can't change, so another set of CRDs or charts is another Job.
+			let Job = "\(Name)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(Pairs + NS + Candidates + json.Marshal(Inputs))), 0, 10))"
+			// The charts and their values reach the Job as files, never through the shell.
+			if len(_managed) > 0 if _stamp.binding != _|_ if _stamp.binding.$returns != _|_ {
+				_stamp: inputs: kube.#Apply & {$params: value: {
+					apiVersion: "v1"
+					kind:       "ConfigMap"
+					metadata: {name: Job, namespace: "vela-system"}
+					data: Inputs
+				}}
+			}
+			let Ready = [
+				if len(_managed) > 0 if _stamp.inputs != _|_ if _stamp.inputs.$returns != _|_ {true},
+				if len(_managed) == 0 if _stamp.binding != _|_ if _stamp.binding.$returns != _|_ {true},
+				false,
+			][0]
+			if Ready {
 				_stamp: job: kube.#Apply & {$params: value: {
 					apiVersion: "batch/v1"
 					kind:       "Job"
@@ -165,21 +202,47 @@ template: {
 							securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}
 							containers: [{
 								name: "stamp"
-								// Pinned by digest: kubectl.
+								// Pinned by digest: kubectl, helm, jq and yq.
 								image: "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
 								command: ["sh", "-c", """
-									set -eu
+									set -euo pipefail
+									stamp() {
+										kubectl label crd "$1" app.kubernetes.io/managed-by=Helm --overwrite
+										kubectl annotate crd "$1" meta.helm.sh/release-name="$2" meta.helm.sh/release-namespace="$NAMESPACE" --overwrite
+									}
 									for pair in $CRDS; do
-										crd=${pair%%=*} release=${pair#*=}
-										kubectl label crd "$crd" app.kubernetes.io/managed-by=Helm --overwrite
-										kubectl annotate crd "$crd" meta.helm.sh/release-name="$release" meta.helm.sh/release-namespace="$NAMESPACE" --overwrite
+										stamp "${pair%%=*}" "${pair#*=}"
 									done
+									if [ -n "$CANDIDATES" ]; then
+										charts=/charts/charts.json
+										i=0
+										while [ "$i" -lt "$(jq length "$charts")" ]; do
+											release=$(jq -r ".[$i].release" "$charts")
+											set -- template "$release" "$(jq -r ".[$i].chart" "$charts")" --namespace "$NAMESPACE" --values "/charts/values-$i.json"
+											version=$(jq -r ".[$i].version" "$charts")
+											repo=$(jq -r ".[$i].repo" "$charts")
+											if [ -n "$version" ]; then set -- "$@" --version "$version"; fi
+											if [ -n "$repo" ]; then set -- "$@" --repo "$repo"; fi
+											if [ "$(jq -r ".[$i].crds" "$charts")" = true ]; then set -- "$@" --include-crds; fi
+											helm "$@" | yq -N 'select(.kind == "CustomResourceDefinition") | .metadata.name' > /tmp/rendered
+											for crd in $CANDIDATES; do
+												if grep -qx "$crd" /tmp/rendered; then stamp "$crd" "$release"; fi
+											done
+											i=$((i + 1))
+										done
+									fi
 									"""]
-								env: [{name: "CRDS", value: Pairs}, {name: "NAMESPACE", value: NS}, {name: "HOME", value: "/tmp"}]
+								env: [{name: "CRDS", value: Pairs}, {name: "NAMESPACE", value: NS}, {name: "CANDIDATES", value: Candidates}, {name: "HOME", value: "/tmp"}]
 								securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}
-								volumeMounts: [{name: "tmp", mountPath: "/tmp"}]
+								volumeMounts: [
+									{name: "tmp", mountPath: "/tmp"},
+									if len(_managed) > 0 {{name: "charts", mountPath: "/charts", readOnly: true}},
+								]
 							}]
-							volumes: [{name: "tmp", emptyDir: {}}]
+							volumes: [
+								{name: "tmp", emptyDir: {}},
+								if len(_managed) > 0 {{name: "charts", configMap: name: Job}},
+							]
 						}
 					}
 				}}
@@ -192,7 +255,7 @@ template: {
 			stamp: builtin.#ConditionalWait & {
 				$params: {
 					continue: [if Done.succeeded != _|_ {Done.succeeded > 0}, false][0]
-					message:  "stamping the CRDs Argo CD left for Helm to take into the releases: \(strings.Join([for d in _left {"\(d.name) (\(d.release))"}], ", "))"
+					message:  "stamping the CRDs Argo CD left for Helm to take into the releases: \(strings.Join(list.Concat([[for d in _left {"\(d.name) (\(d.release))"}], [for n in _managed {"\(n) (if a chart renders it)"}]]), ", "))"
 				}
 			}
 		}
@@ -335,7 +398,17 @@ template: {
 		// +usage=The namespace the releases install into
 		namespace: string
 		// +usage=The charts: each one's HelmRelease or Argo CD Application name, chart and release
-		charts: [...{name: string, source: string, release: string}]
+		charts: [...{
+			name:    string
+			source:  string
+			release: string
+			// version, values and crds are what owners renders a chart with, as the install does.
+			version?: string
+			values?: {...}
+			crds?: bool
+		}]
+		// +usage=The charts' repository, for owners to render them
+		repoURL?: string
 		// +usage=The topology policies that place the charts, for ready; none reads the hub
 		policies: *[] | [...string]
 	}
