@@ -452,9 +452,16 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 		}, {
 			$params: value: {kind: "ClusterRoleBinding", metadata: name: "two-charts-adopt-crds"}
 		}, {
+			// What to stamp goes in as data, so the Job stays the same while the stamping moves on.
+			$params: value: {kind: "ConfigMap", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, data: {
+				pairs:      "gadgets.demo.example=stamp-crds widgets.demo.example=stamp"
+				candidates: ""
+				...
+			}}
+		}, {
 			$params: value: {kind: "Job", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, spec: template: spec: {
 				serviceAccountName: "two-charts-adopt-crds"
-				containers: [{env: [{name: "CRDS", value: "gadgets.demo.example=stamp-crds widgets.demo.example=stamp"}, {name: "NAMESPACE", value: "demo"}, ...]}]
+				containers: [{env: [{name: "NAMESPACE", value: "demo"}, {name: "HOME", value: "/tmp"}] @exact()}]
 			}}
 		}] @exact()
 	}
@@ -529,14 +536,16 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 		}, {
 			// The charts and their values go in as data, never through the shell.
 			$params: value: {kind: "ConfigMap", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, data: {
+				pairs:         ""
+				candidates:    "queues.demo.example"
 				"charts.json": "[{\"chart\":\"render-crds\",\"release\":\"render-crds\",\"repo\":\"https://charts.example\",\"version\":\"1.2.3\",\"crds\":true},{\"chart\":\"render\",\"release\":\"render\",\"repo\":\"https://charts.example\",\"version\":\"1.2.3\",\"crds\":false}]"
 				"values-0.json": "{}"
 				"values-1.json": "{\"greeting\":\"$(touch /tmp/owned) 'quoted'\"}"
 			} @exact()}
 		}, {
 			$params: value: {kind: "Job", spec: template: spec: {
-				containers: [{env: [{name: "CRDS", value: ""}, {name: "NAMESPACE", value: "demo"}, {name: "CANDIDATES", value: "queues.demo.example"}, {name: "HOME", value: "/tmp"}] @exact()}]
-				volumes: [{name: "tmp"}, {name: "charts", configMap: name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$"}]
+				containers: [{env: [{name: "NAMESPACE", value: "demo"}, {name: "HOME", value: "/tmp"}] @exact()}]
+				volumes: [{name: "tmp"}, {name: "inputs", configMap: name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$"}]
 			}}
 		}] @exact()
 	}
@@ -551,4 +560,24 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 	expect: calls: "vela/kube": "#Apply": [_, _, _, {
 		$params: value: data: "charts.json": "[{\"chart\":\"oci://registry.example/charts/render\",\"release\":\"render\",\"repo\":\"\",\"version\":\"1.2.3\",\"crds\":true}]"
 	}, _]
+}
+
+// The step runs again while the Job stamps, and finds fewer CRDs left each time: the Job must be the one it applied
+// first, as a Job's pod template can't change and a second Job would race the first.
+_progress: _owners & {
+	parameter: {
+		repoURL: "https://charts.example"
+		charts: [{name: "progress", source: "progress", release: "progress", version: "1.2.3", values: {}, crds: true}]
+	}
+	expect: calls: "vela/kube": "#Apply": [_, _, _, _, {$params: value: metadata: name: "two-charts-adopt-crds-\(_progressJob)"}]
+}
+// The name both cases share: it changes with the charts and their values, never with the CRDs left.
+_progressJob: "790fee714d"
+
+"the stamp Job keeps its name before the stamping": test.#WorkflowStepExec & _progress & {
+	resources: [(#ArgoManaged & {_plural: "nuts"}).out, (#ArgoManaged & {_plural: "washers"}).out]
+}
+
+"the stamp Job keeps its name once some CRDs are stamped": test.#WorkflowStepExec & _progress & {
+	resources: [(#ArgoManaged & {_plural: "rivets"}).out, (#ArgoManaged & {_plural: "pins", _annotations: "meta.helm.sh/release-name": "progress"}).out]
 }
