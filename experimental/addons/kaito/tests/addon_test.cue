@@ -60,7 +60,8 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 			}
 		}
 		components: "crate-kaito": _crateDefs
-		definitions: {} @exact()
+		// The shared install's check step alone.
+		definitions: {WorkflowStepDefinition: "kaito-install-check": _} @exact()
 	}
 }
 
