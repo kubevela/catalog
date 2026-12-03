@@ -63,7 +63,9 @@ template: {
 		}
 	}
 
-	if parameter.name == _|_ {
+	// Only once the list has returned: before then, nothing is found yet.
+	_listed: *(read.all.$returns != _|_) | false
+	if parameter.name == _|_ if _listed {
 		if len(_found) == 0 {
 			none: builtin.#Message & {
 				$params: message: "No \(parameter.kind) in \(_ns) to \(_verb)"

@@ -31,7 +31,8 @@ _so: {
 "pauses every ScaledObject the Application made": test.#WorkflowStepExec & _pa & {
 	resources: [(_so & {_name: "web"}).out, (_so & {_name: "worker"}).out, (_so & {_name: "other", _app: "billing"}).out]
 	expect: {
-		phase: "succeeded"
+		phase:   "succeeded"
+		message: !~"No ScaledObject"
 		resources: [
 			{apiVersion: "keda.sh/v1alpha1", kind: "ScaledObject", metadata: {name: "web", annotations: "autoscaling.keda.sh/paused": "true"}},
 			{apiVersion: "keda.sh/v1alpha1", kind: "ScaledObject", metadata: {name: "worker", annotations: "autoscaling.keda.sh/paused": "true"}},
