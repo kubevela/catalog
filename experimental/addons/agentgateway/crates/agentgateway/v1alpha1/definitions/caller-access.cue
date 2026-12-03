@@ -93,6 +93,9 @@ template: {
 		for s in parameter.subjects {
 			"(jwt.sub == \(json.Marshal(s)))"
 		},
+		for c in parameter.clients {
+			"(jwt[\(json.Marshal(parameter.clientClaim))] == \(json.Marshal(c)))"
+		},
 		for g in parameter.keyGroups {
 			"(apiKey.group == \(json.Marshal(g)))"
 		},
@@ -101,8 +104,8 @@ template: {
 		},
 	]
 	// At least one rule: an empty list would leave the endpoint open.
-	_errorSetAtLeastOneOfGroupsSubjectsKeyGroupsAndExpressions: true
-	_errorSetAtLeastOneOfGroupsSubjectsKeyGroupsAndExpressions: len(_rules) > 0
+	_errorSetAtLeastOneOfGroupsSubjectsClientsKeyGroupsAndExpressions: true
+	_errorSetAtLeastOneOfGroupsSubjectsClientsKeyGroupsAndExpressions: len(_rules) > 0
 
 	parameter: {
 		// +usage=Groups allowed to call, read from the list in the token's groups claim. Used with sign-in
@@ -111,6 +114,10 @@ template: {
 		groupsClaim: *"groups" | string
 		// +usage=Token subjects (the sub claim) allowed to call, for naming single users or agents. Used with sign-in
 		subjects: *[] | [...string]
+		// +usage=Client IDs allowed to call, for agents and services that sign in as themselves (the client credentials flow). Their tokens have no groups. Used with sign-in
+		clients: *[] | [...string]
+		// +usage=Name of the token claim that holds the client ID. azp for Auth0, Entra and Keycloak; cid for Okta
+		clientClaim: *"azp" | string
 		// +usage=API key groups allowed to call, read from the group in the key's metadata. Used with api-keys
 		keyGroups: *[] | [...string]
 		// +usage=CEL expressions for anything else, such as request.headers["x-team"] == "a". A caller is allowed when any expression, group, subject or key group matches. Set at least one rule in total

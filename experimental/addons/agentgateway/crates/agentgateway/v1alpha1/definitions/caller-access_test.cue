@@ -121,3 +121,23 @@ _ep: {
 	parameter: {groups: ["payments"], gateway: "ai-gateway", route: "tools"}
 	expect: error: _
 }
+
+"clients lets agents in by the client ID in their token": test.#TraitRender & _ep & {
+	parameter: {
+		groups: ["payments"]
+		clients: ["support-bot"]
+	}
+	expect: outputs: "caller-access": spec: traffic: authorization: policy: matchExpressions: [
+		"(\"payments\" in jwt[\"groups\"]) || (jwt[\"azp\"] == \"support-bot\")",
+	]
+}
+
+"clientClaim names the claim that holds the client ID, such as cid for Okta": test.#TraitRender & _ep & {
+	parameter: {
+		clients: ["0oa1b2c3"]
+		clientClaim: "cid"
+	}
+	expect: outputs: "caller-access": spec: traffic: authorization: policy: matchExpressions: [
+		"(jwt[\"cid\"] == \"0oa1b2c3\")",
+	]
+}

@@ -47,6 +47,7 @@ Everything except `vela-mcp` is generic: it works with any MCP server and any su
 - [How the pieces fit](#how-the-pieces-fit) and [Security: read this first](#security-read-this-first)
 - [Golden paths](#golden-paths)
 - [The levers](#the-levers) and [Who sets what](#who-sets-what)
+- [How callers sign in](#how-callers-sign-in): people, agents, and notes for Okta, Auth0, Entra and Keycloak
 - [Reference](#reference), one section per definition
 - [Connecting a client](#connecting-a-client)
 - [Checking that it works](#checking-that-it-works)
@@ -453,6 +454,7 @@ What you can control, and where.
 | Let MCP clients log users in by themselves | `sign-in` with `mcp`, and `signInFlow` on the endpoint | `mcp.provider` |
 | Identify agents without an identity provider | `api-keys` | `secret` |
 | **Open an endpoint only to some groups** | `caller-access` | `groups`, `subjects`, `keyGroups` |
+| Let an agent in by its client ID | `caller-access` | `clients` |
 | Decide with OPA or another policy service | `external-auth` | `service` |
 | **Give each agent or user its own cap** | `usage-limit` | `perCaller`, such as `jwt.sub` or `apiKey.agent` |
 | Cap everything on a gateway at once | `usage-limit` | `gateway` |
@@ -483,6 +485,95 @@ The left column wins: a control on the gateway cannot be replaced from an endpoi
 | `model` and `model-router`: which models exist and how they are chosen | |
 
 Sign-in is the clearest case. Set once on the gateway, every endpoint inherits it, and teams only write rules such as "group `payments` may call this".
+
+## How callers sign in
+
+`sign-in` on the gateway checks a token. This section is about the other half: how each kind of caller gets one. It works the same with Okta, Auth0, Microsoft Entra, Keycloak or any other OIDC identity provider.
+
+### Three kinds of caller
+
+| Caller | How it gets a token | How you let it in |
+| --- | --- | --- |
+| **A person**, using an IDE or an MCP client | The client logs them in through the browser. Set `mcp` on `sign-in` so MCP clients can do this by themselves | `caller-access` with `groups` |
+| **An agent or service acting as itself** | It has its own client ID and secret in the identity provider, and trades them for a token. This is the "client credentials" flow | `caller-access` with `clients` |
+| **An agent acting for a person** | It passes on the token the person signed in with | `caller-access` with `groups`, as for the person |
+
+Agents with no place in your identity provider can use [`api-keys`](#api-keys) instead. That is simpler, but the keys do not expire by themselves.
+
+### An agent that signs in as itself
+
+**1. Register the agent in your identity provider.** Create one application per agent, of the kind your provider calls a service, machine-to-machine or API application. You get a client ID and a client secret. Give it access to the audience the gateway expects.
+
+**2. Give the agent its ID and secret.** Keep the secret in a Kubernetes Secret and pass both as environment variables.
+
+**3. The agent asks the identity provider for a token.** The address is `token_endpoint` in the provider's `/.well-known/openid-configuration` document.
+
+```shell
+curl https://id.example.com/realms/acme/protocol/openid-connect/token \
+  -d grant_type=client_credentials \
+  -d client_id=support-bot \
+  -d client_secret=<the secret>
+```
+
+The answer holds an `access_token`. Some providers also want `-d audience=<your audience>` or `-d scope=<a scope>`; see the notes below.
+
+**4. The agent sends the token to the gateway**, on every request:
+
+```shell
+curl http://ai-gateway.platform:8080/v1/chat/completions \
+  -H "authorization: Bearer <the access token>" \
+  -H 'content-type: application/json' \
+  -d '{"model": "auto", "messages": [{"role": "user", "content": "hello"}]}'
+```
+
+**5. The agent asks for a new token before the old one expires.** A token lives for minutes, not days. The gateway answers `401` to an expired one, after a short allowance for clocks that disagree: in testing a token was still accepted 20 seconds after it expired and refused at 90. Most OAuth libraries fetch a new token for you.
+
+### What an agent's token looks like
+
+It is not like a person's token, and rules written for people do not match it.
+
+| | A person's token | An agent's token |
+| --- | --- | --- |
+| `groups` | The person's groups, if the provider is set to include them | None |
+| `sub` | The person | The agent's client ID, or an ID the provider made up for it |
+| Client ID claim | The app the person used | The agent's own client ID |
+
+So an endpoint opened with `groups` refuses every agent. Name agents with `clients`:
+
+```yaml
+    traits:
+      - type: agentgateway/v1alpha1/caller-access
+        properties:
+          groups: ["payments"]        # people
+          clients: ["support-bot"]    # agents
+```
+
+And give each agent its own cap by the same claim:
+
+```yaml
+      - type: agentgateway/v1alpha1/usage-limit
+        properties:
+          requests: 100
+          perCaller: jwt.azp
+```
+
+### Notes for each provider
+
+Only Keycloak was run against a cluster. The other columns come from each provider's documentation and have not been tested here. Check them against your own tenant.
+
+| | Keycloak (tested) | Okta | Auth0 | Microsoft Entra |
+| --- | --- | --- | --- | --- |
+| Register an agent as | A client with "Service accounts roles" on | A service app (API Services) | A Machine to Machine application, authorized for your API | An app registration with a client secret |
+| The token request also needs | Nothing | `scope`, with a scope you granted the app | `audience`, set to your API's identifier | `scope`, set to `<your API's ID>/.default` |
+| Claim with the agent's client ID | `azp` | `cid` | `azp` | `azp` |
+| `clientClaim` to set | leave the default | `cid` | leave the default | leave the default |
+| Good to know | Add an audience mapper so the token carries your audience | Use a custom authorization server, such as `default`, not the org one. `sub` is the client ID too | `sub` is the client ID followed by `@clients` | Ask for version 2 tokens in the API's app manifest, so the issuer ends in `/v2.0`. The audience is the API's own client ID |
+
+For every provider, take `issuer` and `jwksUrl` for `sign-in` from its `/.well-known/openid-configuration` document, and copy them exactly.
+
+### Agents that run inside the cluster
+
+An agent that runs as a pod can also be known by where it runs, with no secret at all, using SPIFFE and SPIRE. agentgateway supports this, but these definitions do not set it up yet. Until they do, use client credentials or `api-keys` for such agents.
 
 ## Reference
 
@@ -800,6 +891,8 @@ Both values are in your provider's `/.well-known/openid-configuration` document,
 
 **What callers see.** `401 authentication failed` without a token, or with one that is expired, tampered with, from another issuer or for another audience. Callers send the token as `Authorization: Bearer <token>`.
 
+**How callers get a token** is in [How callers sign in](#how-callers-sign-in).
+
 **Using who the caller is.** Once sign-in is on, the token's claims are available as `jwt.<claim>` to `caller-access`, `tool-access`, `usage-limit` and `model-router` rules.
 
 **Letting MCP clients log users in.** MCP clients can discover how to sign in by themselves. Add `mcp` to the gateway's `sign-in`, and set `signInFlow: true` on each MCP endpoint that should offer it, so its discovery paths are served:
@@ -889,6 +982,8 @@ A rule on an endpoint adds to a rule on its gateway. A caller must pass both, so
 | `groups` | `[]` | Groups allowed to call, read from the list in the token's groups claim. Used with `sign-in` |
 | `groupsClaim` | `groups` | Name of the token claim that lists the caller's groups |
 | `subjects` | `[]` | Token subjects (the `sub` claim) allowed to call, for naming single users or agents |
+| `clients` | `[]` | Client IDs allowed to call, for agents and services that sign in as themselves. Their tokens have no groups |
+| `clientClaim` | `azp` | Name of the token claim that holds the client ID. `azp` for Auth0, Entra and Keycloak; `cid` for Okta |
 | `keyGroups` | `[]` | API key groups allowed to call, read from `group` in the key's metadata. Used with `api-keys` |
 | `expressions` | `[]` | CEL expressions for anything else, such as `request.headers["x-team"] == "a"` |
 | `route` | | Name of one HTTPRoute to protect. Not needed on an endpoint component, whose own route is covered |
@@ -1193,6 +1288,8 @@ agentgateway does more than these definitions expose. For the rest, use its own 
 - **Sign-in with several issuers at once**, signing keys fetched through a Service reference, and reading the token from a cookie or query parameter.
 - **Basic (user and password) sign-in**, and a browser login for people (OIDC redirect).
 - **Agent-to-agent traffic.**
+- **SPIFFE and SPIRE identities** for agents that run in the cluster, and mutual TLS from callers.
+- **Token exchange**, where the gateway swaps a caller's token for another one before calling a server behind it.
 - **Guardrail services**, such as OpenAI moderation, Bedrock Guardrails and Model Armor. `prompt-guard` covers patterns and built-in personal data kinds.
 - **Providers that need more than a key**, such as Bedrock, Vertex AI and Azure.
 - **A private certificate authority, or a client certificate, for a server behind the gateway.** `tls: true` trusts the public authorities only.
@@ -1233,11 +1330,13 @@ Every definition has unit tests. The following were also run on a k3d cluster wi
 | An endpoint whose `apiKeySecret` does not exist | Reported unhealthy, with the missing Secret named |
 | `gateway` with `replicas`, `resources` and `logLevel` | The proxy Deployment had them |
 | Removing the addon and installing it again | agentgateway's resources were removed with its CRDs; Applications created theirs again within about five minutes. Gateways and routes were not touched |
+| Agents signing in with client credentials (Keycloak), allowed with `clients`, capped with `perCaller: jwt.azp` | The named agent got in and another did not; an endpoint open only to a group refused both; each agent had its own cap; a token 90 seconds past its expiry got `401` and a new one worked |
 
 Not tested:
 
 - A real MCP client completing the browser login. Only the discovery endpoints were checked.
-- Identity providers other than Keycloak, and `mcp.provider` values other than `Keycloak`.
+- Identity providers other than Keycloak, and `mcp.provider` values other than `Keycloak`. The Okta, Auth0 and Entra notes come from their documentation.
+- An agent acting for a person by passing on the person's token, as a separate case. It is the same as the person calling.
 - Real LLM providers. Models were pointed at a stand-in with `baseURL`, as provider `OpenAI`.
 - A decision service built on Jev. A small stand-in service was used.
 - `external-auth`: `returnHeaders`, and a `service` in another namespace.
@@ -1262,6 +1361,7 @@ Complete manifests are in [`examples/`](examples):
 | `llm.yaml` | An LLM provider, with a token cap and a prompt guard |
 | `vela-mcp.yaml` | KubeVela's MCP server, with a read-only account |
 | `sign-in.yaml` | OIDC sign-in on a gateway, an MCP server open to one group, and a token cap per user |
+| `agent-sign-in.yaml` | Agents that sign in as themselves, let in by client ID next to people let in by group, with a cap per agent |
 | `api-keys.yaml` | API keys for agents, a model open to one key group, and a token cap per agent |
 | `external-auth.yaml` | Open Policy Agent deciding every request on a gateway |
 | `model-routing.yaml` | Models by name, with cost tiers, failover and a decision service |
