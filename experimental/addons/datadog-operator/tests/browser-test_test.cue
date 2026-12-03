@@ -78,8 +78,8 @@ _browser: {
 }
 
 "refuses a step type Datadog doesn't have": test.#ComponentRender & _browser & {
-	parameter: {url: "https://shop.example.com", locations: ["aws:eu-west-1"], steps: [{name: "x", type: "scroll"}]}
-	expect: error: =~"scroll"
+	parameter: {url: "https://shop.example.com", locations: ["aws:eu-west-1"], steps: [{name: "x", type: "swipe"}]}
+	expect: error: =~"swipe"
 }
 
 "healthy once synced": test.#ComponentStatus & _browser & {

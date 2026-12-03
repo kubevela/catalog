@@ -3,6 +3,9 @@ import (
 	"vela/test"
 )
 
+// jsonSpec is compared as the string the template writes: a field under an if comes first, and what a parameter passes
+// through arrives with its keys sorted.
+
 _apiTest: {
 	definition: "datadog-operator/v1alpha1/api-test"
 	context: {name: "payments-api", namespace: "shop"}
@@ -34,7 +37,7 @@ _apiTest: {
 					assertions: [
 						{type: "statusCode", operator: "is", target: 200},
 						{type: "body", operator: "contains", target: "ok"},
-						{type: "header", operator: "is", property: "content-type", target: "application/json"},
+						{property: "content-type", type: "header", operator: "is", target: "application/json"},
 					]
 				}
 				locations: ["aws:eu-west-1"]
@@ -67,7 +70,7 @@ _apiTest: {
 			request: {method: "POST", url: "https://payments.example.com/v1/charge", body: "{\"amount\": 1}", bodyType: "application/json"}
 			assertions: [
 				{type: "statusCode", operator: "is", target: 201},
-				{type: "body", operator: "validatesJSONPath", target: {jsonPath: "$.id", operator: "isNot", targetValue: ""}},
+				{operator: "validatesJSONPath", target: {jsonPath: "$.id", operator: "isNot", targetValue: ""}, type: "body"},
 			]
 		}
 		locations: ["aws:eu-west-1"]
@@ -112,7 +115,7 @@ _apiTest: {
 		subtype: "dns"
 		config: {
 			request: {host: "payments.example.com", dnsServer: "1.1.1.1"}
-			assertions: [{type: "recordSome", operator: "is", property: "A", target: "203.0.113.10"}]
+			assertions: [{property: "A", type: "recordSome", operator: "is", target: "203.0.113.10"}]
 		}
 		locations: ["aws:eu-west-1"]
 		message: ""

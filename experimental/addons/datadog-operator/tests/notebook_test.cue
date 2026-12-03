@@ -8,10 +8,12 @@ _notebook: {
 	context: {name: "shop-runbook", namespace: "shop"}
 }
 
+// A cell passed through arrives with its keys sorted, after the fields the template itself writes (type), so the JSON
+// holds them in that order.
 _graph: {
 	definition: {
 		type: "timeseries"
-		requests: [{q: "avg:system.cpu.user{service:shop}", display_type: "line"}]
+		requests: [{display_type: "line", q: "avg:system.cpu.user{service:shop}"}]
 	}
 	graph_size: "m"
 }
