@@ -210,12 +210,15 @@ template: {
 		// +ui:label=Plugins
 		plugins?: {
 			// +usage=Passwordless SSH between the Job's pods, as MPI needs
+			// +ui:advanced
 			// +ui:label=SSH
 			ssh?: bool
 			// +usage=A headless Service for the Job, and each pod's hostname and the hosts of every task in files under /etc/volcano
+			// +ui:advanced
 			// +ui:label=Service
 			svc?: bool
 			// +usage=VK_TASK_INDEX and VC_TASK_INDEX in each pod: its index in its task
+			// +ui:advanced
 			// +ui:label=Task Index
 			env?: bool
 			// +usage=The environment PyTorch's distributed training reads (MASTER_ADDR, MASTER_PORT, WORLD_SIZE, RANK), and a Service
