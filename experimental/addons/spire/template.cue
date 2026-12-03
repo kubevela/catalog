@@ -12,7 +12,7 @@ output: {
 				spireNamespace
 			},
 			spireCRDs,
-			if _tornjakAuth {
+			if parameter.tornjak.enabled {
 				tornjakPolicy
 			},
 			spire,

@@ -47,8 +47,18 @@ tornjakAuth: {
 								"--client-id=\(parameter.tornjak.auth.clientID)",
 								"--redirect-url=https://\(parameter.tornjak.auth.host)/oauth2/callback",
 								"--scope=\(parameter.tornjak.auth.scope)",
-								for d in parameter.tornjak.auth.emailDomains {
+								if parameter.tornjak.auth.emailDomains != _|_ for d in parameter.tornjak.auth.emailDomains {
 									"--email-domain=\(d)"
+								},
+								// With groups alone, any address in one of them.
+								if parameter.tornjak.auth.emailDomains == _|_ && parameter.tornjak.auth.allowedGroups != _|_ {
+									"--email-domain=*"
+								},
+								// Neither: refuse to render, by referring to
+								// the missing field, and so admit nobody by
+								// accident or everybody by default.
+								if parameter.tornjak.auth.emailDomains == _|_ && parameter.tornjak.auth.allowedGroups == _|_ {
+									"--email-domain=\(parameter.tornjak.auth.emailDomains[0])"
 								},
 								if parameter.tornjak.auth.allowedGroups != _|_ for g in parameter.tornjak.auth.allowedGroups {
 									"--allowed-group=\(g)"
@@ -152,9 +162,12 @@ tornjakPolicy: {
 	}
 	properties: objects: [
 		{
-			// A NetworkPolicy can only allow, so this allows every port of
-			// the SPIRE server pod to everyone except the backend's, which
-			// it allows to the proxy alone.
+			// Applied whenever Tornjak is installed. A NetworkPolicy can
+			// only allow, so this allows every port of the SPIRE server pod
+			// to everyone except the backend's. Those it allows to the
+			// sign-in proxy alone, or, without a sign-in, to no pod at all:
+			// a port-forward still reaches them, since it does not come
+			// through the pod network.
 			apiVersion: "networking.k8s.io/v1"
 			kind:       "NetworkPolicy"
 			metadata: {
@@ -175,11 +188,13 @@ tornjakPolicy: {
 							{protocol: "TCP", port: 10444, endPort: 65535},
 						]
 					},
-					{
-						from: [{podSelector: matchLabels: _authLabels}]
-						ports: [for p in _backendPorts {
-							{protocol: "TCP", port: p}
-						}]
+					if _tornjakAuth {
+						{
+							from: [{podSelector: matchLabels: _authLabels}]
+							ports: [for p in _backendPorts {
+								{protocol: "TCP", port: p}
+							}]
+						}
 					},
 				]
 			}

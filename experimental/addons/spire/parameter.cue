@@ -1,5 +1,5 @@
 parameter: {
-	// +usage=Have Helm wait, for up to five minutes an attempt, until what the charts install is ready, so that the addon is not reported healthy while SPIRE cannot start. Off by default: KubeVela keeps retrying an install that cannot become ready, each try waiting again, and a corrected upgrade or a disable takes effect only after the tries ahead of it.
+	// +usage=Have Helm wait, for up to five minutes an attempt, until what the charts install is ready, so that the addon is not reported healthy while SPIRE cannot start. Off by default: KubeVela keeps retrying an install that cannot become ready, each try waiting again, and a corrected upgrade or a disable takes effect only after the tries ahead of it. While it waits, KubeVela installs or upgrades no other chart on the control plane.
 	waitForReady: *false | bool
 	// +usage=Restart SPIRE's pods at each upgrade of the chart, which is each upgrade of the addon that changes what the chart is given. Left unset, it is on with one server replica and off with more. With one replica it is what lets a server that could not start, because of a wrong setting, come back once the setting is corrected: Kubernetes does not replace such a pod of a StatefulSet by itself. With several replicas it would stop all of them at once, where an upgrade otherwise replaces them one at a time and a wrong setting stops only one. The agents and the CSI driver are restarted with it; workloads keep the identities they hold and reconnect.
 	restartOnUpgrade?: bool
@@ -12,9 +12,9 @@ parameter: {
 	// +usage=Create the two namespaces, namespace with the privileged Pod Security level and serverNamespace with the restricted one. Turn it off when they are provisioned another way; they then have to exist, with namespace allowing privileged pods, before the addon is enabled.
 	createNamespace: *true | bool
 	// +usage=The SPIFFE trust domain SPIRE issues identities for, the host part of every SPIFFE ID (spiffe://<trustDomain>/...). Choose it before enabling: the server refuses to start with a trust domain other than the one its stored entries were made for, so changing it later means wiping the server's data, which replaces its keys and every identity.
-	trustDomain: *"example.org" | string
+	trustDomain: *"example.org" | (string & =~"^[a-z0-9._-]{1,255}$")
 	// +usage=Name of this cluster as SPIRE knows it. Agents attest to the server with it, and it is available to SPIFFE ID templates as .ClusterName.
-	clusterName: *"example-cluster" | string
+	clusterName: *"example-cluster" | (string & =~"^[A-Za-z0-9]([-A-Za-z0-9._]{0,61}[A-Za-z0-9])?$")
 	// +usage=Give every pod that has no identity of its own the ID spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>, or one in the format of identityTemplate. It is a fallback: a component with the spiffe-id trait gets its identity from the trait instead.
 	defaultIdentity: *true | bool
 	// +usage=One format for every SPIFFE ID on the cluster: the default identity and the spiffe-id trait both use it. Go template syntax, with .TrustDomain, .ClusterName, .PodMeta, .PodSpec, .NodeMeta and .NodeSpec. Keep the pod's namespace in it, so that nobody can take an ID from another namespace by what they write in a manifest. Without it the default identity is spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount> and the trait's is spiffe://<trustDomain>/ns/<namespace>/app/<application>/component/<component>.
@@ -56,8 +56,8 @@ parameter: {
 			ingressClassName?: string
 			// +usage=Name of a TLS Secret for the host, in the same namespace. Without it the ingress controller's default certificate is served.
 			tlsSecretName?: string
-			// +usage=Email domains allowed to sign in. The default allows every user the provider authenticates.
-			emailDomains: *["*"] | [...string]
+			// +usage=Email domains allowed to sign in, such as acme.io. Set this, allowedGroups, or both: everyone who signs in gets all of Tornjak, so who that is has to be said. ["*"] allows every user the provider authenticates.
+			emailDomains?: [...string]
 			// +usage=Groups allowed to sign in; a user needs one of them. The provider has to put a groups claim in the ID token, which with Okta means a groups claim on the application and groups in scope.
 			allowedGroups?: [...string]
 			// +usage=OIDC scopes requested at sign-in.
@@ -68,6 +68,14 @@ parameter: {
 			image: *"quay.io/oauth2-proxy/oauth2-proxy:v7.15.6" | string
 		}
 	}
+	// +usage=Values for the spire Helm chart read from Secrets or ConfigMaps, for what must not be written into the addon's parameters, such as a database password. Each is in the addon's namespace on the control plane, vela-system, and holds chart values as YAML under the key values.yaml unless key names another. Later entries override earlier ones, and values overrides them all.
+	valuesFrom?: [...{
+		kind: "Secret" | "ConfigMap"
+		name: string
+		key?: string
+		// +usage=Do not fail when it, or the key, is missing.
+		optional?: bool
+	}]
 	// +usage=Extra values for the spire Helm chart (https://github.com/spiffe/helm-charts-hardened/tree/main/charts/spire). They are merged with the values the parameters above produce: a value here replaces one from a parameter left at its default, and enabling fails if it contradicts a parameter that was set.
 	values?: {...}
 }

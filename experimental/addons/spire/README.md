@@ -103,6 +103,7 @@ kubectl -n spire-system get pods     # a spire-agent and a spiffe-csi-driver pod
 | `jwtIssuer` | `https://oidc-discovery.<trustDomain>` | Issuer URL in JWT-SVIDs. |
 | `tornjak.enabled`, `tornjak.auth` | off | Tornjak, and its sign-in. See [Tornjak](#a-web-ui-tornjak). |
 | `values` | | Extra values for the [spire chart](https://github.com/spiffe/helm-charts-hardened/tree/main/charts/spire). |
+| `valuesFrom` | | Chart values read from Secrets or ConfigMaps, for what must not be written here. See [Secrets](#secrets). |
 
 `values` is merged with what the other parameters produce. A value there replaces one from a parameter left at
 its default, and enabling fails if it contradicts a parameter you set:
@@ -110,6 +111,49 @@ its default, and enabling fails if it contradicts a parameter you set:
 ```shell
 vela addon enable experimental/spire trustDomain=prod.acme.io values.spire-server.replicaCount=3
 ```
+
+A few things `values` cannot do, because a parameter owns them and the addon's protections depend on them:
+install Tornjak (`tornjak.enabled`), change the default identity's format (`identityTemplate`), change the
+controller manager's class, or move SPIRE out of its namespaces. Enabling fails if it tries.
+
+`trustDomain` has to be a name SPIFFE accepts: lowercase letters, digits, dots, hyphens and underscores. The
+namespaces cannot be ones Kubernetes or KubeVela owns (`default`, `kube-system`, `kube-public`,
+`kube-node-lease`, `vela-system`), since the addon sets the Pod Security level of the namespaces it is given.
+
+### Secrets
+
+What you pass as a parameter, `values` included, is stored as it is in the addon's Application on the control
+plane, where anyone who may read Applications in `vela-system` can read it. Do not put a secret there. There
+are two ways to keep one out:
+
+- **`valuesFrom`** reads chart values from a Secret in `vela-system`, on the control plane. The Secret holds
+  them as YAML under the key `values.yaml`:
+
+  ```yaml
+  apiVersion: v1
+  kind: Secret
+  metadata:
+    name: spire-values
+    namespace: vela-system
+  stringData:
+    values.yaml: |
+      spire-server:
+        dataStore:
+          sql:
+            password: <the database password>
+  ```
+
+  ```shell
+  vela addon enable experimental/spire trustDomain=prod.acme.io \
+    'valuesFrom[0].kind=Secret' 'valuesFrom[0].name=spire-values' \
+    values.spire-server.dataStore.sql.databaseType=postgres \
+    values.spire-server.dataStore.sql.host=db.acme.io
+  ```
+
+  The Application then names the Secret and not the password. `values` overrides what a Secret gives.
+- **The chart's own references to Secrets**, where it has them. For the database password that is
+  `values.spire-server.dataStore.sql.externalSecret` (`enabled`, `name`, `key`), which points the server at a
+  Secret in its own namespace.
 
 ### What gets installed
 
@@ -286,9 +330,12 @@ Things to know:
   pod is ready and listed behind its Service, which is after the first certificate was issued. The certificate
   with the names follows within seconds, and a server that does not reload for it is refused by clients that
   check the name until it does.
-- **Any user in the container can read the key** (`keyFileMode: "0644"`), so that images running as a non-root
-  user work as they are. The volume is in memory and mounted only in the containers named in `containers`. Set
-  `keyFileMode: "0600"` when the component runs as the same user as the helper.
+- **Any user in the container can read the key** (`keyFileMode: "0644"`), so that the component works whatever
+  user its image runs as. The volume is in memory and mounted only in the containers named in `containers`.
+  The helper itself runs as user 65532 (`runAsUser`), not root, with what the `restricted` Pod Security level
+  asks of a container. Set `keyFileMode: "0600"` when the component runs as that same user.
+- **A change to the helper's properties restarts the component's pods**, because the helper reads its
+  configuration when it starts.
 - **This authenticates the trust domain, not a particular peer.** nginx above accepts any workload with an SVID.
   To accept only `teller`, the server has to check the client's SPIFFE ID, which is in the certificate's URI
   name. Envoy and the SPIFFE libraries do that; plain nginx cannot.
@@ -630,8 +677,10 @@ What the addon installs is an ordinary SPIRE, so any pod on the cluster can use 
 `kubectl`, a Helm chart, an operator's pods. Only the traits need KubeVela; without them you write the few lines
 they would have rendered.
 
-With `defaultIdentity` on, every pod is already entitled to
-`spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>`. To receive it, the pod mounts the Workload API
+With `defaultIdentity` on, a pod is already entitled to
+`spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>`, unless it is in a namespace the chart leaves
+out: SPIRE's own, `kube-system`, `kube-public`, `local-path-storage` and those named `openshift-*` or
+`ibm-*`. The same namespaces are left out for the `spiffe-id` trait. To receive it, the pod mounts the Workload API
 socket, which is all the `spiffe-workload-api` trait does:
 
 ```yaml
@@ -727,6 +776,7 @@ hostname to signed-in users only, and a NetworkPolicy lets nothing but the proxy
      tornjak.auth.clientID=0oa1b2c3d4 \
      tornjak.auth.secretName=tornjak-oidc \
      tornjak.auth.host=tornjak.acme.io \
+     'tornjak.auth.allowedGroups[0]=spire-admins' \
      tornjak.auth.ingressClassName=nginx
    ```
 4. Point DNS for the host at your ingress controller and open `https://tornjak.acme.io`.
@@ -736,14 +786,15 @@ hostname to signed-in users only, and a NetworkPolicy lets nothing but the proxy
 | `issuerURL`, `clientID`, `secretName`, `host` | required | As above. |
 | `ingressClassName` | the cluster's default | Class of the Ingress created for `host`. |
 | `tlsSecretName` | | TLS Secret for `host`. Without it the ingress controller serves its default certificate. |
-| `emailDomains` | `["*"]` | Email domains allowed to sign in. |
+| `emailDomains` | | Email domains allowed to sign in. `["*"]` allows every user the provider authenticates. |
 | `allowedGroups` | | Groups allowed to sign in. The ID token needs a `groups` claim: with Okta, add a groups claim to the application and `groups` to `scope`. |
 | `scope` | `openid email profile` | Scopes requested at sign-in. |
 | `extraArgs` | | Extra oauth2-proxy flags. |
 | `image` | `quay.io/oauth2-proxy/oauth2-proxy:v7.15.6` | The proxy image. |
 
 Everyone who may sign in gets all of Tornjak, including creating entries: the proxy decides who gets in, not what
-they may do. Keep that set small with `allowedGroups` and `emailDomains`.
+they may do. So who that is has to be said: enabling fails unless `emailDomains`, `allowedGroups` or both are
+set. Keep the set small.
 
 The NetworkPolicy protects the backend only if the cluster's network plugin enforces NetworkPolicies. Check that
 it does: from any other pod, `curl -m 5 http://spire-tornjak-backend.spire-server:10000/` should fail to connect.
@@ -761,14 +812,17 @@ let through too. Allow only platform administrators to create pods in that names
 
 #### Without a sign-in
 
-Without `tornjak.auth`, nothing is exposed outside the cluster and nothing protects the backend inside it:
-**every pod in the cluster can reach it.** That is only reasonable on a test cluster. Forward both parts and open
-http://localhost:3000:
+Without `tornjak.auth`, nothing is exposed outside the cluster, and the NetworkPolicy still closes the
+backend's ports to every pod. Reach it with a port-forward, which does not come through the pod network.
+Forward both parts and open http://localhost:3000:
 
 ```shell
 kubectl -n spire-server port-forward svc/spire-tornjak-backend 10000:10000 &
 kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
 ```
+
+Whoever may port-forward into the server's namespace has all of Tornjak, and the same holds for the network
+plugin as with a sign-in: the policy closes nothing where NetworkPolicies are not enforced.
 
 ## Operating it
 
@@ -785,7 +839,10 @@ kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
   - **One replica** (the default). That pod is all of SPIRE, so `restartOnUpgrade` is on: each upgrade of the
     addon that changes what the chart is given restarts the server, the agents and the CSI driver, and
     correcting the setting with another upgrade brings the server back in well under a minute. Workloads are
-    not restarted; they keep the identities they hold and reconnect to the agent.
+    not restarted; they keep the identities they hold and reconnect to the agent. The agents and CSI drivers
+    of every node restart together, though, so for those seconds no pod on the cluster can fetch or renew an
+    identity, and a pod that starts then waits for its volume. On a large cluster, set
+    `restartOnUpgrade=false` and delete a stuck server pod by hand instead.
   - **Several replicas** (`values.spire-server.replicaCount`, with an external database).
     `restartOnUpgrade` is off, because an upgrade already replaces the replicas one at a time and a wrong
     setting stops only the first one it reaches, while the others keep serving. Restarting would stop all of
@@ -796,10 +853,13 @@ kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
     kubectl -n <serverNamespace> get pods -l app.kubernetes.io/name=server
     kubectl -n <serverNamespace> delete pod <the one that is not ready>
     ```
-- **With no server running, changes to SPIRE's resources stop too.** The controller manager runs in the
-  server's pod, and its webhook has to approve every `ClusterSPIFFEID`. While no replica is up, the addon's
-  upgrade is reported as failed and applications that use `spiffe-id` cannot be changed. Both clear when a
-  server is back.
+- **With no server running, changes to SPIRE's resources may stop too.** The controller manager runs in the
+  server's pod, and its webhook checks every `ClusterSPIFFEID`. The chart turns that webhook strict after an
+  install or upgrade, and KubeVela, applying the chart's resources again, turns it lenient: which one holds at
+  a given moment is not something to rely on. While it is strict and no replica is up, the addon's upgrade is
+  reported as failed and applications that use `spiffe-id` cannot be changed, until a server is back. While
+  it is lenient, a `ClusterSPIFFEID` is accepted unchecked when no server answers, and the controller manager
+  reports what is wrong with it later, in its status.
 - **With `waitForReady`, a broken upgrade is slower to get past.** KubeVela retries it, each try waiting for
   the pods, and a corrected upgrade or a disable takes effect after a few of those tries: minutes, not
   seconds.
@@ -816,8 +876,10 @@ kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
   renewed until it is put right. Setting the old trust domain again brings the server back. To move to a new
   one, disable the addon, delete the server's data, which is the PersistentVolumeClaim in the server's
   namespace, and enable it again. That replaces the server's keys and every identity.
-- **Disable:** `vela addon disable spire`. It is refused while applications use the definitions. Workloads stop
-  receiving identities, and the namespaces are kept. The CRDs go too, and with them every `ClusterSPIFFEID`.
+- **Disable:** `vela addon disable spire`. It is refused while applications use `spiffe-helper` or
+  `spiffe-workload-api`, and **not** for applications that use only `spiffe-id`, which is generated and so not
+  among the definitions KubeVela checks. Look for those yourself before disabling. Workloads stop receiving
+  identities, and the namespaces are kept. The CRDs go too, and with them every `ClusterSPIFFEID`.
 
 ## Limits
 
@@ -830,6 +892,13 @@ kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
 - The definitions use the controller manager class `vela-spire`, which this addon sets, so they work only with
   the SPIRE this addon installs.
 - The server runs as one replica with an embedded database. For high availability, give it an external
-  database and more replicas through `values`.
+  database and more replicas through `values`, and its password through [`valuesFrom`](#secrets). The chart's
+  defaults then still need attention for production, all through `values`: nothing spreads the replicas over
+  nodes or zones (`spire-server.topologySpreadConstraints`), there is no disruption budget, and each replica
+  keeps a volume for its keys.
+- Nothing SPIRE runs has resource requests, a priority class or tolerations by default. Agents and CSI drivers
+  therefore do not run on tainted nodes, where pods that mount the socket then wait in `ContainerCreating`,
+  and they are among the first evicted from a node under pressure. Set them through `values`;
+  `values.global.spire.recommendations.priorityClassName=true` gives the node parts a system priority class.
 
 Complete examples are in [examples/spire](https://github.com/kubevela/catalog/tree/master/examples/spire).

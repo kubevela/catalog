@@ -184,3 +184,41 @@ _helper: _deployment & {definition: "../definitions/spiffe-helper"}
 		{name: "spiffe-certs"},
 	]
 }
+
+// The image's own user is root, which a namespace held to the restricted Pod
+// Security level refuses.
+"spiffe-helper: its containers meet the restricted Pod Security level": test.#TraitRender & _helper & {
+	expect: output: spec: template: spec: {
+		initContainers: [{
+			name: "spiffe-helper-init"
+			securityContext: {
+				allowPrivilegeEscalation: false
+				readOnlyRootFilesystem:   true
+				runAsNonRoot:             true
+				runAsUser:                65532
+				runAsGroup:               65532
+				capabilities: drop: ["ALL"]
+				seccompProfile: type: "RuntimeDefault"
+			}
+		}]
+		containers: [_, _, {
+			name: "spiffe-helper"
+			securityContext: {
+				runAsNonRoot: true
+				runAsUser:    65532
+				seccompProfile: type: "RuntimeDefault"
+			}
+		}]
+	}
+}
+
+"spiffe-helper: the user it runs as can be chosen, but not root": test.#TraitRender & _helper & {
+	parameter: runAsUser: 0
+	expect: error: =~"runAsUser"
+}
+
+// The helper reads its configuration at start, so a change has to restart
+// the pods.
+"spiffe-helper: the pod template carries a hash of the configuration": test.#TraitRender & _helper & {
+	expect: output: spec: template: metadata: annotations: "spiffe-helper/config-hash": =~"^[0-9a-f]{64}$"
+}

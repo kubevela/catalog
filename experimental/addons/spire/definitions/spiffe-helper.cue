@@ -1,4 +1,6 @@
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"list"
 	"strings"
 )
@@ -66,12 +68,22 @@ template: {
 		{name: "spiffe-helper-config", mountPath: configDir, readOnly: true},
 		{name: "spiffe-certs", mountPath: helperDir},
 	]
+	// Everything the restricted Pod Security level asks of a container, so
+	// that the trait works in a namespace held to it. The image's own user
+	// is root, which that level refuses.
 	helperSecurity: {
 		allowPrivilegeEscalation: false
 		readOnlyRootFilesystem:   true
+		runAsNonRoot:             true
+		runAsUser:                parameter.runAsUser
+		runAsGroup:               parameter.runAsUser
 		capabilities: drop: ["ALL"]
+		seccompProfile: type: "RuntimeDefault"
 	}
 
+	// The helper reads its configuration when it starts, so a change to it
+	// has to restart the pods: the hash changes with the configuration.
+	patch: spec: template: metadata: annotations: "spiffe-helper/config-hash": hex.Encode(sha256.Sum256(helperConfig))
 	patch: spec: template: spec: {
 		// +patchKey=name
 		volumes: [
@@ -162,6 +174,8 @@ template: {
 		certFileMode: *"0644" | string
 		// +usage=Mode of the private key file and of JWT SVID files, octal. The default lets a container running as any user read it; the volume is in memory and only the containers named above mount it. Tighten it when the helper and the component run as the same user.
 		keyFileMode: *"0644" | string
+		// +usage=User and group the helper containers run as. Any user but root; the files it writes are readable by others through certFileMode and keyFileMode.
+		runAsUser: *65532 | (int & >0)
 		// +usage=The spiffe-helper image.
 		image: *"ghcr.io/spiffe/spiffe-helper:0.12.4" | string
 		// +usage=Resource requests and limits of the helper containers.

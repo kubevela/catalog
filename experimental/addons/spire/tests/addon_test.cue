@@ -59,12 +59,13 @@ import "vela/test"
 						"spire-server": controllerManager: {
 							className: "vela-spire"
 							identities: clusterSPIFFEIDs: default: {
-								enabled:           true
-								spiffeIDTemplate?: _|_
+								enabled:          true
+								spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"
 							}
 						}
 						"spiffe-oidc-discovery-provider": enabled: false
-						"tornjak-frontend"?: _|_
+						"spire-server": tornjak: enabled: false
+						"tornjak-frontend": enabled:      false
 					}
 				}
 			}
@@ -183,8 +184,8 @@ import "vela/test"
 	addon: ".."
 	parameter: tornjak: apiServerURL: "https://tornjak-api.acme.io"
 	expect: components: spire: properties: values: {
-		"spire-server": tornjak?: _|_
-		"tornjak-frontend"?: _|_
+		"spire-server": tornjak: enabled: false
+		"tornjak-frontend": enabled:      false
 	}
 }
 
@@ -199,28 +200,120 @@ _okta: tornjak: {
 	}
 }
 
-"tornjak without auth gets no proxy and no policy": test.#AddonRender & {
+// The same, admitting every user the provider authenticates: who may sign in
+// has to be said.
+_oktaAny: _okta & {tornjak: auth: emailDomains: ["*"]}
+
+// Without a sign-in nothing is exposed, and the backend's ports are still
+// closed to every pod: a port-forward does not come through the pod network.
+"tornjak without auth gets no proxy, and a policy that lets no pod reach the backend": test.#AddonRender & {
 	addon: ".."
 	parameter: tornjak: enabled: true
 	expect: components: {
-		"tornjak-auth"?:   _|_
-		"tornjak-policy"?: _|_
-		spire: dependsOn: ["spire-crds"]
+		"tornjak-auth"?: _|_
+		"tornjak-policy": properties: objects: [{
+			kind: "NetworkPolicy"
+			spec: {
+				podSelector: matchLabels: "app.kubernetes.io/name": "server"
+				ingress: [{
+					ports: [
+						{port: 1, endPort:     9999},
+						{port: 10001, endPort: 10442},
+						{port: 10444, endPort: 65535},
+					]
+				}]
+			}
+		}]
+		spire: {
+			dependsOn: ["spire-crds", "tornjak-policy"]
+			properties: values: "spire-server": nameOverride: "server"
+		}
 	}
+}
+
+"auth: who may sign in has to be said": test.#AddonRender & {
+	addon: ".."
+	parameter: _okta
+	expect: error: =~"emailDomains"
+}
+
+"auth: with groups alone, any address in one of them": test.#AddonRender & {
+	addon: ".."
+	parameter: _okta & {tornjak: auth: allowedGroups: ["spire-admins"]}
+	expect: components: "tornjak-auth": properties: objects: [{spec: template: spec: containers: [{args: [
+		_, _, _, _, _,
+		"--email-domain=*",
+		"--allowed-group=spire-admins",
+		...,
+	]}]}, ...]
+}
+
+// Tornjak comes with its policy or not at all.
+"an extra value cannot install tornjak behind the parameter's back": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "spire-server": tornjak: enabled: true
+	expect: error: =~"tornjak"
+}
+
+"an extra value cannot install tornjak's frontend either": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "tornjak-frontend": enabled: true
+	expect: error: =~"tornjak-frontend"
+}
+
+// The parameter refuses a format without the pod's namespace; an extra value
+// must not be a way round that.
+"an extra value cannot change the default identity's format": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "spire-server": controllerManager: identities: clusterSPIFFEIDs: default: spiffeIDTemplate: "spiffe://x/{{ index .PodMeta.Labels \"app\" }}"
+	expect: error: =~"spiffeIDTemplate"
+}
+
+"chart values can come from a Secret on the control plane": test.#AddonRender & {
+	addon: ".."
+	parameter: valuesFrom: [{kind: "Secret", name: "spire-values"}, {kind: "ConfigMap", name: "spire-more", key: "extra.yaml", optional: true}]
+	expect: components: spire: properties: valuesFrom: [
+		{kind: "Secret", name:    "spire-values"},
+		{kind: "ConfigMap", name: "spire-more", key: "extra.yaml", optional: true},
+	]
+}
+
+"without valuesFrom the chart reads none": test.#AddonRender & {
+	addon: ".."
+	expect: components: spire: properties: valuesFrom?: _|_
+}
+
+"the trust domain has to be one SPIFFE accepts": test.#AddonRender & {
+	addon: ".."
+	parameter: trustDomain: "Not A Domain!"
+	expect: error: =~"disjunction|trustDomain"
+}
+
+"SPIRE cannot be installed into a namespace Kubernetes or KubeVela owns": test.#AddonRender & {
+	addon: ".."
+	parameter: serverNamespace: "default"
+	expect: error: =~"namespaces\\.(server|system)\\.name: undefined field"
+}
+
+"nor its node parts": test.#AddonRender & {
+	addon: ".."
+	parameter: namespace: "kube-system"
+	expect: error: =~"namespaces\\.(server|system)\\.name: undefined field"
 }
 
 "auth settings alone install nothing": test.#AddonRender & {
 	addon: ".."
 	parameter: tornjak: auth: _okta.tornjak.auth
 	expect: components: {
-		"tornjak-auth"?: _|_
-		spire: properties: values: "tornjak-frontend"?: _|_
+		"tornjak-auth"?:   _|_
+		"tornjak-policy"?: _|_
+		spire: properties: values: "tornjak-frontend": enabled: false
 	}
 }
 
 "tornjak with auth is served by a sign-in proxy on one host": test.#AddonRender & {
 	addon: ".."
-	parameter: _okta
+	parameter: _oktaAny
 	expect: components: {
 		spire: properties: values: {
 			"spire-server": tornjak: enabled: true
@@ -357,7 +450,7 @@ _okta: tornjak: {
 
 "auth: the proxy image can come from another registry": test.#AddonRender & {
 	addon: ".."
-	parameter: _okta & {tornjak: auth: image: "registry.acme.io/oauth2-proxy:v7.15.6"}
+	parameter: _oktaAny & {tornjak: auth: image: "registry.acme.io/oauth2-proxy:v7.15.6"}
 	expect: components: "tornjak-auth": properties: objects: [
 		{spec: template: spec: containers: [{image: "registry.acme.io/oauth2-proxy:v7.15.6"}]},
 		{}, {},
@@ -366,7 +459,7 @@ _okta: tornjak: {
 
 "auth in an existing namespace: the policy waits for nothing": test.#AddonRender & {
 	addon: ".."
-	parameter: _okta & {createNamespace: false}
+	parameter: _oktaAny & {createNamespace: false}
 	expect: components: {
 		"tornjak-policy": dependsOn?: _|_
 		spire: dependsOn: ["spire-crds", "tornjak-policy"]
@@ -519,7 +612,7 @@ _partner: {
 // server's pods by name; renaming them would leave it selecting nothing.
 "auth: an extra value cannot rename the server's pods": test.#AddonRender & {
 	addon: ".."
-	parameter: _okta & {
+	parameter: _oktaAny & {
 		values: "spire-server": nameOverride: "identity-server"
 	}
 	expect: error: =~"nameOverride"
@@ -527,7 +620,7 @@ _partner: {
 
 "auth: the server's pods keep the name the policy selects": test.#AddonRender & {
 	addon: ".."
-	parameter: _okta
+	parameter: _oktaAny
 	expect: components: {
 		spire: properties: values: "spire-server": nameOverride: "server"
 		"tornjak-policy": properties: objects: [{spec: podSelector: matchLabels: "app.kubernetes.io/name": "server"}]
@@ -621,7 +714,7 @@ _partner: {
 
 "auth: the proxy runs where the server does, and meets the restricted level": test.#AddonRender & {
 	addon: ".."
-	parameter: _okta
+	parameter: _oktaAny
 	expect: components: {
 		"tornjak-policy": properties: objects: [{metadata: namespace: "spire-server"}]
 		"tornjak-auth": properties: objects: [{

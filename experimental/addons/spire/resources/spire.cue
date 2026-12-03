@@ -1,5 +1,7 @@
 package main
 
+import "list"
+
 _chartRepo: "https://spiffe.github.io/helm-charts-hardened/"
 
 // The class the controller manager answers to. The definitions this addon
@@ -11,6 +13,9 @@ _className: "vela-spire"
 // namespace of their own and the server, with its signing keys, is kept out
 // of the one namespace that has to allow privileged pods.
 _oneNamespace: parameter.serverNamespace == parameter.namespace
+
+_reservedNamespaces: ["default", "kube-system", "kube-public", "kube-node-lease", "vela-system"]
+_reservedNamespaceRefused: {}
 
 #namespace: {
 	#name:  string
@@ -64,6 +69,15 @@ _values: {
 		namespaces: {
 			system: name: "\(parameter.namespace)"
 			server: name: "\(parameter.serverNamespace)"
+			// A namespace of Kubernetes' or KubeVela's own is refused: the
+			// addon would change its Pod Security level. Referring to a
+			// field that does not exist is what fails the render.
+			if list.Contains(_reservedNamespaces, parameter.namespace) {
+				system: name: _reservedNamespaceRefused[parameter.namespace]
+			}
+			if list.Contains(_reservedNamespaces, parameter.serverNamespace) {
+				server: name: _reservedNamespaceRefused[parameter.serverNamespace]
+			}
 		}
 		if parameter.jwtIssuer != _|_ {
 			jwtIssuer: parameter.jwtIssuer
@@ -73,8 +87,13 @@ _values: {
 		className: _className
 		identities: clusterSPIFFEIDs: default: {
 			enabled: parameter.defaultIdentity
+			// Always written out, so that an extra value cannot give the
+			// default identity a format the parameter would have refused.
 			if parameter.identityTemplate != _|_ {
-				spiffeIDTemplate: parameter.identityTemplate
+				spiffeIDTemplate: "\(parameter.identityTemplate)"
+			}
+			if parameter.identityTemplate == _|_ {
+				spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"
 			}
 		}
 	}
@@ -92,10 +111,16 @@ _values: {
 			}
 		}
 	}
-	if _tornjakAuth {
+	if parameter.tornjak.enabled {
 		// The NetworkPolicy that guards the Tornjak backend finds the server's
 		// pods by this name, so an extra value must not give them another.
 		"spire-server": nameOverride: "server"
+	}
+	if !parameter.tornjak.enabled {
+		// Tornjak comes with its NetworkPolicy or not at all: an extra value
+		// cannot switch it on behind the parameter's back.
+		"spire-server": tornjak: enabled: false
+		"tornjak-frontend": enabled:      false
 	}
 	if parameter.values != _|_ {
 		parameter.values
@@ -138,10 +163,10 @@ spireCRDs: {
 spire: {
 	name: "spire"
 	type: "helmchart"
-	if _tornjakAuth {
+	if parameter.tornjak.enabled {
 		dependsOn: ["spire-crds", "tornjak-policy"]
 	}
-	if !_tornjakAuth {
+	if !parameter.tornjak.enabled {
 		dependsOn: ["spire-crds"]
 	}
 	properties: {
@@ -168,6 +193,9 @@ spire: {
 			// the controller manager whose webhook every change to SPIRE's
 			// resources has to pass.
 			recreatePods: _restartOnUpgrade
+		}
+		if parameter.valuesFrom != _|_ {
+			valuesFrom: parameter.valuesFrom
 		}
 		values: _values
 	}
