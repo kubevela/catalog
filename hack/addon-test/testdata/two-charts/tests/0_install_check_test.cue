@@ -494,3 +494,61 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 		calls: "vela/kube": {"#List": _} @exact()
 	}
 }
+
+// Argo CD drops its tracking annotation from the CRDs it keeps, and a chart need not label them, so all that is left
+// is Argo CD's name in their managed fields. These cases come last: such a CRD is a candidate for every case after it.
+#ArgoManaged: {
+	#CRD
+	_plural:  string
+	_manager: *"argocd-controller" | string
+	out: metadata: managedFields: [{manager: _manager, operation: "Apply", apiVersion: "apiextensions.k8s.io/v1", fieldsType: "FieldsV1", fieldsV1: "f:spec": {}}]
+}
+
+"owners on vela renders the charts to learn which CRDs Argo CD manages are theirs, passing values as a file": test.#WorkflowStepExec & _owners & {
+	parameter: {
+		repoURL: "https://charts.example"
+		charts: [
+			{name: "render-crds", source: "render-crds", release: "render-crds", version: "1.2.3", values: {}, crds: true},
+			{name: "render", source: "render", release: "render", version: "1.2.3", values: {greeting: "$(touch /tmp/owned) 'quoted'"}, crds: false},
+		]
+	}
+	resources: [
+		(#ArgoManaged & {_plural: "queues"}).out,
+		(#ArgoManaged & {_plural: "pallets", _annotations: "meta.helm.sh/release-name": "pallets"}).out,
+		(#ArgoManaged & {_plural: "crates", _manager: "kubectl-client-side-apply"}).out,
+	]
+	expect: {
+		phase:   "running"
+		message: "stamping the CRDs Argo CD left for Helm to take into the releases: queues.demo.example (if a chart renders it)"
+		calls: "vela/kube": "#Apply": [{
+			$params: value: {kind: "ServiceAccount", metadata: name: "two-charts-adopt-crds"}
+		}, {
+			$params: value: {kind: "ClusterRole", rules: [{resourceNames: ["queues.demo.example"] @exact()}]}
+		}, {
+			$params: value: {kind: "ClusterRoleBinding"}
+		}, {
+			// The charts and their values go in as data, never through the shell.
+			$params: value: {kind: "ConfigMap", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, data: {
+				"charts.json": "[{\"chart\":\"render-crds\",\"release\":\"render-crds\",\"repo\":\"https://charts.example\",\"version\":\"1.2.3\",\"crds\":true},{\"chart\":\"render\",\"release\":\"render\",\"repo\":\"https://charts.example\",\"version\":\"1.2.3\",\"crds\":false}]"
+				"values-0.json": "{}"
+				"values-1.json": "{\"greeting\":\"$(touch /tmp/owned) 'quoted'\"}"
+			} @exact()}
+		}, {
+			$params: value: {kind: "Job", spec: template: spec: {
+				containers: [{env: [{name: "CRDS", value: ""}, {name: "NAMESPACE", value: "demo"}, {name: "CANDIDATES", value: "queues.demo.example"}, {name: "HOME", value: "/tmp"}] @exact()}]
+				volumes: [{name: "tmp"}, {name: "charts", configMap: name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$"}]
+			}}
+		}] @exact()
+	}
+}
+
+"owners renders OCI charts by their reference": test.#WorkflowStepExec & _owners & {
+	parameter: {
+		repoURL: "oci://registry.example/charts/"
+		charts: [{name: "render", source: "render", release: "render", version: "1.2.3", values: {}, crds: true}]
+	}
+	resources: [(#ArgoManaged & {_plural: "bins"}).out]
+	expect: calls: "vela/kube": "#Apply": [_, _, _, {
+		$params: value: data: "charts.json": "[{\"chart\":\"oci://registry.example/charts/render\",\"release\":\"render\",\"repo\":\"\",\"version\":\"1.2.3\",\"crds\":true}]"
+	}, _]
+}
