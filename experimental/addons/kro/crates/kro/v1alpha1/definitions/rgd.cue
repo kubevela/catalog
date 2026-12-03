@@ -61,7 +61,26 @@ template: {
 		}
 	}
 
+	if parameter.aggregationRole && parameter.schema.plural != _|_ {
+		outputs: "aggregation-role": {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "ClusterRole"
+			metadata: {
+				name: "kro:controller:\(parameter.schema.plural).\(parameter.schema.group)"
+				labels: "rbac.kro.run/aggregate-to-controller": "true"
+			}
+			rules: [{
+				apiGroups: [parameter.schema.group]
+				resources: [parameter.schema.plural, "\(parameter.schema.plural)/status"]
+				verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+			}]
+		}
+	}
+
 	errs: [
+		if parameter.aggregationRole && parameter.schema.plural == _|_ {
+			"aggregationRole needs schema.plural: kro names the kind's resource with an English pluraliser this definition can't repeat, so set schema.plural to that name, such as webapps"
+		},
 		for r in parameter.resources if (r.template != _|_) == (r.externalRef != _|_) {
 			"resource \(r.id) needs exactly one of template or externalRef"
 		},
@@ -91,7 +110,7 @@ template: {
 			// +usage=Namespaced for instances in a namespace, or Cluster for cluster-wide ones
 			// +ui:label=Scope
 			scope: *"Namespaced" | "Cluster"
-			// +usage=Plural of the kind, which names its resource and CRD. Default: kro's English plural of the lowercased kind, which is not always right, such as podinfoes for PodInfo
+			// +usage=Plural of the kind, which names its resource and CRD. Default: kro's English plural of the lowercased kind, which is not always right, such as podinfoes for PodInfo. Can't change once the RGD exists. Needed by aggregationRole
 			// +ui:advanced
 			// +ui:label=Plural
 			plural?: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,63}$"
@@ -164,5 +183,9 @@ template: {
 			// +ui:label=For Each
 			forEach?: [...{[string]: string}]
 		}]
+		// +usage=Also create a ClusterRole labelled rbac.kro.run/aggregate-to-controller: "true" that grants the kind this RGD makes and its status, for kro installed with controllerAccess aggregation. Needs schema.plural. Roles for the kinds the resources use are still yours to write. Default: false
+		// +ui:advanced
+		// +ui:label=Aggregation Role
+		aggregationRole: *false | bool
 	}
 }

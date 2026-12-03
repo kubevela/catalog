@@ -104,10 +104,28 @@ leaves you. `controllerAccess` sets it:
 | `controllerAccess` | kro may manage | So |
 | --- | --- | --- |
 | `unrestricted` (the default, as kro's own chart) | every kind, cluster-wide | every RGD works as written |
-| `aggregation` | kro's own APIs, plus whatever ClusterRoles labelled `rbac.kro.run/aggregate-to-controller: "true"` grant | each RGD needs such a ClusterRole for the kind it makes, and for each kind its resources create or read. Without the first the RGD never goes Active; without the others its instances fail on a permission error |
+| `aggregation` | kro's own APIs, plus whatever ClusterRoles labelled `rbac.kro.run/aggregate-to-controller: "true"` grant | each RGD needs such a ClusterRole for the kind it makes (`aggregationRole` on the `rgd` component makes it), and for each kind its resources create or read. Without the first the RGD never goes Active; without the others its instances fail on a permission error |
 
-With `aggregation`, a ClusterRole like this lets kro serve the `WebApp` kind from the example below, and manage the
-Deployments and Services its instances get:
+With `aggregation`, the `rgd` component makes the role for its own kind when you ask: set `aggregationRole: true` and
+`schema.plural`. The role is a ClusterRole named `kro:controller:<plural>.<group>`, labelled for kro's aggregation, that
+grants the kind and its `status`, and it goes when the component does. It needs `schema.plural` because kro names the
+kind's resource with an English pluraliser the definition can't repeat (`PodInfo` becomes `podinfoes`), so the
+component refuses the role without it. For an RGD that already exists without `schema.plural`, set it to the plural kro
+already serves, which `kubectl api-resources --api-group=<group>` lists: a different one makes a new CRD.
+
+```yaml
+    - name: web-app
+      type: kro/v1alpha1/rgd
+      properties:
+        aggregationRole: true
+        schema:
+          kind: WebApp
+          plural: webapps
+          ...
+```
+
+The kinds an RGD's resources use are still yours to grant. This ClusterRole lets kro manage the Deployments and
+Services that `WebApp` instances in the example below get:
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -117,9 +135,6 @@ metadata:
   labels:
     rbac.kro.run/aggregate-to-controller: "true"
 rules:
-  - apiGroups: ["kro.run"]
-    resources: ["webapps", "webapps/status"]
-    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["apps"]
     resources: ["deployments"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
