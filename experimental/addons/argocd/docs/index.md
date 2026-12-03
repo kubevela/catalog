@@ -100,8 +100,8 @@ HelmRelease, and Flux uninstalls Argo CD, leaving the CRDs with `keepCRDs` on, a
 **Don't pair it with the fluxcd addon on `installWith=argo`.** Each then runs the other. It works while both are up,
 but neither addon can be disabled, as each depends on the other, and if both go down, neither can bring the other back.
 The addons can't refuse it, as neither sees the other's parameters. To get out of it, put this addon back on
-`installWith=vela` first (fluxcd can't go back to `vela` in place while Argo CD installed it), then disable the two as
-usual. `vela addon disable --force` is no way out: disabling argocd that way removes Argo CD, so the Application that
+`installWith=vela` first (fluxcd's move from `argo` back to `vela` is refused, as Helm won't take over what Argo CD
+applied), then disable the two as usual. `vela addon disable --force` is no way out: disabling argocd that way removes Argo CD, so the Application that
 installed Flux keeps Argo CD's finalizer for good and disabling fluxcd never finishes, while Flux runs on with nothing
 managing it.
 
