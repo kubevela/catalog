@@ -1,0 +1,3 @@
+kind: guard
+description: Refuses while a ScaledObject, ScaledJob or TriggerAuthentication carries a setting KEDA removed since 2.8, naming each, since KEDA 2.21 would stop scaling it
+from: {major: 2, minor: "<21"}

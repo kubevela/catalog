@@ -80,7 +80,7 @@ _keep: "helm.sh/resource-policy": "keep"
 "needs no fluxcd unless installed with Flux": test.#AddonRender & {
 	addon: ".."
 	expect: plan: {
-		scenarios: {flux: false, argo: false, "http-addon": false, "keda-2.21": true, "keda-2.20": false}
+		scenarios: {flux: false, argo: false, "http-addon": false, "keda-2-21": true, "keda-2-20": false}
 		dependencies?: _|_
 	}
 }
@@ -108,7 +108,7 @@ _keep: "helm.sh/resource-policy": "keep"
 		}
 		definitions: TraitDefinition: "keda-auto-scaler": _
 		configTemplates: "config-template-keda-credentials": _
-		plan: scenarios: {"keda-2.21": false, "keda-2.20": false}
+		plan: scenarios: {"keda-2-21": false, "keda-2-20": false}
 	}
 }
 
@@ -199,8 +199,8 @@ _keep: "helm.sh/resource-policy": "keep"
 
 "refuses another major, which has no definitions here": test.#AddonRender & {
 	addon: ".."
-	parameter: version: "^3"
-	expect: error: =~"version \\^3 is major 3: this addon has definitions for major 2"
+	parameter: version: "3.0.0"
+	expect: error: =~"version 3.0.0 is major 3: this addon has definitions for major 2"
 }
 
 "refuses a version it cannot read": test.#AddonRender & {
@@ -220,7 +220,7 @@ _keep: "helm.sh/resource-policy": "keep"
 	parameter: version: "2.20.2"
 	facts: {vela: "v1.12.0", kubernetes: "v1.33.4"}
 	expect: {
-		plan: scenarios: {"keda-2.20": true, "keda-2.21": false}
+		plan: scenarios: {"keda-2-20": true, "keda-2-21": false}
 		components: keda: properties: chart: version: "2.20.2"
 	}
 }

@@ -1,0 +1,2 @@
+kind: detect
+description: The KEDA version the 2.x addon's HelmRelease installed, while it still manages the release
