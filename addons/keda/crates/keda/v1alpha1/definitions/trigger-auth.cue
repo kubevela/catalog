@@ -1,5 +1,6 @@
 "trigger-auth": {
 	type:        "component"
+	alias:       "KEDA Trigger Authentication"
 	description: "Credentials for KEDA's scalers, as a TriggerAuthentication (or, with scope cluster, a ClusterTriggerAuthentication): from a keda-credentials Config's Secret, other Secrets or ConfigMaps, the workload's environment, a cloud pod identity, HashiCorp Vault or a bound service account token. Triggers name it in authentication."
 	attributes: {
 		workload: type: "autodetects.core.oam.dev"
@@ -43,14 +44,19 @@ template: {
 	_c: *parameter.credentials | {}
 	_read: [
 		if parameter.credentials != _|_ if _c.type != "other" for k in _keys[_c.type] {k},
-		if parameter.credentials != _|_ for k in _c.alsoRead {k},
+		if parameter.credentials != _|_ for k in *_c.alsoRead | [] {k},
 	]
+	// Each pod identity field and the provider it is for.
+	_forProvider: {roleArn: "aws", identityOwner: "aws", identityId: "azure-workload", identityTenantId: "azure-workload"}
 	_sources: [for k in ["credentials", "secrets", "configMaps", "env", "podIdentity", "vault", "boundServiceAccountTokens"] if parameter[k] != _|_ {k}]
 
 	errs: [
 		if len(_sources) == 0 {"trigger-auth needs credentials, secrets, configMaps, env, podIdentity, vault or boundServiceAccountTokens"},
 		if parameter.credentials != _|_ if len(_read) == 0 {"credentials of type other need alsoRead: the keys the Secret holds, by the names KEDA reads"},
 		if parameter.scope == "cluster" if parameter.env != _|_ {"env reads the scaled workload's environment, which a cluster-wide trigger-auth has no one workload for"},
+		if parameter.podIdentity != _|_ for f, p in _forProvider if parameter.podIdentity[f] != _|_ if parameter.podIdentity.provider != p {
+			"podIdentity.\(f) is for provider \(p), not \(parameter.podIdentity.provider)"
+		},
 	]
 
 	output: {
@@ -106,12 +112,26 @@ template: {
 		}
 	}
 
-	#Ref: {
+	#SecretRef: {
 		// +usage=The name KEDA reads it as, from the scaler's TriggerAuthentication section, such as password or bearerToken
 		// +ui:label=Parameter
 		parameter: =~"."
-		// +usage=Its name
-		// +ui:label=Name
+		// +usage=The Secret's name
+		// +ui:label=Secret
+		// +ui:type=SecretSelect
+		name: =~"."
+		// +usage=The key holding the value
+		// +ui:label=Key
+		// +ui:type=SecretKeySelect
+		key: =~"."
+	}
+
+	#ConfigMapRef: {
+		// +usage=The name KEDA reads it as, from the scaler's TriggerAuthentication section, such as host or vhostName
+		// +ui:label=Parameter
+		parameter: =~"."
+		// +usage=The ConfigMap's name
+		// +ui:label=ConfigMap
 		name: =~"."
 		// +usage=The key holding the value
 		// +ui:label=Key
@@ -125,27 +145,45 @@ template: {
 		// +usage=A keda-credentials Config: the Secret it wrote, read by the keys its type has
 		// +ui:label=Credentials
 		credentials?: {
-			// +usage=The Config's name, which is the name of its Secret
-			// +ui:label=Secret
+			// +usage=The keda-credentials Config's name, which is the name of its Secret
+			// +ui:label=Config
+			// +ui:optionsFrom=configs:keda-credentials
 			secret: =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
 			// +usage=The Config's type, which says the keys its Secret holds
 			// +ui:label=Type
+			// +ui:optionLabel=basic:Basic
+			// +ui:optionLabel=bearer:Bearer Token
+			// +ui:optionLabel=api-key:API Key
+			// +ui:optionLabel=tls:TLS Client Certificate
+			// +ui:optionLabel=rabbitmq:RabbitMQ
+			// +ui:optionLabel=kafka:Kafka SASL
+			// +ui:optionLabel=postgresql:PostgreSQL
+			// +ui:optionLabel=redis:Redis
+			// +ui:optionLabel=azure-servicebus:Azure Service Bus
+			// +ui:optionLabel=aws-access-key:AWS Access Key
+			// +ui:optionLabel=gcp-service-account:GCP Service Account
+			// +ui:optionLabel=datadog:Datadog
+			// +ui:optionLabel=github:GitHub
+			// +ui:optionLabel=other:Other
 			type: "basic" | "bearer" | "api-key" | "tls" | "rabbitmq" | "kafka" | "postgresql" | "redis" | "azure-servicebus" | "aws-access-key" | "gcp-service-account" | "datadog" | "github" | "other"
 			// +usage=Keys to read beyond those the type always has: ca or keyPassword for tls, username for redis, datadogSite for datadog, or every key for other
 			// +ui:label=Also Read
-			alsoRead: *[] | [...string]
+			alsoRead?: [...string]
 		}
 		// +usage=Values from Secrets of your own, key by key
 		// +ui:advanced
 		// +ui:label=Secrets
-		secrets?: [...#Ref]
+		// +ui:itemLabel=parameter
+		secrets?: [...#SecretRef]
 		// +usage=Values from ConfigMaps, key by key, for settings that aren't secret
 		// +ui:advanced
-		// +ui:label=ConfigMaps
-		configMaps?: [...#Ref]
+		// +ui:label=Config Maps
+		// +ui:itemLabel=parameter
+		configMaps?: [...#ConfigMapRef]
 		// +usage=Values from the scaled workload's environment variables
 		// +ui:advanced
 		// +ui:label=Env
+		// +ui:itemLabel=parameter
 		env?: [...{
 			// +usage=The name KEDA reads it as
 			// +ui:label=Parameter
@@ -162,19 +200,28 @@ template: {
 		podIdentity?: {
 			// +usage=aws, azure-workload or gcp
 			// +ui:label=Provider
+			// +ui:optionLabel=aws:AWS
+			// +ui:optionLabel=azure-workload:Azure Workload Identity
+			// +ui:optionLabel=gcp:GCP
 			provider: "aws" | "azure-workload" | "gcp"
-			// +usage=For aws: the IAM role to assume. Leave empty to use KEDA's own
-			// +ui:label=Role ARN
-			roleArn?: =~"^arn:aws"
-			// +usage=For aws, without roleArn: keda uses KEDA's role; workload the scaled workload's
-			// +ui:label=Identity Owner
-			identityOwner?: "keda" | "workload"
-			// +usage=For azure-workload: the managed identity's client ID, if not KEDA's
-			// +ui:label=Identity ID
-			identityId?: string
-			// +usage=For azure-workload: its tenant ID, if not KEDA's
-			// +ui:label=Identity Tenant ID
-			identityTenantId?: string
+			if provider == "aws" {
+				// +usage=The IAM role to assume. Leave empty to use KEDA's own
+				// +ui:label=Role ARN
+				roleArn?: =~"^arn:aws"
+				// +usage=Without roleArn, whose role: keda uses KEDA's, workload the scaled workload's
+				// +ui:label=Identity Owner
+				// +ui:optionLabel=keda:KEDA
+				// +ui:optionLabel=workload:Workload
+				identityOwner?: "keda" | "workload"
+			}
+			if provider == "azure-workload" {
+				// +usage=The managed identity's client ID, if not KEDA's
+				// +ui:label=Identity ID
+				identityId?: string
+				// +usage=Its tenant ID, if not KEDA's
+				// +ui:label=Identity Tenant ID
+				identityTenantId?: string
+			}
 		}
 		// +usage=Values from HashiCorp Vault, signing in with Kubernetes auth
 		// +ui:advanced
@@ -198,6 +245,7 @@ template: {
 			serviceAccountName?: =~"."
 			// +usage=Each value to read
 			// +ui:label=Secrets
+			// +ui:itemLabel=parameter
 			secrets: [...{
 				// +usage=The name KEDA reads it as
 				// +ui:label=Parameter
@@ -210,12 +258,16 @@ template: {
 				key: =~"."
 				// +usage=secretV2 (KV version 2), secret (KV version 1) or pki
 				// +ui:label=Type
+				// +ui:optionLabel=secretV2:KV Version 2
+				// +ui:optionLabel=secret:KV Version 1
+				// +ui:optionLabel=pki:PKI
 				type: *"secretV2" | "secret" | "pki"
 			}] & [_, ...]
 		}
 		// +usage=Short-lived tokens for a ServiceAccount in the trigger-auth's namespace, for scalers whose endpoint checks Kubernetes tokens. From KEDA 2.21 each ServiceAccount needs an entry in the keda addon's tokenAudiences, naming the audience its endpoint accepts
 		// +ui:advanced
 		// +ui:label=Bound Service Account Tokens
+		// +ui:itemLabel=parameter
 		boundServiceAccountTokens?: [...{
 			// +usage=The name KEDA reads it as, such as bearerToken
 			// +ui:label=Parameter

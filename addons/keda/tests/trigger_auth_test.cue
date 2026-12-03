@@ -83,6 +83,16 @@ _ta: {
 	expect: output: spec: podIdentity: {provider: "azure-workload", identityId: "00000000-0000-0000-0000-000000000001"} @exact()
 }
 
+"refuses an AWS pod identity field with another provider": test.#ComponentRender & _ta & {
+	parameter: podIdentity: {provider: "gcp", roleArn: "arn:aws:iam::111122223333:role/shop-sqs"}
+	expect: error: =~"podIdentity.roleArn is for provider aws, not gcp"
+}
+
+"refuses an Azure pod identity field with another provider": test.#ComponentRender & _ta & {
+	parameter: podIdentity: {provider: "aws", identityTenantId: "00000000-0000-0000-0000-000000000002"}
+	expect: error: =~"podIdentity.identityTenantId is for provider azure-workload, not aws"
+}
+
 "Vault as KEDA's operator, with KEDA 2.21's own token": test.#ComponentRender & _ta & {
 	parameter: vault: {
 		address: "https://vault.vault.svc:8200"
