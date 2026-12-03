@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Checks that each addon built on the shared install has what an addon needs.
+# Checks that each addon built on the shared install, or shipping a crate, has what an addon needs.
 #
-# An addon with resources/install.cue must have:
+# An addon with resources/install.cue or crates/ must have:
 #   metadata.yaml   name, version, description, url, a system.vela floor, tags from
 #                   hack/addon-check/tags.txt (a CNCF maturity and a landscape subcategory),
 #                   and an icon URL that serves an image; url is the chart's home, read from
 #                   the chart repository in template.cue (both fetched unless --offline), or for
-#                   a chart with no home, the addon's entry in hack/addon-check/homes.yaml
+#                   a chart with no home, the addon's entry in hack/addon-check/homes.yaml; an
+#                   addon that installs no chart has no home to compare url with
 #   README.md       for the catalog
 #   docs/index.md   the reference page copied to the documentation site, with a title; every
 #                   page under docs/ links the site by absolute URL (/docs/..., /addons/...,
@@ -82,7 +83,7 @@ failed=0
 
 for dir in "$root"/addons/*/ "$root"/experimental/addons/*/; do
 	addon=${dir%/}
-	[ -f "$addon/resources/install.cue" ] || continue
+	[ -f "$addon/resources/install.cue" ] || [ -d "$addon/crates" ] || continue
 	name=${addon#"$root"/}
 	# Packaging lints the addon first. It packages a copy, since it writes a Chart.yaml into the directory it packages,
 	# with an empty kubeconfig, since it would otherwise read CUE packages from whatever cluster the context names.
@@ -144,8 +145,8 @@ if template is None:
     out.append("no template.cue")
 repo = re.search(r'repoURL:\s*"([^"]+)"', template or "")
 source = re.search(r'source:\s*"([^"]+)"', template or "")
-# An OCI repository has no index.yaml; its chart's home goes unchecked.
-if not offline and meta.get("url") and template is not None and not (repo and repo.group(1).startswith("oci://")):
+# An OCI repository has no index.yaml, and an addon that installs no chart has no chart: neither home is checked.
+if not offline and meta.get("url") and repo and source and not repo.group(1).startswith("oci://"):
     index = fetch(repo.group(1).rstrip("/") + "/index.yaml") if repo and source else None
     if index is None:
         out.append("template.cue: cannot read the chart repository's index to compare url")
