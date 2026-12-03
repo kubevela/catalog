@@ -87,6 +87,7 @@ template: {
 			// +ui:label=TLS Secret
 			tlsSecret?: string
 			// +usage=Namespaces whose routes may attach: Same, the Gateway's own, or All
+			// +ui:advanced
 			// +ui:label=Allowed Namespaces
 			allowedNamespaces: *"Same" | "All"
 		}]
