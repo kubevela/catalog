@@ -30,7 +30,7 @@ vela addon enable datadog-operator installWith=flux                       # thro
 | `datadog-operator/v1alpha1/slo-correction` | Component | A window an SLO leaves out |
 | `datadog-operator/v1alpha1/notification-rule` | Component | A monitor notification rule |
 | `datadog-operator/v1alpha1/notebook` | Component | A notebook |
-| `datadog-operator/v1alpha1/service` | Trait | Unified service tags, and the admission controller's injection |
+| `datadog-operator/v1alpha1/service` | Trait | Unified service tags, the logs source, and the admission controller's `DD_` variables |
 | `datadog-operator/v1alpha1/autoscaler` | Trait | A DatadogPodAutoscaler on the workload |
 | `datadog-operator/v1alpha1/instrumentation` | Trait | A DatadogInstrumentation: tracers, checks and logs for the workload |
 | `datadog-operator/v1alpha1/uptime-check` | Trait | A Synthetic HTTP test of the component's endpoint |

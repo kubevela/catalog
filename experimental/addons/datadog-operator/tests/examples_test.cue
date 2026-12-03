@@ -362,7 +362,6 @@ _service: yaml.Unmarshal(#"""
 	          properties:
 	            env: prod
 	            version: 1.4.2
-	            language: java
 	            logsSource: java
 	"""#)
 
@@ -371,7 +370,7 @@ _service: yaml.Unmarshal(#"""
 	context: {name: _service.spec.components[0].name, namespace: _service.metadata.namespace}
 	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: _service.spec.components[0].name, spec: template: spec: containers: [{name: _service.spec.components[0].name, image: _service.spec.components[0].properties.image}]}
 	parameter: _service.spec.components[0].traits[0].properties
-	expect: output: spec: template: metadata: annotations: "admission.datadoghq.com/java-lib.version": "latest"
+	expect: output: spec: template: metadata: {labels: "tags.datadoghq.com/service": "shop", annotations: "ad.datadoghq.com/shop.logs": "[{\"source\":\"java\",\"service\":\"shop\"}]"}
 }
 
 _autoscaler: yaml.Unmarshal(#"""

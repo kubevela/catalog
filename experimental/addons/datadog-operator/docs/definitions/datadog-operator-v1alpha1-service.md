@@ -1,6 +1,6 @@
 ## Example
 
-Tags the shop Deployment as service `shop`, version `1.4.2`, in prod, and has the admission controller inject Datadog's Java tracer.
+Tags the shop Deployment as service `shop`, version `1.4.2`, in prod, with its logs through Datadog's Java pipeline. Tracers come from the instrumentation trait.
 
 ```yaml
 apiVersion: core.oam.dev/v1beta1
@@ -19,6 +19,5 @@ spec:
           properties:
             env: prod
             version: 1.4.2
-            language: java
             logsSource: java
 ```

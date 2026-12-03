@@ -180,9 +180,8 @@ Every parameter is on the [parameters page](/addons/catalog/datadog-operator/par
 
 ## The service trait
 
-`service` tags a component's workload with Datadog's unified service tags (`env`, `service`, `version`) and asks the
-agent's admission controller to inject `DD_` variables, the agent's socket and, for a `language`, Datadog's tracing
-library into its pods:
+`service` tags a component's workload with Datadog's unified service tags (`env`, `service`, `version`), names its
+logs' source, and asks the agent's admission controller to inject `DD_` variables and the agent's socket into its pods:
 
 ```yaml
 traits:
@@ -190,11 +189,22 @@ traits:
     properties:
       env: prod
       version: 1.4.2
-      language: java
 ```
 
 It needs `features.admissionController`, on by default. The older `datadog` addon's `datadog` trait assumes an agent
 someone installed by hand, and mounts its socket from the node itself; with this addon, use `service`.
+
+To trace the service, add the `instrumentation` trait with the tracer for its language; Single Step Instrumentation
+injects it into the pods:
+
+```yaml
+traits:
+  - type: datadog-operator/v1alpha1/instrumentation
+    properties:
+      apm:
+        tracers:
+          java: "1"
+```
 
 ## Autoscaling on a Datadog metric
 
@@ -227,7 +237,6 @@ and moves to `2.33.0`, updating the CRDs in place; `replicas`, `resources`, `nod
 `features`, `agentSpec`, `imageRegistry`, `keepCRDs` and a `values` override reach the chart or the DatadogAgent; and
 every definition's example applies. Those the operator writes to Datadog report the `apiResources` switch they wait
 for, then Datadog's answer to the dummy key (`403 Forbidden`); `metric` waits for an autoscaler, then reports the same
-once an HPA reads it. The `service` trait's tags reached the pods and the admission controller injected the tracer;
-`instrumentation`, `autoscaler` and `agent-profile` went healthy. Disabling removed the agents before the operator,
+once an HPA reads it. The `service` trait's tags reached the pods; `instrumentation`, `autoscaler` and `agent-profile` went healthy. Disabling removed the agents before the operator,
 leaving what [What disabling leaves](#what-disabling-leaves) lists, with KubeVela on the cluster itself, with Argo CD,
 and on a spoke; and with Flux in an earlier run. Nothing has reached Datadog from it.

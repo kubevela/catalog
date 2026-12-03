@@ -41,7 +41,7 @@ parameter: {
 		// +ui:advanced
 		// +ui:label=Service Monitoring
 		serviceMonitoring: *false | bool
-		// +usage=Datadog's admission controller, which injects DD_ variables, tracing libraries and the agent's socket into pods that ask for them, as the datadog-operator/v1alpha1/service trait's do
+		// +usage=Datadog's admission controller, which injects DD_ variables, tracing libraries and the agent's socket into pods that ask for them, through the datadog-operator/v1alpha1/service and instrumentation traits
 		// +ui:label=Admission Controller
 		admissionController: *true | bool
 		// +usage=Run cluster checks, such as checks on Services or databases outside the cluster, from the Cluster Agent

@@ -39,21 +39,16 @@ _tags: {
 	expect: output: spec: template: metadata: labels: "tags.datadoghq.com/service": "storefront"
 }
 
-"a language injects Datadog's tracing library, at the version given": test.#TraitRender & _service & {
-	parameter: {env: "prod", version: "1.4.2", language: "java", libraryVersion: "v1"}
-	expect: output: spec: template: metadata: {
-		annotations: {"admission.datadoghq.com/java-lib.version": "v1"} @exact()
-	}
-}
-
-"the library is the latest by default": test.#TraitRender & _service & {
-	parameter: {env: "prod", version: "1.4.2", language: "python"}
-	expect: output: spec: template: metadata: annotations: "admission.datadoghq.com/python-lib.version": "latest"
+"injects no tracer, a language given or not: instrumentation's apm does that": test.#TraitRender & _service & {
+	parameter: {env: "prod", version: "1.4.2", language: "java"}
+	expect: output: spec: template: metadata: annotations?: _|_
 }
 
 "logsSource names the source of the component's container's logs": test.#TraitRender & _service & {
 	parameter: {env: "prod", version: "1.4.2", logsSource: "nginx"}
-	expect: output: spec: template: metadata: annotations: "ad.datadoghq.com/shop.logs": "[{\"source\":\"nginx\",\"service\":\"shop\"}]"
+	expect: output: spec: template: metadata: {
+		annotations: {"ad.datadoghq.com/shop.logs": "[{\"source\":\"nginx\",\"service\":\"shop\"}]"} @exact()
+	}
 }
 
 "admission false leaves the pods to the agent's own settings": test.#TraitRender & _service & {
@@ -70,19 +65,14 @@ _tags: {
 		metadata: name: "shop"
 		spec: jobTemplate: spec: template: spec: containers: [{name: "shop", image: "shop:1.4.2"}]
 	}
-	parameter: {env: "prod", version: "1.4.2", language: "js"}
+	parameter: {env: "prod", version: "1.4.2"}
 	expect: output: spec: jobTemplate: {
 		metadata: labels: _tags
 		spec: template: metadata: {
 			labels: _tags & {"admission.datadoghq.com/enabled": "true"}
-			annotations: "admission.datadoghq.com/js-lib.version": "latest"
+			annotations?: _|_
 		}
 	}
-}
-
-"refuses a language Datadog doesn't inject": test.#TraitRender & _service & {
-	parameter: {env: "prod", version: "1.4.2", language: "go"}
-	expect: error: =~"go"
 }
 
 "refuses a version Kubernetes can't hold as a label": test.#TraitRender & _service & {

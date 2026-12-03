@@ -2,7 +2,7 @@ import "encoding/json"
 
 service: {
 	type:        "trait"
-	description: "Tags the component's workload for Datadog with unified service tagging (env, service, version), and asks the agent's admission controller to inject DD_ variables, the agent's socket and, for a language, Datadog's tracing library into its pods."
+	description: "Tags the component's workload for Datadog with unified service tagging (env, service, version), names its logs' source, and asks the agent's admission controller to inject DD_ variables and the agent's socket into its pods. Tracing libraries are the instrumentation trait's."
 	attributes: {
 		appliesToWorkloads: ["deployments.apps", "statefulsets.apps", "daemonsets.apps", "cronjobs.batch", "jobs.batch"]
 		podDisruptive: true
@@ -29,13 +29,9 @@ template: {
 	}
 	_pod: metadata: {
 		labels: _tags & {"admission.datadoghq.com/enabled": "\(parameter.admission)"}
-		if parameter.language != _|_ || parameter.logsSource != _|_ {
-			annotations: {
-				if parameter.language != _|_ {"admission.datadoghq.com/\(parameter.language)-lib.version": parameter.libraryVersion}
-
-				// Autodiscovery reads the logs settings of the container named after the component.
-				if parameter.logsSource != _|_ {"ad.datadoghq.com/\(context.name).logs": json.Marshal([{source: parameter.logsSource, service: _service}])}
-			}
+		// Autodiscovery reads the logs settings of the container named after the component.
+		if parameter.logsSource != _|_ {
+			annotations: "ad.datadoghq.com/\(context.name).logs": json.Marshal([{source: parameter.logsSource, service: _service}])
 		}
 	}
 
@@ -67,15 +63,6 @@ template: {
 		// +ui:label=Version
 		// +ui:placeholder=1.4.2
 		version: #Label
-		// +usage=Language whose Datadog tracing library the admission controller injects into the pods: java, js, python, dotnet, ruby or php. Leave empty to inject none
-		// +ui:label=Language
-		language?: "java" | "js" | "python" | "dotnet" | "ruby" | "php"
-		if language != _|_ {
-			// +usage=Version of the library to inject, as its image tag, such as v1 or latest
-			// +ui:label=Library Version
-			libraryVersion: *"latest" | string
-		}
-
 		// +usage=Log source for the component's container, which picks Datadog's pipeline for its logs, such as nginx or java
 		// +ui:label=Logs Source
 		logsSource?: string
