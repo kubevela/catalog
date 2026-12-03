@@ -62,6 +62,26 @@ import "vela/test"
 	}
 }
 
+"a chart waiting for another is uninstalled before it, so its objects go while the controllers they need still run": test.#AddonRender & {
+	addon: ".."
+	parameter: extra: true
+	expect: application: spec: policies: [{
+		name: "demo-keep-crds"
+		type: "garbage-collect"
+		properties: order: "dependency"
+	}] @contains()
+}
+
+"the uninstall keeps that order with keepCRDs false": test.#AddonRender & {
+	addon: ".."
+	parameter: {extra: true, keepCRDs: false}
+	expect: application: spec: policies: [{
+		name: "demo-gc-order"
+		type: "garbage-collect"
+		properties: {order: "dependency"} @exact()
+	}] @contains()
+}
+
 "keepCRDs false drops the vela keep rule": test.#AddonRender & {
 	addon: ".."
 	parameter: keepCRDs: false

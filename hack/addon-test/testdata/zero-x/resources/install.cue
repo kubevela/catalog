@@ -438,16 +438,24 @@ _install: {
 		},
 		if parameter.chartInstall && crdJob != _|_ for c in _crds.components {c},
 	]
+	// A chart that waits for another may hold objects only the other's controller can finalize (an operator's own
+	// custom resources), so the vela installer uninstalls the charts in the reverse of their order.
+	let Ordered = len([for c in _charts if len(c.after) > 0 {c}]) > 0
 	// KubeVela deletes what it applied when the addon is disabled, CRDs included, and every
 	// custom resource with them, unless this policy keeps them.
 	policies: [
-		if parameter.chartInstall && _with == "vela" && keepCRDs {
-			name: "\(N)-keep-crds"
+		if parameter.chartInstall && _with == "vela" && (keepCRDs || Ordered) {
+			name: [if keepCRDs {"\(N)-keep-crds"}, "\(N)-gc-order"][0]
 			type: "garbage-collect"
-			properties: rules: [{
-				selector: {componentNames: Names, resourceTypes: ["CustomResourceDefinition"]}
-				strategy: "never"
-			}]
+			properties: {
+				if Ordered {order: "dependency"}
+				if keepCRDs {
+					rules: [{
+						selector: {componentNames: Names, resourceTypes: ["CustomResourceDefinition"]}
+						strategy: "never"
+					}]
+				}
+			}
 		},
 		if parameter.chartInstall && crdJob != _|_ for p in _crds.policies {p},
 	]
