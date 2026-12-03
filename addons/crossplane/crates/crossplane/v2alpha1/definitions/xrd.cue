@@ -79,6 +79,7 @@ template: {
 		// +ui:label=Scope
 		scope: "Namespaced" | "Cluster" | "LegacyCluster"
 		// +usage=Claim kind and plural; only with scope LegacyCluster, the 1.x shape kept for existing claim APIs
+		// +ui:advanced
 		// +ui:label=Claim Names
 		claimNames?: {
 			// +ui:label=Kind
@@ -100,6 +101,7 @@ template: {
 			schema: {...}
 		}] & [_, ...]
 		// +usage=Composition used when a composite names none
+		// +ui:advanced
 		// +ui:label=Default Composition
 		defaultComposition?: string
 	}
