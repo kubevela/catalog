@@ -1,8 +1,8 @@
 ## Already running crossplane?
 
 If crossplane is already on the cluster, how the addon takes it on depends on what put it there. The addon installs a
-Helm release named after its chart (or `releaseName`) in its namespace, so the question is whether something else
-already holds that release.
+Helm release for each of its charts, named after the chart (or `releaseName`), in its namespace, so the question is
+whether something else already holds one of those releases.
 
 | It's running from | `installWith=vela` or `flux` | `installWith=argo` |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ release's before you delete the Application. Read the list from the Application 
 addon's release name and namespace:
 
 ```shell
-release=crossplane namespace=crossplane-system   # the addon's release and namespace, as its parameters set them
+release=crossplane namespace=crossplane-system   # the addon's release and namespace by default: use yours
 kubectl -n argocd get applications.argoproj.io "$app" -o json |
   jq -r '.status.resources[] | "\(.kind)\(if (.group // "") != "" then "." + .group else "" end)/\(.name) \(.namespace // "")"' |
   while read -r ref ns; do
@@ -83,6 +83,6 @@ Argo CD applies a chart without Helm's records, so a release a plain `helm insta
 addon is enabled. Never `helm uninstall` it: that deletes what Argo CD now runs.
 
 ```shell
-release=crossplane namespace=crossplane-system   # the addon's release and namespace, as its parameters set them
+release=crossplane namespace=crossplane-system   # the addon's release and namespace by default: use yours
 kubectl -n "$namespace" delete secret -l owner=helm,name="$release"
 ```

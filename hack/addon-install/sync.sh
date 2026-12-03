@@ -7,7 +7,7 @@
 # hack/addon-install/parameter.cue, and definitions/<addon>-install-check.cue is
 # hack/addon-install/check.cue named for the addon (its metadata.yaml name). An addon
 # with docs/ gets docs/already-running.md from hack/addon-install/already-running.md,
-# with its default namespace filled in.
+# with the release and namespace its _install names filled in.
 #
 #   hack/addon-install/sync.sh            sync every addon that uses it
 #   hack/addon-install/sync.sh --check    change nothing; exit 1 if any addon is out of step
@@ -95,6 +95,11 @@ render_params() {
 	' "$1"
 }
 
+# _install_field <field> <template.cue>: the quoted value of a field directly in template.cue's _install block.
+_install_field() {
+	awk -v f="$1" '/^_install: \{/ {in_=1; next} in_ && /^\}/ {exit} in_ && $0 ~ "^\t" f ":[[:space:]]*\"" {sub(/^[^"]*"/, ""); sub(/".*/, ""); print; exit}' "$2"
+}
+
 for dir in "$root"/addons/*/ "$root"/experimental/addons/*/ "$root"/hack/addon-test/testdata/*/; do
 	[ -f "$dir/resources/install.cue" ] || continue
 	name=${dir%/}
@@ -129,9 +134,12 @@ for dir in "$root"/addons/*/ "$root"/experimental/addons/*/ "$root"/hack/addon-t
 	page=""
 	if [ -d "$dir/docs" ]; then
 		page="docs/already-running.md"
-		# The namespace the addon installs into by default, else its name.
-		ns=$(sed -n 's/^[[:space:]]*namespace: \*"\([^"]*\)".*/\1/p' "$dir/parameter.cue" | head -1)
-		sed -e "s/__ADDON__/$addon/g" -e "s/__NAMESPACE__/${ns:-$addon}/g" "$src/already-running.md" >"$tmp/already-running.md"
+		# The release and namespace _install names in template.cue; a namespace from a parameter is its default.
+		rel=$(_install_field name "$dir/template.cue")
+		ns=$(_install_field namespace "$dir/template.cue")
+		[ -n "$ns" ] || ns=$(sed -n 's/^[[:space:]]*namespace: \*"\([^"]*\)".*/\1/p' "$dir/parameter.cue" | head -1)
+		sed -e "s/__ADDON__/$addon/g" -e "s/__RELEASE__/${rel:-$addon}/g" -e "s/__NAMESPACE__/${ns:-$addon}/g" \
+			"$src/already-running.md" >"$tmp/already-running.md"
 		cmp -s "$tmp/already-running.md" "$dir/$page" 2>/dev/null || changed="${changed:+$changed, }$page"
 	fi
 
