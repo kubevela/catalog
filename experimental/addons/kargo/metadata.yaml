@@ -1,0 +1,12 @@
+name: kargo
+version: 1.0.0
+description: Kargo promotes new releases of images, charts and Git commits through a pipeline of stages, by GitOps, with verification and approvals at each step.
+icon: https://raw.githubusercontent.com/akuity/kargo/main/ui/public/kargo-logo.png
+url: https://github.com/akuity/kargo
+
+tags:
+  - Non-CNCF
+  - Continuous Integration & Delivery
+
+system:
+  vela: ">=1.12.0"

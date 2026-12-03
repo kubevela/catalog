@@ -29,11 +29,11 @@ _defaults: {
 		host:     "localhost"
 		replicas: 1
 		logLevel: "INFO"
-		secret: name:          "kargo-admin"
-		adminAccount: enabled: true
-		service: type:         "ClusterIP"
-		ingress: enabled:      false
-		tls: selfSignedCert:   true
+		secret: name:                 "kargo-admin"
+		adminAccount: enabled:        true
+		service: type:                "ClusterIP"
+		ingress: enabled:             false
+		tls: selfSignedCert:          true
 		podDisruptionBudget: enabled: false
 		rollouts: integrationEnabled: true
 		oidc?:              _|_
@@ -64,7 +64,7 @@ _defaults: {
 		replicas: 1
 		logLevel: "INFO"
 		podDisruptionBudget: enabled: false
-		tls: selfSignedCert: true
+		tls: selfSignedCert:          true
 	}
 	garbageCollector: logLevel: "INFO"
 	argocd: dataPlane: install: true
@@ -94,35 +94,39 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 			}
 		}
 		components: "crate-kargo": _crateDefs
-		application: spec: policies: [
-			_hub,
-			{name: "kargo-keep-crds", type: "garbage-collect"},
-			{
-				name: "kargo-keep-namespaces"
-				type: "garbage-collect"
-				properties: rules: [{
-					selector: {componentNames: ["kargo"], resourceTypes: ["Namespace"], resourceNames: ["kargo-shared-resources", "kargo-system-resources"]}
-					strategy: "never"
-				}]
-			},
-		] @contains()
-		plan: dependencies: [{name: "cert-manager", version: ">=3.0.0"}] @contains()
+		application: spec: {
+			policies: [
+				_hub,
+				{name: "kargo-keep-crds", type: "garbage-collect"},
+				{
+					name: "kargo-keep-namespaces"
+					type: "garbage-collect"
+					properties: rules: [{
+						selector: {componentNames: ["kargo"], resourceTypes: ["Namespace"], resourceNames: ["kargo-shared-resources", "kargo-system-resources"]}
+						strategy: "never"
+					}]
+				},
+			] @contains()
+		}
+		plan: {
+			dependencies: [{name: "cert-manager", version: ">=3.0.0"}] @contains()
+		}
 	}
 }
 
 "ships the admin and repository credentials config templates": test.#AddonRender & {
 	addon: ".."
 	expect: configTemplates: {
-		"kargo-admin": {
+		"config-template-kargo-admin": {
 			metadata: {
-				labels: "config.oam.dev/scope": "system"
+				labels: "config.oam.dev/scope":          "system"
 				annotations: "config.oam.dev/sensitive": "true"
 			}
 			data: schema: =~"passwordHash" & =~"tokenSigningKey"
 		}
-		"kargo-credentials": {
+		"config-template-kargo-credentials": {
 			metadata: {
-				labels: "config.oam.dev/scope": "project"
+				labels: "config.oam.dev/scope":          "project"
 				annotations: "config.oam.dev/sensitive": "true"
 			}
 			data: schema: =~"repoURL" & =~"password"
@@ -136,9 +140,13 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 	expect: {
 		components: "crate-kargo": _crateDefs
 		components: kargo?:        _|_
-		application: spec: policies: [{type: "garbage-collect"}] @contains() @not()
-		plan: dependencies: [{name: "cert-manager"}] @contains() @not()
-		configTemplates: {"kargo-admin": _, "kargo-credentials": _}
+		application: spec: {
+			policies: [{type: "garbage-collect"}] @contains() @not()
+		}
+		plan: {
+			dependencies: [{name: "cert-manager"}] @contains() @not()
+		}
+		configTemplates: {"config-template-kargo-admin": _, "config-template-kargo-credentials": _}
 	}
 }
 
@@ -148,21 +156,27 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 	expect: {
 		components: kargo: {
 			type: "k8s-objects"
-			properties: objects: [{
-				kind: "HelmRepository"
-				spec: {url: "oci://ghcr.io/akuity/kargo-charts", type: "oci"}
-			}, {
-				kind: "HelmRelease"
-				metadata: name: "kargo"
-				spec: {
-					targetNamespace: "kargo"
-					chart: spec: {chart: "kargo", version: "1.12.8"}
-					values: {api: secret: name: "kargo-admin", crds: keep: true}
-				}
-			}] @exact()
+			properties: {
+				objects: [{
+					kind: "HelmRepository"
+					spec: {url: "oci://ghcr.io/akuity/kargo-charts", type: "oci"}
+				}, {
+					kind: "HelmRelease"
+					metadata: name: "kargo"
+					spec: {
+						targetNamespace: "kargo"
+						chart: spec: {chart: "kargo", version: "1.12.8"}
+						values: {api: secret: name: "kargo-admin", crds: keep: true}
+					}
+				}] @exact()
+			}
 		}
-		application: spec: policies: [{name: "kargo-keep-namespaces"}] @contains() @not()
-		plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}, {name: "cert-manager", version: ">=3.0.0"}] @contains()
+		application: spec: {
+			policies: [{name: "kargo-keep-namespaces"}] @contains() @not()
+		}
+		plan: {
+			dependencies: [{name: "fluxcd", version: ">=4.0.0"}, {name: "cert-manager", version: ">=3.0.0"}] @contains()
+		}
 	}
 }
 
@@ -170,15 +184,19 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 	addon: ".."
 	parameter: installWith: "argo"
 	expect: {
-		components: kargo: properties: objects: [{
-			kind: "Application"
-			metadata: name: "kargo"
-			spec: {
-				source: {repoURL: "oci://ghcr.io/akuity/kargo-charts/kargo", path: ".", targetRevision: "1.12.8", helm: values: =~"name: kargo-admin"}
-				destination: namespace: "kargo"
-			}
-		}] @exact()
-		plan: dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		components: kargo: properties: {
+			objects: [{
+				kind: "Application"
+				metadata: name: "kargo"
+				spec: {
+					source: {repoURL: "oci://ghcr.io/akuity/kargo-charts/kargo", path: ".", targetRevision: "1.12.8", helm: values: =~"name: kargo-admin"}
+					destination: namespace: "kargo"
+				}
+			}] @exact()
+		}
+		plan: {
+			dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		}
 	}
 }
 
@@ -215,7 +233,9 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 "named clusters replace the hub": test.#AddonRender & {
 	addon: ".."
 	parameter: clusters: ["prod-eu", "prod-us"]
-	expect: application: spec: policies: [{type: "topology", name: "deploy-kargo", properties: clusters: ["prod-eu", "prod-us"]}] @contains()
+	expect: application: spec: {
+		policies: [{type: "topology", name: "deploy-kargo", properties: clusters: ["prod-eu", "prod-us"]}] @contains()
+	}
 }
 
 // Certificates.
@@ -229,7 +249,9 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 			webhooksServer: tls: selfSignedCert:         true
 			externalWebhooksServer: tls: selfSignedCert: true
 		}
-		plan: dependencies: [{name: "cert-manager"}] @contains() @not()
+		plan: {
+			dependencies: [{name: "cert-manager"}] @contains() @not()
+		}
 	}
 }
 
@@ -242,7 +264,9 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 			webhooksServer: tls: {selfSignedCert: false, caBundle: "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"}
 			externalWebhooksServer: tls: selfSignedCert: false
 		}
-		plan: dependencies: [{name: "cert-manager"}] @contains() @not()
+		plan: {
+			dependencies: [{name: "cert-manager"}] @contains() @not()
+		}
 	}
 }
 
@@ -345,7 +369,7 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 "refuses ingress settings unless expose is ingress": test.#AddonRender & {
 	addon: ".."
 	parameter: ingress: className: "nginx"
-	expect: error:      =~"ingress is for expose ingress"
+	expect: error: =~"ingress is for expose ingress"
 }
 
 "oidc signs people in through an identity provider, with typed claims for each role": test.#AddonRender & {
@@ -386,7 +410,7 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 	parameter: argoCD: false
 	expect: components: kargo: properties: values: {
 		controller: argocd: integrationEnabled: false
-		argocd: dataPlane: install: false
+		argocd: dataPlane: install:             false
 	}
 }
 
@@ -464,7 +488,9 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 	parameter: keepCRDs: false
 	expect: {
 		components: kargo: properties: values: crds: keep: false
-		application: spec: policies: [{name: "kargo-keep-crds"}] @contains() @not()
+		application: spec: {
+			policies: [{name: "kargo-keep-crds"}] @contains() @not()
+		}
 	}
 }
 
@@ -476,7 +502,9 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 			sharedResources: extraNamespaceAnnotations: "helm.sh/resource-policy"?: _|_
 			systemResources: extraNamespaceAnnotations: "helm.sh/resource-policy"?: _|_
 		}
-		application: spec: policies: [{name: "kargo-keep-namespaces"}] @contains() @not()
+		application: spec: {
+			policies: [{name: "kargo-keep-namespaces"}] @contains() @not()
+		}
 	}
 }
 
