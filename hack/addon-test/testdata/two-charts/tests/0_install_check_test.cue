@@ -8,7 +8,7 @@ _check: {
 	context: appName: "addon-two-charts"
 	parameter: {
 		namespace: "demo"
-		charts: [{name: "demo-crds", source: "demo-crds", release: "demo-crds"}, {name: "demo", source: "demo", release: "demo"}]
+		charts: *[{name: "demo-crds", source: "demo-crds", release: "demo-crds"}, {name: "demo", source: "demo", release: "demo"}] | [...{...}]
 	}
 }
 _owners: _check & {parameter: {check: "owners", installWith: *"vela" | _}}
@@ -432,11 +432,13 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 	_annotations: "argocd.argoproj.io/tracking-id": "\(_app):apiextensions.k8s.io/CustomResourceDefinition:/\(_plural).demo.example"
 }
 
+// Each case below names charts of its own, as the CRDs one case leaves stay for the next.
 "owners on vela has Helm's marks put on the CRDs the addon's own Argo CD Application left, so Helm takes them into the release": test.#WorkflowStepExec & _owners & {
-	resources: [(#ArgoTracked & {_plural: "widgets"}).out, (#ArgoTracked & {_plural: "gadgets", _app: "demo-crds"}).out]
+	parameter: charts: [{name: "stamp-crds", source: "stamp-crds", release: "stamp-crds"}, {name: "stamp", source: "stamp", release: "stamp"}]
+	resources: [(#ArgoTracked & {_plural: "widgets", _app: "stamp"}).out, (#ArgoTracked & {_plural: "gadgets", _app: "stamp-crds"}).out]
 	expect: {
 		phase:   "running"
-		message: "stamping the CRDs Argo CD left for Helm to take into the releases: gadgets.demo.example (demo-crds), widgets.demo.example (demo)"
+		message: "stamping the CRDs Argo CD left for Helm to take into the releases: gadgets.demo.example (stamp-crds), widgets.demo.example (stamp)"
 		calls: "vela/kube": "#Apply": [{
 			$params: value: {kind: "ServiceAccount", metadata: {name: "two-charts-adopt-crds", namespace: "vela-system"}}
 		}, {
@@ -452,20 +454,22 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 		}, {
 			$params: value: {kind: "Job", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, spec: template: spec: {
 				serviceAccountName: "two-charts-adopt-crds"
-				containers: [{env: [{name: "CRDS", value: "gadgets.demo.example=demo-crds widgets.demo.example=demo"}, {name: "NAMESPACE", value: "demo"}, ...]}]
+				containers: [{env: [{name: "CRDS", value: "gadgets.demo.example=stamp-crds widgets.demo.example=stamp"}, {name: "NAMESPACE", value: "demo"}, ...]}]
 			}}
 		}] @exact()
 	}
 }
 
 "owners reads Argo CD's label tracking too, and a CRD labelled for the release": test.#WorkflowStepExec & _owners & {
-	resources: [(#CRD & {_plural: "sprockets", _labels: "app.kubernetes.io/instance": "demo"}).out]
-	expect: message: =~"sprockets\\.demo\\.example \\(demo\\)"
+	parameter: charts: [{name: "label", source: "label", release: "label-release"}]
+	resources: [(#CRD & {_plural: "sprockets", _labels: "app.kubernetes.io/instance": "label"}).out, (#CRD & {_plural: "bolts", _labels: "app.kubernetes.io/instance": "label-release"}).out]
+	expect: message: "stamping the CRDs Argo CD left for Helm to take into the releases: bolts.demo.example (label-release), sprockets.demo.example (label-release)"
 }
 
-"owners leaves CRDs Helm already owns, another Application's, and every CRD on flux and argo": test.#WorkflowStepExec & _owners & {
+"owners leaves CRDs Helm already owns, and another Application's": test.#WorkflowStepExec & _owners & {
+	parameter: charts: [{name: "leave", source: "leave", release: "leave"}]
 	resources: [
-		(#CRD & {_plural: "cogs", _annotations: {"argocd.argoproj.io/tracking-id": "demo:apiextensions.k8s.io/CustomResourceDefinition:/cogs.demo.example", "meta.helm.sh/release-name": "demo"}}).out,
+		(#CRD & {_plural: "cogs", _annotations: {"argocd.argoproj.io/tracking-id": "leave:apiextensions.k8s.io/CustomResourceDefinition:/cogs.demo.example", "meta.helm.sh/release-name": "leave"}}).out,
 		(#ArgoTracked & {_plural: "levers", _app: "someone-else"}).out,
 	]
 	expect: {
