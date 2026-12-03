@@ -1,8 +1,8 @@
 parameter: {
 	// +usage=Have Helm wait, for up to five minutes an attempt, until what the charts install is ready, so that the addon is not reported healthy while SPIRE cannot start. Off by default: KubeVela keeps retrying an install that cannot become ready, each try waiting again, and a corrected upgrade or a disable takes effect only after the tries ahead of it.
 	waitForReady: *false | bool
-	// +usage=Restart SPIRE's pods at each upgrade of the chart, which is each upgrade of the addon that changes what the chart is given. It is what lets a server that could not start, because of a wrong setting, come back once the setting is corrected: Kubernetes does not replace such a pod of a StatefulSet by itself. The agents and the CSI driver are restarted with it; workloads keep the identities they hold and reconnect.
-	restartOnUpgrade: *true | bool
+	// +usage=Restart SPIRE's pods at each upgrade of the chart, which is each upgrade of the addon that changes what the chart is given. Left unset, it is on with one server replica and off with more. With one replica it is what lets a server that could not start, because of a wrong setting, come back once the setting is corrected: Kubernetes does not replace such a pod of a StatefulSet by itself. With several replicas it would stop all of them at once, where an upgrade otherwise replaces them one at a time and a wrong setting stops only one. The agents and the CSI driver are restarted with it; workloads keep the identities they hold and reconnect.
+	restartOnUpgrade?: bool
 	// +usage=Deploy to specified clusters. Leave empty to deploy to all clusters.
 	clusters?: [...string]
 	// +usage=Namespace of the parts that run on every node and need access to it: the SPIRE agent and the SPIFFE CSI driver. It has to allow privileged pods.

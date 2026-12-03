@@ -102,6 +102,13 @@ _values: {
 	}
 }
 
+// With one server replica a pod that could not start is all of SPIRE, and
+// restarting the chart's pods at an upgrade is what brings it back. With
+// several, an upgrade replaces them one at a time and a wrong setting stops
+// only the first; restarting would stop them all at once.
+_replicas:         *parameter.values["spire-server"].replicaCount | 1
+_restartOnUpgrade: *parameter.restartOnUpgrade | (_replicas == 1)
+
 // The charts are installed by KubeVela's helmchart component, so the addon
 // needs nothing but KubeVela itself.
 spireCRDs: {
@@ -160,7 +167,7 @@ spire: {
 			// pod that never became ready, and the pod it holds back is also
 			// the controller manager whose webhook every change to SPIRE's
 			// resources has to pass.
-			recreatePods: parameter.restartOnUpgrade
+			recreatePods: _restartOnUpgrade
 		}
 		values: _values
 	}

@@ -94,7 +94,7 @@ kubectl -n spire-system get pods     # a spire-agent and a spiffe-csi-driver pod
 | `serverNamespace` | `spire-server` | Namespace of everything else: the server, the controller manager, the OIDC discovery provider, Tornjak. |
 | `createNamespace` | `true` | Create both namespaces. Turn it off when they are provisioned another way. |
 | `waitForReady` | `false` | Report the addon healthy only once SPIRE's pods are ready. See the note above. |
-| `restartOnUpgrade` | `true` | Restart SPIRE's pods at each upgrade of the chart. See [Operating it](#operating-it). |
+| `restartOnUpgrade` | on with one server replica, off with more | Restart SPIRE's pods at each upgrade of the chart. See [Operating it](#operating-it). |
 | `clusters` | all | Clusters to install on. See [More than one cluster](#more-than-one-cluster). |
 | `defaultIdentity` | `true` | Give pods without an identity of their own `spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>`. |
 | `identityTemplate` | | One format of your own for every ID on the cluster. See [Who decides the identity](#who-decides-the-identity). |
@@ -778,17 +778,28 @@ kubectl -n spire-server port-forward svc/spire-tornjak-frontend 3000:3000
 - **`vela status <app>` says SPIRE has not reported on an identity:** the controller manager has not written
   the identity's status. If it stays that way, look at the controller manager's log, as above.
 - **Upgrade or change parameters:** `vela addon upgrade experimental/spire <parameters>`.
-- **An upgrade restarts SPIRE's pods** (`restartOnUpgrade`, on by default): the server, the agents and the CSI
-  driver, at each upgrade of the addon that changes what the chart is given. Workloads are not restarted; they
-  keep the identities they hold and reconnect to the agent. The reason is recovery. A server pod that cannot
-  start, because of a wrong image or setting, is not replaced by Kubernetes once the setting is corrected: a
-  StatefulSet leaves a pod that never became ready where it is. With the restart, correcting the setting
-  with another upgrade brings the server back, in well under a minute. Without it, the pod has to be deleted
-  by hand.
-- **A broken server also stops changes to SPIRE's resources.** The controller manager runs in the server's
-  pod, and its webhook has to approve every `ClusterSPIFFEID`. While the pod is down, the addon's upgrade is
-  reported as failed and applications that use `spiffe-id` cannot be changed. Both clear when the server is
-  back.
+- **A server pod that could not start stays down after its setting is corrected.** A wrong image or setting
+  leaves the pod unable to start, and Kubernetes does not replace it once the setting is put right: a
+  StatefulSet leaves a pod that never became ready where it is. What to do depends on the number of server
+  replicas, and `restartOnUpgrade` follows it unless you set it:
+  - **One replica** (the default). That pod is all of SPIRE, so `restartOnUpgrade` is on: each upgrade of the
+    addon that changes what the chart is given restarts the server, the agents and the CSI driver, and
+    correcting the setting with another upgrade brings the server back in well under a minute. Workloads are
+    not restarted; they keep the identities they hold and reconnect to the agent.
+  - **Several replicas** (`values.spire-server.replicaCount`, with an external database).
+    `restartOnUpgrade` is off, because an upgrade already replaces the replicas one at a time and a wrong
+    setting stops only the first one it reaches, while the others keep serving. Restarting would stop all of
+    them at once, for some seconds at every upgrade and for good at an upgrade with a wrong setting. After
+    correcting the setting, delete the one replica that is stuck and its StatefulSet brings it back:
+
+    ```shell
+    kubectl -n <serverNamespace> get pods -l app.kubernetes.io/name=server
+    kubectl -n <serverNamespace> delete pod <the one that is not ready>
+    ```
+- **With no server running, changes to SPIRE's resources stop too.** The controller manager runs in the
+  server's pod, and its webhook has to approve every `ClusterSPIFFEID`. While no replica is up, the addon's
+  upgrade is reported as failed and applications that use `spiffe-id` cannot be changed. Both clear when a
+  server is back.
 - **With `waitForReady`, a broken upgrade is slower to get past.** KubeVela retries it, each try waiting for
   the pods, and a corrected upgrade or a disable takes effect after a few of those tries: minutes, not
   seconds.

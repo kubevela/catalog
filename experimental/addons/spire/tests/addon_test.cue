@@ -752,3 +752,23 @@ _partner: {
 	parameter: restartOnUpgrade: false
 	expect: components: spire: properties: options: recreatePods: false
 }
+
+// Restarting would stop every replica at once, where an upgrade otherwise
+// replaces them one at a time.
+"with several server replicas the pods are not restarted at an upgrade": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "spire-server": replicaCount: 3
+	expect: components: spire: properties: {
+		options: recreatePods: false
+		values: "spire-server": replicaCount: 3
+	}
+}
+
+"with several replicas restarting can still be asked for": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		restartOnUpgrade: true
+		values: "spire-server": replicaCount: 3
+	}
+	expect: components: spire: properties: options: recreatePods: true
+}
