@@ -1,7 +1,7 @@
 metadata: {
 	name:        "kargo-admin"
 	alias:       "Kargo Admin Account"
-	description: "The Kargo admin account's password hash and token signing key, as the Secret the kargo addon's adminSecret names. Create it in the kargo namespace"
+	description: "The Kargo admin account's password hash and token signing key, as the Secret the kargo addon's adminSecret names. Create it in vela-system, and the addon copies it into kargo"
 	sensitive:   true
 	scope:       "system"
 }

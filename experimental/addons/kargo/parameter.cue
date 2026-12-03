@@ -24,9 +24,9 @@ parameter: {
 	// +ui:label=Admin Account
 	adminAccount: *true | bool
 	if adminAccount {
-		// +usage=The Secret in the kargo namespace holding the admin account: a Config of the kargo-admin template, made before enabling, such as with vela config create kargo-admin --template kargo-admin -n kargo. Name another Config to rotate the password
+		// +usage=The kargo-admin Config holding the admin account, in vela-system, which the addon copies into kargo. A Secret of that name made in kargo by hand is used as it is. Name another Config to change the password
 		// +ui:label=Admin Secret
-		// +ui:placeholder=kargo-admin
+		// +ui:optionsFrom=configs:kargo-admin
 		adminSecret: *"kargo-admin" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 	}
 	// +usage=Host name Kargo's UI and API are reached at, for its links and its sign-in redirects

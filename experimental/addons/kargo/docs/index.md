@@ -46,27 +46,34 @@ reads by exact tag; with Flux or Argo CD it may be a range, such as `~1.12.8`.
 ### The admin account
 
 Kargo's admin account signs in with a password, and Kargo signs the admin's tokens with a key. Both come from the
-Secret `adminSecret` names, `kargo-admin` by default, in the `kargo` namespace. The addon never writes them itself:
-KubeVela records everything an Application applies in its ResourceTracker, so a credential set through the addon's
-parameters would sit there in plain text. The addon refuses `values.api.adminAccount.passwordHash` and
-`values.api.adminAccount.tokenSigningKey` for the same reason.
+Secret `adminSecret` names, `kargo-admin` by default. The addon never writes them itself: KubeVela records everything an
+Application applies in its ResourceTracker, so a credential set through the addon's parameters would sit there in plain
+text. The addon refuses `values.api.adminAccount.passwordHash` and `values.api.adminAccount.tokenSigningKey` for the
+same reason.
 
-Instead, the addon ships the `kargo-admin` config template. Create a Config of it in `kargo` once the addon is enabled;
-the Config controller writes the Secret, and Kargo's API server starts once it is there:
+Instead, the addon ships the `kargo-admin` config template. Create a Config of it in `vela-system`, where VelaUX's
+Configs page and `vela config create` put a system Config, before or after enabling the addon:
 
 ```shell
-vela config create kargo-admin --template kargo-admin -n kargo \
+vela config create kargo-admin --template kargo-admin \
   passwordHash="$(htpasswd -bnBC 10 "" 'a-good-password' | tr -d ':\n')" \
   tokenSigningKey="$(openssl rand -base64 48 | tr -d '=+/' | head -c 32)"
 ```
 
-The form in VelaUX's Configs page takes the same two values. `passwordHash` is a bcrypt hash, as `htpasswd` prints it;
-the template refuses anything else, as it can't hash a password itself. `tokenSigningKey` is 32 characters or more.
+In VelaUX, the form's Generate buttons make both in the browser: the password is shown once to copy, and only its
+bcrypt hash goes in the Config. `tokenSigningKey` is 32 characters or more.
 
-To change the password, create a second Config, then point the addon at it:
+Kargo reads the Secret from the `kargo` namespace, so a Job the addon runs copies it there, and Kargo's API server
+starts once the copy is in place. The Job reads that one Secret and writes it straight to `kargo`, so the credentials
+never pass through KubeVela, and the copy goes when the chart does. A Secret of that name you made in `kargo` yourself
+is used as it is and never overwritten. On `clusters` other than the hub, the Config's Secret has to be in each
+cluster's `vela-system` too.
+
+To change the password, create a second Config, then point the addon at it. The new name is a new copy, and Kargo
+restarts onto it:
 
 ```shell
-vela config create kargo-admin-2 --template kargo-admin -n kargo passwordHash=... tokenSigningKey=...
+vela config create kargo-admin-2 --template kargo-admin passwordHash=... tokenSigningKey=...
 vela addon upgrade kargo adminSecret=kargo-admin-2
 ```
 

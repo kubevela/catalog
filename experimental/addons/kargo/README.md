@@ -14,11 +14,11 @@ vela addon enable kargo certificates=existing-cert-manager # a cert-manager you 
 vela addon enable kargo expose=ingress host=kargo.example.com
 ```
 
-Kargo's admin account reads its password hash and token signing key from a Secret, which the addon's `kargo-admin`
-config template writes, so neither passes through an Application:
+Kargo's admin account reads its password hash and token signing key from a Config of the addon's `kargo-admin` config
+template, in `vela-system`. A Job copies its Secret into `kargo`, so neither passes through an Application:
 
 ```shell
-vela config create kargo-admin --template kargo-admin -n kargo \
+vela config create kargo-admin --template kargo-admin \
   passwordHash="$(htpasswd -bnBC 10 "" 'a-good-password' | tr -d ':\n')" \
   tokenSigningKey="$(openssl rand -base64 48 | tr -d '=+/' | head -c 32)"
 ```
@@ -37,7 +37,7 @@ vela config create kargo-admin --template kargo-admin -n kargo \
 
 | Config template | Scope | What it writes |
 | --- | --- | --- |
-| `kargo-admin` | System | The Secret `adminSecret` names, in `kargo`: the admin account's password hash and token signing key |
+| `kargo-admin` | System | The Secret `adminSecret` names, in `vela-system`, copied into `kargo`: the admin account's password hash and token signing key |
 | `kargo-credentials` | Project | Credentials for a Git repository, image registry or chart repository, as the labelled Secret Kargo reads |
 
 The definitions are the `v1alpha1` API line of the `kargo` crate, so an Application names each in full, as

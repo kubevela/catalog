@@ -309,6 +309,101 @@ _hub: {type: "topology", name: "deploy-kargo", properties: {clusters: ["local"],
 	expect: components: kargo: properties: values: api: {adminAccount: enabled: false, secret?: _|_}
 }
 
+// The admin Config's Secret: made in vela-system, where VelaUX and vela config create put a system Config, and copied
+// into kargo by a Job, so the credentials never pass through KubeVela.
+_adminCopyJob: {
+	#secret: *"kargo-admin" | string
+	name: =~"^kargo-admin-copy-[0-9a-f]{10}$"
+	type: "task"
+	dependsOn: ["kargo-admin-copy-access"]
+	properties: {
+		image:   =~"^alpine/k8s:[0-9.]+@sha256:[0-9a-f]{64}$"
+		restart: "OnFailure"
+		cmd: ["sh", "-c", =~"get secret .{1,3}SECRET.{1,3} -n vela-system" & =~"addons.oam.dev/copied-from" & !~"stringData"]
+		env: [{name: "HOME", value: "/tmp"}, {name: "SECRET", value: #secret}, {name: "NAMESPACE", value: "kargo"}, {name: "ROLE", value: "kargo-admin-copy"}] @exact()
+	}
+	traits: [{type: "service-account", properties: name: "kargo-admin-copy"}, {type: "json-patch"}]
+}
+
+// The chart's Role and RoleBinding, in kargo, letting the Job write that one Secret.
+_adminCopyChartObjects: [{
+	kind: "Role"
+	metadata: name: "kargo-admin-copy"
+	rules: [
+		{apiGroups: [""], resources: ["secrets"], resourceNames: ["kargo-admin"], verbs: ["get", "update", "patch"]},
+		{apiGroups: [""], resources: ["secrets"], verbs: ["create"]},
+		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["roles"], resourceNames: ["kargo-admin-copy"], verbs: ["get"]},
+	] @exact()
+}, {
+	kind: "RoleBinding"
+	roleRef: {kind: "Role", name: "kargo-admin-copy"}
+	subjects: [{kind: "ServiceAccount", name: "kargo-admin-copy", namespace: "vela-system"}] @exact()
+}]
+
+"a Job copies the admin Config's Secret from vela-system into kargo": test.#AddonRender & {
+	addon: ".."
+	expect: {
+		components: kargo: properties: values: extraObjects: _adminCopyChartObjects
+		components: "kargo-admin-copy-access": {
+			type: "k8s-objects"
+			properties: objects: [{
+				kind: "ServiceAccount"
+				metadata: {name: "kargo-admin-copy", namespace: "vela-system"}
+			}, {
+				kind: "Role"
+				metadata: {name: "kargo-admin-copy", namespace: "vela-system"}
+				rules: [{apiGroups: [""], resources: ["secrets"], resourceNames: ["kargo-admin"], verbs: ["get"]}] @exact()
+			}, {
+				kind: "RoleBinding"
+				metadata: {name: "kargo-admin-copy", namespace: "vela-system"}
+				subjects: [{kind: "ServiceAccount", name: "kargo-admin-copy", namespace: "vela-system"}] @exact()
+			}] @exact()
+		}
+		application: spec: {
+			components: [_adminCopyJob] @contains()
+			policies: [{name: "kargo-admin-copy-clean-up", type: "garbage-collect", properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]}] @contains()
+		}
+	}
+}
+
+"another adminSecret is another copy Job, with access to that Secret alone": test.#AddonRender & {
+	addon: ".."
+	parameter: adminSecret: "kargo-admin-2026"
+	expect: {
+		components: kargo: properties: values: extraObjects: [{rules: [{resourceNames: ["kargo-admin-2026"]}, _, _]}, _]
+		components: "kargo-admin-copy-access": properties: objects: [_, {rules: [{resourceNames: ["kargo-admin-2026"]}]}, _]
+		application: spec: components: [_adminCopyJob & {#secret: "kargo-admin-2026"}] @contains()
+	}
+}
+
+"flux and argo carry the copy's Role in the chart's values": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: {
+		components: kargo: properties: objects: [_, {kind: "HelmRelease", spec: values: extraObjects: _adminCopyChartObjects}]
+		components: "kargo-admin-copy-access": type: "k8s-objects"
+	}
+}
+
+"adminAccount false copies nothing": test.#AddonRender & {
+	addon: ".."
+	parameter: adminAccount: false
+	expect: {
+		components: kargo: properties: values: extraObjects?: _|_
+		components: "kargo-admin-copy-access"?: _|_
+		application: spec: components: [{type: "task"}] @contains() @not()
+	}
+}
+
+"chartInstall false copies nothing": test.#AddonRender & {
+	addon: ".."
+	parameter: chartInstall: false
+	expect: {
+		components: "kargo-admin-copy-access"?: _|_
+		application: spec: components: [{type: "task"}] @contains() @not()
+	}
+}
+
 "refuses an adminSecret that is not a Secret name": test.#AddonRender & {
 	addon: ".."
 	parameter: adminSecret: "Kargo Admin"
