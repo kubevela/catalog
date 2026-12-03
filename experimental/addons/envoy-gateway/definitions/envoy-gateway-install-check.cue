@@ -82,7 +82,7 @@ template: {
 		let Vela = [if parameter.installWith == "vela" {" With installWith=vela, first label and annotate what it applied for Helm, as the addon's docs show under Already running the tool."}, ""][0]
 		_problems: [
 			for a in _argo {
-				"release \(a.release) in \(NS) is already managed by Argo CD Application \(a.namespace)/\(a.name), and two installers would fight over it. Let it go first, which leaves it running: remove its finalizer (kubectl -n \(a.namespace) patch applications.argoproj.io \(a.name) --type=json -p '[{\"op\":\"remove\",\"path\":\"/metadata/finalizers\"}]'), then delete it (kubectl -n \(a.namespace) delete applications.argoproj.io \(a.name)), and enable the addon again. In that order: deleted with its finalizer, Argo CD deletes everything it installed.\(Vela)"
+				"release \(a.release) in \(NS) is already managed by Argo CD Application \(a.namespace)/\(a.name), and two installers would fight over it. Let it go first, which leaves it running: once Argo CD has no sync running on it, remove its finalizer (kubectl -n \(a.namespace) patch applications.argoproj.io \(a.name) --type=json -p '[{\"op\":\"remove\",\"path\":\"/metadata/finalizers\"}]'), then delete it (kubectl -n \(a.namespace) delete applications.argoproj.io \(a.name)), and enable the addon again. In that order: deleted with its finalizer, Argo CD deletes everything it installed; deleted mid-sync, the chart's hooks it was running keep Argo CD's hook finalizer and block the addon's install.\(Vela)"
 			},
 			for r in _flux {
 				// HelmRepository, OCIRepository, GitRepository and Bucket, as kubectl names their resources.
