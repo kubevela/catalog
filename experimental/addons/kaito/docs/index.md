@@ -72,6 +72,10 @@ A range takes the newest chart in it each time the addon's Application reconcile
 patch release is published, without an addon upgrade. That is why the default is an exact version. The addon also
 refuses a version below `0.13.0`.
 
+Already running kaito, from a `helm install`, your own Argo CD Application or a Flux HelmRelease? [Already running
+kaito?](/addons/catalog/kaito/already-running) has what the addon does with it, what it refuses, and how to hand it
+over.
+
 ## GPU nodes
 
 `nodeProvisioner` decides where KAITO's GPU nodes come from:
