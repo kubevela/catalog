@@ -81,12 +81,6 @@ template: {
 		if parameter.aggregationRole && parameter.schema.plural == _|_ {
 			"aggregationRole needs schema.plural: kro names the kind's resource with an English pluraliser this definition can't repeat, so set schema.plural to that name, such as webapps"
 		},
-		for r in parameter.resources if (r.template != _|_) == (r.externalRef != _|_) {
-			"resource \(r.id) needs exactly one of template or externalRef"
-		},
-		for r in parameter.resources if r.externalRef != _|_ if (r.externalRef.metadata.name != _|_) == (r.externalRef.metadata.selector != _|_) {
-			"resource \(r.id)'s externalRef needs exactly one of metadata.name or metadata.selector"
-		},
 		for i, r in parameter.resources for j, o in parameter.resources if j < i if o.id == r.id {
 			"resource id \(r.id) is used twice"
 		},
@@ -140,52 +134,68 @@ template: {
 		// +ui:label=Resources
 		// +ui:rowKey=id
 		// +ui:itemLabel=id
-		resources: [...{
-			// +usage=Name the other resources' CEL expressions use for this one, such as deployment. A CEL identifier: letters, digits and underscores, not starting with a digit
-			// +ui:label=ID
-			id: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
+		// +ui:oneOf
+		resources: [...close({
+			#Resource
 			// +usage=The Kubernetes object to create, with CEL expressions in ${...} over schema.spec and the other resources
 			// +ui:type=YAML
 			// +ui:label=Template
-			template?: {...}
+			// +ui:order=1
+			template: {...}
+		}) | close({
+			#Resource
 			// +usage=An existing object to read instead of creating one, which other resources can then refer to
 			// +ui:label=External Reference
-			externalRef?: {
+			// +ui:order=1
+			externalRef: {
 				// +usage=API version of the object, such as v1
 				// +ui:label=API Version
 				apiVersion: string
 				// +usage=Kind of the object, such as ConfigMap
 				// +ui:label=Kind
 				kind: string
-				// +usage=Which object, by name or by label selector
+				// +usage=Which object: one by name, or every one a label selector matches
 				// +ui:label=Metadata
-				metadata: {
-					// +usage=Name of the object. Give this or selector
-					// +ui:label=Name
-					name?: string & !=""
+				// +ui:oneOf
+				metadata: close({
+					// +usage=Name of the object
+					// +ui:label=By Name
+					name: string & !=""
 					// +usage=Namespace of the object. Default: the instance's own for a name; every namespace for a selector
 					// +ui:label=Namespace
 					namespace?: string
-					// +usage=Label selector reading every matching object as a collection, as a Kubernetes label selector or a CEL expression. Give this or name
+				}) | close({
+					// +usage=Label selector reading every matching object as a collection, as a Kubernetes label selector or a CEL expression
 					// +ui:type=YAML
-					// +ui:label=Selector
-					selector?: _
-				}
+					// +ui:label=By Selector
+					selector: _
+					// +usage=Namespace of the object. Default: the instance's own for a name; every namespace for a selector
+					// +ui:label=Namespace
+					namespace?: string
+				})
 			}
-			// +usage=CEL expressions, each in ${...}, that must all be true for the resource to count as ready, such as ${deployment.status.availableReplicas > 0}. Default: ready once it exists
-			// +ui:label=Ready When
-			readyWhen?: [...string]
-			// +usage=CEL expressions, each in ${...}, that must all be true for kro to create the resource. Default: always created
-			// +ui:label=Include When
-			includeWhen?: [...string]
-			// +usage=Expands the resource into a collection: each entry names a variable and a CEL expression giving a list, such as region: ${schema.spec.regions}, and kro creates one resource per element, or per combination with several
-			// +ui:advanced
-			// +ui:label=For Each
-			forEach?: [...{[string]: string}]
-		}]
+		})]
 		// +usage=Also create a ClusterRole labelled rbac.kro.run/aggregate-to-controller: "true" that grants the kind this RGD makes and its status, for kro installed with controllerAccess aggregation. Needs schema.plural. Roles for the kinds the resources use are still yours to write. Default: false
 		// +ui:advanced
 		// +ui:label=Aggregation Role
 		aggregationRole: *false | bool
+	}
+
+	// #Resource is what every resource has, a template or an externalRef beside it.
+	#Resource: {
+		// +usage=Name the other resources' CEL expressions use for this one, such as deployment. A CEL identifier: letters, digits and underscores, not starting with a digit
+		// +ui:label=ID
+		// +ui:order=0
+		id: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
+		// +usage=CEL expressions, each in ${...}, that must all be true for the resource to count as ready, such as ${deployment.status.availableReplicas > 0}. Default: ready once it exists
+		// +ui:label=Ready When
+		readyWhen?: [...string]
+		// +usage=CEL expressions, each in ${...}, that must all be true for kro to create the resource. Default: always created
+		// +ui:label=Include When
+		includeWhen?: [...string]
+		// +usage=Expands the resource into a collection: each entry names a variable and a CEL expression giving a list, such as region: ${schema.spec.regions}, and kro creates one resource per element, or per combination with several
+		// +ui:advanced
+		// +ui:label=For Each
+		forEach?: [...{[string]: string}]
 	}
 }
