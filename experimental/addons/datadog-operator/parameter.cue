@@ -64,7 +64,7 @@ parameter: {
 	// +usage=Which of the operator's controllers that write to Datadog's API run. Each needs the application key in credentialsSecret, with the scopes to write what it manages. Off, as in the chart; the CRDs install either way, so the definitions apply and wait
 	// +ui:label=API Resources
 	apiResources: {
-		// +usage=Reconcile DatadogMonitors, as the datadog-operator/v1alpha1/monitor component writes them
+		// +usage=Reconcile DatadogMonitors, as the datadog-operator/v1alpha1/monitor component and monitors trait write them
 		// +ui:label=Monitors
 		monitors: *false | bool
 		// +usage=Reconcile DatadogSLOs, as the datadog-operator/v1alpha1/slo component writes them

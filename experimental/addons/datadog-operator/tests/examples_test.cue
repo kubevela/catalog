@@ -373,6 +373,44 @@ _service: yaml.Unmarshal(#"""
 	expect: output: spec: template: metadata: {labels: "tags.datadoghq.com/service": "shop", annotations: "ad.datadoghq.com/shop.logs": "[{\"source\":\"java\",\"service\":\"shop\"}]"}
 }
 
+_monitors: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: shop
+	  namespace: shop
+	spec:
+	  components:
+	    - name: shop
+	      type: webservice
+	      properties:
+	        image: registry.example.com/shop:1.4.2
+	      traits:
+	        - type: datadog-operator/v1alpha1/monitors
+	          properties:
+	            env: prod
+	            recipients: ["@slack-shop-alerts", "@pagerduty-shop"]
+	            priority: 2
+	            tags: ["team:shop"]
+	            restarts:
+	              critical: 5
+	            errorRate:
+	              enabled: true
+	              critical: 5
+	              warning: 2
+	            latency:
+	              enabled: true
+	              critical: 0.5
+	"""#)
+
+"the monitors page's example renders": test.#TraitRender & {
+	definition: _monitors.spec.components[0].traits[0].type
+	context: {name: _monitors.spec.components[0].name, namespace: _monitors.metadata.namespace}
+	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: _monitors.spec.components[0].name, spec: template: spec: containers: [{name: _monitors.spec.components[0].name, image: _monitors.spec.components[0].properties.image}]}
+	parameter: _monitors.spec.components[0].traits[0].properties
+	expect: outputs: {"monitor-restarts": spec: query: "change(max(last_10m),10m_ago):sum:kubernetes_state.container.restarts{kube_namespace:shop,kube_deployment:shop} > 5", "monitor-latency": spec: query: "percentile(last_10m):p99:trace.http.request{service:shop,env:prod} > 0.5"}
+}
+
 _autoscaler: yaml.Unmarshal(#"""
 	apiVersion: core.oam.dev/v1beta1
 	kind: Application
