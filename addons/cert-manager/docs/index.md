@@ -137,7 +137,11 @@ To move from Argo CD to `vela` with no reinstall, have Helm take over what Argo 
 | You installed cert-manager with | Enable the addon with |
 | --- | --- |
 | `helm install cert-manager` into the `cert-manager` namespace | The defaults. The addon adopts the Helm release in place, with no reinstall. |
-| Anything else: your own Flux or Argo CD app, OLM, your cloud provider | `chartInstall=false`. The addon installs the definitions only, and the install stays where it is. |
+| Your own Flux HelmRelease or Argo CD Application | The defaults, once you have let it go: the addon refuses while another installer manages the release. |
+| Anything else: OLM, your cloud provider | `chartInstall=false`. The addon installs the definitions only, and the install stays where it is. |
+
+[Already running cert-manager?](/addons/catalog/cert-manager/already-running) has what each installer does with an
+existing release, what the addon refuses, and the steps to let your own Argo CD Application or Flux HelmRelease go.
 
 ```shell
 vela addon enable cert-manager chartInstall=false

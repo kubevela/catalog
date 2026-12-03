@@ -75,7 +75,8 @@ takes the version exactly, so a range is refused there. With `vela`, a range sta
 cached for a day, and one starting with `^` or `~` for five minutes, so a new chart can take that long to arrive.
 
 If you already ran `helm install crossplane` into `crossplane-system`, the defaults adopt that release in place, with no
-restart.
+restart. For Crossplane installed any other way, such as by your own Argo CD Application or Flux HelmRelease, see
+[Already running crossplane?](/addons/catalog/crossplane/already-running).
 
 ## Providers and functions
 

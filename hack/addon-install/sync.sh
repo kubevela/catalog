@@ -5,7 +5,9 @@
 # resources/install.cue. That file is replaced with hack/addon-install/install.cue,
 # the block in its parameter.cue between the markers below is replaced with
 # hack/addon-install/parameter.cue, and definitions/<addon>-install-check.cue is
-# hack/addon-install/check.cue named for the addon (its metadata.yaml name).
+# hack/addon-install/check.cue named for the addon (its metadata.yaml name). An addon
+# with docs/ gets docs/already-running.md from hack/addon-install/already-running.md,
+# with its default namespace filled in.
 #
 #   hack/addon-install/sync.sh            sync every addon that uses it
 #   hack/addon-install/sync.sh --check    change nothing; exit 1 if any addon is out of step
@@ -24,7 +26,7 @@ for arg in "$@"; do
 	--check) check=1 ;;
 	-v) verbose=1 ;;
 	-h | --help)
-		sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -124,6 +126,14 @@ for dir in "$root"/addons/*/ "$root"/experimental/addons/*/ "$root"/hack/addon-t
 	cmp -s "$src/install.cue" "$dir/resources/install.cue" || changed="resources/install.cue"
 	cmp -s "$tmp/parameter.cue" "$dir/parameter.cue" || changed="${changed:+$changed, }parameter.cue"
 	cmp -s "$tmp/check.cue" "$dir/$check_def" 2>/dev/null || changed="${changed:+$changed, }$check_def"
+	page=""
+	if [ -d "$dir/docs" ]; then
+		page="docs/already-running.md"
+		# The namespace the addon installs into by default, else its name.
+		ns=$(sed -n 's/^[[:space:]]*namespace: \*"\([^"]*\)".*/\1/p' "$dir/parameter.cue" | head -1)
+		sed -e "s/__ADDON__/$addon/g" -e "s/__NAMESPACE__/${ns:-$addon}/g" "$src/already-running.md" >"$tmp/already-running.md"
+		cmp -s "$tmp/already-running.md" "$dir/$page" 2>/dev/null || changed="${changed:+$changed, }$page"
+	fi
 
 	if [ -z "$changed" ]; then
 		same=$((same + 1))
@@ -138,6 +148,7 @@ for dir in "$root"/addons/*/ "$root"/experimental/addons/*/ "$root"/hack/addon-t
 		cp "$tmp/parameter.cue" "$dir/parameter.cue"
 		mkdir -p "$dir/definitions"
 		cp "$tmp/check.cue" "$dir/$check_def"
+		[ -z "$page" ] || cp "$tmp/already-running.md" "$dir/$page"
 		echo "synced $name: $changed"
 		synced=$((synced + 1))
 	fi
