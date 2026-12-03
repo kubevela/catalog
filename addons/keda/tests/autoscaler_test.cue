@@ -414,16 +414,20 @@ _cpu: {name: "cpu", type: "cpu", value: 70}
 
 // Status, from the ScaledObject's conditions.
 
-"healthy and active, naming the active triggers": test.#TraitStatus & _as & {
+"healthy and active, naming the active triggers by their names": test.#TraitStatus & _as & {
 	parameter: triggers: [_cpu]
-	observed: outputs: scaledobject: status: {
-		conditions: [{type: "Ready", status: "True"}, {type: "Active", status: "True"}, {type: "Fallback", status: "False"}, {type: "Paused", status: "False"}]
-		triggersActivity: {cpu: isActive: true, queue: isActive: false}
-		hpaName: "keda-hpa-shop"
+	// KEDA keys triggersActivity by metric name, s<index>-<type>, the index into spec.triggers.
+	observed: outputs: scaledobject: {
+		spec: triggers: [{name: "requests", type: "prometheus"}, {name: "office-hours", type: "cron"}, {name: "queue", type: "redis"}]
+		status: {
+			conditions: [{type: "Ready", status: "True"}, {type: "Active", status: "True"}, {type: "Fallback", status: "False"}, {type: "Paused", status: "False"}]
+			triggersActivity: {"s0-prometheus": isActive: true, "s1-cron-Europe-Dublin-08xx1-5-020xx1-5": isActive: true, "s2-redis-work": isActive: false}
+			hpaName: "keda-hpa-shop"
+		}
 	}
 	expect: {
 		healthy: true
-		message: "Active: cpu"
+		message: "Active: requests, office-hours"
 		details: {active: "true", hpa: "keda-hpa-shop"}
 	}
 }
@@ -467,4 +471,13 @@ _cpu: {name: "cpu", type: "cpu", value: 70}
 	workload: {apiVersion: "apps/v1", kind: "Deployment", spec: replicas: 1}
 	parameter: triggers: [_cpu]
 	expect: outputs: scaledobject: spec: scaleTargetRef: {apiVersion: "apps/v1", kind: "Deployment", name: "shop"}
+}
+
+"active on a metric whose name it can't place, naming the metric": test.#TraitStatus & _as & {
+	parameter: triggers: [_cpu]
+	observed: outputs: scaledobject: status: {
+		conditions: [{type: "Ready", status: "True"}, {type: "Active", status: "True"}]
+		triggersActivity: "custom-metric": isActive: true
+	}
+	expect: message: "Active: custom-metric"
 }

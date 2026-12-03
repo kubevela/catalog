@@ -17,14 +17,28 @@ autoscaler: {
 				isHealth: len([for c in _conditions if c.type == "Ready" && c.status == "True" {c}]) > 0
 				"""#
 			customStatus: #"""
-				import "strings"
+				import (
+					"regexp"
+					"strconv"
+					"strings"
+				)
 
 				_s: *context.outputs.scaledobject.status | {}
 				_conditions: *_s.conditions | []
 				_is: {for c in _conditions {(c.type): c}}
 				_true: {for k, c in _is {(k): c.status == "True"}}
 				_activity: *_s.triggersActivity | {}
-				_active: [for n, a in _activity if a.isActive {n}]
+				_spec: *context.outputs.scaledobject.spec.triggers | []
+				// KEDA keys activity by metric name, s<index>-..., the index into spec.triggers.
+				_active: [for n, a in _activity if a.isActive {
+					[
+						if regexp.Match("^s[0-9]+-", n) {
+							let I = strconv.Atoi(regexp.FindSubmatch("^s([0-9]+)-", n)[1])
+							[if I < len(_spec) if _spec[I].name != _|_ {_spec[I].name}, n][0]
+						},
+						n,
+					][0]
+				}]
 				_paused: [if _s.pausedReplicaCount != _|_ {"Paused at \(_s.pausedReplicaCount) replicas"}, "Paused"][0]
 				message: [
 					if _is.Ready != _|_ if !_true.Ready if _is.Ready.message != _|_ {"Not ready: \(_is.Ready.message)"},
