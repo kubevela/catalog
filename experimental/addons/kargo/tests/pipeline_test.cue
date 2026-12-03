@@ -169,6 +169,49 @@ _observed: {
 	expect: {healthy: false, message: "Warehouse DiscoveryFailed: unauthorized"}
 }
 
+"a pull request on each stage, through a named Git provider": test.#ComponentRender & _pipeline & {
+	parameter: {
+		warehouse: _warehouse
+		promotion: gitops: _promotion.gitops & {pullRequest: true, pullRequestProvider: "gitlab"}
+		stages: [{name: "dev"}, {name: "prod"}]
+	}
+	expect: outputs: {
+		for s in ["dev", "prod"] {
+			"stage-\(s)": spec: promotionTemplate: spec: steps: [_, _, _, _, {
+				uses: "git-open-pr"
+				config: provider: "gitlab"
+			}, {
+				uses: "git-wait-for-pr"
+				config: provider: "gitlab"
+			}, _]
+		}
+	}
+}
+
+"a pull request with no provider leaves Kargo to guess it from the host": test.#ComponentRender & _pipeline & {
+	parameter: {
+		warehouse: _warehouse
+		promotion: gitops: _promotion.gitops & {pullRequest: true}
+		stages: [{name: "dev"}]
+	}
+	expect: outputs: "stage-dev": spec: promotionTemplate: spec: steps: [_, _, _, _, {
+		uses: "git-open-pr"
+		config: "provider"?: _|_
+	}, {
+		uses: "git-wait-for-pr"
+		config: "provider"?: _|_
+	}, _]
+}
+
+"refuses a pull request provider without a pull request, as the stage definition does": test.#ComponentRender & _pipeline & {
+	parameter: {
+		warehouse: _warehouse
+		promotion: gitops: _promotion.gitops & {pullRequestProvider: "github"}
+		stages: [{name: "dev"}]
+	}
+	expect: error: =~"gitops pullRequestProvider is for pullRequest: set pullRequest true, or leave it out"
+}
+
 "stage branches from an expression pin Argo CD to each stage's commit": test.#ComponentRender & _pipeline & {
 	parameter: {
 		warehouse: _warehouse

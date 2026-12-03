@@ -245,11 +245,11 @@ _gitops: {
 		}, {
 			uses: "git-open-pr"
 			as:   "openPR"
-			config: {repoURL: "https://git.example.com/shop/deploy.git", sourceBranch: "${{ outputs.push.branch }}", targetBranch: "release"}
+			config: {repoURL: "https://git.example.com/shop/deploy.git", sourceBranch: "${{ outputs.push.branch }}", targetBranch: "release"} @exact()
 		}, {
 			uses: "git-wait-for-pr"
 			as:   "waitForPR"
-			config: {repoURL: "https://git.example.com/shop/deploy.git", prNumber: "${{ outputs.openPR.pr.id }}"}
+			config: {repoURL: "https://git.example.com/shop/deploy.git", prNumber: "${{ outputs.openPR.pr.id }}"} @exact()
 		}, {
 			uses: "argocd-update"
 			config: apps: [{
@@ -259,6 +259,33 @@ _gitops: {
 			}]
 		}] @exact()
 	}
+}
+
+// Kargo guesses the Git provider from the host name, so a Gitea at git.example.com needs it named.
+"gitops pull request through a named Git provider, for a host Kargo can't guess it from": test.#ComponentRender & _stage & {
+	parameter: _direct & {promotion: gitops: _gitops & {
+		update:              "vela-app"
+		pullRequest:         true
+		pullRequestProvider: "gitea"
+		images: [{repoURL: "ghcr.io/example/shop", component: 0}]
+	}}
+	expect: output: spec: promotionTemplate: spec: steps: [_, _, _, _, {
+		uses: "git-open-pr"
+		config: {repoURL: "https://git.example.com/shop/deploy.git", sourceBranch: "${{ outputs.push.branch }}", targetBranch: "main", provider: "gitea"} @exact()
+	}, {
+		uses: "git-wait-for-pr"
+		config: {repoURL: "https://git.example.com/shop/deploy.git", prNumber: "${{ outputs.openPR.pr.id }}", provider: "gitea"} @exact()
+	}]
+}
+
+"refuses a pull request provider without a pull request": test.#ComponentRender & _stage & {
+	parameter: _direct & {promotion: gitops: _gitops & {update: "vela-app", pullRequestProvider: "github", images: [{repoURL: "ghcr.io/example/shop", component: 0}]}}
+	expect: error: =~"gitops pullRequestProvider is for pullRequest: set pullRequest true, or leave it out"
+}
+
+"refuses a Git provider Kargo doesn't have": test.#ComponentRender & _stage & {
+	parameter: _direct & {promotion: gitops: _gitops & {update: "vela-app", pullRequest: true, pullRequestProvider: "gogs", images: [{repoURL: "ghcr.io/example/shop", component: 0}]}}
+	expect: error: =~"gogs"
 }
 
 "verification by analysis templates, with arguments": test.#ComponentRender & _stage & {
