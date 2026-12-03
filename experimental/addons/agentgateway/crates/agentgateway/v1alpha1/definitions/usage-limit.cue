@@ -54,6 +54,10 @@ template: {
 					name: parameter.gateway
 				}
 			}]
+			if parameter.gateway != _|_ if parameter.enforce {
+				// The gateway's limit wins over a limit on a route.
+				strategy: inheritance: "Override"
+			}
 			traffic: rateLimit: local: [
 				if parameter.tokens != _|_ {
 					{
@@ -80,6 +84,11 @@ template: {
 		}
 	}
 
+	// At least one cap.
+	_caps: [if parameter.tokens != _|_ {1}, if parameter.requests != _|_ {1}]
+	_errorSetTokensOrRequests: true
+	_errorSetTokensOrRequests: len(_caps) > 0
+
 	parameter: {
 		// +usage=LLM tokens allowed in each period. Set this, requests, or both
 		tokens?: int
@@ -95,5 +104,7 @@ template: {
 		route: *context.name | string
 		// +usage=Name of a Gateway to limit as a whole instead of one route. Use it for models served by model and model-router, which have no route of their own
 		gateway?: string
+		// +usage=With gateway, stop endpoints from replacing the limit with their own. Set it to false to make it only a default
+		enforce: *true | bool
 	}
 }

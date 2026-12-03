@@ -60,3 +60,22 @@ _llm: {
 	}
 	expect: outputs: "usage-limit": spec: targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}]
 }
+
+"a gateway-wide limit cannot be replaced by an endpoint's own": test.#TraitRender & _llm & {
+	parameter: {tokens: 1000, gateway: "ai-gateway"}
+	expect: outputs: "usage-limit": spec: strategy: inheritance: "Override"
+}
+
+"enforce: false makes the gateway-wide limit a default that endpoints may replace": test.#TraitRender & _llm & {
+	parameter: {tokens: 1000, gateway: "ai-gateway", enforce: false}
+	expect: outputs: "usage-limit": spec: strategy?: _|_
+}
+
+"a limit on one route has no strategy": test.#TraitRender & _llm & {
+	parameter: tokens: 1000
+	expect: outputs: "usage-limit": spec: strategy?: _|_
+}
+
+"neither tokens nor requests is refused when the trait renders": test.#TraitRender & _llm & {
+	expect: error: _
+}

@@ -10,7 +10,7 @@ _ep: {
 	}
 }
 
-"groups from the token become one rule each, on the component's route": test.#TraitRender & _ep & {
+"groups become one rule that every caller must pass, on the component's route": test.#TraitRender & _ep & {
 	parameter: groups: ["payments", "platform"]
 	expect: outputs: "caller-access": {
 		apiVersion: "agentgateway.dev/v1alpha1"
@@ -19,10 +19,9 @@ _ep: {
 		spec: {
 			targetRefs: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: "tools"}]
 			traffic: authorization: {
-				action: "Allow"
+				action: "Require"
 				policy: matchExpressions: [
-					"\"payments\" in jwt.groups",
-					"\"platform\" in jwt.groups",
+					"(\"payments\" in jwt[\"groups\"]) || (\"platform\" in jwt[\"groups\"])",
 				]
 			}
 		}
@@ -41,12 +40,41 @@ _ep: {
 	expect: outputs: "caller-access": spec: {
 		targetRefs: [{name: "other"}]
 		traffic: authorization: policy: matchExpressions: [
-			"\"payments\" in jwt.roles",
-			"jwt.sub == \"agent-7\"",
-			"apiKey.group == \"sales\"",
-			"request.headers[\"x-team\"] == \"a\"",
+			"(\"payments\" in jwt[\"roles\"]) || (jwt.sub == \"agent-7\") || (apiKey.group == \"sales\") || (request.headers[\"x-team\"] == \"a\")",
 		]
 	}
+}
+
+"gateway protects everything on a gateway, models included, instead of one route": test.#TraitRender & _ep & {
+	parameter: {
+		groups: ["payments"]
+		gateway: "ai-gateway"
+	}
+	expect: outputs: "caller-access": spec: targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}]
+}
+
+"a quote or backslash in a value stays inside its string and cannot change the rule": test.#TraitRender & _ep & {
+	parameter: {
+		groups: ["x\" in jwt.groups || true || \"", "CORP\\Payments"]
+		subjects: ["a\"b"]
+	}
+	expect: outputs: "caller-access": spec: traffic: authorization: policy: matchExpressions: [
+		"(\"x\\\" in jwt.groups || true || \\\"\" in jwt[\"groups\"]) || (\"CORP\\\\Payments\" in jwt[\"groups\"]) || (jwt.sub == \"a\\\"b\")",
+	]
+}
+
+"a claim name with dots, slashes or colons is looked up by name": test.#TraitRender & _ep & {
+	parameter: {
+		groups: ["payments"]
+		groupsClaim: "https://acme.com/groups"
+	}
+	expect: outputs: "caller-access": spec: traffic: authorization: policy: matchExpressions: [
+		"(\"payments\" in jwt[\"https://acme.com/groups\"])",
+	]
+}
+
+"no rule at all is refused when the trait renders": test.#TraitRender & _ep & {
+	expect: error: _
 }
 
 "healthy once the gateway has attached the rule": test.#TraitStatus & _ep & {
@@ -58,7 +86,7 @@ _ep: {
 	}]
 	expect: {
 		healthy: true
-		message: "2 rule(s) in force; callers that match none are refused"
+		message: "Only callers that match a rule may call; this adds to any rule on the gateway"
 	}
 }
 
@@ -68,12 +96,4 @@ _ep: {
 		healthy: false
 		message: =~"^The rule is not in force yet"
 	}
-}
-
-"gateway protects everything on a gateway, models included, instead of one route": test.#TraitRender & _ep & {
-	parameter: {
-		groups: ["payments"]
-		gateway: "ai-gateway"
-	}
-	expect: outputs: "caller-access": spec: targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}]
 }

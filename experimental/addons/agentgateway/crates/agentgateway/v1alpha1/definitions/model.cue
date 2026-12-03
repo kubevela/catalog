@@ -1,3 +1,8 @@
+import (
+	"encoding/json"
+	"strings"
+)
+
 "model": {
 	type:        "component"
 	description: "One LLM model that clients can ask a gateway for by name, on the gateway's standard /v1 API. Also the building block that model-router chooses between."
@@ -76,6 +81,9 @@ template: {
 			if parameter.requestName != _|_ {
 				match: model: parameter.requestName
 			}
+			if parameter.requestName == _|_ && _shared {
+				match: model: "\(context.namespace)/\(context.name)"
+			}
 			if parameter.baseURL != _|_ {
 				baseURL: parameter.baseURL
 			}
@@ -88,7 +96,7 @@ template: {
 						auth: secretRef: name: parameter.apiKeySecret
 					}
 					if parameter.upstreamModel != _|_ {
-						transformations: [{field: "model", expression: "\"\(parameter.upstreamModel)\""}]
+						transformations: [{field: "model", expression: json.Marshal(parameter.upstreamModel)}]
 					}
 					if parameter.allowIf != _|_ {
 						authorization: policy: matchExpressions: parameter.allowIf
@@ -97,6 +105,17 @@ template: {
 			}
 		}
 	}
+
+	// On someone else's gateway a model's name starts with its own namespace,
+	// so one team cannot answer to another team's model name.
+	_ownPrefix: "\(context.namespace)/"
+	_gatewayNamespace: *context.namespace | string
+	if parameter.gateway.namespace != _|_ {
+		_gatewayNamespace: parameter.gateway.namespace
+	}
+	_shared: _gatewayNamespace != context.namespace
+	_errorOnASharedGatewayRequestNameMustStartWithYourNamespace: true
+	_errorOnASharedGatewayRequestNameMustStartWithYourNamespace: !_shared || parameter.requestName == _|_ || strings.HasPrefix(parameter.requestName, _ownPrefix)
 
 	parameter: {
 		// +usage=The gateway that serves this model. Its models setting must be true
@@ -108,7 +127,7 @@ template: {
 		}
 		// +usage=The LLM provider that serves the model
 		provider: "OpenAI" | "Anthropic" | "Gemini" | "Mistral" | "Groq" | "Cohere" | "Deepseek" | "Fireworks" | "TogetherAI" | "Openrouter" | "Perplexity" | "XAI" | "Ollama" | "Huggingface" | "Cerebras" | "Deepinfra" | "Baseten" | "Meta" | "Typesafe" | "Copilot"
-		// +usage=The model name clients ask for. May end or start with * to match many names, such as gpt-*. The component's name when not set
+		// +usage=The model name clients ask for. May end or start with * to match many names, such as gpt-*. The component's name when not set. On a gateway in another namespace it is <namespace>/<component name> when not set, and must start with <namespace>/ when set
 		requestName?: string
 		// +usage=The model name sent to the provider, whatever name the client asked for. The client's name is sent when not set
 		upstreamModel?: string

@@ -1,3 +1,7 @@
+import (
+	"encoding/json"
+)
+
 "tool-access": {
 	type:        "trait"
 	description: "Limits which MCP tools clients can see and call on the component's MCP endpoint. Tools that are not allowed are hidden."
@@ -52,7 +56,7 @@ template: {
 				action: "Allow"
 				policy: matchExpressions: [
 					for t in parameter.allow {
-						"mcp.tool.name == \"\(t)\""
+						"mcp.tool.name == \(json.Marshal(t))"
 					},
 					for e in parameter.expressions {
 						e
@@ -61,6 +65,10 @@ template: {
 			}
 		}
 	}
+
+	// At least one rule: an empty list would hide every tool.
+	_errorSetAtLeastOneOfAllowAndExpressions: true
+	_errorSetAtLeastOneOfAllowAndExpressions: len(parameter.allow)+len(parameter.expressions) > 0
 
 	parameter: {
 		// +usage=Names of the tools clients may see and call, as the MCP server names them. With several servers behind one endpoint a name allows that tool on every server, without the server prefix clients see

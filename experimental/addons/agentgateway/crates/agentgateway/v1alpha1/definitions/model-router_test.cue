@@ -156,3 +156,35 @@ _r: {
 		message: "The router is not working: model target default/nope not found"
 	}
 }
+
+"on a gateway in another namespace, the name clients ask for starts with your namespace": test.#ComponentRender & {
+	definition: "model-router"
+	context: {name: "auto", namespace: "team-a"}
+	parameter: {
+		gateway: {name: "ai-gateway", namespace: "platform"}
+		tiers: [{model: "small"}]
+	}
+	expect: output: spec: match: model: "team-a/auto"
+}
+
+"on your own gateway the router keeps its plain name": test.#ComponentRender & _r & {
+	parameter: {
+		gateway: name: "ai-gateway"
+		tiers: [{model: "small"}]
+	}
+	expect: output: spec: match?: _|_
+}
+
+"none of the four ways to pick is refused when the component renders": test.#ComponentRender & _r & {
+	parameter: gateway: name: "ai-gateway"
+	expect: error: _
+}
+
+"two ways to pick at once is refused when the component renders": test.#ComponentRender & _r & {
+	parameter: {
+		gateway: name: "ai-gateway"
+		tiers: [{model: "small"}]
+		split: [{model: "small"}]
+	}
+	expect: error: _
+}

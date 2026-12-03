@@ -25,11 +25,13 @@ _m: {
 	}
 }
 
-"every optional knob: request name, upstream model, own server, key, hidden, who may use it": test.#ComponentRender & _m & {
+"every optional knob: request name, upstream model, own server, key, hidden, who may use it": test.#ComponentRender & {
+	definition: "model"
+	context: {name: "fast", namespace: "team-a"}
 	parameter: {
 		gateway: {name: "ai-gateway", namespace: "platform"}
 		provider:      "OpenAI"
-		requestName:   "small/*"
+		requestName:   "team-a/small/*"
 		upstreamModel: "gpt-4o-mini"
 		baseURL:       "http://vllm.models.svc.cluster.local:8000/v1"
 		apiKeySecret:  "openai-key"
@@ -39,7 +41,7 @@ _m: {
 	expect: output: spec: {
 		parentRefs: [{name: "ai-gateway", namespace: "platform"}]
 		provider: "OpenAI"
-		match: model: "small/*"
+		match: model: "team-a/small/*"
 		baseURL:    "http://vllm.models.svc.cluster.local:8000/v1"
 		visibility: "Internal"
 		policies: {
@@ -116,4 +118,45 @@ _m: {
 		healthy: true
 		message: "Clients ask gateway ai-gateway for model oss/*"
 	}
+}
+
+"a quote in the upstream model name stays inside its string": test.#ComponentRender & _m & {
+	parameter: {
+		gateway: name: "ai-gateway"
+		provider:      "OpenAI"
+		upstreamModel: "a\"b"
+	}
+	expect: output: spec: policies: transformations: [{field: "model", expression: "\"a\\\"b\""}]
+}
+
+"on a gateway in another namespace, the name clients ask for starts with your namespace": test.#ComponentRender & {
+	definition: "model"
+	context: {name: "fast", namespace: "team-a"}
+	parameter: {
+		gateway: {name: "ai-gateway", namespace: "platform"}
+		provider: "OpenAI"
+	}
+	expect: output: spec: match: model: "team-a/fast"
+}
+
+"on a gateway in another namespace, a name outside your namespace is refused": test.#ComponentRender & {
+	definition: "model"
+	context: {name: "fast", namespace: "team-a"}
+	parameter: {
+		gateway: {name: "ai-gateway", namespace: "platform"}
+		provider:    "OpenAI"
+		requestName: "gpt-*"
+	}
+	expect: error: _
+}
+
+"on a gateway in another namespace, a name inside your namespace is fine": test.#ComponentRender & {
+	definition: "model"
+	context: {name: "fast", namespace: "team-a"}
+	parameter: {
+		gateway: {name: "ai-gateway", namespace: "platform"}
+		provider:    "OpenAI"
+		requestName: "team-a/oss/*"
+	}
+	expect: output: spec: match: model: "team-a/oss/*"
 }

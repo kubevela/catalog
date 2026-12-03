@@ -66,3 +66,25 @@ _gw: {
 		message: =~"^API keys are not checked yet"
 	}
 }
+
+"on a gateway the key check cannot be replaced by an endpoint's own": test.#TraitRender & _gw & {
+	parameter: secret: "agent-keys"
+	expect: outputs: "api-keys": spec: strategy: inheritance: "Override"
+}
+
+"enforce: false leaves it as a default": test.#TraitRender & _gw & {
+	parameter: {secret: "agent-keys", enforce: false}
+	expect: outputs: "api-keys": spec: strategy?: _|_
+}
+
+"no source of keys is refused when the trait renders": test.#TraitRender & _gw & {
+	expect: error: _
+}
+
+"both sources of keys is refused when the trait renders": test.#TraitRender & _gw & {
+	parameter: {
+		secret: "agent-keys"
+		secretLabels: team: "a"
+	}
+	expect: error: _
+}

@@ -1,3 +1,7 @@
+import (
+	"encoding/json"
+)
+
 "model-router": {
 	type:        "component"
 	description: "A model name that clients ask for, behind which the gateway picks the real model for each request: by rules such as cost tier, by failover order, by a traffic split, or by asking a decision service. Chooses between model components on the same gateway."
@@ -33,8 +37,12 @@
 					}
 				}
 				_gw: context.output.spec.parentRefs[0].name
+				_asked: *context.name | string
+				if context.output.spec.match != _|_ {
+					_asked: context.output.spec.match.model
+				}
 				if accepted && problem == "" {
-					message: "Clients ask gateway \(_gw) for model \(context.name); the gateway picks the real model"
+					message: "Clients ask gateway \(_gw) for model \(_asked); the gateway picks the real model"
 				}
 				if accepted && problem != "" {
 					message: "The router is not working: \(problem)"
@@ -61,6 +69,9 @@ template: {
 					namespace: parameter.gateway.namespace
 				}
 			}]
+			if _shared {
+				match: model: "\(context.namespace)/\(context.name)"
+			}
 			virtualModel: {
 				if parameter.tiers != _|_ {
 					conditional: targets: [
@@ -119,7 +130,7 @@ template: {
 									parameter.decisionService.headers
 								}
 								if parameter.decisionService.path != _|_ {
-									":path": "\"\(parameter.decisionService.path)\""
+									":path": json.Marshal(parameter.decisionService.path)
 								}
 							}
 						}
@@ -142,6 +153,18 @@ template: {
 			}
 		}
 	}
+
+	// On someone else's gateway a router's name starts with its own namespace,
+	// so one team cannot answer to another team's model name.
+	_gatewayNamespace: *context.namespace | string
+	if parameter.gateway.namespace != _|_ {
+		_gatewayNamespace: parameter.gateway.namespace
+	}
+	_shared: _gatewayNamespace != context.namespace
+	// Exactly one way to pick.
+	_ways: [if parameter.tiers != _|_ {1}, if parameter.failover != _|_ {1}, if parameter.split != _|_ {1}, if parameter.decisionService != _|_ {1}]
+	_errorSetExactlyOneOfTiersFailoverSplitAndDecisionService: true
+	_errorSetExactlyOneOfTiersFailoverSplitAndDecisionService: len(_ways) == 1
 
 	parameter: {
 		// +usage=The gateway that serves this model. Its models setting must be true

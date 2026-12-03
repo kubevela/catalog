@@ -58,3 +58,44 @@ _kubevela: {
 		message: "Waiting for the vela mcp pod to be ready"
 	}
 }
+
+"only gateway proxies may reach the server, and it is ready only when it answers": test.#ComponentRender & _kubevela & {
+	expect: {
+		output: spec: template: spec: containers: [{
+			readinessProbe: tcpSocket: port: 3000
+			securityContext: {allowPrivilegeEscalation: false, capabilities: drop: ["ALL"]}
+			resources: requests: {cpu: "50m", memory: "128Mi"}
+		}]
+		outputs: "network-policy": {
+			apiVersion: "networking.k8s.io/v1"
+			kind:       "NetworkPolicy"
+			metadata: name: "kubevela"
+			spec: {
+				podSelector: matchLabels: "app.oam.dev/component": "kubevela"
+				policyTypes: ["Ingress"]
+				ingress: [{
+					from: [{
+						namespaceSelector: {}
+						podSelector: matchExpressions: [{key: "gateway.networking.k8s.io/gateway-name", operator: "Exists"}]
+					}]
+					ports: [{port: 3000}]
+				}]
+			}
+		}
+	}
+}
+
+"allowGateways narrows it to the named gateways": test.#ComponentRender & _kubevela & {
+	parameter: allowGateways: [{name: "ai-gateway", namespace: "platform"}]
+	expect: outputs: "network-policy": spec: ingress: [{
+		from: [{
+			namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "platform"
+			podSelector: matchLabels: "gateway.networking.k8s.io/gateway-name": "ai-gateway"
+		}]
+	}]
+}
+
+"networkPolicy: false leaves the server reachable by any pod": test.#ComponentRender & _kubevela & {
+	parameter: networkPolicy: false
+	expect: outputs: "network-policy"?: _|_
+}

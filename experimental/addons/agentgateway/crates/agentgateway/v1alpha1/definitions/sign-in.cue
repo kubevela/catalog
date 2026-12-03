@@ -60,6 +60,10 @@ template: {
 					name: parameter.route
 				}
 			}]
+			if parameter.route == _|_ if parameter.enforce {
+				// The gateway's policy wins over the same kind of policy on a route.
+				strategy: inheritance: "Override"
+			}
 			traffic: jwtAuthentication: {
 				mode: parameter.mode
 				if parameter.keepToken {
@@ -86,6 +90,15 @@ template: {
 		}
 	}
 
+	// Exactly one way to get the signing keys.
+	_keys: [if parameter.jwksUrl != _|_ {1}, if parameter.jwks != _|_ {1}]
+	_errorSetExactlyOneOfJwksUrlAndJwks: true
+	_errorSetExactlyOneOfJwksUrlAndJwks: len(_keys) == 1
+	// An audience, or an explicit choice to accept any.
+	_audiences: [if parameter.audiences != _|_ for a in parameter.audiences {a}]
+	_errorSetAudiencesOrSetAnyAudienceToTrue: true
+	_errorSetAudiencesOrSetAnyAudienceToTrue: len(_audiences) > 0 || parameter.anyAudience
+
 	parameter: {
 		// +usage=The issuer of the tokens, exactly as it appears in the token's iss claim. For OIDC this is the provider's issuer URL
 		issuer: string
@@ -93,8 +106,12 @@ template: {
 		jwksUrl?: string
 		// +usage=The signing keys as a JSON Web Key Set, written inline. Use when the gateway cannot reach the issuer. Set this or jwksUrl
 		jwks?: string
-		// +usage=Audiences the token must be for (its aud claim). Any audience is accepted when not set
+		// +usage=Audiences the token must be for (its aud claim). Required, unless anyAudience is true
 		audiences?: [...string]
+		// +usage=Accept tokens made for any application. Leave it false: otherwise a token your identity provider issued for some other application also gets in
+		anyAudience: *false | bool
+		// +usage=On a gateway, stop endpoints from replacing this with their own. Set it to false to make this only a default that an endpoint may override. Has no effect with route
+		enforce: *true | bool
 		// +usage=Strict refuses requests without a valid token. Optional lets requests without a token through but refuses bad tokens. Permissive never refuses and only reads the token when it is valid
 		mode: *"Strict" | "Optional" | "Permissive"
 		// +usage=Pass the caller's token on to the server behind the gateway. The gateway removes it when false

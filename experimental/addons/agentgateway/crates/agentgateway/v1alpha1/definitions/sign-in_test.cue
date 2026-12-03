@@ -14,6 +14,7 @@ _gw: {
 	parameter: {
 		issuer:  "https://id.example.com/realms/acme"
 		jwksUrl: "https://id.example.com/realms/acme/protocol/openid-connect/certs"
+		audiences: ["ai-gateway"]
 	}
 	expect: outputs: "sign-in": {
 		apiVersion: "agentgateway.dev/v1alpha1"
@@ -21,13 +22,14 @@ _gw: {
 		metadata: name: "ai-gateway-sign-in"
 		spec: {
 			targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}]
+			strategy: inheritance: "Override"
 			traffic: jwtAuthentication: {
 				mode: "Strict"
 				mcp?: _|_
 				preserveToken?: _|_
 				providers: [{
 					issuer: "https://id.example.com/realms/acme"
-					audiences?: _|_
+					audiences: ["ai-gateway"]
 					jwks: {
 						remote: url: "https://id.example.com/realms/acme/protocol/openid-connect/certs"
 						inline?: _|_
@@ -54,6 +56,7 @@ _gw: {
 	}
 	expect: outputs: "sign-in": spec: {
 		targetRefs: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: "tools"}]
+		strategy?: _|_
 		traffic: jwtAuthentication: {
 			mode:          "Optional"
 			preserveToken: true
@@ -78,6 +81,7 @@ _gw: {
 	parameter: {
 		issuer:  "https://id.example.com"
 		jwksUrl: "https://id.example.com/certs"
+		audiences: ["ai-gateway"]
 	}
 	observed: outputs: "sign-in": status: ancestors: [{
 		ancestorRef: {group: "gateway.networking.k8s.io", kind: "Gateway", name: "ai-gateway"}
@@ -94,6 +98,7 @@ _gw: {
 	parameter: {
 		issuer:  "https://id.example.com"
 		jwksUrl: "https://id.example.com/certs"
+		audiences: ["ai-gateway"]
 		mode:    "Optional"
 	}
 	observed: outputs: "sign-in": status: ancestors: [{
@@ -111,6 +116,7 @@ _gw: {
 	parameter: {
 		issuer:  "https://id.example.com"
 		jwksUrl: "https://id.example.com/certs"
+		audiences: ["ai-gateway"]
 	}
 	expect: {
 		healthy: false
@@ -122,6 +128,7 @@ _gw: {
 	parameter: {
 		issuer:  "https://id.example.com"
 		jwksUrl: "https://id.example.com/certs"
+		audiences: ["ai-gateway"]
 		mode:    "Permissive"
 	}
 	observed: outputs: "sign-in": status: ancestors: [{
@@ -133,4 +140,49 @@ _gw: {
 		healthy: true
 		message: "Valid tokens from https://id.example.com are read; nobody is refused"
 	}
+}
+
+"enforce: false lets an endpoint bring its own sign-in": test.#TraitRender & _gw & {
+	parameter: {
+		issuer:  "https://id.example.com"
+		jwksUrl: "https://id.example.com/certs"
+		audiences: ["ai-gateway"]
+		enforce: false
+	}
+	expect: outputs: "sign-in": spec: strategy?: _|_
+}
+
+"anyAudience: true is the only way to accept tokens made for other applications": test.#TraitRender & _gw & {
+	parameter: {
+		issuer:      "https://id.example.com"
+		jwksUrl:     "https://id.example.com/certs"
+		anyAudience: true
+	}
+	expect: outputs: "sign-in": spec: traffic: jwtAuthentication: providers: [{audiences?: _|_}]
+}
+
+"no audience and no anyAudience is refused when the trait renders": test.#TraitRender & _gw & {
+	parameter: {
+		issuer:  "https://id.example.com"
+		jwksUrl: "https://id.example.com/certs"
+	}
+	expect: error: _
+}
+
+"no signing keys is refused when the trait renders": test.#TraitRender & _gw & {
+	parameter: {
+		issuer: "https://id.example.com"
+		audiences: ["ai-gateway"]
+	}
+	expect: error: _
+}
+
+"both ways of giving signing keys is refused when the trait renders": test.#TraitRender & _gw & {
+	parameter: {
+		issuer:  "https://id.example.com"
+		jwksUrl: "https://id.example.com/certs"
+		jwks:    "{\"keys\":[]}"
+		audiences: ["ai-gateway"]
+	}
+	expect: error: _
 }

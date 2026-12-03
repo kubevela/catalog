@@ -1,3 +1,7 @@
+import (
+	"encoding/json"
+)
+
 "external-auth": {
 	type:        "trait"
 	description: "Asks an authorization service you run, such as Open Policy Agent, whether each request may go through. For a whole gateway or one endpoint. Use it when the decision needs your own policy engine rather than a rule in the gateway."
@@ -54,6 +58,10 @@ template: {
 					name: parameter.route
 				}
 			}]
+			if parameter.route == _|_ if parameter.enforce {
+				// The gateway's policy wins over the same kind of policy on a route.
+				strategy: inheritance: "Override"
+			}
 			traffic: extAuth: {
 				backendRef: {
 					name: parameter.service.name
@@ -68,7 +76,7 @@ template: {
 				if parameter.protocol == "http" {
 					http: {
 						if parameter.path != _|_ {
-							path: "\"\(parameter.path)\""
+							path: json.Marshal(parameter.path)
 						}
 						if parameter.forwardHeaders != _|_ {
 							allowedRequestHeaders: parameter.forwardHeaders
@@ -113,6 +121,8 @@ template: {
 		sendBodyBytes?: int
 		// +usage=Let requests through when the service cannot be reached. They are refused when false
 		failOpen: *false | bool
+		// +usage=On a gateway, stop endpoints from replacing this with their own. Set it to false to make this only a default that an endpoint may override. Has no effect with route
+		enforce: *true | bool
 		// +usage=Name of the Gateway to protect. The component's own name when not set, which is what the gateway component creates
 		gateway: *context.name | string
 		// +usage=Name of one HTTPRoute to protect instead of the whole gateway. Endpoints made by mcp-route, mcp-backend and llm-backend have a route named after their component

@@ -1,5 +1,5 @@
 # An LLM provider on the gateway of mcp-server.yaml, with a token cap and a prompt
-# guard. Clients send OpenAI chat requests to /llm/openai and the gateway adds the
+# guard. Clients send OpenAI chat requests to /llm/<namespace>/openai and the gateway adds the
 # key. Create the Secret first:
 #
 #   kubectl create secret generic openai-key --from-literal=Authorization=<your key>

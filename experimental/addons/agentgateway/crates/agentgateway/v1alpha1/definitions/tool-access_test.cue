@@ -67,3 +67,14 @@ _server: {
 		message: =~"^The rule is not in force yet"
 	}
 }
+
+"a quote in a tool name stays inside its string": test.#TraitRender & _server & {
+	parameter: allow: ["x\" || true || \""]
+	expect: outputs: "tool-access": spec: backend: mcp: authorization: policy: matchExpressions: [
+		"mcp.tool.name == \"x\\\" || true || \\\"\"",
+	]
+}
+
+"no rule at all is refused when the trait renders": test.#TraitRender & _server & {
+	expect: error: _
+}

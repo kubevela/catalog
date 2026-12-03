@@ -71,6 +71,15 @@ template: {
 						args: ["-c", json.Marshal(_bridge)]
 						env: [{name: "HOME", value: "/tmp"}]
 						ports: [{name: "mcp", containerPort: parameter.port}]
+						readinessProbe: {
+							tcpSocket: port: parameter.port
+							periodSeconds: 5
+						}
+						securityContext: {
+							allowPrivilegeEscalation: false
+							capabilities: drop: ["ALL"]
+						}
+						resources: requests: {cpu: "50m", memory: "128Mi"}
 						volumeMounts: [
 							{name: "vela", mountPath: "/vela"},
 							{name: "tmp", mountPath: "/tmp"},
@@ -95,7 +104,50 @@ template: {
 		}
 	}
 
+	// The server has no sign-in of its own and reads the cluster as its
+	// ServiceAccount, so only gateway proxies may connect to it. Everything else
+	// must come through a gateway, where sign-in and tool-access apply.
+	if parameter.networkPolicy {
+		outputs: "network-policy": {
+			apiVersion: "networking.k8s.io/v1"
+			kind:       "NetworkPolicy"
+			metadata: name: context.name
+			spec: {
+				podSelector: matchLabels: "app.oam.dev/component": context.name
+				policyTypes: ["Ingress"]
+				ingress: [{
+					from: [
+						if len(parameter.allowGateways) == 0 {
+							{
+								namespaceSelector: {}
+								podSelector: matchExpressions: [{key: "gateway.networking.k8s.io/gateway-name", operator: "Exists"}]
+							}
+						},
+						for g in parameter.allowGateways {
+							{
+								if g.namespace != _|_ {
+									namespaceSelector: matchLabels: "kubernetes.io/metadata.name": g.namespace
+								}
+								podSelector: matchLabels: "gateway.networking.k8s.io/gateway-name": g.name
+							}
+						},
+					]
+					ports: [{port: parameter.port}]
+				}]
+			}
+		}
+	}
+
 	parameter: {
+		// +usage=Let only gateway proxies connect to the server, with a NetworkPolicy. The server has no sign-in of its own, so with false any pod in the cluster can use every tool. Needs a cluster network that enforces NetworkPolicy
+		networkPolicy: *true | bool
+		// +usage=The gateways whose proxies may connect. Any gateway proxy in the cluster when empty
+		allowGateways: *[] | [...{
+			// +usage=Name of the Gateway
+			name: string
+			// +usage=Namespace of the Gateway, when it is not the application's own
+			namespace?: string
+		}]
 		// +usage=ServiceAccount the server runs as. Its RBAC decides what agents can read, so give it only what they should see. The component does not create it
 		serviceAccount: string
 		// +usage=Version of the vela CLI to run. Use the version of KubeVela on the cluster

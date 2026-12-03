@@ -57,6 +57,10 @@ template: {
 					name: parameter.route
 				}
 			}]
+			if parameter.route == _|_ if parameter.enforce {
+				// The gateway's policy wins over the same kind of policy on a route.
+				strategy: inheritance: "Override"
+			}
 			traffic: apiKeyAuthentication: {
 				mode: parameter.mode
 				if parameter.secret != _|_ {
@@ -72,6 +76,11 @@ template: {
 		}
 	}
 
+	// Exactly one source of keys.
+	_sources: [if parameter.secret != _|_ {1}, if parameter.secretLabels != _|_ {1}]
+	_errorSetExactlyOneOfSecretAndSecretLabels: true
+	_errorSetExactlyOneOfSecretAndSecretLabels: len(_sources) == 1
+
 	parameter: {
 		// +usage=Name of one Secret in the application's namespace that holds the keys. Each entry is one caller: the entry's name identifies the caller and its value is the key, or JSON with key and metadata. Set this or secretLabels
 		secret?: string
@@ -81,6 +90,8 @@ template: {
 		header?: string
 		// +usage=Strict refuses requests without a valid key. Optional lets requests without a key through but refuses bad keys. Permissive never refuses
 		mode: *"Strict" | "Optional" | "Permissive"
+		// +usage=On a gateway, stop endpoints from replacing this with their own. Set it to false to make this only a default that an endpoint may override. Has no effect with route
+		enforce: *true | bool
 		// +usage=Name of the Gateway to protect. The component's own name when not set, which is what the gateway component creates
 		gateway: *context.name | string
 		// +usage=Name of one HTTPRoute to protect instead of the whole gateway. Endpoints made by mcp-route, mcp-backend and llm-backend have a route named after their component

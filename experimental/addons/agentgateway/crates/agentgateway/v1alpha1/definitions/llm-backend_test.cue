@@ -2,7 +2,7 @@ import "vela/test"
 
 "a provider with its key, at /llm/<name>": test.#ComponentRender & {
 	definition: "llm-backend"
-	context: name: "openai"
+	context: {name: "openai", namespace: "team-a"}
 	parameter: {
 		gateway: name: "ai-gateway"
 		provider:     "openai"
@@ -25,7 +25,7 @@ import "vela/test"
 		outputs: route: spec: {
 			parentRefs: [{name: "ai-gateway"}]
 			rules: [{
-				matches: [{path: {type: "PathPrefix", value: "/llm/openai"}}]
+				matches: [{path: {type: "PathPrefix", value: "/llm/team-a/openai"}}]
 				backendRefs: [{group: "agentgateway.dev", kind: "AgentgatewayBackend", name: "openai"}]
 			}]
 		}
@@ -57,7 +57,7 @@ import "vela/test"
 
 "healthy when the backend is accepted and the gateway took the route": test.#ComponentStatus & {
 	definition: "llm-backend"
-	context: name: "claude"
+	context: {name: "claude", namespace: "team-a"}
 	parameter: {gateway: name: "ai-gateway", provider: "anthropic"}
 	observed: {
 		output: status: conditions: [{type: "Accepted", status: "True", reason: "Accepted", message: "", lastTransitionTime: "2026-11-30T00:00:00Z"}]
@@ -69,6 +69,17 @@ import "vela/test"
 	}
 	expect: {
 		healthy: true
-		message: "anthropic served at /llm/claude on gateway ai-gateway"
+		message: "anthropic served at /llm/team-a/claude on gateway ai-gateway"
 	}
+}
+
+"on a gateway in another namespace, a path outside your own namespace is refused": test.#ComponentRender & {
+	definition: "llm-backend"
+	context: {name: "openai", namespace: "team-a"}
+	parameter: {
+		gateway: {name: "ai-gateway", namespace: "platform"}
+		provider: "openai"
+		path:     "/llm/team-b/openai"
+	}
+	expect: error: _
 }

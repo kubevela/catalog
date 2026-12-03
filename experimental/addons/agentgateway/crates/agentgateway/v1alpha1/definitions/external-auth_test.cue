@@ -76,3 +76,33 @@ _gw: {
 		message: =~"^The check is not in force yet"
 	}
 }
+
+"a quote in the path stays inside its string": test.#TraitRender & _gw & {
+	parameter: {
+		service: {name: "authz", port: 8080}
+		protocol: "http"
+		path:     "/a\"b"
+	}
+	expect: outputs: "external-auth": spec: traffic: extAuth: http: path: "\"/a\\\"b\""
+}
+
+"on a gateway the check cannot be replaced by an endpoint's own": test.#TraitRender & _gw & {
+	parameter: service: {name: "opa", port: 9191}
+	expect: outputs: "external-auth": spec: strategy: inheritance: "Override"
+}
+
+"enforce: false, or one route, leaves it as a default": test.#TraitRender & _gw & {
+	parameter: {
+		service: {name: "opa", port: 9191}
+		enforce: false
+	}
+	expect: outputs: "external-auth": spec: strategy?: _|_
+}
+
+"on one route there is nothing below it to enforce on": test.#TraitRender & _gw & {
+	parameter: {
+		service: {name: "opa", port: 9191}
+		route: "tools"
+	}
+	expect: outputs: "external-auth": spec: strategy?: _|_
+}

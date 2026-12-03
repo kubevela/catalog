@@ -1,6 +1,11 @@
+import (
+	"encoding/json"
+	"strings"
+)
+
 "caller-access": {
 	type:        "trait"
-	description: "Limits who may call an endpoint: by groups or subject in the caller's token, by API key group, or by any rule you write. Callers that match no rule are refused. Needs sign-in or api-keys on the gateway or endpoint so there is an identity to check."
+	description: "Limits who may call an endpoint: by groups or subject in the caller's token, by API key group, or by any rule you write. Callers that match no rule are refused. A rule on an endpoint adds to a rule on its gateway: a caller must pass both. Needs sign-in or api-keys on the gateway or endpoint so there is an identity to check."
 	attributes: {
 		podDisruptive: false
 		appliesToWorkloads: ["*"]
@@ -25,9 +30,8 @@
 						}
 					}
 				}
-				rules: len(context.outputs["caller-access"].spec.traffic.authorization.policy.matchExpressions)
 				if attached {
-					message: "\(rules) rule(s) in force; callers that match none are refused"
+					message: "Only callers that match a rule may call; this adds to any rule on the gateway"
 				}
 				if !attached {
 					message: "The rule is not in force yet. Check that the route it names exists and is on a gateway"
@@ -54,25 +58,34 @@ template: {
 					name: parameter.gateway
 				}
 			}]
+			// One Require rule: agentgateway demands every Require rule from every
+			// place a policy is attached, so a rule here narrows a gateway's rule and
+			// can never widen it. Values are written as JSON strings so that a quote
+			// in a value cannot change the rule.
 			traffic: authorization: {
-				action: "Allow"
-				policy: matchExpressions: [
-					for g in parameter.groups {
-						"\"\(g)\" in jwt.\(parameter.groupsClaim)"
-					},
-					for s in parameter.subjects {
-						"jwt.sub == \"\(s)\""
-					},
-					for g in parameter.keyGroups {
-						"apiKey.group == \"\(g)\""
-					},
-					for e in parameter.expressions {
-						e
-					},
-				]
+				action: "Require"
+				policy: matchExpressions: [strings.Join(_rules, " || ")]
 			}
 		}
 	}
+
+	_rules: [
+		for g in parameter.groups {
+			"(\(json.Marshal(g)) in jwt[\(json.Marshal(parameter.groupsClaim))])"
+		},
+		for s in parameter.subjects {
+			"(jwt.sub == \(json.Marshal(s)))"
+		},
+		for g in parameter.keyGroups {
+			"(apiKey.group == \(json.Marshal(g)))"
+		},
+		for e in parameter.expressions {
+			"(\(e))"
+		},
+	]
+	// At least one rule: an empty list would leave the endpoint open.
+	_errorSetAtLeastOneOfGroupsSubjectsKeyGroupsAndExpressions: true
+	_errorSetAtLeastOneOfGroupsSubjectsKeyGroupsAndExpressions: len(_rules) > 0
 
 	parameter: {
 		// +usage=Groups allowed to call, read from the list in the token's groups claim. Used with sign-in

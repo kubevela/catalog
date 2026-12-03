@@ -1,5 +1,10 @@
-# KubeVela's MCP server on the gateway of mcp-server.yaml, at /mcp/kubevela,
-# with a read-only account. Narrow the ClusterRole to what agents should see.
+# KubeVela's MCP server on the gateway of mcp-server.yaml, at /mcp/default/kubevela,
+# with a read-only account.
+#
+# The account below can read every namespace, pod logs included, through the
+# cluster's "view" role. Narrow both bindings to what agents should see, and put
+# sign-in on the gateway first: whoever can call the gateway can read all of it.
+# The component lets only gateway proxies connect to the server itself.
 # The manifests assume the default namespace.
 apiVersion: v1
 kind: ServiceAccount

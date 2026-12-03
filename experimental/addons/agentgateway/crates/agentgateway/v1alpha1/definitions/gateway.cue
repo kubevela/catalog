@@ -45,6 +45,11 @@ template: {
 		metadata: name: context.name
 		spec: {
 			gatewayClassName: parameter.gatewayClassName
+			infrastructure: parametersRef: {
+				group: "agentgateway.dev"
+				kind:  "AgentgatewayParameters"
+				name:  context.name
+			}
 			listeners: [{
 				name: "http"
 				port: parameter.port
@@ -56,7 +61,21 @@ template: {
 					tls: certificateRefs: [{name: parameter.tlsSecret}]
 				}
 				allowedRoutes: {
-					namespaces: from: parameter.allowRoutesFrom
+					if parameter.allowNamespaces == _|_ {
+						namespaces: from: parameter.allowRoutesFrom
+					}
+					if parameter.allowNamespaces != _|_ {
+						namespaces: {
+							from: "Selector"
+							// Kubernetes sets this label on every namespace to the namespace's own
+							// name, and nobody can change it, so it is a safe way to name namespaces.
+							selector: matchExpressions: [{
+								key:      "kubernetes.io/metadata.name"
+								operator: "In"
+								values:   parameter.allowNamespaces
+							}]
+						}
+					}
 					if parameter.models {
 						kinds: [
 							{group: "gateway.networking.k8s.io", kind: "HTTPRoute"},
@@ -68,13 +87,32 @@ template: {
 		}
 	}
 
+	// Settings for the proxy that agentgateway starts for this gateway.
+	outputs: parameters: {
+		apiVersion: "agentgateway.dev/v1alpha1"
+		kind:       "AgentgatewayParameters"
+		metadata: name: context.name
+		spec: service: spec: {
+			if parameter.exposure == "Cluster" {
+				type: "ClusterIP"
+			}
+			if parameter.exposure == "External" {
+				type: "LoadBalancer"
+			}
+		}
+	}
+
 	parameter: {
+		// +usage=Where the gateway can be reached from: Cluster for only inside the cluster, External to ask the cluster for an outside address (a LoadBalancer). Add sign-in or api-keys before choosing External
+		exposure: *"Cluster" | "External"
 		// +usage=Port the gateway listens on
 		port: *8080 | int
 		// +usage=Name of a TLS Secret in the application's namespace. The listener serves HTTPS with it; without it the listener serves HTTP
 		tlsSecret?: string
 		// +usage=Namespaces whose routes may attach to this gateway: Same for only the application's namespace, All for every namespace
 		allowRoutesFrom: *"Same" | "All"
+		// +usage=Names of the namespaces whose routes may attach, for a gateway shared with chosen teams. Used instead of allowRoutesFrom. Include the gateway's own namespace if it has endpoints too
+		allowNamespaces?: [...string]
 		// +usage=Serve models by name on the gateway's /v1 API, so that model and model-router components can attach to it. Endpoints made with routes keep working
 		models: *false | bool
 		// +usage=GatewayClass to use. The addon installs agentgateway

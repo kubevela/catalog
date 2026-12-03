@@ -87,3 +87,36 @@ import "vela/test"
 		message: "The proxy is running. It has no outside address yet; reach it through its Service inside the cluster"
 	}
 }
+
+"by default the gateway can be reached only from inside the cluster": test.#ComponentRender & {
+	definition: "gateway"
+	context: name: "ai-gateway"
+	expect: {
+		output: spec: infrastructure: parametersRef: {group: "agentgateway.dev", kind: "AgentgatewayParameters", name: "ai-gateway"}
+		outputs: parameters: {
+			apiVersion: "agentgateway.dev/v1alpha1"
+			kind:       "AgentgatewayParameters"
+			metadata: name: "ai-gateway"
+			spec: service: spec: type: "ClusterIP"
+		}
+	}
+}
+
+"exposure: External asks the cluster for an outside address": test.#ComponentRender & {
+	definition: "gateway"
+	context: name: "ai-gateway"
+	parameter: exposure: "External"
+	expect: outputs: parameters: spec: service: spec: type: "LoadBalancer"
+}
+
+"allowNamespaces lets only the named namespaces attach endpoints": test.#ComponentRender & {
+	definition: "gateway"
+	context: name: "ai-gateway"
+	parameter: allowNamespaces: ["payments", "support"]
+	expect: output: spec: listeners: [{
+		allowedRoutes: namespaces: {
+			from: "Selector"
+			selector: matchExpressions: [{key: "kubernetes.io/metadata.name", operator: "In", values: ["payments", "support"]}]
+		}
+	}]
+}

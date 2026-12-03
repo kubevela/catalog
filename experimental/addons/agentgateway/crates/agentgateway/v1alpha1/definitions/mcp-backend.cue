@@ -1,3 +1,7 @@
+import (
+	"strings"
+)
+
 "mcp-backend": {
 	type:        "component"
 	description: "One MCP endpoint on a gateway that fronts one or more MCP servers, so clients find all their tools in one place."
@@ -103,6 +107,17 @@ template: {
 		}
 	}
 
+	// On someone else's gateway an endpoint must stay under its own namespace's
+	// path, so one team cannot take another team's traffic.
+	_ownPrefix: "/mcp/\(context.namespace)/"
+	_gatewayNamespace: *context.namespace | string
+	if parameter.gateway.namespace != _|_ {
+		_gatewayNamespace: parameter.gateway.namespace
+	}
+	_shared: _gatewayNamespace != context.namespace
+	_errorOnASharedGatewayPathMustStartWithMcpAndYourNamespace: true
+	_errorOnASharedGatewayPathMustStartWithMcpAndYourNamespace: !_shared || strings.HasPrefix(parameter.path, _ownPrefix)
+
 	parameter: {
 		// +usage=The gateway that serves this endpoint
 		gateway: {
@@ -111,8 +126,8 @@ template: {
 			// +usage=Namespace of the Gateway, when it is not the application's own
 			namespace?: string
 		}
-		// +usage=URL path the endpoint is served on. /mcp/ and the component's name when not set, so endpoints on one gateway do not collide
-		path: *"/mcp/\(context.name)" | string
+		// +usage=URL path the endpoint is served on. /mcp/<the application's namespace>/<the component's name> when not set, so teams on one gateway do not collide. On a gateway in another namespace the path must start with /mcp/<the application's namespace>/
+		path: *"/mcp/\(context.namespace)/\(context.name)" | string
 		// +usage=Also serve the paths MCP clients read to log users in. Set it to true when a sign-in trait with mcp protects this endpoint
 		signInFlow: *false | bool
 		// +usage=The MCP servers behind the endpoint. With more than one, each tool's name is prefixed with its server's name

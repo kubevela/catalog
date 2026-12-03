@@ -9,7 +9,7 @@ _routed: parents: [{
 
 _tools: {
 	definition: "mcp-backend"
-	context: name: "tools"
+	context: {name: "tools", namespace: "team-a"}
 	parameter: {
 		gateway: name: "ai-gateway"
 		servers: [{name: "docs", service: "docs-mcp", port: 8080}]
@@ -37,7 +37,7 @@ _tools: {
 			spec: {
 				parentRefs: [{name: "ai-gateway", namespace?: _|_}]
 				rules: [{
-					matches: [{path: {type: "PathPrefix", value: "/mcp/tools"}}]
+					matches: [{path: {type: "PathPrefix", value: "/mcp/team-a/tools"}}]
 					backendRefs: [{group: "agentgateway.dev", kind: "AgentgatewayBackend", name: "tools"}]
 				}]
 			}
@@ -47,9 +47,10 @@ _tools: {
 
 "several servers, one by host, on a gateway in another namespace": test.#ComponentRender & {
 	definition: "mcp-backend"
+	context: {name: "tools", namespace: "team-a"}
 	parameter: {
 		gateway: {name: "shared", namespace: "gateways"}
-		path: "/tools"
+		path: "/mcp/team-a/all"
 		servers: [
 			{name: "docs", service: "docs-mcp", port: 8080},
 			{name: "search", host: "search.example.com", port: 443, protocol: "SSE", path: "/sse"},
@@ -62,7 +63,7 @@ _tools: {
 		]
 		outputs: route: spec: {
 			parentRefs: [{name: "shared", namespace: "gateways"}]
-			rules: [{matches: [{path: value: "/tools"}]}]
+			rules: [{matches: [{path: value: "/mcp/team-a/all"}]}]
 		}
 	}
 }
@@ -74,7 +75,7 @@ _tools: {
 	}
 	expect: {
 		healthy: true
-		message: "Served at /mcp/tools on gateway ai-gateway"
+		message: "Served at /mcp/team-a/tools on gateway ai-gateway"
 	}
 }
 
@@ -90,9 +91,17 @@ _tools: {
 	parameter: signInFlow: true
 	expect: outputs: route: spec: rules: [{
 		matches: [
-			{path: {type: "PathPrefix", value: "/mcp/tools"}},
-			{path: {type: "PathPrefix", value: "/.well-known/oauth-protected-resource/mcp/tools"}},
-			{path: {type: "PathPrefix", value: "/.well-known/oauth-authorization-server/mcp/tools"}},
+			{path: {type: "PathPrefix", value: "/mcp/team-a/tools"}},
+			{path: {type: "PathPrefix", value: "/.well-known/oauth-protected-resource/mcp/team-a/tools"}},
+			{path: {type: "PathPrefix", value: "/.well-known/oauth-authorization-server/mcp/team-a/tools"}},
 		]
 	}]
+}
+
+"on a gateway in another namespace, a path outside your own namespace is refused": test.#ComponentRender & _tools & {
+	parameter: {
+		gateway: {name: "ai-gateway", namespace: "platform"}
+		path: "/"
+	}
+	expect: error: _
 }

@@ -1,5 +1,6 @@
 # Models served by name on the gateway's /v1 API, with three routers in front of them.
 # Clients ask for "auto", "resilient" or "smart" and the gateway picks the real model.
+# The gateway here has no sign-in; see sign-in.yaml before using it for real.
 # Create the Secret first:
 #
 #   kubectl create secret generic openai-key --from-literal=Authorization=<your key>
