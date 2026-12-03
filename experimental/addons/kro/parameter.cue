@@ -27,6 +27,7 @@ parameter: {
 	// +usage=kro's alpha features, each on or off. Default: all off. A later gate the addon doesn't list can be set by name too
 	// +ui:advanced
 	// +ui:label=Feature Gates
+	// +ui:type=SwitchMap
 	featureGates?: {
 		// +usage=omit() in a resource template's CEL, to leave the field out instead of writing a value. Off, an RGD using it is refused
 		// +ui:label=CEL Omit Function
