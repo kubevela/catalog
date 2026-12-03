@@ -120,6 +120,10 @@ takes is on the [parameters page](/addons/catalog/external-secrets/parameters).
 lists every key for the version the addon installs by default. `installCRDs` stays `false` whatever `values` says
 there: the Job owns the CRDs.
 
+Already running external-secrets, from a `helm install`, your own Argo CD Application or a Flux HelmRelease? [Already
+running external-secrets?](/addons/catalog/external-secrets/already-running) has what the addon does with it, what it
+refuses, and how to hand it over.
+
 ## Stores
 
 A store says where secrets come from and how ESO signs in there. `scope: namespace` makes a SecretStore, which only
