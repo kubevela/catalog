@@ -208,6 +208,20 @@ _install: {
 		_refuse: "installWith has no effect with chartInstall false, which installs no chart: set one": true & false
 	}
 
+	// Argo CD applies a chart's objects without Helm's ownership marks, so the vela installer's Helm install can't take
+	// them over. Each level of the context is optional, hence the nesting.
+	let Was = [if context.addon.previousParameters != _|_ if context.addon.previousParameters.installWith != _|_ {context.addon.previousParameters.installWith}, ""][0]
+	if parameter.chartInstall && _with == "vela" && Was == "argo" {
+		let Apps = [for c in _charts {"argocd/\(c.name)"}]
+		let Hand = [
+			if len(_charts) == 1 {
+				"remove the finalizer from Argo CD Application \(Apps[0]), label every object in its status.resources app.kubernetes.io/managed-by=Helm and annotate it meta.helm.sh/release-name=\(_charts[0].release) and meta.helm.sh/release-namespace=\(NS)"
+			},
+			"remove the finalizer from Argo CD Application \(strings.Join([for c in _charts {"argocd/\(c.name) for release \(c.release)"}], ", ")), label every object in each one's status.resources app.kubernetes.io/managed-by=Helm and annotate it meta.helm.sh/release-name with its release and meta.helm.sh/release-namespace=\(NS)",
+		][0]
+		_refuseSwitch: "switching installWith from argo to vela: Helm won't take over what Argo CD applied, which carries no Helm ownership. Either disable the addon and enable it again with installWith=vela, which reinstalls the chart and keeps its CRDs and custom resources, or move it in place by hand: \(Hand), upgrade the addon with chartInstall=false installWith=vela, then with chartInstall=true": true & false
+	}
+
 	// _crds is the CRDs Job, its access and its clean-up, when crdJob is set.
 	_crds: {
 		let SA = "\(N)-crds"
@@ -296,7 +310,8 @@ _install: {
 		first: [if crdJob != _|_ {_crds.job.name}]
 	}
 
-	// Every installer keeps the release in the target namespace under the same name, so switching installer adopts it.
+	// Every installer names the release the same, in the target namespace. Switching installer is still a reinstall: the
+	// old installer uninstalls the release, and the new one installs it again. The CRDs, and every custom resource, stay.
 	components: [
 		for c in _charts if parameter.chartInstall && _with == "vela" {
 			name: c.name
