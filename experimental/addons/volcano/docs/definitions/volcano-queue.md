@@ -1,0 +1,1 @@
+`volcano-queue` takes Volcano's own Queue fields as they are, unchecked, as it did in addon 1.0.0, and reports no health. New work is better on [`volcano/v1alpha1/queue`](/addons/catalog/volcano/definitions/volcano-v1alpha1-queue), which types its fields, refuses what Volcano would, and reports health.
