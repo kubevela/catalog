@@ -273,7 +273,9 @@ vela addon enable experimental/spire trustDomain=prod.acme.io \
 
 The mirror can also be an OCI registry: give the path that holds both charts, and each chart is fetched as
 `<path>/spire-crds` and `<path>/spire`. A repository that needs a login takes `chartRepositorySecret`, the name
-of a Secret in `vela-system` with the credentials:
+of a Secret in `vela-system` with the credentials: a user name and password or a registry login
+(`kubernetes.io/dockerconfigjson`) for an OCI registry, and for an `https` chart repository also a token or a
+client certificate. A token does not work with an OCI registry.
 
 ```shell
 vela addon enable experimental/spire trustDomain=prod.acme.io \

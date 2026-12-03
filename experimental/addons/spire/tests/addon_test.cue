@@ -1028,3 +1028,10 @@ _partner: {
 	addon: ".."
 	expect: components: spire: properties: chart: auth?: _|_
 }
+
+"the login Secret has to be named": test.#AddonRender & {
+	addon: ".."
+	parameter: chartRepositorySecret: ""
+	// Reported where the name is used.
+	expect: error: =~"secretRef.name: invalid value"
+}

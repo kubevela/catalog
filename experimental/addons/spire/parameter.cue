@@ -5,8 +5,8 @@ parameter: {
 	restartOnUpgrade?: bool
 	// +usage=Where the two charts, spire-crds and spire, are fetched from by the control plane: a chart repository (https://...) or an OCI registry path that holds both charts (oci://registry/path, giving oci://registry/path/spire). Point it at a mirror when the control plane cannot reach the internet; the images have their own setting, values.global.spire.image.registry.
 	chartRepository: *"https://spiffe.github.io/helm-charts-hardened/" | (string & =~"^(https|oci)://")
-	// +usage=Name of a Secret, in the addon's namespace on the control plane (vela-system), with credentials for chartRepository: of type kubernetes.io/basic-auth, kubernetes.io/dockerconfigjson or kubernetes.io/tls, or Opaque with username and password or a token.
-	chartRepositorySecret?: string
+	// +usage=Name of a Secret, in the addon's namespace on the control plane (vela-system), with credentials for chartRepository. For an OCI registry: of type kubernetes.io/basic-auth or kubernetes.io/dockerconfigjson, or Opaque with username and password. For a chart repository (https), also kubernetes.io/tls, or Opaque with a token; a token does not work with an OCI registry.
+	chartRepositorySecret?: string & =~"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$"
 	// +usage=Deploy to specified clusters. Leave empty to deploy to all clusters.
 	clusters?: [...string]
 	// +usage=Namespace of the parts that run on every node and need access to it: the SPIRE agent and the SPIFFE CSI driver. It has to allow privileged pods.
