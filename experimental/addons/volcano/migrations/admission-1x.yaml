@@ -1,0 +1,3 @@
+kind: migration
+description: Deletes 1.0.0's seven admission webhook configurations, which fail closed, the pod ones on every pod in the cluster, and point at paths Volcano 1.16 no longer serves by default. The chart makes its own
+from: {major: 1, minor: 0}

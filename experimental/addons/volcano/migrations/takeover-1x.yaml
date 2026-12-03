@@ -1,0 +1,4 @@
+kind: migration
+description: Stamps Helm's ownership on what 1.0.0 applied that the chart renders under the same names, its five CRDs among them, with Helm's keep policy on the CRDs, so every Volcano Job, Queue and PodGroup stays
+from: {major: 1, minor: 0}
+after: admission-1x

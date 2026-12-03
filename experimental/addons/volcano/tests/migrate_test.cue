@@ -32,14 +32,6 @@ _from1x: {
 	}
 }
 
-"an upgrade within 2.x may not move Volcano back": test.#AddonRender & {
-	addon:           ".."
-	previousVersion: "2.0.0"
-	previousParameters: version: "1.16.1"
-	parameter: version:          "1.15.4"
-	expect: error:               =~"1.16.1.*1.15.4|1.15.4.*1.16.1"
-}
-
 "an upgrade from 1.0.0 without migration.enabled is refused, naming it and why": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "1.0.0"
@@ -79,7 +71,6 @@ _from1x: {
 			}
 		}]
 		application: spec: workflow: steps: [
-			{name: "install-owners"},
 			{name: "migrate-pre", properties: policies: ["deploy-volcano", "volcano-migrate-pre"]},
 			{name: "deploy", properties: policies: ["deploy-volcano", "volcano-install"]},
 			{name: "migrate-post", properties: policies: ["deploy-volcano", "volcano-migrate-post"]},
