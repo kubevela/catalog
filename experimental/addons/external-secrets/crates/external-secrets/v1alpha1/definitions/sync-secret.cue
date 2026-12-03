@@ -47,14 +47,15 @@ template: {
 		let Req = strings.SplitN(*o.metadata.annotations["force-sync"] | "", " ", 2)
 		let Synced = *o.status.syncedResourceVersion | ""
 		let Ready = [for c in *o.status.conditions | [] if c.type == "Ready" {c}]
-		name:  o.metadata.name
-		mine:  len(Req) == 2 && Req[0] == _run
+		object: o
+		name:   o.metadata.name
+		mine:   len(Req) == 2 && Req[0] == _run
 		since: [if mine {Req[1]}, Synced][0]
 		// CreatedOnce, and Periodic with no interval, never sync again once synced.
 		_policy: [if o.spec.refreshPolicy != _|_ {o.spec.refreshPolicy}, "Periodic"][0]
 		_every: [if o.spec.refreshInterval != _|_ {o.spec.refreshInterval}, "1h"][0]
 		stuck: [if _policy == "CreatedOnce" {"CreatedOnce"}, if _policy == "Periodic" && (_every == "0s" || _every == "0") {"never, its refreshInterval being 0"}, ""][0]
-		done:  mine && Synced != since && len([for c in Ready if c.status == "True" {c}]) > 0
+		done: mine && Synced != since && len([for c in Ready if c.status == "True" {c}]) > 0
 		why: [for c in Ready if c.status != "True" if c.message != _|_ {": \(c.message)"}, ""][0]
 	}]
 	_stuck: [for s in _state if s.stuck != "" {s}]
@@ -76,10 +77,20 @@ template: {
 				$params: {
 					cluster: parameter.cluster
 					value: _res & {metadata: {name: s.name, namespace: _ns}}
-					patch: metadata: {
-						// An earlier run's request is replaced, and the object's other annotations stay.
+					patch: {
+						// The Application's dispatcher records what this applies as the object's last-applied
+						// configuration, so metadata goes as read without the fields the server sets, which would
+						// fail the Application's next deploy. An earlier run's request is replaced.
 						// +patchStrategy=retainKeys
-						annotations: "force-sync": "\(_run) \(s.since)"
+						metadata: {
+							name:      s.name
+							namespace: _ns
+							if s.object.metadata.labels != _|_ {labels: s.object.metadata.labels}
+							annotations: {
+								for k, v in *s.object.metadata.annotations | {} if k != "app.oam.dev/last-applied-configuration" if k != "force-sync" {(k): v}
+								"force-sync": "\(_run) \(s.since)"
+							}
+						}
 					}
 				}
 			}

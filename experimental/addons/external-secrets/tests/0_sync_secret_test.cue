@@ -129,6 +129,23 @@ _es: {
 	expect: {phase: "succeeded", message: =~"No ExternalSecret in shop to sync"}
 }
 
+// The Application's dispatcher records what kube.#Patch applies as the object's last-applied configuration, and a
+// resourceVersion recorded there fails the Application's next deploy of the ExternalSecret. The step's patch replaces
+// metadata with the object's own, without what the server sets; only a real cluster shows the deploy after.
+"patches metadata as read, without the fields the server sets": test.#WorkflowStepExec & _sync & {
+	parameter: name: "shop-db"
+	resources: [(_es & {_name: "shop-db"}).out & {metadata: annotations: "example.com/owner": "team-a"}]
+	expect: {
+		phase: "running"
+		calls: "vela/kube": "#Patch": [{$params: patch: metadata: {
+			name:      "shop-db"
+			namespace: "shop"
+			labels: {"app.oam.dev/name": "shop"} @exact()
+			annotations: {"force-sync": "test-step-id 1-aaa", "example.com/owner": "team-a"} @exact()
+		} @exact()}]
+	}
+}
+
 // The sync-secret page's example, character for character: change the two together.
 _exSync: yaml.Unmarshal(#"""
 	apiVersion: core.oam.dev/v1beta1
