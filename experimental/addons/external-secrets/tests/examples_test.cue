@@ -16,17 +16,17 @@ _ex1: yaml.Unmarshal(#"""
 	    - name: shop-secrets
 	      type: external-secrets/v1alpha1/store
 	      properties:
-	        provider: kubernetes
-	        kubernetes:
-	          remoteNamespace: platform-secrets
-	          server:
-	            caProvider:
-	              type: ConfigMap
-	              name: kube-root-ca.crt
-	              key: ca.crt
-	          auth:
-	            serviceAccount:
-	              name: eso-reader
+	        provider:
+	          kubernetes:
+	            remoteNamespace: platform-secrets
+	            server:
+	              caProvider:
+	                type: ConfigMap
+	                name: kube-root-ca.crt
+	                key: ca.crt
+	            auth:
+	              serviceAccount:
+	                name: eso-reader
 	"""#)
 
 "the store page's example renders: a namespace's store, reading another namespace on the same cluster": test.#ComponentRender & {
@@ -55,10 +55,10 @@ _ex2: yaml.Unmarshal(#"""
 	      type: external-secrets/v1alpha1/store
 	      properties:
 	        scope: cluster
-	        provider: aws
-	        aws:
-	          service: SecretsManager
-	          region: eu-west-1
+	        provider:
+	          aws:
+	            service: SecretsManager
+	            region: eu-west-1
 	        credentials:
 	          name: aws-eso
 	          type: aws-access-key

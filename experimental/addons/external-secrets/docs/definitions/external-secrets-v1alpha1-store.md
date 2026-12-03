@@ -3,9 +3,10 @@ trait and PushSecret names one. `scope: namespace` (the default) makes a SecretS
 ExternalSecrets can use; `scope: cluster` makes a ClusterSecretStore, which every namespace can, or the ones
 `allowedNamespaces` lets.
 
-`provider` picks the backend, and its block takes that provider's settings. The common ones have a block of their
-own (`aws`, `azurekv`, `gcpsm`, `vault`, `openBao`, `kubernetes`, `onepasswordSDK`); every other provider External
-Secrets supports is under `other`, set with exactly one of its fields.
+`provider` takes one backend, under its name as in External Secrets' own `spec.provider`, with that provider's
+settings: `provider: aws: {...}`. VelaUX offers the common ones first (`aws`, `azurekv`, `gcpsm`, `vault`,
+`openBao`, `kubernetes`, `onepasswordSDK`) and every other provider External Secrets supports under More. A store
+takes exactly one.
 
 Where the provider signs in with a key or token rather than a workload identity, keep it in an
 `external-secrets-credentials` Config and name it in `credentials`, with its type. The store then points the
@@ -34,17 +35,17 @@ spec:
     - name: shop-secrets
       type: external-secrets/v1alpha1/store
       properties:
-        provider: kubernetes
-        kubernetes:
-          remoteNamespace: platform-secrets
-          server:
-            caProvider:
-              type: ConfigMap
-              name: kube-root-ca.crt
-              key: ca.crt
-          auth:
-            serviceAccount:
-              name: eso-reader
+        provider:
+          kubernetes:
+            remoteNamespace: platform-secrets
+            server:
+              caProvider:
+                type: ConfigMap
+                name: kube-root-ca.crt
+                key: ca.crt
+            auth:
+              serviceAccount:
+                name: eso-reader
 ```
 
 ### A cluster store on AWS Secrets Manager, signing in with a Config
@@ -65,10 +66,10 @@ spec:
       type: external-secrets/v1alpha1/store
       properties:
         scope: cluster
-        provider: aws
-        aws:
-          service: SecretsManager
-          region: eu-west-1
+        provider:
+          aws:
+            service: SecretsManager
+            region: eu-west-1
         credentials:
           name: aws-eso
           type: aws-access-key

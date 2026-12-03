@@ -146,10 +146,10 @@ spec:
       type: external-secrets/v1alpha1/store
       properties:
         scope: cluster
-        provider: aws
-        aws:
-          service: SecretsManager
-          region: eu-west-1
+        provider:
+          aws:
+            service: SecretsManager
+            region: eu-west-1
         credentials:
           name: aws-eso
           type: aws-access-key
@@ -158,9 +158,9 @@ spec:
             team: shop
 ```
 
-`provider` picks the backend. The common ones have a block of their own: `aws`, `azurekv`, `gcpsm`, `vault`, `openBao`,
-`kubernetes` and `onepasswordSDK`. Every other provider ESO supports is under `other`, with exactly one of its fields
-set, and the [store's page](/addons/catalog/external-secrets/definitions/external-secrets-v1alpha1-store) lists them all
+`provider` takes one backend, under its name as in ESO's `spec.provider`, with its settings. VelaUX offers the common
+ones first, `aws`, `azurekv`, `gcpsm`, `vault`, `openBao`, `kubernetes` and `onepasswordSDK`, and every other provider
+ESO supports under More; the [store's page](/addons/catalog/external-secrets/definitions/external-secrets-v1alpha1-store) lists them all
 with their settings.
 
 The store's status says whether ESO reached the provider with what it was given, and if not, why:
@@ -183,7 +183,7 @@ type holds the keys its provider reads:
 | `vault-token`, `vault-approle`, `vault-userpass` | `vault`, `openBao` | `token`; `secret-id`; `password` |
 | `kubernetes-token` | `kubernetes` | `token` |
 | `onepassword-service-account` | `onepasswordSDK` | `token` |
-| `basic` | any provider in `other` | `username`, `password` |
+| `basic` | any other provider | `username`, `password` |
 
 ```shell
 vela config create aws-eso -t external-secrets-credentials -n vela-system \
