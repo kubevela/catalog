@@ -77,6 +77,10 @@ vela config delete gitea-admin --namespace gitea
 
 A new `username` makes a second admin account beside the first, which stays until you remove it in Gitea.
 
+Already running gitea, from a `helm install`, your own Argo CD Application or a Flux HelmRelease? [Already running
+gitea?](/addons/catalog/gitea/already-running) has what the addon does with it, what it refuses, and how to hand it
+over.
+
 ## Reaching Gitea
 
 `expose` says how Gitea is reached, and the addon sets Gitea's `ROOT_URL` to match, since every clone URL and link
