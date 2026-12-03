@@ -80,7 +80,7 @@ template: {
 			if len(A) > 0 {annotations: {for a in A {(a[0]): a[1]}}}
 		}
 		spec: {
-			scaleTargetRef: {apiVersion: context.output.apiVersion, kind: context.output.kind, name: context.output.metadata.name}
+			scaleTargetRef: {apiVersion: context.output.apiVersion, kind: context.output.kind, name: *context.output.metadata.name | context.name}
 			minReplicaCount: parameter.minReplicas
 			maxReplicaCount: parameter.maxReplicas
 			if parameter.idleReplicas != _|_ {idleReplicaCount: parameter.idleReplicas}

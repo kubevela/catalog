@@ -105,7 +105,7 @@ template: {
 				if parameter.paused {annotations: "autoscaling.keda.sh/paused": "true"}
 			}
 			spec: {
-				scaleTargetRef: {apiVersion: context.output.apiVersion, kind: context.output.kind, name: context.output.metadata.name}
+				scaleTargetRef: {apiVersion: context.output.apiVersion, kind: context.output.kind, name: *context.output.metadata.name | context.name}
 				minReplicaCount: parameter.minReplicas
 				maxReplicaCount: parameter.maxReplicas
 				cooldownPeriod:  parameter.cooldownPeriod

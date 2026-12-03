@@ -460,3 +460,11 @@ _cpu: {name: "cpu", type: "cpu", value: 70}
 	}
 	expect: {healthy: true, message: "Paused at 2 replicas", details: pausedReplicas: "2"}
 }
+
+"targets the component's workload by the component's name when the workload doesn't name itself, as webservice's doesn't": test.#TraitRender & {
+	definition: "keda/v1alpha1/autoscaler"
+	context: {name: "shop", namespace: "shop"}
+	workload: {apiVersion: "apps/v1", kind: "Deployment", spec: replicas: 1}
+	parameter: triggers: [_cpu]
+	expect: outputs: scaledobject: spec: scaleTargetRef: {apiVersion: "apps/v1", kind: "Deployment", name: "shop"}
+}

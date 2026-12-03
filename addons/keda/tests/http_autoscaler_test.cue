@@ -130,3 +130,11 @@ _http: {
 	}
 	expect: {healthy: false, message: "Route not ready: service shop not found"}
 }
+
+"targets the component's workload by the component's name when the workload doesn't name itself, as webservice's doesn't": test.#TraitRender & {
+	definition: "keda/v1alpha1/http-autoscaler"
+	context: {name: "shop", namespace: "shop"}
+	workload: {apiVersion: "apps/v1", kind: "Deployment", spec: replicas: 1}
+	parameter: port: 8000
+	expect: outputs: scaledobject: spec: scaleTargetRef: {apiVersion: "apps/v1", kind: "Deployment", name: "shop"}
+}
