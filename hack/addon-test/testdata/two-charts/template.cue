@@ -26,6 +26,8 @@ _install: {
 	}, if parameter.extra {
 		name: "demo-extra"
 		after: ["demo"]
+		// Released on a line of its own.
+		version: parameter.extraVersion
 		// Its CRDs come from the addon, not the chart.
 		skipCRDs: true
 		values: enabled: *true | _

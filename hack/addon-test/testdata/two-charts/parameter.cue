@@ -11,6 +11,9 @@ parameter: {
 	// +usage=Install the third chart too
 	// +ui:label=Extra
 	extra: *false | bool
+	// +usage=Chart version of the third chart, which has a release line of its own
+	// +ui:label=Extra Version
+	extraVersion: *"0.3.1" | string
 	// +usage=Fault to inject into the template, for the refusals of a broken addon
 	// +ui:hidden
 	// +ui:label=Fault

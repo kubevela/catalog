@@ -286,7 +286,7 @@ import "vela/test"
 	parameter: extra: true
 	expect: components: {
 		"demo-extra": properties: options: includeCRDs: false
-		demo: properties: options?:       _|_
+		demo: properties: options?:        _|_
 		"demo-crds": properties: options?: _|_
 	}
 }
@@ -332,5 +332,32 @@ import "vela/test"
 "switching from argo to vela is refused, naming each chart's Argo CD Application and release": test.#AddonRender & {
 	addon: ".."
 	previousParameters: installWith: "argo"
-	expect: error: =~"switching installWith from argo to vela.*Argo CD Application argocd/demo-crds for release demo-crds, argocd/demo for release demo,"
+	expect: error:                   =~"switching installWith from argo to vela.*Argo CD Application argocd/demo-crds for release demo-crds, argocd/demo for release demo,"
+}
+
+"a chart on its own release line installs at its own version, on the vela installer": test.#AddonRender & {
+	addon: ".."
+	parameter: {extra: true, extraVersion: "0.4.0"}
+	expect: components: {
+		"demo-extra": properties: chart: {source: "demo-extra", version: "0.4.0"}
+		demo: properties: chart: version: "1.2.0"
+	}
+}
+
+"a chart's own version reaches its HelmRelease alone, with Flux": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "flux", extra: true, extraVersion: "0.4.0"}
+	expect: components: demo: properties: objects: [_, {spec: chart: spec: version: "1.2.0"}, {spec: chart: spec: version: "1.2.0"}, {
+		metadata: name: "demo-extra"
+		spec: chart: spec: version: "0.4.0"
+	}]
+}
+
+"a chart's own version reaches its Argo CD Application alone": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "argo", extra: true, extraVersion: "0.4.0"}
+	expect: components: demo: properties: objects: [{spec: source: targetRevision: "1.2.0"}, {spec: source: targetRevision: "1.2.0"}, {
+		metadata: name: "demo-extra"
+		spec: source: targetRevision: "0.4.0"
+	}]
 }

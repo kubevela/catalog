@@ -36,7 +36,7 @@ _install: {
 	}
 	// values are the addon's own, as defaults the user's values can override. Empty with charts.
 	values: {...}
-	// charts, when set, are the charts to install from chart.repoURL at chart.version, in order, in place of
+	// charts, when set, are the charts to install from chart.repoURL at chart.version (or their own), in order, in place of
 	// chart.source alone. The user's values are then keyed by chart name, and releaseName is refused for more than one.
 	charts?: [...#Chart]
 	#Chart: {
@@ -44,6 +44,8 @@ _install: {
 		name: string
 		// source is the chart in the repository.
 		source: *name | string
+		// version is the chart's own version, for a chart released on a line of its own; chart.version otherwise.
+		version?: string
 		values: {...}
 		// after names the earlier charts this one waits for.
 		after: *[] | [...string]
@@ -99,10 +101,11 @@ _install: {
 
 	// _charts are the charts to install, in order, each with the values and release it gets.
 	_charts: [
-		if charts == _|_ {name: N, source: chart.source, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, release: R},
+		if charts == _|_ {name: N, source: chart.source, version: _chart.version, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, release: R},
 		if charts != _|_ for c in charts {
 			name:   c.name
 			source: c.source
+			version: [if c.version != _|_ {c.version}, _chart.version][0]
 			values: c.values
 			if parameter.values != _|_ if parameter.values[c.name] != _|_ {
 				values: parameter.values[c.name]
@@ -321,10 +324,10 @@ _install: {
 			properties: {
 				// helmchart reads an OCI chart as one reference in source, and fetches any repoURL as an index.yaml.
 				if _chart.repoURL =~ "^oci://" {
-					chart: {source: "\(strings.TrimSuffix(_chart.repoURL, "/"))/\(c.source)", version: _chart.version}
+					chart: {source: "\(strings.TrimSuffix(_chart.repoURL, "/"))/\(c.source)", version: c.version}
 				}
 				if _chart.repoURL !~ "^oci://" {
-					chart: {source: c.source, repoURL: _chart.repoURL, version: _chart.version}
+					chart: {source: c.source, repoURL: _chart.repoURL, version: c.version}
 				}
 				release: {name: c.release, namespace: NS}
 				values: c.values
@@ -360,7 +363,7 @@ _install: {
 					storageNamespace: NS
 					chart: spec: {
 						chart:   c.source
-						version: _chart.version
+						version: c.version
 						sourceRef: {kind: "HelmRepository", name: N, namespace: "vela-system"}
 					}
 					// Flux installs a release once those it depends on are Ready.
@@ -413,7 +416,7 @@ _install: {
 							repoURL: _chart.repoURL
 							chart:   c.source
 						}
-						targetRevision: _chart.version
+						targetRevision: c.version
 						helm: {
 							releaseName: c.release
 							values:      yaml.Marshal(c.values)
