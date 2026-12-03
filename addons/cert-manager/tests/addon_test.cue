@@ -42,7 +42,8 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 		}
 		// The crate component is named for the crate Application it holds.
 		components: "crate-cert-manager": _crateDefs
-		definitions: {} @exact()
+		// The shared install's check step alone.
+		definitions: {WorkflowStepDefinition: "cert-manager-install-check": _} @exact()
 	}
 }
 
@@ -206,7 +207,8 @@ _v2: {
 	addon: ".."
 	expect: {
 		plan: {scenarios: "namespace-issuers": false, definitions: "cert-manager-default-issuer": false}
-		definitions: {} @exact()
+		// The shared install's check step alone.
+		definitions: {WorkflowStepDefinition: "cert-manager-install-check": _} @exact()
 	}
 }
 

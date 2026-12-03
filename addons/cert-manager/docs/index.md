@@ -75,6 +75,10 @@ versions are in the experimental registry for now, so add it first:
 vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
 ```
 
+With `flux` or `argo`, `vela addon enable` waits until Flux has the HelmRelease Ready or Argo CD has the Application
+Healthy and Synced, as it waits for the `helmchart` component on `vela`, for up to 10 minutes. If Flux or Argo CD can't
+get there, such as for a chart version the repository doesn't have, the enable fails with their reason.
+
 With an older fluxcd or argocd already enabled, enabling is refused rather than handing the chart to a Flux or Argo CD
 that cannot apply it: upgrade that addon first. Every installer keeps the Helm release in the target namespace under the same name: `cert-manager`,
 or `releaseName` if you set it.

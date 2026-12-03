@@ -75,7 +75,8 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 			policies: [{type: "topology", properties: clusters: ["local"]}] @contains()
 		}
 		// Every definition is in a line, and the version picks the line.
-		definitions: {} @exact()
+		// The shared install's check step alone.
+		definitions: {WorkflowStepDefinition: "crossplane-install-check": _} @exact()
 	}
 }
 
