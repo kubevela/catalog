@@ -1,6 +1,28 @@
 package main
 
+import "strings"
+
 _chartRepo: parameter.chartRepository
+
+// A chart in a chart repository is named by the repository and its own
+// name; one in an OCI registry by its whole reference, with no repository
+// beside it.
+_ociCharts: strings.HasPrefix(_chartRepo, "oci://")
+#chart: {
+	#name:    string
+	#version: string
+	if _ociCharts {
+		source: strings.TrimSuffix(_chartRepo, "/") + "/" + #name
+	}
+	if !_ociCharts {
+		source:  #name
+		repoURL: _chartRepo
+	}
+	version: #version
+	if parameter.chartRepositorySecret != _|_ {
+		auth: secretRef: name: parameter.chartRepositorySecret
+	}
+}
 
 // KubeVela hands Helm a timeout only when the component names one, and
 // Helm reads none as no limit for a hook and as no time at all for a wait.
@@ -136,11 +158,7 @@ spireCRDs: {
 		dependsOn: ["spire-ns"]
 	}
 	properties: {
-		chart: {
-			source:  "spire-crds"
-			repoURL: _chartRepo
-			version: _crdsVersion
-		}
+		chart: #chart & {#name: "spire-crds", #version: _crdsVersion}
 		release: {
 			name:      "spire-crds"
 			namespace: parameter.serverNamespace
@@ -163,11 +181,7 @@ spire: {
 		dependsOn: ["spire-crds"]
 	}
 	properties: {
-		chart: {
-			source:  "spire"
-			repoURL: _chartRepo
-			version: _chartVersion
-		}
+		chart: #chart & {#name: "spire", #version: _chartVersion}
 		release: {
 			name:      "spire"
 			namespace: parameter.serverNamespace

@@ -3,8 +3,10 @@ parameter: {
 	waitForReady: *false | bool
 	// +usage=Restart SPIRE's pods at each upgrade of the chart, which is each upgrade of the addon that changes what the chart is given. Left unset, it is on with one server replica and off with more, and off with waitForReady. With one replica it is what lets a server that could not start, because of a wrong setting, come back once the setting is corrected: Kubernetes does not replace such a pod of a StatefulSet by itself. With several replicas it would stop all of them at once, where an upgrade otherwise replaces them one at a time and a wrong setting stops only one. With waitForReady, a wait that fails is tried again, and each try would restart the pods again. The replicas are counted from values: when they may come from valuesFrom or from autoscaling, which the addon cannot see, it has to be set. The agents and the CSI driver are restarted with it; workloads keep the identities they hold and reconnect.
 	restartOnUpgrade?: bool
-	// +usage=Helm repository the two charts, spire-crds and spire, are fetched from by the control plane. Point it at a mirror of the SPIFFE charts when the control plane cannot reach the internet; the images have their own setting, values.global.spire.image.registry.
+	// +usage=Where the two charts, spire-crds and spire, are fetched from by the control plane: a chart repository (https://...) or an OCI registry path that holds both charts (oci://registry/path, giving oci://registry/path/spire). Point it at a mirror when the control plane cannot reach the internet; the images have their own setting, values.global.spire.image.registry.
 	chartRepository: *"https://spiffe.github.io/helm-charts-hardened/" | (string & =~"^(https|oci)://")
+	// +usage=Name of a Secret, in the addon's namespace on the control plane (vela-system), with credentials for chartRepository: of type kubernetes.io/basic-auth, kubernetes.io/dockerconfigjson or kubernetes.io/tls, or Opaque with username and password or a token.
+	chartRepositorySecret?: string
 	// +usage=Deploy to specified clusters. Leave empty to deploy to all clusters.
 	clusters?: [...string]
 	// +usage=Namespace of the parts that run on every node and need access to it: the SPIRE agent and the SPIFFE CSI driver. It has to allow privileged pods.

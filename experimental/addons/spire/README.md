@@ -96,7 +96,8 @@ kubectl -n spire-system get pods     # a spire-agent and a spiffe-csi-driver pod
 | `createNamespace` | `true` | Create both namespaces. Turn it off when they are provisioned another way. |
 | `waitForReady` | `false` | Report the addon healthy only once SPIRE's pods are ready. See the note above. |
 | `restartOnUpgrade` | on with one server replica, off with more or with `waitForReady` | Restart SPIRE's pods at each upgrade of the chart. See [Operating it](#operating-it). |
-| `chartRepository` | `https://spiffe.github.io/helm-charts-hardened/` | Helm repository the two charts come from. See [Using a private registry](#using-a-private-registry). |
+| `chartRepository` | `https://spiffe.github.io/helm-charts-hardened/` | Chart repository, or OCI registry path, the two charts come from. See [Using a private registry](#using-a-private-registry). |
+| `chartRepositorySecret` | | Secret in `vela-system` with a login for it. |
 | `clusters` | all | Clusters to install on. See [More than one cluster](#more-than-one-cluster). |
 | `defaultIdentity` | `true` | Give pods without an identity of their own `spiffe://<trustDomain>/ns/<namespace>/sa/<serviceAccount>`. |
 | `identityTemplate` | | One format of your own for every ID on the cluster. See [Who decides the identity](#who-decides-the-identity). |
@@ -181,8 +182,10 @@ are two ways to keep one out:
 
   The Application then names the Secret and not the password. `values` overrides what a Secret gives.
   The addon cannot read the Secret, so with `valuesFrom` it asks you to decide `restartOnUpgrade` yourself:
-  `false` with several server replicas, `true` with one. Changing the Secret starts an upgrade of the chart,
-  as changing a parameter does.
+  `false` with several server replicas, `true` with one. A change to the Secret is not applied at once:
+  KubeVela notices it when it next reconciles the addon's Application, which its documentation puts at about
+  five minutes, and upgrades the chart then. Running `vela addon upgrade` with the same parameters does it
+  straight away. This has not been tried here.
 - **The chart's own references to Secrets**, where it has them. For the database password that is
   `values.spire-server.dataStore.sql.externalSecret` (`enabled`, `name`, `key`), which points the server at a
   Secret in its own namespace.
@@ -268,7 +271,19 @@ vela addon enable experimental/spire trustDomain=prod.acme.io \
   values.global.spire.image.registry=registry.acme.io
 ```
 
-An `oci://` address is accepted too; only an `https` repository has been tried.
+The mirror can also be an OCI registry: give the path that holds both charts, and each chart is fetched as
+`<path>/spire-crds` and `<path>/spire`. A repository that needs a login takes `chartRepositorySecret`, the name
+of a Secret in `vela-system` with the credentials:
+
+```shell
+vela addon enable experimental/spire trustDomain=prod.acme.io \
+  chartRepository=oci://registry.acme.io/charts \
+  chartRepositorySecret=charts-login \
+  values.global.spire.image.registry=registry.acme.io
+```
+
+Installing from an OCI registry, and with a login, has been checked as far as KubeVela asking the registry
+for the right chart, not through to an install.
 
 ## Golden paths
 

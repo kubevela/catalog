@@ -1000,3 +1000,31 @@ _partner: {
 	parameter: chartRepository: "charts.acme.io"
 	expect: error: =~"chartRepository"
 }
+
+// In an OCI registry a chart is its whole reference, with no repository
+// beside it.
+"the charts can come from an OCI registry": test.#AddonRender & {
+	addon: ".."
+	parameter: chartRepository: "oci://registry.acme.io/charts/"
+	expect: components: {
+		"spire-crds": properties: chart: {source: "oci://registry.acme.io/charts/spire-crds", repoURL?: _|_, version: "0.6.1"}
+		spire: properties: chart: {source:        "oci://registry.acme.io/charts/spire", repoURL?:      _|_, version: "0.31.1"}
+	}
+}
+
+"the chart repository can need a login": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		chartRepository:       "oci://registry.acme.io/charts"
+		chartRepositorySecret: "charts-login"
+	}
+	expect: components: {
+		"spire-crds": properties: chart: auth: secretRef: name: "charts-login"
+		spire: properties: chart: auth: secretRef: name:        "charts-login"
+	}
+}
+
+"without a login the charts are fetched with none": test.#AddonRender & {
+	addon: ".."
+	expect: components: spire: properties: chart: auth?: _|_
+}
