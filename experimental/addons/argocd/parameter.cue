@@ -16,6 +16,10 @@ parameter: {
 	// +usage=Serve the API and UI over plain HTTP, for an ingress or gateway that terminates TLS in front of it
 	// +ui:label=Insecure Server
 	insecure: *false | bool
+	// +usage=Teach Argo CD to read a KubeVela Application's health: healthy once it runs with every component healthy, degraded when its workflow fails or a component is unhealthy, suspended with its workflow. Off, Argo CD reports a KubeVela Application healthy as soon as it exists
+	// +ui:advanced
+	// +ui:label=KubeVela Application Health
+	kubeVelaHealth: *true | bool
 	// +usage=Run Dex, for signing in to Argo CD through an identity provider such as GitHub or an OIDC server
 	// +ui:label=Dex
 	dex: *false | bool

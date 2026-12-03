@@ -41,6 +41,9 @@ _install: {
 		if parameter.insecure {
 			configs: params: "server.insecure": *true | _
 		}
+		if parameter.kubeVelaHealth {
+			configs: cm: "resource.customizations.health.core.oam.dev_Application": *_kubeVelaHealth | _
+		}
 		if parameter.monitoring {
 			for p in _monitored {
 				(p): metrics: {enabled: *true | _, serviceMonitor: enabled: *true | _}
@@ -127,3 +130,56 @@ output: {
 		}]
 	}
 }
+
+// Argo CD's health check for a KubeVela Application, in Argo CD's Lua: its phase (status.status) and each component's
+// health (status.services), once KubeVela has seen its latest spec.
+_kubeVelaHealth: """
+	hs = {}
+	if obj.status == nil or obj.status.status == nil then
+	  hs.status = "Progressing"
+	  hs.message = "Waiting for KubeVela"
+	  return hs
+	end
+	if obj.metadata.generation ~= nil and obj.status.observedGeneration ~= nil and obj.status.observedGeneration < obj.metadata.generation then
+	  hs.status = "Progressing"
+	  hs.message = "Waiting for KubeVela to reconcile generation " .. obj.metadata.generation
+	  return hs
+	end
+	local phase = obj.status.status
+	local unhealthy = {}
+	if obj.status.services ~= nil then
+	  for _, s in ipairs(obj.status.services) do
+	    if s.healthy == false then
+	      local m = s.name
+	      if s.message ~= nil and s.message ~= "" then
+	        m = m .. ": " .. s.message
+	      end
+	      table.insert(unhealthy, m)
+	    end
+	  end
+	end
+	if phase == "running" and #unhealthy == 0 then
+	  hs.status = "Healthy"
+	  hs.message = "Running"
+	elseif phase == "workflowSuspending" then
+	  hs.status = "Suspended"
+	  hs.message = "Workflow suspended"
+	elseif phase == "workflowFailed" or phase == "workflowTerminated" then
+	  hs.status = "Degraded"
+	  if phase == "workflowFailed" then
+	    hs.message = "Workflow failed"
+	  else
+	    hs.message = "Workflow terminated"
+	  end
+	  if obj.status.workflow ~= nil and obj.status.workflow.message ~= nil and obj.status.workflow.message ~= "" then
+	    hs.message = hs.message .. ": " .. obj.status.workflow.message
+	  end
+	elseif phase == "unhealthy" or (phase == "running" and #unhealthy > 0) then
+	  hs.status = "Degraded"
+	  hs.message = "Unhealthy: " .. table.concat(unhealthy, "; ")
+	else
+	  hs.status = "Progressing"
+	  hs.message = phase
+	end
+	return hs
+	"""

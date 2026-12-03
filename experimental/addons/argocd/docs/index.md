@@ -138,6 +138,16 @@ policy with `namespace` set moves every component, this one too, into that names
 the Application, and its deletion then waits on Argo CD's finalizer for good. Give such a policy no `namespace`, and
 set `destination.namespace` on the component instead.
 
+### KubeVela Applications in Git
+
+When the source holds KubeVela Applications, Argo CD reads their health through a check the addon adds to `argocd-cm`
+(`kubeVelaHealth`, on by default): `Healthy` once KubeVela runs the Application with every component healthy,
+`Degraded` when a component is unhealthy or the workflow fails or is terminated, `Suspended` while the workflow is
+suspended, and `Progressing` otherwise, including until KubeVela has reconciled the Application's latest spec. The
+message names the unhealthy components, or the workflow's error. So an Argo CD Application of KubeVela Applications,
+and anything that reads its health, such as a Kargo Stage, follows them. With `kubeVelaHealth=false`, Argo CD reports
+a KubeVela Application healthy as soon as it exists.
+
 ## One Application per directory, or per cluster
 
 `argocd/v1alpha1/application-set` writes an Argo CD ApplicationSet: its generators yield sets of parameters, and Argo
