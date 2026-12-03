@@ -31,8 +31,7 @@ Needs KubeVela 1.12 or later, and Kubernetes 1.34 or later for ESO's chart (`cha
 definitions alone on an older cluster). `version` is an exact ESO version within 2, at `2.7.0` or later; upgrade one
 minor at a time, as ESO asks. The CRDs come from that release's tag in ESO's GitHub repository, applied by a Job before
 the chart on every install and upgrade, so each cluster needs to reach `raw.githubusercontent.com`, or a mirror named in
-`crdsURL`. Delete the Applications using ESO's kinds before disabling the addon, since the webhook refuses their deletes
-once it's gone; disabling leaves the CRDs, and every store, ExternalSecret and Secret.
+`crdsURL`. Disabling is refused while an Application uses the definitions, and leaves the CRDs.
 
 See [docs/index.md](docs/index.md) for the guide.
 

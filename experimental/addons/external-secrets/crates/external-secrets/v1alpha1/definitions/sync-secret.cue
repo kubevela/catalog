@@ -115,10 +115,10 @@ template: {
 	}
 
 	parameter: {
-		// +usage=The ExternalSecret to sync. Leave it out for every one selector picks
+		// +usage=The ExternalSecret to sync, one this Application deployed. Leave it out for every one selector picks
 		// +ui:label=Name
 		name?: =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
-		// +usage=Labels picking which to sync, without a name. Default: every one this Application made
+		// +usage=Labels picking which of this Application's ExternalSecrets to sync, without a name. Default: every one it made
 		// +ui:label=Selector
 		selector?: [string]: string
 		// +usage=Their namespace. Default: the Application's

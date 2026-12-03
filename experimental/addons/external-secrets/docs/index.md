@@ -186,8 +186,8 @@ vela config create aws-eso -t external-secrets-credentials -n vela-system \
   type=aws-access-key access-key-id=AKIA... secret-access-key=...
 ```
 
-The Config is a Secret, so make it in the store's namespace, or for a cluster store in the namespace `credentials.namespace`
-names (the Application's by default). Where a provider's sign-in has no type here, its own `secretRef` fields name any
+The Config is a Secret, so make it in the store's namespace, or for a cluster store in the namespace
+`credentials.namespace` names (the Application's by default). Where a provider's sign-in has no type here, its own `secretRef` fields name any
 Secret you keep yourself, by key. The store refuses a credential typed in as a value, which would land in the
 Application and in KubeVela's record of what it applied.
 
@@ -263,7 +263,8 @@ refresh, and waits until it has, so the steps after it see the new value:
           component: shop
 ```
 
-Without `name`, it syncs every ExternalSecret the Application made.
+Without `name`, it syncs every ExternalSecret the Application made. It syncs only the Application's own: KubeVela
+refuses a step's change to an object another Application deployed.
 
 ### Generated passwords
 
@@ -284,16 +285,18 @@ its credentials this covers and where in the store each is read from.
 
 ## Disabling
 
-Delete the Applications that use ESO's kinds (stores, ExternalSecrets, PushSecrets) before disabling the addon. The
-webhook checks deletes of stores and ExternalSecrets, and refuses everything when it can't answer
-(`webhookFailurePolicy: Fail`, the default), so a store deleted after the webhook has gone is stuck until its
-configuration goes too. `webhookFailurePolicy=Ignore` lets those through unchecked while the webhook is down, at the
-cost of the check.
+Delete the Applications that use the addon's definitions first: KubeVela refuses to disable it while any does, naming
+them.
 
 ```shell
 vela addon disable external-secrets
 ```
 
-Disabling removes ESO's Deployments, its webhook and their RBAC, and leaves its CRDs, and so every store,
-ExternalSecret and Secret in the cluster. Secrets ESO made stay as they are, and nothing keeps them in step until ESO
-is back.
+Disabling removes ESO's Deployments, its webhook with its configuration, and their RBAC, and leaves its CRDs, so
+stores, ExternalSecrets and Secrets made some other way stay, as do the Secrets of ExternalSecrets with
+`creationPolicy: Orphan`. Nothing keeps those in step until ESO is back, and with its webhook gone they can be deleted
+as any object can.
+
+While ESO runs, its webhook checks every write and delete of a store or ExternalSecret, and with
+`webhookFailurePolicy: Fail` (the default) the API server refuses them while the webhook can't answer, such as when
+its pod is down. `webhookFailurePolicy=Ignore` lets them through unchecked instead.

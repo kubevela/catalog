@@ -64,7 +64,7 @@ parameter: {
 	// +usage=ServiceMonitors for Prometheus to scrape the three. Needs the Prometheus operator's CRDs; without them the chart leaves them out
 	// +ui:label=Monitoring
 	monitoring: *false | bool
-	// +usage=What the API server does with a store or ExternalSecret while the webhook can't answer. Fail: refuses it, deletes included, so a store can't be deleted while the webhook is down. Ignore: lets it through unchecked
+	// +usage=What the API server does with a store or ExternalSecret while the webhook can't answer. Fail: refuses it, deletes included. Ignore: lets it through unchecked
 	// +ui:advanced
 	// +ui:label=Webhook Failure Policy
 	webhookFailurePolicy: *"Fail" | "Ignore"

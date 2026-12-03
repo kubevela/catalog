@@ -1,7 +1,8 @@
 External Secrets reads a store again only at an ExternalSecret's next refresh. After rotating a secret in the store,
 this step has it read now, and waits until it has, so the steps after it see the new value: restarting what reads it,
 for one. It syncs one ExternalSecret by `name`, or without one every ExternalSecret this Application made, or the ones
-`selector` picks.
+of them `selector` picks. Each has to be the Application's own: KubeVela refuses a step's change to an object another
+Application deployed.
 
 It asks External Secrets through the `force-sync` annotation, recording the step's run and what External Secrets had
 synced before, so a retried step waits for the same sync and a rerun of the workflow asks again. While it waits, the
