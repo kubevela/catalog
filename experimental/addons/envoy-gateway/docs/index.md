@@ -60,11 +60,12 @@ non-root user with a ServiceAccount that may only read and write CustomResourceD
 Disabling the addon never deletes the CRDs, whichever installer, so every Gateway and route stays in place, with no
 proxies until a controller takes them again.
 
-It also leaves what the chart makes through its Helm hooks, which Helm never tracks: the certgen ServiceAccount and
-Role, the Secrets certgen made (`envoy`, `envoy-gateway`, `envoy-oidc-hmac` and `envoy-rate-limit`), the namespace, and
-a cluster-wide MutatingWebhookConfiguration, `envoy-gateway-topology-injector.<namespace>`. The webhook fails open, so
-it does no harm, but it points at a Service that's gone. Once nothing else of yours is in the namespace, clear them on
-each cluster the addon ran on:
+It also leaves some of what the chart makes through its Helm hooks, which no uninstall deletes: the Secrets certgen
+made (`envoy`, `envoy-gateway`, `envoy-oidc-hmac` and `envoy-rate-limit`), the namespace, and a cluster-wide
+MutatingWebhookConfiguration, `envoy-gateway-topology-injector.<namespace>`. certgen's own ServiceAccount, Role,
+ClusterRole and bindings are hooks too, but go as soon as each install or upgrade has run certgen, so nothing of them
+is left to clear. The webhook fails open, so it does no harm, but it points at a Service that's gone. Once nothing else
+of yours is in the namespace, clear them on each cluster the addon ran on:
 
 ```shell
 kubectl delete mutatingwebhookconfiguration envoy-gateway-topology-injector.envoy-gateway-system
