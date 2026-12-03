@@ -244,3 +244,17 @@ _repositoryExample: yaml.Unmarshal(#"""
 		message: "seeded kargo/kargo-demo from https://github.com/akuity/kargo-demo.git"
 	}
 }
+
+// ReadConfig gives back only the properties typed in, so a Config made without url has none, not the template's default.
+"a Config with no url reaches Gitea at its in-cluster URL": test.#WorkflowStepExec & _case & {
+	mocks: {
+		"vela/config": "#ReadConfig": $returns: config: {username: "kargo", token: "s3cret-t0ken"}
+		"vela/http": "#HTTPDo": [
+			{$params: {method: "GET", url: "http://gitea-http.gitea.svc.cluster.local:3000/api/v1/repos/acme/shop"}, $returns: _repo & {_name: "acme/shop"}},
+		]
+	}
+	expect: {
+		phase: "succeeded"
+		calls: "vela/http": "#HTTPDo": [{$params: url: "http://gitea-http.gitea.svc.cluster.local:3000/api/v1/repos/acme/shop"}]
+	}
+}

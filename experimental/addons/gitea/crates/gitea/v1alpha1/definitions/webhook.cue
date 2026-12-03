@@ -31,7 +31,9 @@ template: {
 
 	// Each task sits in a struct of its own, which a later one tests for: a step runs each task once its inputs are known.
 	access: do: config.#ReadConfig & {$params: {name: parameter.access, namespace: context.namespace}}
-	let API = strings.TrimSuffix(access.do.$returns.config.url, "/") + "/api/v1"
+	// A Config holds only the properties typed into it, so one made without url falls back to the addon's own Gitea.
+	let C = access.do.$returns.config
+	let API = strings.TrimSuffix([if C.url != _|_ {C.url}, "http://gitea-http.gitea.svc.cluster.local:3000"][0], "/") + "/api/v1"
 
 	// The secret is read here and sent only to Gitea, which never shows it back.
 	secretRead: {

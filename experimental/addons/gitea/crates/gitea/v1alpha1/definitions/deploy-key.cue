@@ -85,7 +85,9 @@ template: {
 			do: config.#ReadConfig & {$params: {name: parameter.access, namespace: context.namespace}}
 		}
 	}
-	let API = strings.TrimSuffix(access.do.$returns.config.url, "/") + "/api/v1"
+	// A Config holds only the properties typed into it, so one made without url falls back to the addon's own Gitea.
+	let C = access.do.$returns.config
+	let API = strings.TrimSuffix([if C.url != _|_ {C.url}, "http://gitea-http.gitea.svc.cluster.local:3000"][0], "/") + "/api/v1"
 
 	keys: {
 		if access.do.$returns != _|_ {

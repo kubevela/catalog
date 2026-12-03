@@ -39,7 +39,9 @@ template: {
 	access: {
 		if len(_problems) == 0 {do: config.#ReadConfig & {$params: {name: parameter.access, namespace: context.namespace}}}
 	}
-	let API = strings.TrimSuffix(access.do.$returns.config.url, "/") + "/api/v1"
+	// A Config holds only the properties typed into it, so one made without url falls back to the addon's own Gitea.
+	let C = access.do.$returns.config
+	let API = strings.TrimSuffix([if C.url != _|_ {C.url}, "http://gitea-http.gitea.svc.cluster.local:3000"][0], "/") + "/api/v1"
 
 	// A repository that exists is the end of it, after this one read.
 	repo: {

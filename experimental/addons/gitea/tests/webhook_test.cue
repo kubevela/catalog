@@ -158,3 +158,18 @@ _webhookExample: yaml.Unmarshal(#"""
 		message: "created a hook on kargo/kargo-demo to http://kargo-external-webhooks-server.kargo.svc/webhook/gitea/0123abcd"
 	}
 }
+
+// ReadConfig gives back only the properties typed in, so a Config made without url has none, not the template's default.
+"a Config with no url reaches Gitea at its in-cluster URL": test.#WorkflowStepExec & _hookCase & {
+	mocks: {
+		"vela/config": "#ReadConfig": $returns: config: {username: "kargo", token: "s3cret-t0ken"}
+		"vela/http": "#HTTPDo": [
+			{$params: {method: "GET", url: "http://gitea-http.gitea.svc.cluster.local:3000/api/v1/repos/acme/shop/hooks?limit=50"}, $returns: {statusCode: 200, body: "[]"}},
+			{$params: {method: "POST", url: "http://gitea-http.gitea.svc.cluster.local:3000/api/v1/repos/acme/shop/hooks"}, $returns: {statusCode: 201, body: "{\"id\":8}"}},
+		]
+	}
+	expect: {
+		phase: "succeeded"
+		calls: "vela/http": "#HTTPDo": [{$params: url: "http://gitea-http.gitea.svc.cluster.local:3000/api/v1/repos/acme/shop/hooks?limit=50"}, {$params: url: "http://gitea-http.gitea.svc.cluster.local:3000/api/v1/repos/acme/shop/hooks"}]
+	}
+}
