@@ -58,6 +58,9 @@ _install: {
 		// Each parameter becomes a default, so the same key in parameter.values wins.
 		values: {
 			crds: enabled: *false | _
+			// certgen's ServiceAccount, Role, ClusterRole and bindings are Helm hooks, which no installer's uninstall deletes,
+			// so Helm deletes them once the install or upgrade hooks succeed, and makes them again for the next.
+			certgen: rbac: annotations: "helm.sh/hook-delete-policy": *"before-hook-creation,hook-succeeded" | _
 			deployment: {
 				replicas: *parameter.replicas | _
 				if parameter.resources != _|_ {envoyGateway: resources: *parameter.resources | _}
