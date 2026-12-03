@@ -107,6 +107,9 @@ install and take only the definitions:
 vela addon enable kserve chartInstall=false
 ```
 
+[Already running kserve?](/addons/catalog/kserve/already-running) has what each installer does with a release it finds,
+what the addon refuses, and how to let your own Argo CD Application or Flux HelmRelease go.
+
 ## Serve your first model
 
 A scikit-learn model of the iris data set, from KServe's public examples bucket:
