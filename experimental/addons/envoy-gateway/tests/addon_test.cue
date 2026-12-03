@@ -260,3 +260,30 @@ _crdsJob: {
 		policies: [{type: "topology", name: "deploy-envoy-gateway", properties: {clusters: ["local"], clusterLabelSelector?: _|_}}] @contains()
 	}
 }
+
+// The chart makes certgen's ServiceAccount, Role, RoleBinding, ClusterRole and ClusterRoleBinding as Helm hooks, which no
+// uninstall deletes, so Helm deletes them once the hooks they serve succeed.
+_certgenRBAC: certgen: rbac: annotations: "helm.sh/hook-delete-policy": "before-hook-creation,hook-succeeded"
+
+"certgen's access goes once its Job succeeds, so nothing of it outlives the addon": test.#AddonRender & {
+	addon: ".."
+	expect: components: "envoy-gateway": properties: values: _certgenRBAC
+}
+
+"certgen's access goes once its Job succeeds, through Flux": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: components: "envoy-gateway": properties: objects: [_, {kind: "HelmRelease", spec: values: _certgenRBAC}]
+}
+
+"certgen's access goes once its Job succeeds, through Argo CD": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "argo"
+	expect: components: "envoy-gateway": properties: objects: [{spec: source: helm: values: =~"certgen:\n  rbac:\n    annotations:\n      helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded\n"}]
+}
+
+"values can keep certgen's access": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "envoy-gateway": certgen: rbac: annotations: "helm.sh/hook-delete-policy": "before-hook-creation"
+	expect: components: "envoy-gateway": properties: values: certgen: rbac: annotations: "helm.sh/hook-delete-policy": "before-hook-creation"
+}
