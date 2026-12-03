@@ -43,13 +43,52 @@ stale=0
 same=0
 broken=0
 
-# render_params writes parameter.cue with the marked block replaced by the shared one.
+# installers <addon> sets own_type and own_usage, the type and help of installWith for an addon that offers fewer than
+# all three installers, or empties them. fluxcd and argocd are installers themselves, and neither can install itself,
+# so each offers the other.
+installers() {
+	own_type=""
+	own_usage=""
+	case "$1" in
+	fluxcd)
+		own_type='installWith: *"vela" | "argo"'
+		own_usage="// +usage=What installs Flux: vela (the built-in helmchart component, the default) or argo (an Argo CD Application; needs the argocd addon 1.0.0 or later, Argo CD 3.1 or later). Not flux, as Flux can't install itself. Don't pair argo with the argocd addon on installWith flux: each then runs the other, so neither can be disabled until argocd goes back to installWith vela, and if both go down, neither can bring the other back"
+		;;
+	argocd)
+		own_type='installWith: *"vela" | "flux"'
+		own_usage="// +usage=What installs Argo CD: vela (the built-in helmchart component, the default) or flux (a HelmRelease; needs the fluxcd addon 4.0.0 or later, Flux 2.3 or later). Not argo, as Argo CD can't install itself. Don't pair flux with the fluxcd addon on installWith argo: each then runs the other, so neither can be disabled until this addon goes back to installWith vela, and if both go down, neither can bring the other back"
+		;;
+	esac
+}
+
+# render_params <parameter.cue> <addon> writes parameter.cue with the marked block replaced by the shared one, its
+# installWith narrowed where the addon offers fewer installers.
 render_params() {
-	awk -v begin="$BEGIN" -v end="$END" -v shared="$src/parameter.cue" '
-		$0 == begin { print; while ((getline line < shared) > 0) print line; skip = 1; found++; next }
+	installers "$2"
+	awk -v begin="$BEGIN" -v end="$END" -v shared="$src/parameter.cue" -v type="$own_type" -v usage="$own_usage" '
+		$0 == begin {
+			print
+			n = 0
+			while ((getline line < shared) > 0) block[++n] = line
+			close(shared)
+			# The installWith field, and the +usage line in the comments above it.
+			at = 0; help = 0
+			for (i = 1; i <= n; i++) if (block[i] ~ /^installWith: /) at = i
+			for (i = at - 1; i > 0 && block[i] ~ /^\/\//; i--) if (block[i] ~ /^\/\/ \+usage=/) help = i
+			if (type != "" && (at == 0 || help == 0)) { narrow = 1; exit }
+			for (i = 1; i <= n; i++) {
+				if (type != "" && i == at) print type
+				else if (type != "" && i == help) print usage
+				else print block[i]
+			}
+			skip = 1; found++; next
+		}
 		$0 == end { if (skip) closed++; skip = 0; print; next }
 		!skip { print }
-		END { if (found != 1 || closed != 1 || skip) exit 3 }
+		END {
+			if (narrow) exit 4
+			if (found != 1 || closed != 1 || skip) exit 3
+		}
 	' "$1"
 }
 
@@ -58,7 +97,14 @@ for dir in "$root"/addons/*/ "$root"/experimental/addons/*/ "$root"/hack/addon-t
 	name=${dir%/}
 	name=${name#"$root"/}
 
-	if ! render_params "$dir/parameter.cue" >"$tmp/parameter.cue"; then
+	rc=0
+	render_params "$dir/parameter.cue" "$(basename "$dir")" >"$tmp/parameter.cue" || rc=$?
+	if [ "$rc" = 4 ]; then
+		echo "BROKEN $name: hack/addon-install/parameter.cue has no installWith field with a +usage line above it to narrow" >&2
+		broken=$((broken + 1))
+		continue
+	fi
+	if [ "$rc" != 0 ]; then
 		echo "BROKEN $name: parameter.cue needs exactly one block between the shared install markers" >&2
 		broken=$((broken + 1))
 		continue
