@@ -16,8 +16,9 @@ addon installed itself. The CRDs stay, as they do for every install.
 
 CRDs the addon's own Argo CD Application created stay when the addon is disabled, with none of Helm's marks, and Helm
 won't take a CRD into a release without them. So when the addon is enabled again with `installWith=vela`, it gives
-those CRDs Helm's marks first, through a short Job in `vela-system` with access to them alone. Flux takes them over as
-they are.
+those CRDs Helm's marks first, through a short Job in `vela-system` with access to them alone. Where Argo CD left
+nothing on a CRD to say whose it is, the Job renders the addon's charts with its values to find out, so the Job needs to
+reach the chart repository, as the install itself does. Flux takes them over as they are.
 
 ### What the addon refuses
 
