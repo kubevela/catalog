@@ -85,7 +85,8 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 		}
 		// The crate component is named for the crate Application it holds.
 		components: "crate-kagent": _crateDefs
-		definitions: {} @exact()
+		// The shared install's check step alone.
+		definitions: {WorkflowStepDefinition: "kagent-install-check": _} @exact()
 	}
 }
 
