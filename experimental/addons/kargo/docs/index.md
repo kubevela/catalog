@@ -338,7 +338,7 @@ spec:
     - name: shop
       type: webservice
       properties:
-        image: $(source.release.images.web.reference)
+        image: '$(has(source.release.images.web.reference) ? source.release.images.web.reference : "ghcr.io/example/shop:1.4.0")'
         port: 8080
 ```
 
@@ -347,8 +347,10 @@ The source keys images, charts and commits by the name of the Warehouse subscrip
 - It only reads. Kargo learns nothing of the deployment from it, so Stage health and verification see nothing of the
   component; verify with analysis templates instead.
 - It reads Stages in the Application's own namespace, so the Application lives in the Project's namespace.
-- Kargo still runs the Stage's promotion, so give the Stage one that does nothing harmful, such as an `http` step, or
-  no promotion at all.
+- Kargo promotes only into a Stage with steps, so give the Stage ones that change nothing, such as `type: steps` with
+  one `compose-output` step.
+- KubeVela refuses an Application whose required property may be absent, and a subscription's key is until the Stage
+  has Freight, so guard it with `has()` and a fallback, as above.
 - It caches for a minute, so a new version reaches the component within a minute or so of its promotion.
 
 ## Waiting for Freight in a workflow
