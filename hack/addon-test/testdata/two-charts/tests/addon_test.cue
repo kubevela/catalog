@@ -328,3 +328,9 @@ import "vela/test"
 	parameter: fault: "entry"
 	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, _, "demo-migrate-pre-b94b4a7d27"]}, ...]
 }
+
+"switching from argo to vela is refused, naming each chart's Argo CD Application and release": test.#AddonRender & {
+	addon: ".."
+	previousParameters: installWith: "argo"
+	expect: error: =~"switching installWith from argo to vela.*Argo CD Application argocd/demo-crds for release demo-crds, argocd/demo for release demo,"
+}

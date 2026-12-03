@@ -127,3 +127,51 @@ import "vela/test"
 		spec: source: {repoURL: "oci://registry.example.com/charts/zero", path: ".", chart?: _|_, targetRevision: "0.10.7"}
 	}]
 }
+
+// A switch of installer on a running install: the parameters the last change came from.
+_fromArgo: {
+	addon: ".."
+	previousParameters: installWith: "argo"
+}
+
+"switching from argo to vela is refused, saying how to do it by hand": test.#AddonRender & {
+	_fromArgo
+	expect: error: =~"switching installWith from argo to vela: Helm won't take over what Argo CD applied.*disable the addon and enable it again with installWith=vela.*remove the finalizer from Argo CD Application argocd/zero.*meta.helm.sh/release-name=zero and meta.helm.sh/release-namespace=zero.*chartInstall=false installWith=vela, then with chartInstall=true"
+}
+
+"from argo, chartInstall false with vela is not refused: the by-hand switch's middle step": test.#AddonRender & {
+	_fromArgo
+	parameter: {chartInstall: false, installWith: "vela"}
+	expect: application: spec: components: [{type: "helmchart"}] @contains() @not()
+}
+
+"from argo to flux is not refused": test.#AddonRender & {
+	_fromArgo
+	parameter: installWith: "flux"
+	expect: components: zero: properties: objects: [{kind: "HelmRepository"}, {kind: "HelmRelease"}]
+}
+
+"from argo, staying on argo is not refused": test.#AddonRender & {
+	_fromArgo
+	parameter: {installWith: "argo", version: "0.10.8"}
+	expect: components: zero: properties: objects: [{kind: "Application"}]
+}
+
+"from vela to argo is not refused": test.#AddonRender & {
+	addon: ".."
+	previousParameters: installWith: "vela"
+	parameter: installWith: "argo"
+	expect: components: zero: properties: objects: [{kind: "Application"}]
+}
+
+"from flux to vela is not refused": test.#AddonRender & {
+	addon: ".."
+	previousParameters: installWith: "flux"
+	expect: components: zero: type: "helmchart"
+}
+
+"previous parameters with no installWith, the default, are not refused": test.#AddonRender & {
+	addon: ".."
+	previousParameters: {}
+	expect: components: zero: type: "helmchart"
+}
