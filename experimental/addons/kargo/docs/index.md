@@ -149,6 +149,14 @@ nothing reconciling them; `keepCRDs=false` lets the CRDs go with the release, an
 It also keeps the `kargo-shared-resources` and `kargo-system-resources` namespaces, and the credentials in them;
 `keepSharedNamespaces=false` lets them go. Each Project's namespace stays as long as its Project does.
 
+With `installWith=flux`, Helm deletes Kargo's controllers before the `kargo-controller` ServiceAccount, whose
+finalizer only Kargo's management controller removes. The disable finishes once Flux gives up waiting, five minutes on,
+and leaves the ServiceAccount behind, deleting; release it with:
+
+```shell
+kubectl -n kargo patch serviceaccount kargo-controller --type=merge -p '{"metadata":{"finalizers":null}}'
+```
+
 To remove everything once you are done with it, on each cluster the addon ran on:
 
 ```shell
