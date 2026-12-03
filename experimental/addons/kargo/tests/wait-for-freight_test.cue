@@ -16,7 +16,7 @@ _warehouse: {
 
 // _stageWith is the prod Stage with Freight f, verified or not.
 _stageWith: {
-	_f: string
+	_f:        string
 	_verified: *"True" | string
 	out: {
 		apiVersion: "kargo.akuity.io/v1alpha1"

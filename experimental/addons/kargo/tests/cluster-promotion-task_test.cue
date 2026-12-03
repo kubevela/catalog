@@ -14,7 +14,7 @@ _steps: [{
 	config: {path: "./src/base", images: [{image: "${{ vars.image }}", tag: "${{ imageFrom(vars.image).Tag }}"}]}
 }]
 
-"a ClusterPromotionTask with vars and steps, cluster-wide": test.#ComponentRender & _task & {
+"a ClusterPromotionTask with vars and steps, for Stages in any Project": test.#ComponentRender & _task & {
 	parameter: {
 		vars: [{name: "repoURL"}, {name: "image", value: "ghcr.io/example/shop"}]
 		steps: _steps
@@ -22,7 +22,7 @@ _steps: [{
 	expect: output: {
 		apiVersion: "kargo.akuity.io/v1alpha1"
 		kind:       "ClusterPromotionTask"
-		metadata: {name: "deploy", namespace?: _|_}
+		metadata: name: "deploy"
 		spec: {
 			vars: [{name: "repoURL", value?: _|_}, {name: "image", value: "ghcr.io/example/shop"}]
 			steps: [{uses: "git-clone", config: checkout: [{branch: "main"}]}, {uses: "kustomize-set-image", as: "update"}]
@@ -32,7 +32,7 @@ _steps: [{
 
 "refuses a task with no steps": test.#ComponentRender & _task & {
 	parameter: steps: []
-	expect: error:    =~"steps"
+	expect: error: =~"steps"
 }
 
 "refuses a step that runs another task, which Kargo does not nest": test.#ComponentRender & _task & {

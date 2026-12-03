@@ -37,7 +37,7 @@ _steps: [{
 
 "refuses a task with no steps": test.#ComponentRender & _task & {
 	parameter: steps: []
-	expect: error:    =~"steps"
+	expect: error: =~"steps"
 }
 
 "refuses a step that runs another task, which Kargo does not nest": test.#ComponentRender & _task & {

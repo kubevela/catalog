@@ -7,11 +7,14 @@ _freight: {
 }
 
 // A Stage as Kargo leaves it after promoting Freight from two Warehouses.
-_prod: {
+_prodBare: {
 	apiVersion: "kargo.akuity.io/v1alpha1"
 	kind:       "Stage"
 	metadata: name: "prod"
 	spec: requestedFreight: [{origin: {kind: "Warehouse", name: "shop"}, sources: direct: true}]
+}
+
+_prod: _prodBare & {
 	status: freightHistory: [{
 		id: "c0ffee"
 		items: {
@@ -40,9 +43,15 @@ _prod: {
 		output: {
 			stage: "prod"
 			freight: {shop: "f7e3a1c0d9b8", config: "a1b2c3d4e5f6"} @exact()
-			images: web: {repoURL: "ghcr.io/example/shop", tag: "1.4.2", digest: "sha256:aa11", reference: "ghcr.io/example/shop:1.4.2"} @exact()
-			charts: chart: {repoURL: "oci://ghcr.io/example/charts/shop", name: "", version: "0.9.0"} @exact()
-			commits: config: {repoURL: "https://git.example.com/shop/config.git", id: "9f8e7d", branch: "main", tag: ""} @exact()
+			images: {
+				web: {repoURL: "ghcr.io/example/shop", tag: "1.4.2", digest: "sha256:aa11", reference: "ghcr.io/example/shop:1.4.2"} @exact()
+			}
+			charts: {
+				chart: {repoURL: "oci://ghcr.io/example/charts/shop", name: "", version: "0.9.0"} @exact()
+			}
+			commits: {
+				config: {repoURL: "https://git.example.com/shop/config.git", id: "9f8e7d", branch: "main", tag: ""} @exact()
+			}
 		}
 		calls: "vela/kube": "#Get": [{$params: resource: {kind: "Stage", metadata: {name: "prod", namespace: "shop"}}}]
 	}
@@ -72,7 +81,7 @@ _prod: {
 
 "fails while the Stage has no Freight, naming it": test.#SourceExec & _freight & {
 	parameter: stage: "prod"
-	resources: [_prod & {status: freightHistory: []}]
+	resources: [_prodBare]
 	expect: error: =~"Stage prod in shop has no Freight yet"
 }
 

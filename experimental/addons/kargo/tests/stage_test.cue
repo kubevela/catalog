@@ -48,9 +48,9 @@ _direct: requestedFreight: [{warehouse: "shop"}]
 		promotion: {
 			type: "steps"
 			steps: [{
-				uses: "http"
-				as:   "notify"
-				if:   "${{ vars.env == 'prod' }}"
+				uses:            "http"
+				as:              "notify"
+				if:              "${{ vars.env == 'prod' }}"
 				continueOnError: true
 				retry: {timeout: "5m", errorThreshold: 3}
 				vars: [{name: "channel", value: "releases"}]
@@ -62,28 +62,32 @@ _direct: requestedFreight: [{warehouse: "shop"}]
 	}
 	expect: output: spec: {
 		vars: [{name: "env", value: "prod"}]
-		promotionTemplate: spec: steps: [{
-			uses:            "http"
-			as:              "notify"
-			if:              "${{ vars.env == 'prod' }}"
-			continueOnError: true
-			retry: {timeout: "5m", errorThreshold: 3}
-			vars: [{name: "channel", value: "releases"}]
-			config: {method: "POST", url: "https://hooks.example.com/releases"}
-		}, {
-			task: {name: "deploy", kind: "PromotionTask"} @exact()
-		}] @exact()
+		promotionTemplate: spec: {
+			steps: [{
+				uses:            "http"
+				as:              "notify"
+				if:              "${{ vars.env == 'prod' }}"
+				continueOnError: true
+				retry: {timeout: "5m", errorThreshold: 3}
+				vars: [{name: "channel", value: "releases"}]
+				config: {method: "POST", url: "https://hooks.example.com/releases"}
+			}, {
+				task: {name: "deploy", kind: "PromotionTask"} @exact()
+			}] @exact()
+		}
 	}
 }
 
 "a task runs one PromotionTask, or a ClusterPromotionTask, with vars": test.#ComponentRender & _stage & {
 	parameter: _direct & {promotion: {type: "task", task: {name: "release", kind: "ClusterPromotionTask", vars: [{name: "app", value: "shop"}]}}}
-	expect: output: spec: promotionTemplate: spec: steps: [{
-		task: {name: "release", kind: "ClusterPromotionTask"} @exact()
-		vars: [{name: "app", value: "shop"}]
-		uses?: _|_
-		config?: _|_
-	}] @exact()
+	expect: output: spec: promotionTemplate: spec: {
+		steps: [{
+			task: {name: "release", kind: "ClusterPromotionTask"} @exact()
+			vars: [{name: "app", value: "shop"}]
+			uses?:   _|_
+			config?: _|_
+		}] @exact()
+	}
 }
 
 _gitops: {
@@ -97,34 +101,36 @@ _gitops: {
 		images: [{repoURL: "ghcr.io/example/shop", component: 0}]
 		argoCDApp: "shop-prod"
 	}}
-	expect: output: spec: promotionTemplate: spec: steps: [{
-		uses: "git-clone"
-		config: {repoURL: "https://git.example.com/shop/deploy.git", checkout: [{branch: "main", path: "./src"}]}
-	}, {
-		uses: "yaml-update"
-		as:   "update"
-		config: {
-			path: "./src/envs/prod/app.yaml"
-			updates: [{
-				key:   "spec.components.0.properties.image"
-				value: "${{ imageFrom(\"ghcr.io/example/shop\").RepoURL }}:${{ imageFrom(\"ghcr.io/example/shop\").Tag }}"
+	expect: output: spec: promotionTemplate: spec: {
+		steps: [{
+			uses: "git-clone"
+			config: {repoURL: "https://git.example.com/shop/deploy.git", checkout: [{branch: "main", path: "./src"}]}
+		}, {
+			uses: "yaml-update"
+			as:   "update"
+			config: {
+				path: "./src/envs/prod/app.yaml"
+				updates: [{
+					key:   "spec.components.0.properties.image"
+					value: "${{ imageFrom(\"ghcr.io/example/shop\").RepoURL }}:${{ imageFrom(\"ghcr.io/example/shop\").Tag }}"
+				}]
+			}
+		}, {
+			uses: "git-commit"
+			as:   "commit"
+			config: {path: "./src", message: "${{ outputs.update.commitMessage }}"}
+		}, {
+			uses: "git-push"
+			as:   "push"
+			config: {path: "./src"} @exact()
+		}, {
+			uses: "argocd-update"
+			config: apps: [{
+				name: "shop-prod"
+				sources: [{repoURL: "https://git.example.com/shop/deploy.git", desiredRevision: "${{ outputs.commit.commit }}"}]
 			}]
-		}
-	}, {
-		uses: "git-commit"
-		as:   "commit"
-		config: {path: "./src", message: "${{ outputs.update.commitMessage }}"}
-	}, {
-		uses: "git-push"
-		as:   "push"
-		config: {path: "./src"} @exact()
-	}, {
-		uses: "argocd-update"
-		config: apps: [{
-			name: "shop-prod"
-			sources: [{repoURL: "https://git.example.com/shop/deploy.git", desiredRevision: "${{ outputs.commit.commit }}"}]
-		}]
-	}] @exact()
+		}] @exact()
+	}
 }
 
 "gitops vela-app writes a tag alone into another property": test.#ComponentRender & _stage & {
@@ -158,9 +164,10 @@ _gitops: {
 }
 
 "gitops helm-values writes images into a values file by key": test.#ComponentRender & _stage & {
-	parameter: _direct & {promotion: gitops: _gitops & {
-		path:   "charts/shop/values-prod.yaml"
-		update: "helm-values"
+	parameter: _direct & {promotion: gitops: {
+		repoURL: "https://git.example.com/shop/deploy.git"
+		path:    "charts/shop/values-prod.yaml"
+		update:  "helm-values"
 		images: [{repoURL: "ghcr.io/example/shop", key: "image.tag", value: "Tag"}]
 	}}
 	expect: output: spec: promotionTemplate: spec: steps: [_, {
@@ -182,7 +189,7 @@ _gitops: {
 		config: checkout: [{branch: "main", path: "./src"}]
 	}, _, _, {
 		uses: "git-push"
-		config: {path: "./src", targetBranch: "env/prod"} @exact()
+		config: {path: "./src", targetBranch: "env/prod", force: true} @exact()
 	}]
 }
 
@@ -196,30 +203,32 @@ _gitops: {
 		argoCDNamespace: "gitops"
 		commitMessage:   "Promote shop to prod"
 	}}
-	expect: output: spec: promotionTemplate: spec: steps: [{
-		config: checkout: [{branch: "release", path: "./src"}]
-	}, _, {
-		config: message: "Promote shop to prod"
-	}, {
-		uses: "git-push"
-		as:   "push"
-		config: {path: "./src", generateTargetBranch: true} @exact()
-	}, {
-		uses: "git-open-pr"
-		as:   "openPR"
-		config: {repoURL: "https://git.example.com/shop/deploy.git", sourceBranch: "${{ outputs.push.branch }}", targetBranch: "release"}
-	}, {
-		uses: "git-wait-for-pr"
-		as:   "waitForPR"
-		config: {repoURL: "https://git.example.com/shop/deploy.git", prNumber: "${{ outputs.openPR.pr.id }}"}
-	}, {
-		uses: "argocd-update"
-		config: apps: [{
-			name:      "shop-prod"
-			namespace: "gitops"
-			sources: [{repoURL: "https://git.example.com/shop/deploy.git", desiredRevision: "${{ outputs.waitForPR.commit }}"}]
-		}]
-	}] @exact()
+	expect: output: spec: promotionTemplate: spec: {
+		steps: [{
+			config: checkout: [{branch: "release", path: "./src"}]
+		}, _, {
+			config: message: "Promote shop to prod"
+		}, {
+			uses: "git-push"
+			as:   "push"
+			config: {path: "./src", generateTargetBranch: true} @exact()
+		}, {
+			uses: "git-open-pr"
+			as:   "openPR"
+			config: {repoURL: "https://git.example.com/shop/deploy.git", sourceBranch: "${{ outputs.push.branch }}", targetBranch: "release"}
+		}, {
+			uses: "git-wait-for-pr"
+			as:   "waitForPR"
+			config: {repoURL: "https://git.example.com/shop/deploy.git", prNumber: "${{ outputs.openPR.pr.id }}"}
+		}, {
+			uses: "argocd-update"
+			config: apps: [{
+				name:      "shop-prod"
+				namespace: "gitops"
+				sources: [{repoURL: "https://git.example.com/shop/deploy.git", desiredRevision: "${{ outputs.waitForPR.commit }}"}]
+			}]
+		}] @exact()
+	}
 }
 
 "verification by analysis templates, with arguments": test.#ComponentRender & _stage & {

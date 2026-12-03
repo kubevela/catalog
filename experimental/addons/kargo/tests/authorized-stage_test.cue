@@ -23,5 +23,10 @@ _app: {
 
 "its status says which Stage may update the Application": test.#ComponentStatus & _app & {
 	traits: [{definition: "kargo/v1alpha1/authorized-stage", parameter: stage: "prod"}]
-	expect: traits: "kargo-v1alpha1-authorized-stage": {healthy: true, message: "Kargo Stage shop:prod may update this Argo CD Application"}
+	expect: traits: "kargo-v1alpha1-authorized-stage": {healthy: true, message: "Kargo Stage prod, of the Project named for this namespace, may update this Argo CD Application"}
+}
+
+"its status names the Stage's Project when given": test.#ComponentStatus & _app & {
+	traits: [{definition: "kargo/v1alpha1/authorized-stage", parameter: {project: "shop-staging", stage: "staging"}}]
+	expect: traits: "kargo-v1alpha1-authorized-stage": message: "Kargo Stage shop-staging:staging may update this Argo CD Application"
 }
