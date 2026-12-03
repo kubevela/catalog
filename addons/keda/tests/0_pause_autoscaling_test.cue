@@ -106,6 +106,19 @@ _so: {
 	expect: {phase: "succeeded", message: =~"^No ScaledObject in [-a-z0-9]+ to pause$"}
 }
 
+"refuses a name and a selector together": test.#WorkflowStepExec & _pa & {
+	parameter: {name: "web", selector: "app.oam.dev/name": "billing"}
+	resources: [(_so & {_name: "web"}).out, (_so & {_name: "invoices", _app: "billing"}).out]
+	expect: {
+		phase:   "failed"
+		message: "Give name or selector, not both"
+		resources: [
+			{apiVersion: "keda.sh/v1alpha1", kind: "ScaledObject", metadata: {name: "web", annotations?: _|_}},
+			{apiVersion: "keda.sh/v1alpha1", kind: "ScaledObject", metadata: {name: "invoices", annotations?: _|_}},
+		]
+	}
+}
+
 "fails on a name that isn't there": test.#WorkflowStepExec & _pa & {
 	parameter: name: "web"
 	expect: {phase: "failed", message: =~"^No ScaledObject web in [-a-z0-9]+ to pause$"}

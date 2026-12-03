@@ -74,6 +74,45 @@ _queue: {name: "uploads", type: "rabbitmq", host: "amqp://rabbitmq.queues.svc:56
 	}
 }
 
+"env takes a value, a Secret's key or a ConfigMap's key": test.#ComponentRender & _sj & {
+	parameter: {
+		image: "ghcr.io/example/thumbnails:1.4"
+		env: [
+			{name: "QUEUE", value: "uploads"},
+			{name: "EMPTY"},
+			{name: "TOKEN", valueFrom: secretKeyRef: {name: "thumbnails", key: "token"}},
+			{name: "BUCKET", valueFrom: configMapKeyRef: {name: "thumbnails", key: "bucket"}},
+		]
+		triggers: [_queue]
+	}
+	expect: output: spec: jobTargetRef: template: spec: containers: [{
+		env: [
+			{name: "QUEUE", value: "uploads", valueFrom?: _|_},
+			{name: "EMPTY", value?: _|_, valueFrom?: _|_},
+			{name: "TOKEN", value?: _|_, valueFrom: {secretKeyRef: {name: "thumbnails", key: "token"}, configMapKeyRef?: _|_}},
+			{name: "BUCKET", value?: _|_, valueFrom: {configMapKeyRef: {name: "thumbnails", key: "bucket"}, secretKeyRef?: _|_}},
+		]
+	}]
+}
+
+"refuses env with both a value and valueFrom": test.#ComponentRender & _sj & {
+	parameter: {
+		image: "ghcr.io/example/thumbnails:1.4"
+		env: [{name: "TOKEN", value: "x", valueFrom: secretKeyRef: {name: "thumbnails", key: "token"}}]
+		triggers: [_queue]
+	}
+	expect: error: =~"env"
+}
+
+"refuses env reading a Secret and a ConfigMap at once": test.#ComponentRender & _sj & {
+	parameter: {
+		image: "ghcr.io/example/thumbnails:1.4"
+		env: [{name: "TOKEN", valueFrom: {secretKeyRef: {name: "a", key: "b"}, configMapKeyRef: {name: "c", key: "d"}}}]
+		triggers: [_queue]
+	}
+	expect: error: =~"env"
+}
+
 "a trigger of type other reads a setting from the Job's environment": test.#ComponentRender & _sj & {
 	parameter: {
 		image: "ghcr.io/example/runner:2"

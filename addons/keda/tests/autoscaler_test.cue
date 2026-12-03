@@ -213,13 +213,23 @@ _cpu: {name: "cpu", type: "cpu", value: 70}
 }
 
 "datadog through the Cluster Agent": test.#TraitRender & _as & {
-	parameter: triggers: [{name: "rps", type: "datadog", mode: "cluster-agent", datadogMetricName: "shop-rps", datadogMetricNamespace: "shop", targetValue: 100, authentication: name: "datadog-agent"}]
+	parameter: triggers: [{name: "rps", type: "datadog", clusterAgent: {metricName: "shop-rps", metricNamespace: "shop", targetValue: 100}, authentication: name: "datadog-agent"}]
 	expect: outputs: scaledobject: spec: triggers: [{metadata: {useClusterAgentProxy: "true", datadogMetricName: "shop-rps", datadogMetricNamespace: "shop", targetValue: "100"} @exact()}]
 }
 
-"refuses a datadog api query field in cluster-agent mode": test.#TraitRender & _as & {
-	parameter: triggers: [{name: "rps", type: "datadog", mode: "cluster-agent", query: "x", datadogMetricName: "a", datadogMetricNamespace: "b", targetValue: 1}]
-	expect: error: =~"query"
+"refuses a mode the trigger's type doesn't take, naming those it does": test.#TraitRender & _as & {
+	parameter: triggers: [{name: "jobs", type: "rabbitmq", host: "amqp://rabbitmq.queues.svc:5672/", queueName: "jobs", mode: "SubscriptionSize"}]
+	expect: error: =~"trigger jobs: rabbitmq takes mode QueueLength or MessageRate, not SubscriptionSize"
+}
+
+"refuses datadog with neither a query nor the Cluster Agent": test.#TraitRender & _as & {
+	parameter: triggers: [{name: "rps", type: "datadog", queryValue: 1}]
+	expect: error: =~"trigger rps: datadog needs query, or clusterAgent to read a DatadogMetric"
+}
+
+"refuses a datadog api query field through the Cluster Agent": test.#TraitRender & _as & {
+	parameter: triggers: [{name: "rps", type: "datadog", query: "x", clusterAgent: {metricName: "a", metricNamespace: "b", targetValue: 1}}]
+	expect: error: =~"trigger rps: query is for a query through Datadog.s API; clusterAgent reads a DatadogMetric"
 }
 
 "refuses a field of another trigger type": test.#TraitRender & _as & {
@@ -345,11 +355,11 @@ _cpu: {name: "cpu", type: "cpu", value: 70}
 
 // Scaling options.
 
-"scale to zero, with idle replicas, fallback and behaviour": test.#TraitRender & _as & {
+"scale to zero when idle, with fallback and behaviour": test.#TraitRender & _as & {
 	parameter: {
-		minReplicas:  1
-		maxReplicas:  20
-		idleReplicas: 0
+		minReplicas:         1
+		maxReplicas:         20
+		scaleToZeroWhenIdle: true
 		triggers: [{name: "work", type: "redis", address: "redis:6379", listName: "work"}]
 		fallback: {replicas: 3}
 		behavior: scaleDown: {stabilizationWindowSeconds: 600, policies: [{type: "Percent", value: 50, periodSeconds: 60}]}
@@ -367,9 +377,14 @@ _cpu: {name: "cpu", type: "cpu", value: 70}
 	}
 }
 
-"refuses idleReplicas with minReplicas 0": test.#TraitRender & _as & {
-	parameter: {minReplicas: 0, idleReplicas: 0, triggers: [_cpu]}
-	expect: error: =~"idleReplicas needs minReplicas of 1 or more"
+"refuses scaleToZeroWhenIdle with minReplicas 0, which scales to zero already": test.#TraitRender & _as & {
+	parameter: {minReplicas: 0, scaleToZeroWhenIdle: true, triggers: [_cpu]}
+	expect: error: =~"scaleToZeroWhenIdle needs minReplicas of 1 or more"
+}
+
+"scaleToZeroWhenIdle false sets no idle count": test.#TraitRender & _as & {
+	parameter: {scaleToZeroWhenIdle: false, triggers: [_cpu]}
+	expect: outputs: scaledobject: spec: idleReplicaCount?: _|_
 }
 
 "refuses a maximum below the minimum": test.#TraitRender & _as & {
