@@ -15,10 +15,10 @@ parameter: {
 	// +usage=Replicas of the kro controller. One leads at a time; the others take over if it goes
 	// +ui:label=Replicas
 	replicas: *1 | int & >=1
-	// +usage=What the kro controller may manage. unrestricted: any kind, so every ResourceGraphDefinition works as written. aggregation: kro's own APIs, plus what ClusterRoles labelled rbac.kro.run/aggregate-to-controller: "true" grant, so each kind an RGD's resources use needs such a ClusterRole
+	// +usage=What the kro controller may manage. unrestricted: any kind, so every ResourceGraphDefinition works as written. aggregation: kro's own APIs, plus what ClusterRoles labelled rbac.kro.run/aggregate-to-controller: "true" grant, so each RGD needs such a ClusterRole for the kind it makes, with its status, and for each kind its resources use
 	// +ui:label=Controller Access
 	controllerAccess: *"unrestricted" | "aggregation"
-	// +usage=Let kro delete the CRD a ResourceGraphDefinition made when the RGD is deleted, and every instance of it with the CRD. Off, the CRD and its instances stay
+	// +usage=Let kro delete the CRD a ResourceGraphDefinition made when the RGD is deleted. Delete its instances first: kro stops serving the kind once the RGD goes, so the CRD stays terminating while any instance is left. Off, the CRD and its instances stay
 	// +ui:label=Delete Instance CRDs
 	deleteInstanceCRDs: *false | bool
 	// +usage=Expose kro's metrics to Prometheus with a Service and a ServiceMonitor. Needs the Prometheus operator's CRDs

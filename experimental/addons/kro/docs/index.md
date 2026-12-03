@@ -62,14 +62,27 @@ user with a ServiceAccount that may only read and write CustomResourceDefinition
 ### What disabling leaves
 
 Disabling the addon never deletes kro's CRDs, whichever installer, nor the CRD each ResourceGraphDefinition made, so the
-RGDs, their instances and the resources kro created for them all stay in place, with nothing reconciling them. Delete
-instances while kro still runs if you want their resources gone: kro deletes what each instance made, in reverse
-order. Then delete the RGDs, and, once nothing of yours is in them, the CRDs and the namespace, on each cluster the
-addon ran on:
+RGDs, their instances and the resources kro created for them all stay in place, with nothing reconciling them.
+
+Every RGD and instance carries kro's finalizer, which only a running kro clears, so clear them out before you disable
+the addon, on each cluster it runs on:
+
+1. Delete the instances, and wait for them to go: kro deletes what each one made, in reverse order.
+2. Delete the RGDs, and wait for them to go. Unless `deleteInstanceCRDs` is on, the CRD each one made stays: delete
+   those too, such as `kubectl delete crd webapps.kro.run`.
+3. Disable the addon, then delete kro's CRDs and its namespace:
+
+   ```shell
+   vela addon disable kro
+   kubectl delete crd resourcegraphdefinitions.kro.run graphs.kro.run graphrevisions.internal.kro.run
+   kubectl delete namespace kro-system
+   ```
+
+After the disable, deleting an RGD or instance hangs on that finalizer. Either enable the addon again and delete them
+as above, or take the finalizer off each one, which leaves whatever kro made for it in place:
 
 ```shell
-kubectl delete crd resourcegraphdefinitions.kro.run graphs.kro.run graphrevisions.internal.kro.run
-kubectl delete namespace kro-system
+kubectl patch <kind> <name> -n <namespace> --type=merge -p '{"metadata":{"finalizers":null}}'
 ```
 
 ### Installing with Flux or Argo CD
@@ -91,9 +104,10 @@ leaves you. `controllerAccess` sets it:
 | `controllerAccess` | kro may manage | So |
 | --- | --- | --- |
 | `unrestricted` (the default, as kro's own chart) | every kind, cluster-wide | every RGD works as written |
-| `aggregation` | kro's own APIs, plus whatever ClusterRoles labelled `rbac.kro.run/aggregate-to-controller: "true"` grant | each kind an RGD creates or reads needs such a ClusterRole first, or its instances fail on a permission error |
+| `aggregation` | kro's own APIs, plus whatever ClusterRoles labelled `rbac.kro.run/aggregate-to-controller: "true"` grant | each RGD needs such a ClusterRole for the kind it makes, and for each kind its resources create or read. Without the first the RGD never goes Active; without the others its instances fail on a permission error |
 
-With `aggregation`, a ClusterRole like this lets kro manage Deployments and Services:
+With `aggregation`, a ClusterRole like this lets kro serve the `WebApp` kind from the example below, and manage the
+Deployments and Services its instances get:
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -103,6 +117,9 @@ metadata:
   labels:
     rbac.kro.run/aggregate-to-controller: "true"
 rules:
+  - apiGroups: ["kro.run"]
+    resources: ["webapps", "webapps/status"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["apps"]
     resources: ["deployments"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
@@ -111,8 +128,10 @@ rules:
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
 ```
 
-`deleteInstanceCRDs` lets kro delete the CRD an RGD made when the RGD is deleted, which deletes every instance of it
-too. It is off by default, so deleting an RGD leaves its CRD and instances.
+`deleteInstanceCRDs` lets kro delete the CRD an RGD made when the RGD is deleted. It is off by default, so deleting an
+RGD leaves its CRD and instances. Either way, delete an RGD's instances before the RGD: kro stops serving the kind once
+its RGD goes, so an instance left behind keeps its finalizer and can't be deleted, and with `deleteInstanceCRDs` on the
+CRD stays `Terminating` with it. Creating the RGD again brings kro back to finish both.
 
 ### Parameters
 
@@ -218,3 +237,53 @@ alone is enough. Its status names the RGD it came from.
 The kind must be one an RGD made. Every RGD's kind has a group, so an `apiVersion` without one, such as `v1`, is
 refused. The definition can't tell a kro kind from any other with a group, so name one an RGD made: its health reads
 kro's instance status, which no other kind has.
+
+### An RGD and its instances in one Application
+
+The examples above keep the RGD and its instances in separate Applications, which is the simplest way. Delete the
+instances' Application first: kro stops serving a kind once its RGD goes, so an instance deleted after it keeps its
+finalizer and never goes.
+
+To keep them in one Application, have each instance depend on its RGD and add a `garbage-collect` policy with
+`order: dependency`, so deleting the Application deletes the instances, and waits for them, before the RGD. Without
+the policy KubeVela deletes both at once, and the Application stays deleting, with the instance and its resources left
+behind, until the RGD is created again.
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: settings
+  namespace: platform
+spec:
+  components:
+    - name: app-config
+      type: kro/v1alpha1/rgd
+      properties:
+        schema:
+          kind: AppConfig
+          spec:
+            greeting: string | default=hello
+        resources:
+          - id: cm
+            template:
+              apiVersion: v1
+              kind: ConfigMap
+              metadata:
+                name: ${schema.metadata.name}-config
+              data:
+                greeting: ${schema.spec.greeting}
+    - name: shop-config
+      type: kro/v1alpha1/instance
+      dependsOn: [app-config]
+      properties:
+        apiVersion: kro.run/v1alpha1
+        kind: AppConfig
+        spec:
+          greeting: hello from the shop
+  policies:
+    - name: delete-instances-first
+      type: garbage-collect
+      properties:
+        order: dependency
+```
