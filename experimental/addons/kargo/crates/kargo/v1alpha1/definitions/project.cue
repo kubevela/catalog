@@ -1,5 +1,6 @@
 project: {
 	type:        "component"
+	alias:       "Kargo Project"
 	description: "A Kargo Project, the namespace its Warehouses, Stages and Freight live in, with its promotion policies, webhook receivers and links. Named for the Application's namespace by default, which must exist labelled kargo.akuity.io/project: \"true\"."
 	attributes: {
 		workload: {
@@ -92,6 +93,7 @@ template: {
 		name?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,63}$"
 		// +usage=Stages that promote new Freight on their own as it arrives. Each names one stage, or selects stages by name pattern or labels
 		// +ui:label=Promotion Policies
+		// +ui:itemLabel=stage
 		promotionPolicies?: [...{
 			// +usage=The stage it applies to
 			// +ui:label=Stage
@@ -107,6 +109,7 @@ template: {
 				matchLabels?: [string]: string
 				// +usage=Label rules the stages must meet
 				// +ui:label=Match Expressions
+				// +ui:itemLabel=key
 				matchExpressions?: [...{
 					// +usage=Label to match
 					key: string
@@ -122,19 +125,31 @@ template: {
 		}]
 		// +usage=Endpoints a Git host or registry calls on a push, so Warehouses look for new Freight at once rather than at their interval
 		// +ui:label=Webhook Receivers
+		// +ui:itemLabel=name
 		webhookReceivers?: [...{
 			// +usage=Name of the receiver, unique in the Project
 			// +ui:label=Name
 			name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 			// +usage=Who calls it
 			// +ui:label=Provider
+			// +ui:optionLabel=github:GitHub
+			// +ui:optionLabel=gitlab:GitLab
+			// +ui:optionLabel=gitea:Gitea
+			// +ui:optionLabel=bitbucket:Bitbucket
+			// +ui:optionLabel=dockerhub:Docker Hub
+			// +ui:optionLabel=quay:Quay
+			// +ui:optionLabel=harbor:Harbor
+			// +ui:optionLabel=artifactory:Artifactory
+			// +ui:optionLabel=azure:Azure Container Registry
 			provider: "github" | "gitlab" | "gitea" | "bitbucket" | "dockerhub" | "quay" | "harbor" | "artifactory" | "azure"
 			// +usage=Secret in the Project's namespace holding the receiver's token, under the key the provider's guide in Kargo's docs gives
 			// +ui:label=Secret
+			// +ui:type=SecretSelect
 			secret: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 		}]
 		// +usage=Links Kargo's UI shows on each piece of Freight
 		// +ui:label=Freight Links
+		// +ui:itemLabel=title
 		freightLinks?: [...{
 			// +usage=Text of the link
 			// +ui:label=Title
@@ -151,6 +166,7 @@ template: {
 		}]
 		// +usage=Links Kargo's UI shows on each stage
 		// +ui:label=Stage Links
+		// +ui:itemLabel=title
 		stageLinks?: [...{
 			// +usage=Text of the link
 			// +ui:label=Title

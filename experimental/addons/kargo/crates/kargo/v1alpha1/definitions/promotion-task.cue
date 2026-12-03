@@ -1,5 +1,6 @@
 "promotion-task": {
 	type:        "component"
+	alias:       "Kargo Promotion Task"
 	description: "A Kargo PromotionTask: promotion steps with vars, which a Stage of its Project runs as one step."
 	attributes: {
 		workload: {
@@ -50,6 +51,7 @@ template: {
 		project?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,63}$"
 		// +usage=The task's variables, which its steps read under vars, by name. One without a value must be given one by the Stage running the task
 		// +ui:label=Vars
+		// +ui:itemLabel=name
 		vars?: [...{
 			// +usage=Name of the variable
 			// +ui:label=Name
@@ -60,9 +62,11 @@ template: {
 		}]
 		// +usage=The steps, run in order
 		// +ui:label=Steps
+		// +ui:itemLabel=as
 		steps: [...{
 			// +usage=The step to run, such as git-clone, yaml-update, git-push, argocd-update or http. Kargo's promotion steps reference lists them
 			// +ui:label=Uses
+			// +ui:docs=https://docs.kargo.io/user-guide/reference-docs/promotion-steps/
 			uses?: string & !=""
 			// +usage=Alias later steps read this step's outputs by, under outputs
 			// +ui:label=As
@@ -78,6 +82,7 @@ template: {
 			retry?: {
 				// +usage=Give up after this long, as a duration such as 5m
 				// +ui:label=Timeout
+				// +ui:type=Duration
 				timeout?: =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
 				// +usage=Give up after this many failures in a row
 				// +ui:label=Error Threshold
@@ -85,7 +90,15 @@ template: {
 			}
 			// +usage=Variables for this step alone
 			// +ui:label=Vars
-			vars?: [...{name: =~"^[a-zA-Z_][a-zA-Z0-9_]*$", value: string}]
+			// +ui:itemLabel=name
+			vars?: [...{
+				// +usage=Name of the variable
+				// +ui:label=Name
+				name: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
+				// +usage=Its value. May be a Kargo expression
+				// +ui:label=Value
+				value: string
+			}]
 			// +usage=The step's configuration, in the shape its reference gives. Values may be Kargo expressions
 			// +ui:type=YAML
 			// +ui:label=Config

@@ -5,6 +5,7 @@ import (
 
 pipeline: {
 	type:        "component"
+	alias:       "Kargo Pipeline"
 	description: "A Kargo pipeline in one component: a Warehouse and an ordered chain of Stages taking its Freight, each after the one before unless it names others, sharing one promotion."
 	attributes: {
 		workload: {

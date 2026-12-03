@@ -4,6 +4,7 @@ import (
 
 warehouse: {
 	type:        "component"
+	alias:       "Kargo Warehouse"
 	description: "A Kargo Warehouse, which watches image repositories, Git repositories and charts for new versions, and makes Freight of each new set it finds for Stages to promote."
 	attributes: {
 		workload: {

@@ -1,5 +1,6 @@
 "authorized-stage": {
 	type:        "trait"
+	alias:       "Kargo Authorized Stage"
 	description: "Lets a Kargo Stage update this Argo CD Application in its promotions, by the kargo.akuity.io/authorized-stage annotation Kargo requires on it."
 	attributes: {
 		appliesToWorkloads: ["applications.argoproj.io"]

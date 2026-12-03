@@ -5,6 +5,7 @@ import (
 
 "wait-for-freight": {
 	type:        "workflow-step"
+	alias:       "Wait for Kargo Freight"
 	description: "Waits until a Kargo Stage has Freight: the newest its Warehouse made, or one named, and by default until the Stage has verified it. Kargo promotes; this step only reads."
 }
 

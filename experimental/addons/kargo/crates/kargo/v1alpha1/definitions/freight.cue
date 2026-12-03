@@ -2,6 +2,7 @@ import "vela/kube"
 
 freight: {
 	type:        "source"
+	alias:       "Kargo Freight"
 	description: "The Freight a Kargo Stage in the Application's namespace has now: its id per Warehouse, and the images, charts and commits in it by subscription name, for components to deploy. Reads only; Kargo learns nothing of the deployment's health from it."
 }
 

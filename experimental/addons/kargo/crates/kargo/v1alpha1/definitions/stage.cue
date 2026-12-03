@@ -4,6 +4,7 @@ import (
 
 stage: {
 	type:        "component"
+	alias:       "Kargo Stage"
 	description: "A Kargo Stage, which takes Freight from a Warehouse or from earlier stages and promotes it by steps, a PromotionTask or the gitops preset. Healthy once Kargo has reconciled it; the Freight, its health, verification and the last promotion are in the message."
 	attributes: {
 		workload: {
@@ -350,6 +351,7 @@ template: {
 		requestedFreight: [...{
 			// +usage=The Warehouse the Freight comes from: a warehouse or pipeline component's name
 			// +ui:label=Warehouse
+			// +ui:type=ComponentSelect
 			warehouse: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,63}$"
 			// +usage=warehouse: straight from the Warehouse. stages: once it has been through the stages named
 			// +ui:label=From
