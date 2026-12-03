@@ -25,8 +25,11 @@ job: {
 					if _s.state.reason != _|_ {_s.state.reason},
 					"",
 				][0]
+				// Volcano makes a job's pods only once its queue admits it.
+				_pods: (*_s.running | 0) + (*_s.pending | 0) + (*_s.succeeded | 0) + (*_s.failed | 0)
 				message: [
 					if _phase == "" {"Waiting for Volcano"},
+					if _phase == "Pending" && _pods == 0 {"Waiting in queue \(*context.output.spec.queue | "default")"},
 					if _why != "" if _phase == "Failed" || _phase == "Aborted" || _phase == "Terminated" {"\(_phase): \(_why)"},
 					"\(_phase): \(*_s.running | 0) running, \(*_s.pending | 0) pending, \(*_s.succeeded | 0) succeeded, \(*_s.failed | 0) failed",
 				][0]

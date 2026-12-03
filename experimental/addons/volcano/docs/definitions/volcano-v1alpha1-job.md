@@ -4,7 +4,8 @@ started, holding nodes while it waits for the rest. The Job waits in its `queue`
 has room for it.
 
 The Job is healthy while it waits, runs or completes, and not healthy once it has `Failed`, been `Aborted` or
-`Terminated`; its status counts its pods, and says why it ended. KubeVela never deletes a finished Job by itself, so a
+`Terminated`; its status says it's waiting in its queue until Volcano admits it, then counts its pods, and says why
+it ended. KubeVela never deletes a finished Job by itself, so a
 Job runs once per Application revision: change a property and it is replaced, and runs again.
 
 ## Example

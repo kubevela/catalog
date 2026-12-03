@@ -219,6 +219,19 @@ _one: tasks: [{name: "worker", image: "busybox:1.36", cmd: ["sh", "-c", "echo do
 	expect: {healthy: true, message: "Pending: 0 running, 1 pending, 0 succeeded, 0 failed"}
 }
 
+// Volcano makes a job's pods only once its queue admits it, so until then every count is zero.
+"healthy while it waits in its queue, saying so": test.#ComponentStatus & _job & {
+	parameter: _one & {queue: "research"}
+	observed: output: {spec: queue: "research", status: {state: phase: "Pending", minAvailable: 1}}
+	expect: {healthy: true, message: "Waiting in queue research"}
+}
+
+"waiting in the default queue when the job names none": test.#ComponentStatus & _job & {
+	parameter: _one
+	observed: output: status: state: phase: "Pending"
+	expect: message: "Waiting in queue default"
+}
+
 "healthy once complete": test.#ComponentStatus & _job & {
 	parameter: _one
 	observed: output: status: {state: phase: "Completed", succeeded: 1}
