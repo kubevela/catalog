@@ -152,6 +152,32 @@ template: {
 	]
 	// --- end inline secrets ---
 
+	// A key of a Secret, as the providers name their credentials.
+	#SecretRef: {
+		// +usage=The Secret's key
+		// +ui:label=Key
+		key?: string & =~"^[-._a-zA-Z0-9]+$"
+		// +usage=The Secret's name
+		// +ui:label=Name
+		name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+		// +usage=Its namespace, for a ClusterSecretStore only. Default: the ExternalSecret's
+		// +ui:label=Namespace
+		namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+	}
+
+	// A ServiceAccount whose token a provider signs in with.
+	#ServiceAccountRef: {
+		// +usage=Audiences of the token. Default: the provider's
+		// +ui:label=Audiences
+		audiences?: [...string]
+		// +usage=The ServiceAccount's name
+		// +ui:label=Name
+		name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+		// +usage=Its namespace, for a ClusterSecretStore only. Default: the ExternalSecret's
+		// +ui:label=Namespace
+		namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+	}
+
 	parameter: {
 		// +usage=namespace: a SecretStore, for ExternalSecrets in its own namespace. cluster: a ClusterSecretStore, for ExternalSecrets in any namespace allowedNamespaces lets in, and every namespace without it
 		// +ui:label=Scope
@@ -176,60 +202,20 @@ template: {
 					jwt?: {
 						// +usage=ServiceAccountSelector is a reference to a ServiceAccount resource
 						// +ui:label=Service Account Ref
-						serviceAccountRef?: {
-							// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-							// +ui:label=Audiences
-							audiences?: [...string]
-							// +usage=The name of the ServiceAccount resource being referred to
-							// +ui:label=Name
-							name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						serviceAccountRef?: #ServiceAccountRef
 					}
 					// +usage=AWSAuthSecretRef holds secret references for AWS credentials both AccessKeyID and SecretAccessKey must be defined in order to properly authenticate
 					// +ui:label=Secret Ref
 					secretRef?: {
 						// +usage=The AccessKeyID is used for authentication
 						// +ui:label=Access Key ID Secret Ref
-						accessKeyIDSecretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						accessKeyIDSecretRef?: #SecretRef
 						// +usage=The SecretAccessKey is used for authentication
 						// +ui:label=Secret Access Key Secret Ref
-						secretAccessKeySecretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretAccessKeySecretRef?: #SecretRef
 						// +usage=The SessionToken used for authentication This must be defined if AccessKeyID and SecretAccessKey are temporary credentials see: https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_use-resources.html
 						// +ui:label=Session Token Secret Ref
-						sessionTokenSecretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						sessionTokenSecretRef?: #SecretRef
 					}
 				}
 				// +usage=Defines additional STS session tags to include when SessionTagsPolicy is Custom. These are merged with the automatically injected esoNamespace, esoStoreName, and esoStoreKind tags
@@ -285,56 +271,16 @@ template: {
 				authSecretRef?: {
 					// +usage=The Azure ClientCertificate of the service principle used for authentication
 					// +ui:label=Client Certificate
-					clientCertificate?: {
-						// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-						// +ui:label=Key
-						key?: string & =~"^[-._a-zA-Z0-9]+$"
-						// +usage=The name of the Secret resource being referred to
-						// +ui:label=Name
-						name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					clientCertificate?: #SecretRef
 					// +usage=The Azure clientId of the service principle or managed identity used for authentication
 					// +ui:label=Client ID
-					clientId?: {
-						// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-						// +ui:label=Key
-						key?: string & =~"^[-._a-zA-Z0-9]+$"
-						// +usage=The name of the Secret resource being referred to
-						// +ui:label=Name
-						name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					clientId?: #SecretRef
 					// +usage=The Azure ClientSecret of the service principle used for authentication
 					// +ui:label=Client Secret
-					clientSecret?: {
-						// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-						// +ui:label=Key
-						key?: string & =~"^[-._a-zA-Z0-9]+$"
-						// +usage=The name of the Secret resource being referred to
-						// +ui:label=Name
-						name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					clientSecret?: #SecretRef
 					// +usage=The Azure tenantId of the managed identity used for authentication
 					// +ui:label=Tenant ID
-					tenantId?: {
-						// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-						// +ui:label=Key
-						key?: string & =~"^[-._a-zA-Z0-9]+$"
-						// +usage=The name of the Secret resource being referred to
-						// +ui:label=Name
-						name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					tenantId?: #SecretRef
 				}
 				// +usage=Auth type defines how to authenticate to the keyvault service. Valid values are: - "ServicePrincipal" (default): Using a service principal (tenantId, clientId, clientSecret) - "ManagedIdentity": Using Managed Identity assigned to the pod (see aad-pod-identity) - "WorkloadIdentity": Using a Kubernetes ServiceAccount federated with Entra ID. Default: ServicePrincipal
 				// +ui:label=Auth Type
@@ -363,17 +309,7 @@ template: {
 				identityId?: string
 				// +usage=Specified the service account that should be used when authenticating with WorkloadIdentity
 				// +ui:label=Service Account Ref
-				serviceAccountRef?: {
-					// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-					// +ui:label=Audiences
-					audiences?: [...string]
-					// +usage=The name of the ServiceAccount resource being referred to
-					// +ui:label=Name
-					name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-					// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-					// +ui:label=Namespace
-					namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-				}
+				serviceAccountRef?: #ServiceAccountRef
 				// +usage=Configures the Azure Tenant to send requests to. Required for ServicePrincipal auth type. Optional for WorkloadIdentity
 				// +ui:label=Tenant ID
 				tenantId?: string
@@ -397,17 +333,7 @@ template: {
 					secretRef?: {
 						// +usage=The SecretAccessKey is used for authentication
 						// +ui:label=Secret Access Key Secret Ref
-						secretAccessKeySecretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretAccessKeySecretRef?: #SecretRef
 					}
 					// +usage=GCPWorkloadIdentity defines configuration for workload identity authentication to GCP
 					// +ui:label=Workload Identity
@@ -423,17 +349,7 @@ template: {
 						clusterProjectID?: string
 						// +usage=ServiceAccountSelector is a reference to a ServiceAccount resource
 						// +ui:label=Service Account Ref
-						serviceAccountRef: {
-							// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-							// +ui:label=Audiences
-							audiences?: [...string]
-							// +usage=The name of the ServiceAccount resource being referred to
-							// +ui:label=Name
-							name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						serviceAccountRef: #ServiceAccountRef
 					}
 					// +usage=GCPWorkloadIdentityFederation holds the configurations required for generating federated access tokens
 					// +ui:label=Workload Identity Federation
@@ -479,17 +395,7 @@ template: {
 						gcpServiceAccountEmail?: string & =~"^.*@.*\\.iam\\.gserviceaccount\\.com$"
 						// +usage=The reference to the kubernetes ServiceAccount to be used for obtaining the tokens, when Kubernetes is configured as provider in workload identity pool
 						// +ui:label=Service Account Ref
-						serviceAccountRef?: {
-							// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-							// +ui:label=Audiences
-							audiences?: [...string]
-							// +usage=The name of the ServiceAccount resource being referred to
-							// +ui:label=Name
-							name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						serviceAccountRef?: #ServiceAccountRef
 					}
 				}
 				// +usage=Optionally defines a location for a secret
@@ -521,63 +427,23 @@ template: {
 						roleId?: string
 						// +usage=Reference to a key in a Secret that contains the App Role ID used to authenticate with Vault. The `key` field must be specified and denotes which entry within the Secret resource is used as the app role id
 						// +ui:label=Role Ref
-						roleRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						roleRef?: #SecretRef
 						// +usage=Reference to a key in a Secret that contains the App Role secret used to authenticate with Vault. The `key` field must be specified and denotes which entry within the Secret resource is used as the app role secret
 						// +ui:label=Secret Ref
-						secretRef: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef: #SecretRef
 					}
 					// +usage=Authenticates with TLS Certificates by passing client certificate, private key and ca certificate Cert authentication method
 					// +ui:label=Cert
 					cert?: {
 						// +usage=A certificate to authenticate using the Cert Vault authentication method
 						// +ui:label=Client Cert
-						clientCert?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						clientCert?: #SecretRef
 						// +usage=Where the Certificate authentication backend is mounted in Vault, e.g: "cert". Default: cert
 						// +ui:label=Path
 						path?: string
 						// +usage=To a key in a Secret resource containing client private key to authenticate with Vault using the Cert authentication method
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 						// +usage=Specifies the Vault role to use for TLS certificate authentication
 						// +ui:label=Vault Role
 						vaultRole?: string
@@ -602,31 +468,11 @@ template: {
 						secretRef?: {
 							// +usage=The SecretAccessKey is used for authentication
 							// +ui:label=Secret Access Key Secret Ref
-							secretAccessKeySecretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretAccessKeySecretRef?: #SecretRef
 						}
 						// +usage=To a service account for impersonation
 						// +ui:label=Service Account Ref
-						serviceAccountRef?: {
-							// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-							// +ui:label=Audiences
-							audiences?: [...string]
-							// +usage=The name of the ServiceAccount resource being referred to
-							// +ui:label=Name
-							name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						serviceAccountRef?: #ServiceAccountRef
 						// +usage=Specify a service account with Workload Identity
 						// +ui:label=Workload Identity
 						workloadIdentity?: {
@@ -641,17 +487,7 @@ template: {
 							clusterProjectID?: string
 							// +usage=ServiceAccountSelector is a reference to a ServiceAccount resource
 							// +ui:label=Service Account Ref
-							serviceAccountRef: {
-								// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-								// +ui:label=Audiences
-								audiences?: [...string]
-								// +usage=The name of the ServiceAccount resource being referred to
-								// +ui:label=Name
-								name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							serviceAccountRef: #ServiceAccountRef
 						}
 					}
 					// +usage=Authenticates with vault by passing a special AWS request signed with AWS IAM credentials AWS IAM authentication method
@@ -665,17 +501,7 @@ template: {
 						jwt?: {
 							// +usage=ServiceAccountSelector is a reference to a ServiceAccount resource
 							// +ui:label=Service Account Ref
-							serviceAccountRef?: {
-								// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-								// +ui:label=Audiences
-								audiences?: [...string]
-								// +usage=The name of the ServiceAccount resource being referred to
-								// +ui:label=Name
-								name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							serviceAccountRef?: #ServiceAccountRef
 						}
 						// +usage=Where the AWS auth method is enabled in Vault, e.g: "aws"
 						// +ui:label=Path
@@ -691,43 +517,13 @@ template: {
 						secretRef?: {
 							// +usage=The AccessKeyID is used for authentication
 							// +ui:label=Access Key ID Secret Ref
-							accessKeyIDSecretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							accessKeyIDSecretRef?: #SecretRef
 							// +usage=The SecretAccessKey is used for authentication
 							// +ui:label=Secret Access Key Secret Ref
-							secretAccessKeySecretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretAccessKeySecretRef?: #SecretRef
 							// +usage=The SessionToken used for authentication This must be defined if AccessKeyID and SecretAccessKey are temporary credentials see: https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_use-resources.html
 							// +ui:label=Session Token Secret Ref
-							sessionTokenSecretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							sessionTokenSecretRef?: #SecretRef
 						}
 						// +usage=X-Vault-AWS-IAM-Server-ID is an additional header used by Vault IAM auth method to mitigate against different types of replay attacks. More details here: https://developer.hashicorp.com/vault/docs/auth/aws
 						// +ui:label=Vault AWS IAM Server ID
@@ -750,17 +546,7 @@ template: {
 							expirationSeconds?: int
 							// +usage=Service account field containing the name of a kubernetes ServiceAccount
 							// +ui:label=Service Account Ref
-							serviceAccountRef: {
-								// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-								// +ui:label=Audiences
-								audiences?: [...string]
-								// +usage=The name of the ServiceAccount resource being referred to
-								// +ui:label=Name
-								name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							serviceAccountRef: #ServiceAccountRef
 						}
 						// +usage=Where the JWT authentication backend is mounted in Vault, e.g: "jwt". Default: jwt
 						// +ui:label=Path
@@ -770,17 +556,7 @@ template: {
 						role?: string
 						// +usage=Optional SecretRef that refers to a key in a Secret resource containing JWT token to authenticate with Vault using the JWT/OIDC authentication method
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 					}
 					// +usage=Authenticates with Vault by passing the ServiceAccount token stored in the named Secret resource to the Vault server
 					// +ui:label=Kubernetes
@@ -793,30 +569,10 @@ template: {
 						role: string
 						// +usage=Optional secret field containing a Kubernetes ServiceAccount JWT used for authenticating with Vault. If a name is specified without a key, `token` is the default. If one is not specified, the one bound to the controller will be used
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 						// +usage=Optional service account field containing the name of a kubernetes ServiceAccount. If the service account is specified, the service account secret token JWT will be used for authenticating with Vault. If the service account selector is not supplied, the secretRef will be used instead
 						// +ui:label=Service Account Ref
-						serviceAccountRef?: {
-							// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-							// +ui:label=Audiences
-							audiences?: [...string]
-							// +usage=The name of the ServiceAccount resource being referred to
-							// +ui:label=Name
-							name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						serviceAccountRef?: #ServiceAccountRef
 					}
 					// +usage=Authenticates with Vault by passing username/password pair using the LDAP authentication method
 					// +ui:label=LDAP
@@ -826,17 +582,7 @@ template: {
 						path?: string
 						// +usage=To a key in a Secret resource containing password for the LDAP user used to authenticate with Vault using the LDAP authentication method
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 						// +usage=An LDAP username used to authenticate using the LDAP Vault authentication method
 						// +ui:label=Username
 						username: string
@@ -846,17 +592,7 @@ template: {
 					namespace?: string
 					// +usage=Authenticates with Vault by presenting a token
 					// +ui:label=Token Secret Ref
-					tokenSecretRef?: {
-						// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-						// +ui:label=Key
-						key?: string & =~"^[-._a-zA-Z0-9]+$"
-						// +usage=The name of the Secret resource being referred to
-						// +ui:label=Name
-						name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					tokenSecretRef?: #SecretRef
 					// +usage=Authenticates with Vault by passing username/password pair
 					// +ui:label=User Pass
 					userPass?: {
@@ -865,17 +601,7 @@ template: {
 						path?: string
 						// +usage=To a key in a Secret resource containing password for the user used to authenticate with Vault using the UserPass authentication method
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 						// +usage=A username used to authenticate using the UserPass Vault authentication method
 						// +ui:label=Username
 						username: string
@@ -927,30 +653,10 @@ template: {
 				tls?: {
 					// +usage=A certificate added to the transport layer when communicating with the Vault server. If no key for the Secret is specified, external-secret will default to 'tls.crt'
 					// +ui:label=Cert Secret Ref
-					certSecretRef?: {
-						// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-						// +ui:label=Key
-						key?: string & =~"^[-._a-zA-Z0-9]+$"
-						// +usage=The name of the Secret resource being referred to
-						// +ui:label=Name
-						name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					certSecretRef?: #SecretRef
 					// +usage=To a key in a Secret resource containing client private key added to the transport layer when communicating with the Vault server. If no key for the Secret is specified, external-secret will default to 'tls.key'
 					// +ui:label=Key Secret Ref
-					keySecretRef?: {
-						// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-						// +ui:label=Key
-						key?: string & =~"^[-._a-zA-Z0-9]+$"
-						// +usage=The name of the Secret resource being referred to
-						// +ui:label=Name
-						name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					keySecretRef?: #SecretRef
 				}
 				// +usage=The Vault KV secret engine version. This can be either "v1" or "v2". Version defaults to "v2". Default: v2
 				// +ui:label=Version
@@ -975,30 +681,10 @@ template: {
 						roleId?: string
 						// +usage=Reference to a key in a Secret that contains the App Role ID used to authenticate with OpenBao. The `key` field must be specified and denotes which entry within the Secret resource is used as the app role id
 						// +ui:label=Role Ref
-						roleRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						roleRef?: #SecretRef
 						// +usage=Reference to a key in a Secret that contains the App Role secret used to authenticate with OpenBao. The `key` field must be specified and denotes which entry within the Secret resource is used as the app role secret
 						// +ui:label=Secret Ref
-						secretRef: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef: #SecretRef
 					}
 					// +usage=Authenticates with OpenBao by passing a ServiceAccount token to the [Kubernetes auth mechanism]
 					// +ui:label=Kubernetes
@@ -1011,47 +697,17 @@ template: {
 						role: string
 						// +usage=Optional secret field containing a Kubernetes ServiceAccount JWT used for authenticating with OpenBao. If a name is specified without a key, `token` is the default
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 						// +usage=Optional service account field containing the name of a Kubernetes ServiceAccount. If the service account is specified, a token will be requested from the Kubernetes TokenRequest API for authenticating with OpenBao. Any configured audiences will be passed to the TokenRequest as-is
 						// +ui:label=Service Account Ref
-						serviceAccountRef?: {
-							// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-							// +ui:label=Audiences
-							audiences?: [...string]
-							// +usage=The name of the ServiceAccount resource being referred to
-							// +ui:label=Name
-							name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						serviceAccountRef?: #ServiceAccountRef
 					}
 					// +usage=Name of the [OpenBao Namespace] to authenticate to. This can be different than the namespace your secret is in. Namespaces is a set of features within OpenBao that allows OpenBao environments to support secure multi-tenancy. e.g: "ns1". This will default to OpenBao.Namespace field if set, or empty otherwise
 					// +ui:label=Namespace
 					namespace?: string
 					// +usage=Authenticates with OpenBao by presenting a token
 					// +ui:label=Token Secret Ref
-					tokenSecretRef?: {
-						// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-						// +ui:label=Key
-						key?: string & =~"^[-._a-zA-Z0-9]+$"
-						// +usage=The name of the Secret resource being referred to
-						// +ui:label=Name
-						name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					tokenSecretRef?: #SecretRef
 					// +usage=Authenticates with OpenBao by passing a username/password pair
 					// +ui:label=User Pass
 					userPass?: {
@@ -1060,17 +716,7 @@ template: {
 						path?: string
 						// +usage=To a key in a Secret resource containing password for the user used to authenticate with OpenBao using the [UserPass authentication method]
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 						// +usage=A username used to authenticate using the [UserPass authentication method]
 						// +ui:label=Username
 						username: string
@@ -1121,75 +767,25 @@ template: {
 					cert?: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 						// +ui:label=Client Cert
-						clientCert: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						clientCert: #SecretRef
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 						// +ui:label=Client Key
-						clientKey: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						clientKey: #SecretRef
 					}
 					// +usage=Points to a service account that should be used for authentication
 					// +ui:label=Service Account
-					serviceAccount?: {
-						// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-						// +ui:label=Audiences
-						audiences?: [...string]
-						// +usage=The name of the ServiceAccount resource being referred to
-						// +ui:label=Name
-						name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					serviceAccount?: #ServiceAccountRef
 					// +usage=Use static token to authenticate with
 					// +ui:label=Token
 					token?: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 						// +ui:label=Bearer Token
-						bearerToken: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						bearerToken: #SecretRef
 					}
 				}
 				// +usage=A reference to a secret that contains the auth information
 				// +ui:label=Auth Ref
-				authRef?: {
-					// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-					// +ui:label=Key
-					key?: string & =~"^[-._a-zA-Z0-9]+$"
-					// +usage=The name of the Secret resource being referred to
-					// +ui:label=Name
-					name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-					// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-					// +ui:label=Namespace
-					namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-				}
+				authRef?: #SecretRef
 				// +usage=Remote namespace to fetch the secrets from. Default: default
 				// +ui:label=Remote Namespace
 				remoteNamespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
@@ -1230,17 +826,7 @@ template: {
 				auth: {
 					// +usage=Points to the secret containing the token to access 1Password vault
 					// +ui:label=Service Account Secret Ref
-					serviceAccountSecretRef: {
-						// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-						// +ui:label=Key
-						key?: string & =~"^[-._a-zA-Z0-9]+$"
-						// +usage=The name of the Secret resource being referred to
-						// +ui:label=Name
-						name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					serviceAccountSecretRef: #SecretRef
 				}
 				// +usage=Configures client-side caching for read operations (GetSecret, GetSecretMap). When enabled, secrets are cached with the specified TTL. Write operations (PushSecret, DeleteSecret) automatically invalidate relevant cache entries. If omitted, caching is disabled (default). cache: {} is a valid option to set
 				// +ui:label=Cache
@@ -1294,87 +880,27 @@ template: {
 							k8sConfName: string
 							// +usage=Optional secret field containing a Kubernetes ServiceAccount JWT used for authenticating with Akeyless. If a name is specified without a key, `token` is the default. If one is not specified, the one bound to the controller will be used
 							// +ui:label=Secret Ref
-							secretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef?: #SecretRef
 							// +usage=Optional service account field containing the name of a kubernetes ServiceAccount. If the service account is specified, the service account secret token JWT will be used for authenticating with Akeyless. If the service account selector is not supplied, the secretRef will be used instead
 							// +ui:label=Service Account Ref
-							serviceAccountRef?: {
-								// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-								// +ui:label=Audiences
-								audiences?: [...string]
-								// +usage=The name of the ServiceAccount resource being referred to
-								// +ui:label=Name
-								name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							serviceAccountRef?: #ServiceAccountRef
 						}
 						// +usage=Reference to a Secret that contains the details to authenticate with Akeyless
 						// +ui:label=Secret Ref
 						secretRef?: {
 							// +usage=The SecretAccessID is used for authentication
 							// +ui:label=Access ID
-							accessID?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							accessID?: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Access Type
-							accessType?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							accessType?: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Access Type Param
-							accessTypeParam?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							accessTypeParam?: #SecretRef
 						}
 						// +usage=Specifies a Kubernetes ServiceAccount used for azure_ad authentication on AKS Workload Identity. The operator obtains a federated identity token from this ServiceAccount via the TokenRequest API instead of using the ESO controller pod identity. Ignored for other access types
 						// +ui:label=Service Account Ref
-						serviceAccountRef?: {
-							// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-							// +ui:label=Audiences
-							audiences?: [...string]
-							// +usage=The name of the ServiceAccount resource being referred to
-							// +ui:label=Name
-							name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						serviceAccountRef?: #ServiceAccountRef
 					}
 					// +usage=PEM/base64 encoded CA bundle used to validate Akeyless Gateway certificate. Only used if the AkeylessGWApiURL URL is using HTTPS protocol. If not set the system root certificates are used to validate the TLS connection
 					// +ui:label=CA Bundle
@@ -1410,34 +936,14 @@ template: {
 						applicationCredentialID?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Secret Ref
-							secretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef?: #SecretRef
 						}
 						// +usage=BarbicanProviderAppCredSecretRef defines a reference to an Application Credential Secret
 						// +ui:label=Application Credential Secret
 						applicationCredentialSecret?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Secret Ref
-							secretRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef: #SecretRef
 						}
 						// +usage=Selects how Barbican authenticates. - "password": use username and password. - "applicationCredential": use application credential ID and secret. Defaults to "password". Default: password
 						// +ui:label=Auth Type
@@ -1447,34 +953,14 @@ template: {
 						password?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Secret Ref
-							secretRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef: #SecretRef
 						}
 						// +usage=/ Password authentication fields
 						// +ui:label=Username
 						username?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Secret Ref
-							secretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef?: #SecretRef
 						}
 					}
 					// +ui:label=Auth URL
@@ -1497,85 +983,35 @@ template: {
 						apiKey?: {
 							// +usage=References a key in a secret that will be used as value
 							// +ui:label=Secret Ref
-							secretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef?: #SecretRef
 						}
 						// +usage=(cert.pem) for use when authenticating with an OAuth client Id using a Client Certificate
 						// +ui:label=Certificate
 						certificate?: {
 							// +usage=References a key in a secret that will be used as value
 							// +ui:label=Secret Ref
-							secretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef?: #SecretRef
 						}
 						// +usage=Certificate private key (key.pem). For use when authenticating with an OAuth client Id
 						// +ui:label=Certificate Key
 						certificateKey?: {
 							// +usage=References a key in a secret that will be used as value
 							// +ui:label=Secret Ref
-							secretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef?: #SecretRef
 						}
 						// +usage=The API OAuth Client ID
 						// +ui:label=Client ID
 						clientId?: {
 							// +usage=References a key in a secret that will be used as value
 							// +ui:label=Secret Ref
-							secretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef?: #SecretRef
 						}
 						// +usage=The API OAuth Client Secret
 						// +ui:label=Client Secret
 						clientSecret?: {
 							// +usage=References a key in a secret that will be used as value
 							// +ui:label=Secret Ref
-							secretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef?: #SecretRef
 						}
 					}
 					// +usage=Auth configures how API server works
@@ -1612,17 +1048,7 @@ template: {
 						apikey: {
 							// +usage=References the Kubernetes secret containing the BeyondTrust Workload Credentials API token. The secret should contain the API key used to authenticate with BeyondTrust Workload Credentials. Create an API token in your BeyondTrust Workload Credentials console and store it in a Kubernetes secret
 							// +ui:label=Token
-							token: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							token: #SecretRef
 						}
 					}
 					// +usage=A base64-encoded CA certificate used to validate the BeyondTrust Workload Credentials API TLS certificate. Use this when your BeyondTrust instance uses a self-signed certificate or internal CA. If not set, the system's trusted root certificates are used
@@ -1671,17 +1097,7 @@ template: {
 						secretRef: {
 							// +usage=AccessToken used for the bitwarden instance
 							// +ui:label=Credentials
-							credentials: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							credentials: #SecretRef
 						}
 					}
 					// +ui:label=Bitwarden Server SDKURL
@@ -1725,17 +1141,7 @@ template: {
 						secretRef: {
 							// +usage=SecretKey is the Signing Key in PEM format, used for authentication
 							// +ui:label=Private Key Secret Ref
-							privateKeySecretRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							privateKeySecretRef: #SecretRef
 						}
 					}
 					// +usage=The chef server URL used to connect to. If using orgs you should include your org in the url and terminate the url with a "/"
@@ -1756,30 +1162,10 @@ template: {
 						secretRef?: {
 							// +usage=The AccessKeyID is used for authentication
 							// +ui:label=Access Key ID Secret Ref
-							accessKeyIDSecretRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							accessKeyIDSecretRef: #SecretRef
 							// +usage=The AccessKeySecret is used for authentication
 							// +ui:label=Access Key Secret Secret Ref
-							accessKeySecretSecretRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							accessKeySecretSecretRef: #SecretRef
 						}
 					}
 					// +usage=The project, which the secrets are stored in
@@ -1800,30 +1186,10 @@ template: {
 							account: string
 							// +usage=A reference to a specific 'key' containing the Conjur API key within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=API Key Ref
-							apiKeyRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							apiKeyRef: #SecretRef
 							// +usage=A reference to a specific 'key' containing the Conjur username within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=User Ref
-							userRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							userRef: #SecretRef
 						}
 						// +usage=Enables authentication to Conjur via the authn-azure authenticator
 						// +ui:label=Azure
@@ -1839,17 +1205,7 @@ template: {
 							hostId: string
 							// +usage=Specifies the Kubernetes service account for which to request a token via the TokenRequest API. That token is used as the Azure JWT for Conjur authn-azure. If omitted, the token is fetched from the Azure IMDS endpoint instead
 							// +ui:label=Service Account Ref
-							serviceAccountRef?: {
-								// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-								// +ui:label=Audiences
-								audiences?: [...string]
-								// +usage=The name of the ServiceAccount resource being referred to
-								// +ui:label=Name
-								name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							serviceAccountRef?: #ServiceAccountRef
 							// +usage=The Conjur authn-azure webservice identifier (e.g. "prod")
 							// +ui:label=Service ID
 							serviceID: string
@@ -1862,30 +1218,10 @@ template: {
 							account: string
 							// +usage=A reference to a specific 'key' containing the client certificate within a Secret resource. The certificate must be PEM-encoded
 							// +ui:label=Client Cert Ref
-							clientCertRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							clientCertRef: #SecretRef
 							// +usage=A reference to a specific 'key' containing the private RSA client key within a Secret resource. The key must be PEM-encoded
 							// +ui:label=Client Key Ref
-							clientKeyRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							clientKeyRef: #SecretRef
 							// +usage=Optional HostID for cert authentication (can be omitted when using 'spiffe' mode)
 							// +ui:label=Host ID
 							hostId?: string
@@ -1907,17 +1243,7 @@ template: {
 							secretRef?: {
 								// +usage=A reference to the Kubernetes Secret key holding the GCP identity token
 								// +ui:label=JWT
-								jwt: {
-									// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-									// +ui:label=Key
-									key?: string & =~"^[-._a-zA-Z0-9]+$"
-									// +usage=The name of the Secret resource being referred to
-									// +ui:label=Name
-									name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-									// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-									// +ui:label=Namespace
-									namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-								}
+								jwt: #SecretRef
 							}
 							// +usage=The Conjur authn-gcp webservice identifier (e.g. "prod"). Note: Conjur's authn-gcp authenticator does not include the service ID in the authentication URL; this field is reserved for future use
 							// +ui:label=Service ID
@@ -1940,43 +1266,13 @@ template: {
 							secretRef?: {
 								// +usage=A reference to a Secret key containing the AWS Access Key ID
 								// +ui:label=Access Key ID Secret Ref
-								accessKeyIDSecretRef: {
-									// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-									// +ui:label=Key
-									key?: string & =~"^[-._a-zA-Z0-9]+$"
-									// +usage=The name of the Secret resource being referred to
-									// +ui:label=Name
-									name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-									// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-									// +ui:label=Namespace
-									namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-								}
+								accessKeyIDSecretRef: #SecretRef
 								// +usage=A reference to a Secret key containing the AWS Secret Access Key
 								// +ui:label=Secret Access Key Secret Ref
-								secretAccessKeySecretRef: {
-									// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-									// +ui:label=Key
-									key?: string & =~"^[-._a-zA-Z0-9]+$"
-									// +usage=The name of the Secret resource being referred to
-									// +ui:label=Name
-									name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-									// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-									// +ui:label=Namespace
-									namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-								}
+								secretAccessKeySecretRef: #SecretRef
 								// +usage=A reference to a Secret key containing the AWS Session Token. Required only when using temporary credentials
 								// +ui:label=Session Token Secret Ref
-								sessionTokenSecretRef?: {
-									// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-									// +ui:label=Key
-									key?: string & =~"^[-._a-zA-Z0-9]+$"
-									// +usage=The name of the Secret resource being referred to
-									// +ui:label=Name
-									name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-									// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-									// +ui:label=Namespace
-									namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-								}
+								sessionTokenSecretRef?: #SecretRef
 							}
 							// +usage=The Conjur authn-iam webservice identifier (e.g. "prod")
 							// +ui:label=Service ID
@@ -1993,30 +1289,10 @@ template: {
 							hostId?: string
 							// +usage=Optional SecretRef that refers to a key in a Secret resource containing JWT token to authenticate with Conjur using the JWT authentication method
 							// +ui:label=Secret Ref
-							secretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef?: #SecretRef
 							// +usage=Optional ServiceAccountRef specifies the Kubernetes service account for which to request a token for with the `TokenRequest` API
 							// +ui:label=Service Account Ref
-							serviceAccountRef?: {
-								// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-								// +ui:label=Audiences
-								audiences?: [...string]
-								// +usage=The name of the ServiceAccount resource being referred to
-								// +ui:label=Name
-								name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							serviceAccountRef?: #ServiceAccountRef
 							// +usage=The conjur authn jwt webservice id
 							// +ui:label=Service ID
 							serviceID: string
@@ -2056,75 +1332,25 @@ template: {
 						cert?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Client Cert
-							clientCert: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							clientCert: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Client Key
-							clientKey: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							clientKey: #SecretRef
 						}
 						// +usage=Points to a service account that should be used for authentication
 						// +ui:label=Service Account
-						serviceAccount?: {
-							// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-							// +ui:label=Audiences
-							audiences?: [...string]
-							// +usage=The name of the ServiceAccount resource being referred to
-							// +ui:label=Name
-							name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						serviceAccount?: #ServiceAccountRef
 						// +usage=Use static token to authenticate with
 						// +ui:label=Token
 						token?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Bearer Token
-							bearerToken: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							bearerToken: #SecretRef
 						}
 					}
 					// +usage=References a Secret containing a kubeconfig. Same semantics as the Kubernetes provider
 					// +ui:label=Auth Ref
-					authRef?: {
-						// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-						// +ui:label=Key
-						key?: string & =~"^[-._a-zA-Z0-9]+$"
-						// +usage=The name of the Secret resource being referred to
-						// +ui:label=Name
-						name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					authRef?: #SecretRef
 					// +usage=Identifies the CRD by its API group, version and kind
 					// +ui:label=Resource
 					resource: {
@@ -2190,34 +1416,14 @@ template: {
 					clientId: {
 						// +usage=References a key in a secret that will be used as value
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 					}
 					// +usage=The secret part of the credential
 					// +ui:label=Client Secret
 					clientSecret: {
 						// +usage=References a key in a secret that will be used as value
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 					}
 					// +usage=The chosen hostname / site name
 					// +ui:label=Tenant
@@ -2246,34 +1452,14 @@ template: {
 							identity: string
 							// +usage=Specifies the Kubernetes ServiceAccount to use for authentication
 							// +ui:label=Service Account Ref
-							serviceAccountRef: {
-								// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-								// +ui:label=Audiences
-								audiences?: [...string]
-								// +usage=The name of the ServiceAccount resource being referred to
-								// +ui:label=Name
-								name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							serviceAccountRef: #ServiceAccountRef
 						}
 						// +usage=Authenticates using a Doppler service token stored in a Kubernetes Secret
 						// +ui:label=Secret Ref
 						secretRef?: {
 							// +usage=The DopplerToken is used for authentication. See https://docs.doppler.com/reference/api#authentication for auth token types. The Key attribute defaults to dopplerToken if not specified
 							// +ui:label=Doppler Token
-							dopplerToken: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							dopplerToken: #SecretRef
 						}
 					}
 					// +usage=Doppler config (required if not using a Service Token)
@@ -2300,30 +1486,10 @@ template: {
 						secretRef: {
 							// +usage=The reference to the secret containing the Application ID
 							// +ui:label=App ID
-							appId: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							appId: #SecretRef
 							// +usage=The reference to the secret containing the Application Secret
 							// +ui:label=App Secret
-							appSecret: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							appSecret: #SecretRef
 						}
 					}
 					// +usage=Allows connecting to DVLS over plain HTTP. This is NOT RECOMMENDED for production use. Set to true only if you understand the security implications
@@ -2360,17 +1526,7 @@ template: {
 					apiKey?: {
 						// +usage=A reference to a secret containing the SDKMS API Key
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 					}
 					// +usage=The URL of SDKMS API. Defaults to `sdkms.fortanix.com`
 					// +ui:label=API URL
@@ -2387,17 +1543,7 @@ template: {
 					auth: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 						// +ui:label=Private Key
-						privateKey: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						privateKey: #SecretRef
 					}
 					// +usage=Will be used to fetch secrets from a particular environment within a github repository
 					// +ui:label=Environment
@@ -2435,17 +1581,7 @@ template: {
 						SecretRef: {
 							// +usage=Used for authentication
 							// +ui:label=Access Token
-							accessToken?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							accessToken?: #SecretRef
 						}
 					}
 					// +usage=Base64 encoded certificate for the GitLab server sdk. The sdk MUST run with HTTPS to make sure no MITM attack can be performed
@@ -2509,17 +1645,7 @@ template: {
 							iamEndpoint?: string
 							// +usage=The SecretAccessKey is used for authentication
 							// +ui:label=Secret API Key Secret Ref
-							secretApiKeySecretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretApiKeySecretRef?: #SecretRef
 						}
 					}
 					// +usage=The Endpoint URL that is specific to the Secrets Manager service instance
@@ -2537,339 +1663,109 @@ template: {
 						awsAuthCredentials?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Identity ID
-							identityId: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							identityId: #SecretRef
 						}
 						// +usage=Represents the credentials for Azure authentication
 						// +ui:label=Azure Auth Credentials
 						azureAuthCredentials?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Identity ID
-							identityId: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							identityId: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Resource
-							resource?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							resource?: #SecretRef
 						}
 						// +usage=Represents the credentials for GCP IAM authentication
 						// +ui:label=GCP IAM Auth Credentials
 						gcpIamAuthCredentials?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Identity ID
-							identityId: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							identityId: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Service Account Key File Path
-							serviceAccountKeyFilePath: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							serviceAccountKeyFilePath: #SecretRef
 						}
 						// +usage=Represents the credentials for GCP ID token authentication
 						// +ui:label=GCP ID Token Auth Credentials
 						gcpIdTokenAuthCredentials?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Identity ID
-							identityId: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							identityId: #SecretRef
 						}
 						// +usage=Represents the credentials for JWT authentication
 						// +ui:label=JWT Auth Credentials
 						jwtAuthCredentials?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Identity ID
-							identityId: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							identityId: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=JWT
-							jwt: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							jwt: #SecretRef
 						}
 						// +usage=Represents the credentials for Kubernetes authentication
 						// +ui:label=Kubernetes Auth Credentials
 						kubernetesAuthCredentials?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Identity ID
-							identityId: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							identityId: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Service Account Token Path
-							serviceAccountTokenPath?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							serviceAccountTokenPath?: #SecretRef
 						}
 						// +usage=Represents the credentials for LDAP authentication
 						// +ui:label=LDAP Auth Credentials
 						ldapAuthCredentials?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Identity ID
-							identityId: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							identityId: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=LDAP Password
-							ldapPassword: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							ldapPassword: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=LDAP Username
-							ldapUsername: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							ldapUsername: #SecretRef
 						}
 						// +usage=Represents the credentials for OCI authentication
 						// +ui:label=OCI Auth Credentials
 						ociAuthCredentials?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Fingerprint
-							fingerprint: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							fingerprint: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Identity ID
-							identityId: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							identityId: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Private Key
-							privateKey: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							privateKey: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Private Key Passphrase
-							privateKeyPassphrase?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							privateKeyPassphrase?: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Region
-							region: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							region: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Tenancy ID
-							tenancyId: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							tenancyId: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=User ID
-							userId: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							userId: #SecretRef
 						}
 						// +usage=Represents the credentials for access token-based authentication
 						// +ui:label=Token Auth Credentials
 						tokenAuthCredentials?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Access Token
-							accessToken: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							accessToken: #SecretRef
 						}
 						// +usage=Represents the client credentials for universal authentication
 						// +ui:label=Universal Auth Credentials
 						universalAuthCredentials?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Client ID
-							clientId: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							clientId: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Client Secret
-							clientSecret: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							clientSecret: #SecretRef
 						}
 					}
 					// +usage=A PEM-encoded CA certificate bundle used to validate the Infisical server's TLS certificate. Mutually exclusive with CAProvider
@@ -2922,17 +1818,7 @@ template: {
 				keepersecurity?: {
 					// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 					// +ui:label=Auth Ref
-					authRef: {
-						// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-						// +ui:label=Key
-						key?: string & =~"^[-._a-zA-Z0-9]+$"
-						// +usage=The name of the Secret resource being referred to
-						// +ui:label=Name
-						name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					authRef: #SecretRef
 					// +ui:label=Folder ID
 					folderID?: string
 					// +ui:label=Get By Title Fallback
@@ -2949,30 +1835,10 @@ template: {
 					auth: {
 						// +usage=ServiceAccountCreds references a Kubernetes Secret key that contains a JSON document with service account credentials used to get an IAM token
 						// +ui:label=Service Account Creds Secret Ref
-						serviceAccountCredsSecretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						serviceAccountCredsSecretRef?: #SecretRef
 						// +usage=Token authenticates with Nebius SecretStash by presenting a token
 						// +ui:label=Token Secret Ref
-						tokenSecretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						tokenSecretRef?: #SecretRef
 						// +usage=Defines configuration for workload identity authentication to Nebius IAM
 						// +ui:label=Workload Identity
 						workloadIdentity?: {
@@ -2981,17 +1847,7 @@ template: {
 							iamServiceAccountID: string & =~"^serviceaccount-[a-z][a-z0-9]{2}"
 							// +usage=References a Kubernetes ServiceAccount used to request a temporary JWT via the TokenRequest API. The JWT is then exchanged for a Nebius IAM token using workload federation
 							// +ui:label=Service Account Ref
-							serviceAccountRef: {
-								// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-								// +ui:label=Audiences
-								audiences?: [...string]
-								// +usage=The name of the ServiceAccount resource being referred to
-								// +ui:label=Name
-								name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							serviceAccountRef: #ServiceAccountRef
 						}
 					}
 					// +usage=The provider for the CA bundle to use to validate Nebius SecretStash server certificate
@@ -2999,17 +1855,7 @@ template: {
 					caProvider?: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 						// +ui:label=Cert Secret Ref
-						certSecretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						certSecretRef?: #SecretRef
 					}
 				}
 				// +usage=ngrok: Configures this store to sync secrets using the ngrok provider
@@ -3026,17 +1872,7 @@ template: {
 						apiKey?: {
 							// +usage=A reference to a secret containing the ngrok API key
 							// +ui:label=Secret Ref
-							secretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef?: #SecretRef
 						}
 					}
 					// +usage=Configures the ngrok vault to sync secrets with
@@ -3058,30 +1894,10 @@ template: {
 					auth: {
 						// +usage=OnboardbaseAPIKey is the APIKey generated by an admin account. It is used to recognize and authorize access to a project and environment within onboardbase
 						// +ui:label=API Key Ref
-						apiKeyRef: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						apiKeyRef: #SecretRef
 						// +usage=OnboardbasePasscode is the passcode attached to the API Key
 						// +ui:label=Passcode Ref
-						passcodeRef: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						passcodeRef: #SecretRef
 					}
 					// +usage=The name of an environmnent within a project to pull the secrets from. Default: development
 					// +ui:label=Environment
@@ -3101,17 +1917,7 @@ template: {
 						secretRef: {
 							// +usage=The ConnectToken is used for authentication to a 1Password Connect Server
 							// +ui:label=Connect Token Secret Ref
-							connectTokenSecretRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							connectTokenSecretRef: #SecretRef
 						}
 					}
 					// +usage=Defines the OnePassword Connect Server to connect to
@@ -3132,30 +1938,10 @@ template: {
 						secretRef: {
 							// +usage=The fingerprint of the API private key
 							// +ui:label=Fingerprint
-							fingerprint: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							fingerprint: #SecretRef
 							// +usage=The user's API Signing Key in PEM format, used for authentication
 							// +ui:label=Privatekey
-							privatekey: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							privatekey: #SecretRef
 						}
 						// +usage=The tenancy OCID where user is located
 						// +ui:label=Tenancy
@@ -3178,17 +1964,7 @@ template: {
 					region: string
 					// +usage=Specified the service account that should be used when authenticating with WorkloadIdentity
 					// +ui:label=Service Account Ref
-					serviceAccountRef?: {
-						// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-						// +ui:label=Audiences
-						audiences?: [...string]
-						// +usage=The name of the ServiceAccount resource being referred to
-						// +ui:label=Name
-						name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-						// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-						// +ui:label=Namespace
-						namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-					}
+					serviceAccountRef?: #ServiceAccountRef
 					// +usage=The vault's OCID of the specific vault where secret is located
 					// +ui:label=Vault
 					vault: string
@@ -3222,47 +1998,17 @@ template: {
 							}
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Cert Secret Ref
-							certSecretRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							certSecretRef: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Key Secret Ref
-							keySecretRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							keySecretRef: #SecretRef
 						}
 						// +usage=OvhClientToken defines the configuration required to authenticate to OVHcloud's Secret Manager using a token
 						// +ui:label=Token
 						token?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Token Secret Ref
-							tokenSecretRef: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							tokenSecretRef: #SecretRef
 						}
 					}
 					// +usage=Enables or disables check-and-set (CAS) (default: false)
@@ -3286,30 +2032,10 @@ template: {
 					auth: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 						// +ui:label=Password Secret Ref
-						passwordSecretRef: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						passwordSecretRef: #SecretRef
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 						// +ui:label=Private Key Secret Ref
-						privateKeySecretRef: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						privateKeySecretRef: #SecretRef
 					}
 					// +usage=PEM encoded CA bundle used to validate Passbolt server certificate. Only used if the Host URL is using HTTPS protocol. If not set the system root certificates are used to validate the TLS connection
 					// +ui:label=CA Bundle
@@ -3345,17 +2071,7 @@ template: {
 						secretRef: {
 							// +usage=Username / Password is used for authentication
 							// +ui:label=Credentials
-							credentials?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							credentials?: #SecretRef
 						}
 					}
 					// +usage=To use as source
@@ -3376,17 +2092,7 @@ template: {
 						secretRef?: {
 							// +usage=The AccessToken is used for authentication
 							// +ui:label=Access Token
-							accessToken: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							accessToken: #SecretRef
 						}
 					}
 					// +ui:label=Base URI
@@ -3400,17 +2106,7 @@ template: {
 					accessToken?: {
 						// +usage=A reference to a secret containing the Pulumi API token
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 					}
 					// +usage=The URL of the Pulumi API. Default: https://api.pulumi.com/api/esc
 					// +ui:label=API URL
@@ -3423,17 +2119,7 @@ template: {
 						accessToken?: {
 							// +usage=A reference to a secret containing the Pulumi API token
 							// +ui:label=Secret Ref
-							secretRef?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretRef?: #SecretRef
 						}
 						// +usage=Authenticates using Kubernetes ServiceAccount tokens via OIDC
 						// +ui:label=OIDC Config
@@ -3446,17 +2132,7 @@ template: {
 							organization: string
 							// +usage=Specifies the Kubernetes ServiceAccount to use for authentication
 							// +ui:label=Service Account Ref
-							serviceAccountRef: {
-								// +usage=Audience specifies the `aud` claim for the service account token Some providers automatically extend the audience field based on well-known annotations for workload identity (e.g. IRSA or GCP Workload Identity)
-								// +ui:label=Audiences
-								audiences?: [...string]
-								// +usage=The name of the ServiceAccount resource being referred to
-								// +ui:label=Name
-								name: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=Of the resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							serviceAccountRef: #ServiceAccountRef
 						}
 					}
 					// +usage=YAML documents composed of static key-value pairs, programmatic expressions, dynamically retrieved values from supported providers including all major clouds, and other Pulumi ESC environments. To create a new environment, visit https://www.pulumi.com/docs/esc/environments/ for more information
@@ -3477,17 +2153,7 @@ template: {
 					accessKey: {
 						// +usage=References a key in a secret that will be used as value
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 					}
 					// +usage=The url of the api to use. Defaults to https://api.scaleway.com
 					// +ui:label=API URL
@@ -3503,17 +2169,7 @@ template: {
 					secretKey: {
 						// +usage=References a key in a secret that will be used as value
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 					}
 				}
 				// +usage=Delinea Secret Server: Configures this store to sync secrets using SecretServer provider https://docs.delinea.com/online-help/secret-server/start.htm
@@ -3549,17 +2205,7 @@ template: {
 					password?: {
 						// +usage=References a key in a secret that will be used as value
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 					}
 					// +usage=URL to your secret server installation
 					// +ui:label=Server URL
@@ -3572,34 +2218,14 @@ template: {
 					token?: {
 						// +usage=References a key in a secret that will be used as value
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 					}
 					// +usage=The secret server account username. Required unless Token is set
 					// +ui:label=Username
 					username?: {
 						// +usage=References a key in a secret that will be used as value
 						// +ui:label=Secret Ref
-						secretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef?: #SecretRef
 					}
 				}
 				// +usage=senhasegura DevOps Secrets: Configures this store to sync secrets using senhasegura provider
@@ -3612,17 +2238,7 @@ template: {
 						clientId: string
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 						// +ui:label=Client Secret Secret Ref
-						clientSecretSecretRef: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						clientSecretSecretRef: #SecretRef
 					}
 					// +usage=Defines if SSL certificate must be ignored. Default: false
 					// +ui:label=Ignore SSL Certificate
@@ -3645,43 +2261,13 @@ template: {
 						secretRef?: {
 							// +usage=The reference to the secret containing the Access Key ID
 							// +ui:label=Access Key ID
-							accessKeyID: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							accessKeyID: #SecretRef
 							// +usage=The reference to the secret containing the Secret Access Key
 							// +ui:label=Secret Access Key
-							secretAccessKey: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							secretAccessKey: #SecretRef
 							// +usage=The reference to the secret containing the STS(Security Token Service) Token
 							// +ui:label=Token
-							token?: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							token?: #SecretRef
 						}
 					}
 					// +usage=Specifies the Volcengine region to connect to
@@ -3699,30 +2285,10 @@ template: {
 						ntlm?: {
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Password Secret
-							passwordSecret: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							passwordSecret: #SecretRef
 							// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 							// +ui:label=Username Secret
-							usernameSecret: {
-								// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-								// +ui:label=Key
-								key?: string & =~"^[-._a-zA-Z0-9]+$"
-								// +usage=The name of the Secret resource being referred to
-								// +ui:label=Name
-								name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-								// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-								// +ui:label=Namespace
-								namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-							}
+							usernameSecret: #SecretRef
 						}
 					}
 					// +ui:label=Body
@@ -3764,17 +2330,7 @@ template: {
 						name: string
 						// +usage=Secret ref to fill in credentials
 						// +ui:label=Secret Ref
-						secretRef: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						secretRef: #SecretRef
 					}]
 					// +ui:label=Timeout
 					timeout?: string
@@ -3793,34 +2349,14 @@ template: {
 					auth: {
 						// +usage=The authorized key used for authentication
 						// +ui:label=Authorized Key Secret Ref
-						authorizedKeySecretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						authorizedKeySecretRef?: #SecretRef
 					}
 					// +usage=The provider for the CA bundle to use to validate Yandex.Cloud server certificate
 					// +ui:label=CA Provider
 					caProvider?: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 						// +ui:label=Cert Secret Ref
-						certSecretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						certSecretRef?: #SecretRef
 					}
 					// +usage=FetchingPolicy configures the provider to interpret the `data.secretKey.remoteRef.key` field in ExternalSecret as certificate ID or certificate name
 					// +ui:label=Fetching
@@ -3848,34 +2384,14 @@ template: {
 					auth: {
 						// +usage=The authorized key used for authentication
 						// +ui:label=Authorized Key Secret Ref
-						authorizedKeySecretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						authorizedKeySecretRef?: #SecretRef
 					}
 					// +usage=The provider for the CA bundle to use to validate Yandex.Cloud server certificate
 					// +ui:label=CA Provider
 					caProvider?: {
 						// +usage=SecretKeySelector is a reference to a specific 'key' within a Secret resource. In some instances, `key` is a required field
 						// +ui:label=Cert Secret Ref
-						certSecretRef?: {
-							// +usage=A key in the referenced Secret. Some instances of this field may be defaulted, in others it may be required
-							// +ui:label=Key
-							key?: string & =~"^[-._a-zA-Z0-9]+$"
-							// +usage=The name of the Secret resource being referred to
-							// +ui:label=Name
-							name?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-							// +usage=The namespace of the Secret resource being referred to. Ignored if referent is not cluster-scoped, otherwise defaults to the namespace of the referent
-							// +ui:label=Namespace
-							namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-						}
+						certSecretRef?: #SecretRef
 					}
 					// +usage=FetchingPolicy configures the provider to interpret the `data.secretKey.remoteRef.key` field in ExternalSecret as secret ID or secret name
 					// +ui:label=Fetching
