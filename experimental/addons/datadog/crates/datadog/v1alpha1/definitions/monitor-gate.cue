@@ -11,6 +11,7 @@ import (
 
 "monitor-gate": {
 	type:        "workflow-step"
+	alias:       "Datadog Monitor Gate"
 	description: "Gates the workflow on Datadog monitors, chosen by id or by tag: passes when they are OK, waits for them to recover, or soaks for a while and fails if any triggers. Reads only."
 }
 
@@ -165,21 +166,31 @@ template: {
 		monitorTags?: [...=~"^[A-Za-z0-9_./:-]+$"]
 		// +usage=check reads once and fails unless every monitor passes. wait waits until every monitor passes, up to timeout. soak waits for duration and fails if any monitor triggers meanwhile
 		// +ui:label=Mode
+		// +ui:optionLabel=wait:Wait for them to pass
+		// +ui:optionLabel=check:Check once
+		// +ui:optionLabel=soak:Soak
 		mode: *"wait" | "check" | "soak"
 		// +usage=How long to soak, in soak mode, such as 10m or 1h. Default: 10m
 		// +ui:label=Duration
+		// +ui:type=Duration
+		// +ui:showWhen=mode == "soak"
 		duration: *"10m" | =~"^([0-9]+(h|m|s))+$"
 		// +usage=The longest to wait for monitors to pass, such as 15m or 1h, counted from when the step first ran. Default: 15m
 		// +ui:label=Timeout
+		// +ui:type=Duration
 		timeout: *"15m" | =~"^([0-9]+(h|m|s))+$"
 		// +usage=Let a monitor in Warn pass
 		// +ui:label=Allow Warn
+		// +ui:advanced
 		allowWarn: *false | bool
 		// +usage=What a monitor with no data does: pass, fail, or wait for data
 		// +ui:label=No Data
+		// +ui:advanced
 		noData: *"pass" | "fail" | "wait"
 		// +usage=Name of the datadog-credentials Config in the Application's namespace. It needs an application key with monitors_read
 		// +ui:label=Credentials
+		// +ui:optionsFrom=configs:datadog-credentials
+		// +ui:advanced
 		credentials: *"datadog" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	}
 }

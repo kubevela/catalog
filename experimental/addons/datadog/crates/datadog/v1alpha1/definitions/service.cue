@@ -5,6 +5,7 @@ import (
 
 service: {
 	type:        "trait"
+	alias:       "Datadog Service"
 	description: "Connects the component's container to the Datadog agent running on each node, without datadog-operator's admission controller: unified service tagging (env, service, version) as labels and DD_ variables, the agent's sockets or the node's address for traces and metrics, and its logs' source."
 	attributes: {
 		appliesToWorkloads: ["deployments.apps", "statefulsets.apps", "daemonsets.apps", "cronjobs.batch", "jobs.batch"]
@@ -99,6 +100,8 @@ template: {
 		version: #Label
 		// +usage=How the tracer and DogStatsD reach the node's agent: socket, through the agent's Unix sockets on the node, or hostIP, over the network to the node's address
 		// +ui:label=Agent
+		// +ui:optionLabel=socket:Agent sockets
+		// +ui:optionLabel=hostIP:Node address
 		agent: *"socket" | "hostIP"
 		if agent == "socket" {
 			// +usage=Directory on the node holding the agent's apm.socket and dsd.socket, mounted at the same path. Default: /var/run/datadog

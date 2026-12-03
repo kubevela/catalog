@@ -11,7 +11,8 @@ import (
 
 mute: {
 	type:        "workflow-step"
-	description: "Mutes Datadog monitors around a deploy with a downtime that ends by itself after duration. Pair it with unmute to end the downtime sooner."
+	alias:       "Datadog Mute"
+	description: "Mutes Datadog monitors around a deploy with a downtime that ends by itself after duration. Pair it with unmute to end the downtime sooner. A retry after Datadog made the downtime can make a second one, which ends at the same time."
 }
 
 template: {
@@ -153,15 +154,19 @@ template: {
 		monitorTags?: [...=~"^[A-Za-z0-9_./:-]+$"]
 		// +usage=How long the downtime lasts, at most 4h, such as 30m. It ends by itself then. Default: 30m
 		// +ui:label=Duration
+		// +ui:type=Duration
 		duration: *"30m" | =~"^([0-9]+(h|m|s))+$"
 		// +usage=Message for the downtime, shown in Datadog and in its notifications. The step adds the Application and run to it
 		// +ui:label=Message
 		message?: string
 		// +usage=Leave out the first recovery notification when the downtime ends
 		// +ui:label=Mute First Recovery
+		// +ui:advanced
 		muteFirstRecovery: *true | bool
-		// +usage=Name of the datadog-credentials Config in the Application's namespace. It needs an application key with monitors_downtime. A retry after Datadog made the downtime can make a second one, which ends at the same time
+		// +usage=Name of the datadog-credentials Config in the Application's namespace. It needs an application key with monitors_downtime
 		// +ui:label=Credentials
+		// +ui:optionsFrom=configs:datadog-credentials
+		// +ui:advanced
 		credentials: *"datadog" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	}
 }

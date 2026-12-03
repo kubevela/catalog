@@ -10,6 +10,7 @@ import (
 
 synthetics: {
 	type:        "workflow-step"
+	alias:       "Datadog Synthetics"
 	description: "Runs Datadog Synthetic tests on demand and gates the workflow on their results: triggers a CI batch once per workflow run, then waits until it finishes. Each run of a test counts toward Datadog's Synthetics billing."
 }
 
@@ -191,9 +192,12 @@ template: {
 		}]
 		// +usage=Which failures fail the step: blocking, only those of tests Datadog marks blocking, or any
 		// +ui:label=Fail On
+		// +ui:optionLabel=blocking:Blocking tests only
+		// +ui:optionLabel=any:Any test
 		failOn: *"blocking" | "any"
 		// +usage=The longest to wait for the batch, such as 20m, counted from when the step first ran. Default: 20m
 		// +ui:label=Timeout
+		// +ui:type=Duration
 		timeout: *"20m" | =~"^([0-9]+(h|m|s))+$"
 		// +usage=The commit being tested, shown with the results in Datadog
 		// +ui:label=Git
@@ -211,6 +215,8 @@ template: {
 		batchID?: =~"^[A-Za-z0-9-]+$"
 		// +usage=Name of the datadog-credentials Config in the Application's namespace. It needs an application key with synthetics_write and synthetics_read
 		// +ui:label=Credentials
+		// +ui:optionsFrom=configs:datadog-credentials
+		// +ui:advanced
 		credentials: *"datadog" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	}
 }

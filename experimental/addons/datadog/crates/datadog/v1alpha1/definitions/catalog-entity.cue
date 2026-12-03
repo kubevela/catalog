@@ -8,6 +8,7 @@ import (
 
 "catalog-entity": {
 	type:        "source"
+	alias:       "Datadog Catalog Entity"
 	description: "A service, or another entity, from Datadog's Software Catalog: its owner, tier, lifecycle, tags and languages, for components and traits to label with. Reads the key from the datadog-credentials Config in the Application's namespace and keeps it out of what it caches."
 }
 
@@ -38,9 +39,12 @@ template: {
 		name: =~"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
 		// +usage=Kind of the entity: service, datastore, queue, system or api. Default: service
 		// +ui:label=Kind
+		// +ui:optionLabel=api:API
 		kind: *"service" | "datastore" | "queue" | "system" | "api"
 		// +usage=Name of the datadog-credentials Config in the Application's namespace. It needs an application key with apm_service_catalog_read
 		// +ui:label=Credentials
+		// +ui:optionsFrom=configs:datadog-credentials
+		// +ui:advanced
 		credentials: *"datadog" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	}
 

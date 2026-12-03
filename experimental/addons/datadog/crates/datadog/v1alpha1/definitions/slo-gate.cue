@@ -8,6 +8,7 @@ import (
 
 "slo-gate": {
 	type:        "workflow-step"
+	alias:       "Datadog SLO Gate"
 	description: "Gates the workflow on Datadog SLOs found by a search: fails if one is breached, or has less error budget left than asked, over the timeframe given. Checks once; reads only."
 }
 
@@ -109,15 +110,21 @@ template: {
 		query: =~"^[A-Za-z0-9_./:* -]+$"
 		// +usage=Timeframe whose status to check: 7d, 30d or 90d. Default: 30d
 		// +ui:label=Timeframe
+		// +ui:optionLabel=7d:7 days
+		// +ui:optionLabel=30d:30 days
+		// +ui:optionLabel=90d:90 days
 		timeframe: *"30d" | "7d" | "90d"
 		// +usage=Fail when an SLO has less error budget left than this, in percent, such as 20
 		// +ui:label=Min Error Budget
 		minErrorBudget?: number & >=0 & <=100
 		// +usage=What an SLO with no data does: pass or fail
 		// +ui:label=No Data
+		// +ui:advanced
 		noData: *"pass" | "fail"
 		// +usage=Name of the datadog-credentials Config in the Application's namespace. It needs an application key with slos_read
 		// +ui:label=Credentials
+		// +ui:optionsFrom=configs:datadog-credentials
+		// +ui:advanced
 		credentials: *"datadog" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	}
 }

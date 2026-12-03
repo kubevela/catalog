@@ -5,6 +5,7 @@ import (
 
 "ip-ranges": {
 	type:        "source"
+	alias:       "Datadog IP Ranges"
 	description: "The IP ranges Datadog publishes for a site, by product: what an egress rule for the agents, or an allowlist for Datadog's webhooks and Synthetic tests, reads. Public data: no key, and one cache entry per site."
 }
 
@@ -27,6 +28,15 @@ template: {
 	parameter: {
 		// +usage=The Datadog site, such as datadoghq.com (US1) or datadoghq.eu
 		// +ui:label=Site
+		// +ui:optionLabel=datadoghq.com:US1 (datadoghq.com)
+		// +ui:optionLabel=us3.datadoghq.com:US3 (us3.datadoghq.com)
+		// +ui:optionLabel=us5.datadoghq.com:US5 (us5.datadoghq.com)
+		// +ui:optionLabel=ap1.datadoghq.com:AP1 (ap1.datadoghq.com)
+		// +ui:optionLabel=ap2.datadoghq.com:AP2 (ap2.datadoghq.com)
+		// +ui:optionLabel=uk1.datadoghq.com:UK1 (uk1.datadoghq.com)
+		// +ui:optionLabel=datadoghq.eu:EU1 (datadoghq.eu)
+		// +ui:optionLabel=ddog-gov.com:US1-FED (ddog-gov.com)
+		// +ui:optionLabel=us2.ddog-gov.com:US2-FED (us2.ddog-gov.com)
 		site: *"datadoghq.com" | "us3.datadoghq.com" | "us5.datadoghq.com" | "ap1.datadoghq.com" | "ap2.datadoghq.com" | "uk1.datadoghq.com" | "datadoghq.eu" | "ddog-gov.com" | "us2.ddog-gov.com"
 	}
 

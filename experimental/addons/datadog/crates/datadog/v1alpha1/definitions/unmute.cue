@@ -8,6 +8,7 @@ import (
 
 unmute: {
 	type:        "workflow-step"
+	alias:       "Datadog Unmute"
 	description: "Ends a Datadog downtime that mute made, by its id. A downtime already gone counts as ended."
 }
 
@@ -93,6 +94,8 @@ template: {
 		downtimeID: =~"^[A-Za-z0-9-]+$"
 		// +usage=Name of the datadog-credentials Config in the Application's namespace. It needs an application key with monitors_downtime
 		// +ui:label=Credentials
+		// +ui:optionsFrom=configs:datadog-credentials
+		// +ui:advanced
 		credentials: *"datadog" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	}
 }

@@ -11,7 +11,8 @@ import (
 
 deployment: {
 	type:        "workflow-step"
-	description: "Records the Application's deployment in Datadog DORA Metrics, once per workflow run: started when the run started, finished when the step runs. Place it after the steps that deploy."
+	alias:       "Datadog Deployment"
+	description: "Records the Application's deployment in Datadog DORA Metrics, once per workflow run: started when the run started, finished when the step runs. Place it after the steps that deploy. Without an application key it cannot look the run up first, so a retry can record it twice."
 }
 
 template: {
@@ -156,6 +157,7 @@ template: {
 		version?: =~"\\S"
 		// +usage=Team that owns the service
 		// +ui:label=Team
+		// +ui:advanced
 		team?: =~"\\S"
 		// +usage=The commit deployed, which lets Datadog compute lead time for changes
 		// +ui:label=Git
@@ -169,9 +171,12 @@ template: {
 		}
 		// +usage=Extra tags for the deployment, as key and value
 		// +ui:label=Tags
+		// +ui:advanced
 		tags?: [string]: string
-		// +usage=Name of the datadog-credentials Config in the Application's namespace. Without an application key the step cannot look the run's deployment up first, so a retry can record it twice
+		// +usage=Name of the datadog-credentials Config in the Application's namespace. An application key with dora_metrics_read is optional
 		// +ui:label=Credentials
+		// +ui:optionsFrom=configs:datadog-credentials
+		// +ui:advanced
 		credentials: *"datadog" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	}
 }
