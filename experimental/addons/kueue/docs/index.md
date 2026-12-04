@@ -50,7 +50,7 @@ checks them, so use them at your own risk.
 
 ### Chart version
 
-`version` takes an exact chart version, `0.20.8` by default, at `0.19.0` or later. The chart is in an OCI registry,
+`version` takes an exact chart version, `0.20.8` by default, at `0.20.0` or later. The chart is in an OCI registry,
 which the `vela` installer pulls by exact version only, so a range is refused there. With `installWith=flux` or `argo`
 a range within one minor works too:
 

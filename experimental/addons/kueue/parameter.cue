@@ -1,5 +1,5 @@
 parameter: {
-	// +usage=Kueue chart version, exact, at 0.19.0 or later. The chart is in an OCI registry, which the vela installer pulls by exact version; with installWith flux or argo a range within one minor, such as ~0.20.0, also works, and upgrades Kueue whenever a newer chart in it is published
+	// +usage=Kueue chart version, exact, at 0.20.0 or later. The chart is in an OCI registry, which the vela installer pulls by exact version; with installWith flux or argo a range within one minor, such as ~0.20.0, also works, and upgrades Kueue whenever a newer chart in it is published
 	// +ui:label=Version
 	// +ui:placeholder=0.20.8
 	version: *"0.20.8" | string
