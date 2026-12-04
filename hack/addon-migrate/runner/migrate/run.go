@@ -282,12 +282,9 @@ func (o Options) execute(ctx context.Context, cli client.Client, name string, en
 	steps := make([]oamv1alpha1.WorkflowStep, 0, len(entries))
 	for _, e := range entries {
 		templates[e.Name] = e.Template
-		props, err := json.Marshal(propertiesOf(o.Params, e.Name))
-		if err != nil {
-			return nil, err
-		}
+		// A template's parameter is always empty: the addon's parameter holds only a switch per migration.
 		step := oamv1alpha1.WorkflowStep{WorkflowStepBase: oamv1alpha1.WorkflowStepBase{
-			Name: e.Name, Type: e.Name, Properties: &runtime.RawExtension{Raw: props},
+			Name: e.Name, Type: e.Name, Properties: &runtime.RawExtension{Raw: []byte("{}")},
 		}}
 		if out, ok := outputs[e.Name]; ok {
 			step.Outputs = oamv1alpha1.StepOutputs{{Name: out, ValueFrom: detectOutput}}
@@ -347,13 +344,6 @@ func (o Options) execute(ctx context.Context, cli client.Client, name string, en
 		case <-time.After(wait):
 		}
 	}
-}
-
-func propertiesOf(p Params, name string) map[string]interface{} {
-	if ep, ok := p.Entries[name]; ok && ep.Properties != nil {
-		return ep.Properties
-	}
-	return map[string]interface{}{}
 }
 
 // refusal names the step that ended the run, with its message.
