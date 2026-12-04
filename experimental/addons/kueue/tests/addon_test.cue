@@ -221,8 +221,8 @@ _crateDefs: properties: objects: [{
 
 "an exact version overrides the pin": test.#AddonRender & {
 	addon: ".."
-	parameter: version: "0.19.15"
-	expect: components: kueue: properties: chart: version: "0.19.15"
+	parameter: version: "0.20.3"
+	expect: components: kueue: properties: chart: version: "0.20.3"
 }
 
 "refuses a range on the vela installer, which pulls an OCI chart by its exact version": test.#AddonRender & {
@@ -245,10 +245,10 @@ _crateDefs: properties: objects: [{
 	expect: error: =~"version >=0.20.0 <0.22.0 spans more than one 0.x minor"
 }
 
-"refuses a chart older than 0.19.0": test.#AddonRender & {
+"refuses a chart older than 0.20.0, the line Kubeflow Trainer 2.4 is tested with": test.#AddonRender & {
 	addon: ".."
-	parameter: version: "0.18.2"
-	expect: error:      =~"version 0.18.2 is older than 0.19.0, the oldest this addon supports"
+	parameter: version: "0.19.15"
+	expect: error:      =~"version 0.19.15 is older than 0.20.0, the oldest this addon supports"
 }
 
 "never garbage-collects the chart's CRDs, so disabling keeps every queue": test.#AddonRender & {

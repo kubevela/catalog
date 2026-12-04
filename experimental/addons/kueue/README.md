@@ -25,7 +25,7 @@ Needs KubeVela 1.12 or later and Kubernetes 1.34 or later. Kueue manages every n
 and `vela-system`, and its webhooks refuse new pods there while it is down: see the
 [addon docs](docs/index.md#which-namespaces-kueue-manages).
 
-`version` is an exact chart version, at `0.19.0` or later. The chart is in an OCI registry, which the `vela` installer
+`version` is an exact chart version, at `0.20.0` or later. The chart is in an OCI registry, which the `vela` installer
 pulls by exact version only; with `installWith=flux` or `argo` a range within one minor also works.
 
 ## Tests

@@ -9,8 +9,8 @@ _install: {
 		source:  "kueue"
 		repoURL: "oci://registry.k8s.io/kueue/charts"
 		version: parameter.version
-		// 0.19 is the oldest line whose manager configuration is v1beta2, the shape _managerConfig writes.
-		minVersion: "0.19.0"
+		// 0.20 is the line Kubeflow Trainer 2.4 is tested with; _managerConfig writes its v1beta2 configuration.
+		minVersion: "0.20.0"
 	}
 	// Each parameter becomes a default, so the same key in parameter.values wins.
 	values: {
