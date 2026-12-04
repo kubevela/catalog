@@ -336,34 +336,18 @@ values?: {...}
 		// +ui:label=Image
 		// +ui:advanced
 		image?: string
-		// +usage=Deletes v0.1.0's gateway-api-admission webhook, which refuses every Gateway, GatewayClass and HTTPRoute write once its server goes
+		// +usage=Deletes v0.1.0's gateway-api-admission webhook, which refuses every Gateway, GatewayClass and HTTPRoute write once its server goes. It runs unless switched off here
 		// +ui:label=Admission 0.x
-		"admission-0x"?: {
-			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
-			// +ui:label=Enabled
-			enabled: *true | bool
-		}
-		// +usage=Deletes what v0.1.0 applied that the chart has no use for and that holds no state, the gateway-system namespace and its admission server included. Leaves the Gateway API CRDs, v0.1.0's two Envoy CRDs and the install namespace
+		"admission-0x": *true | bool
+		// +usage=Deletes what v0.1.0 applied that the chart has no use for and that holds no state, the gateway-system namespace and its admission server included. Leaves the Gateway API CRDs, v0.1.0's two Envoy CRDs and the install namespace. It runs unless switched off here
 		// +ui:label=Clean Up 0.x
-		"clean-up-0x"?: {
-			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
-			// +ui:label=Enabled
-			enabled: *true | bool
-		}
-		// +usage=Deletes v0.1.0's envoy-gateway Deployment, whose selector the chart changes, so the chart creates it again; Gateways aren't reconciled until it has
+		"clean-up-0x": *true | bool
+		// +usage=Deletes v0.1.0's envoy-gateway Deployment, whose selector the chart changes, so the chart creates it again; Gateways aren't reconciled until it has. It runs unless switched off here
 		// +ui:label=Recreate 0.x
-		"recreate-0x"?: {
-			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
-			// +ui:label=Enabled
-			enabled: *true | bool
-		}
-		// +usage=Stamps Helm's ownership on v0.1.0's ConfigMap, Service and ServiceAccount, which the chart renders under the same names, and marks its Gateway API CRDs as the addon's, so the CRDs Job upgrades them
+		"recreate-0x": *true | bool
+		// +usage=Stamps Helm's ownership on v0.1.0's ConfigMap, Service and ServiceAccount, which the chart renders under the same names, and marks its Gateway API CRDs as the addon's, so the CRDs Job upgrades them. It runs unless switched off here
 		// +ui:label=Take Over 0.x
-		"takeover-0x"?: {
-			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
-			// +ui:label=Enabled
-			enabled: *true | bool
-		}
+		"takeover-0x": *true | bool
 	}
 	// A field after migration, so the end marker below is no field's trailing comment, which joins its help.
 	_migrationEnd: true
