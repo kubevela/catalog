@@ -69,6 +69,10 @@ _checks: {
 
 	"restartOnUpgrade has to be set, true or false, with valuesFrom or with values.spire-server.autoscaling: the addon cannot see how many server replicas they give, and restarting several at once stops them all": !_replicasUnknown || parameter.restartOnUpgrade != _|_
 
+	for k, v in _labels {
+		"labels.\(k): '\(v)' is not a value Kubernetes accepts for a label: up to 63 letters, digits, hyphens, underscores and dots, beginning and ending with a letter or a digit": v =~ "^([A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$"
+	}
+
 	for chart in ["spire", "crds"] {
 		"postRender.\(chart).cue cannot be given with labels or annotations, which are put on with a template of the addon's own: put them in your template, or patch with postRender.\(chart).kustomize": !_stamps || _postRenderGiven[chart].cue == _|_
 	}

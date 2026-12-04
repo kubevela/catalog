@@ -1162,7 +1162,7 @@ _partner: {
 "a label Kubernetes would refuse is refused when enabling": test.#AddonRender & {
 	addon: ".."
 	parameter: labels: "acme.io/team": "identity team"
-	expect: error: =~"labels"
+	expect: error: =~"labels.acme.io/team: 'identity team' is not a value Kubernetes accepts for a label"
 }
 
 "a label key Kubernetes would refuse is refused when enabling": test.#AddonRender & {
