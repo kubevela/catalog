@@ -81,7 +81,7 @@ type Entry struct {
 	// Replaces leaves the named migration out while this one is enabled and either applies or has already run, in
 	// either phase, and records it as run when this one runs.
 	Replaces string `json:"replaces,omitempty"`
-	// Template is the step template the entry runs: a workflow step body, with its own parameter.
+	// Template is the step template the entry runs: a workflow step body, run with an empty parameter.
 	Template string `json:"template"`
 }
 

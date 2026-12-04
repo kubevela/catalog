@@ -76,27 +76,21 @@ func (c Constraint) Matches(v Version) (bool, error) {
 	return true, nil
 }
 
-// EntryParams are one entry's parameters: whether it is enabled, and the properties its template gets.
-type EntryParams struct {
-	Enabled    *bool                  `json:"enabled,omitempty"`
-	Properties map[string]interface{} `json:"-"`
-}
-
 // Params are the addon's migration parameters. Migrations run only when Enabled; guards always run.
 type Params struct {
-	Enabled bool                   `json:"enabled"`
-	Attach  []string               `json:"attach,omitempty"`
-	Entries map[string]EntryParams `json:"-"`
+	Enabled bool     `json:"enabled"`
+	Attach  []string `json:"attach,omitempty"`
+	// Entries switch a migration on or off by name; one not named runs.
+	Entries map[string]bool `json:"-"`
 }
 
-// UnmarshalJSON reads the addon's migration parameter object: enabled and attach, and an object per entry holding its
-// own enabled and the properties its template gets.
+// UnmarshalJSON reads the addon's migration parameter object: enabled and attach, and a switch per migration.
 func (p *Params) UnmarshalJSON(b []byte) error {
 	raw := map[string]json.RawMessage{}
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return err
 	}
-	*p = Params{Entries: map[string]EntryParams{}}
+	*p = Params{Entries: map[string]bool{}}
 	for k, v := range raw {
 		switch k {
 		case "enabled":
@@ -108,20 +102,11 @@ func (p *Params) UnmarshalJSON(b []byte) error {
 				return fmt.Errorf("migration parameter attach: %w", err)
 			}
 		default:
-			props := map[string]interface{}{}
-			if err := json.Unmarshal(v, &props); err != nil {
-				return fmt.Errorf("migration parameter %s: want an object of its parameters", k)
+			var on bool
+			if err := json.Unmarshal(v, &on); err != nil {
+				return fmt.Errorf("migration parameter %s: want true or false", k)
 			}
-			ep := EntryParams{Properties: props}
-			if e, ok := props["enabled"]; ok {
-				b, ok := e.(bool)
-				if !ok {
-					return fmt.Errorf("migration parameter %s.enabled: want true or false", k)
-				}
-				ep.Enabled = &b
-				delete(props, "enabled")
-			}
-			p.Entries[k] = ep
+			p.Entries[k] = on
 		}
 	}
 	return nil
@@ -189,8 +174,8 @@ func Plan(entries []Entry, sel Selection) ([]Entry, error) {
 }
 
 func enabled(p Params, name string) bool {
-	ep, ok := p.Entries[name]
-	return !ok || ep.Enabled == nil || *ep.Enabled
+	on, ok := p.Entries[name]
+	return !ok || on
 }
 
 func (e Entry) applies(sel Selection) (bool, error) {
