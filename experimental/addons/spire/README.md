@@ -123,8 +123,10 @@ A few things `values` cannot do, because the addon owns them and its protections
 Tornjak (`tornjak.enabled`), change the default identity's format (`identityTemplate`), change the controller
 manager's class, move SPIRE or one of its parts out of its namespaces (the chart's `namespaceOverride`
 settings included) or turn the chart's two-namespace layout off, and, with Tornjak installed, rename the
-server (`spire-server.nameOverride`). Enabling fails if it tries. The addon sees `values` only: it cannot
-check what a Secret named in `valuesFrom` holds, so keep these settings out of it.
+server (`spire-server.nameOverride`). Enabling fails if it tries. A Secret named in `valuesFrom` cannot do
+them either. The addon cannot read it, so nothing is refused, but the addon writes each of these settings
+itself and what it writes overrides what a Secret gives: the setting in the Secret is ignored. Everything else
+in a Secret is applied unchecked, so it belongs to those who may enable the addon and nobody else.
 
 ### What is refused when enabling
 
@@ -186,7 +188,9 @@ are two ways to keep one out:
     values.spire-server.dataStore.sql.host=db.acme.io
   ```
 
-  The Application then names the Secret and not the password. `values` overrides what a Secret gives.
+  The Application then names the Secret and not the password. `values` overrides what a Secret gives, and so
+  do the settings the addon owns: a Secret that turns Tornjak on, moves a part of SPIRE to another namespace
+  or changes the default identity's format is not refused, since the addon cannot read it, and has no effect.
   The addon cannot read the Secret, so with `valuesFrom` it asks you to decide `restartOnUpgrade` yourself:
   `false` with several server replicas, `true` with one. A change to the Secret is not applied at once:
   KubeVela notices it when it next reconciles the addon's Application, which its documentation puts at about
@@ -479,7 +483,12 @@ Things to know:
 - **This authenticates the trust domain, not a particular peer.** nginx above accepts any workload with an SVID.
   To accept only `teller`, the server has to check the client's SPIFFE ID, which is in the certificate's URI
   name. Envoy and the SPIFFE libraries do that; plain nginx cannot.
-- Pick which containers get the files with `containers`, and where with `mountPath`.
+- Pick which containers get the files with `containers`, and where with `mountPath`. A name that is not one
+  of the component's containers is not caught by the trait, which cannot see the component's containers when
+  its properties are checked: the patch then adds a container of that name with nothing but the mount, and
+  Kubernetes refuses the workload for a container without an image. The same holds for `spiffe-workload-api`.
+- It is for Deployments, StatefulSets and DaemonSets. The helper is a sidecar that does not exit, so a Job
+  with it would never complete; a Job takes its identity from the socket with `spiffe-workload-api`.
 
 All of its properties:
 
@@ -506,6 +515,10 @@ Use this when the software fetches its own SVIDs: a SPIFFE library
 CLI. They get rotation and peer ID checks for free, and need only the socket.
 
 `spiffe-workload-api` mounts it at `/spiffe-workload-api/spire-agent.sock` and sets `SPIFFE_ENDPOINT_SOCKET`.
+It applies to Deployments, StatefulSets, DaemonSets and Jobs, and not to CronJobs, whose pod template is in
+another place than the trait patches. `spiffe-id` does apply to a CronJob, since it selects pods and patches
+nothing, so a CronJob can be given an identity of its own and has to mount the socket itself, as under
+[Workloads that are not KubeVela applications](#workloads-that-are-not-kubevela-applications).
 Its properties are `mountPath` (default `/spiffe-workload-api`), `containers` (default the first container)
 and `env` (default `true`; `false` leaves the variable unset):
 

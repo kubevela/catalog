@@ -971,6 +971,22 @@ _partner: {
 	expect: error: =~"restartOnUpgrade has to be set"
 }
 
+// What a Secret named in valuesFrom gives cannot be read, so it is overridden.
+"a part of the chart is held to its namespace against a Secret too": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		valuesFrom: [{kind: "Secret", name: "spire-values"}]
+		restartOnUpgrade: false
+	}
+	expect: components: spire: properties: values: {
+		"spire-server": {namespaceOverride: "", tornjak: enabled: false}
+		"spire-agent": {namespaceOverride: "", server: namespaceOverride: ""}
+		"spiffe-csi-driver": namespaceOverride:              ""
+		"spiffe-oidc-discovery-provider": namespaceOverride: ""
+		"tornjak-frontend": {namespaceOverride: "", enabled: false}
+	}
+}
+
 "a part of the chart cannot be given a namespace of its own": test.#AddonRender & {
 	addon: ".."
 	parameter: values: "spire-server": namespaceOverride: "elsewhere"

@@ -89,7 +89,7 @@ parameter: {
 			cue?: template: string
 		}
 	}
-	// +usage=Values for the spire Helm chart read from Secrets or ConfigMaps, for what must not be written into the addon's parameters, such as a database password. Each is in the addon's namespace on the control plane, vela-system, and holds chart values as YAML under the key values.yaml unless key names another. Later entries override earlier ones, and values overrides them all.
+	// +usage=Values for the spire Helm chart read from Secrets or ConfigMaps, for what must not be written into the addon's parameters, such as a database password. Each is in the addon's namespace on the control plane, vela-system, and holds chart values as YAML under the key values.yaml unless key names another. Later entries override earlier ones, and values overrides them all, as do the settings the addon owns, which a Secret therefore cannot change.
 	valuesFrom?: [...{
 		kind: "Secret" | "ConfigMap"
 		name: string

@@ -73,7 +73,10 @@ spiffeIDTrait: {
 				"""#
 			healthPolicy: #"""
 				stats: *context.outputs["spiffe-id"].status.stats | {}
-				isHealth: (*stats.entryFailures | 0) == 0 && (*stats.podEntryRenderFailures | 0) == 0
+				// Not healthy until SPIRE has written the identity's status: an
+				// application that waits on this trait must not go on before
+				// the identity is registered. No pods is a count of 0, and healthy.
+				isHealth: (*stats.podsSelected | -1) >= 0 && (*stats.entryFailures | 0) == 0 && (*stats.podEntryRenderFailures | 0) == 0
 				"""#
 		}
 		schematic: cue: template: #"""

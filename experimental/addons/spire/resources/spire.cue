@@ -136,6 +136,18 @@ _values: {
 		"spire-server": tornjak: enabled: false
 		"tornjak-frontend": enabled:      false
 	}
+	// values is refused a namespace for a part of the chart, in
+	// validation.cue. A Secret named in valuesFrom cannot be read there, so
+	// the setting is written here, empty, which the chart reads as unset:
+	// what is written here overrides what a Secret gives.
+	// Not beside one given in values, which validation.cue refuses with
+	// its reason.
+	for sub in _subcharts if _valuesGiven[sub].namespaceOverride == _|_ {
+		"\(sub)": namespaceOverride: ""
+	}
+	if _valuesGiven["spire-agent"].server.namespaceOverride == _|_ {
+		"spire-agent": server: namespaceOverride: ""
+	}
 	if parameter.values != _|_ {
 		parameter.values
 	}
