@@ -221,6 +221,14 @@ the credentials and the people who write the Application needn't be the same:
 vela config create rabbitmq --template=keda-credentials -n shop type=rabbitmq host=amqp://shop:PASSWORD@rabbitmq.queues.svc:5672/
 ```
 
+To share one Config across namespaces, make it once in `vela-system` and copy it to each namespace that uses it.
+The copies are Secrets of the same name, so a trigger-auth names it the same way everywhere:
+
+```shell
+vela config create rabbitmq -n vela-system --template keda-credentials type=rabbitmq host=amqp://...
+vela config distribute rabbitmq -t local/shop -t local/orders
+```
+
 The `keda/v1alpha1/trigger-auth` component reads it by its type, and a trigger names the component:
 
 ```yaml
