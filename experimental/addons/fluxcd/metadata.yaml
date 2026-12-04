@@ -10,5 +10,3 @@ tags:
 
 system:
   vela: ">=1.12.0"
-  # The oldest Kubernetes the pinned Flux release supports.
-  kubernetes: ">=1.35.2"

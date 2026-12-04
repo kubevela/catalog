@@ -37,7 +37,8 @@ the experimental registry added, `vela addon upgrade fluxcd` and an addon depend
 `migration.enabled=true` an upgrade takes a running 3.x install over in place: see
 [the docs](docs/upgrading.md#upgrading-from-3x).
 
-Needs KubeVela 1.12 or later and Kubernetes 1.35.2 or later, the oldest Flux 2.10 supports. `installWith=argo` has Argo
+Needs KubeVela 1.12 or later. Installing Flux needs Kubernetes 1.35.2 or later, the oldest Flux 2.10 supports;
+`chartInstall=false` installs the definitions alone on an older cluster. `installWith=argo` has Argo
 CD install Flux, with the argocd addon 1.0.0 or later as a dependency; `flux` isn't offered, as Flux can't install
 itself. Don't pair `argo` with the argocd addon on `installWith=flux`: each then runs the other, and neither can be
 disabled until argocd goes back to `vela`. See [the docs](docs/index.md#installing-flux-with-argo-cd).

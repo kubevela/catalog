@@ -22,6 +22,15 @@ scenarios: argo: {
 	when:  parameter.chartInstall && parameter.installWith == "argo"
 	example: parameter: installWith: "argo"
 }
+scenarios: "flux-chart": {
+	hidden:    true
+	qualifier: "when the addon installs Flux"
+	when:      parameter.chartInstall
+	example: parameter: chartInstall: true
+}
+
+// The oldest Kubernetes Flux 2.10 supports, from its release notes; the definitions alone need none beyond KubeVela's.
+requirements: [{kubernetes: ">=1.35.2", scenario: "flux-chart"}]
 
 // argocd 1.0.0 is the first to run Argo CD 3.1 or later (OCI sources, server-side apply).
 dependencies: [{name: "argocd", version: ">=1.0.0", scenario: "argo"}]

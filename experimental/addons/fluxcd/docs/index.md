@@ -30,9 +30,10 @@ publishes manifests and the Flux Operator, which the addon installs instead with
 vela status addon-fluxcd -n vela-system
 ```
 
-The addon needs KubeVela 1.12 or later, and Kubernetes 1.35.2 or later, the oldest Flux 2.10 supports. KubeVela's own
-`helmchart` component installs Flux unless you have Argo CD do it (see
-[Installing Flux with Argo CD](#installing-flux-with-argo-cd)).
+The addon needs KubeVela 1.12 or later. Installing Flux needs Kubernetes 1.35.2 or later, the oldest Flux 2.10 supports
+(see its [release notes](https://github.com/fluxcd/flux2/releases/tag/v2.10.0)); with `chartInstall=false` the addon
+installs the definitions alone, on an older cluster too. KubeVela's own `helmchart` component installs Flux unless you
+have Argo CD do it (see [Installing Flux with Argo CD](#installing-flux-with-argo-cd)).
 
 ### What runs
 
