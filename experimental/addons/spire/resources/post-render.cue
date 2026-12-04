@@ -10,15 +10,19 @@ import "encoding/json"
 
 _labelsGiven:      parameter.labels != _|_
 _annotationsGiven: parameter.annotations != _|_
+
+// A command line gives 42 and true as a number and a boolean; a label is text.
+_labels: {for k, v in *parameter.labels | {} {"\(k)": "\(v)"}}
+_annotations: {for k, v in *parameter.annotations | {} {"\(k)": "\(v)"}}
 _stamps:           _labelsGiven || _annotationsGiven
 
 // What goes on the objects the addon writes itself, and their pod templates.
 _stamped: {
 	if _labelsGiven {
-		metadata: labels: parameter.labels
+		metadata: labels: _labels
 	}
 	if _annotationsGiven {
-		metadata: annotations: parameter.annotations
+		metadata: annotations: _annotations
 	}
 	...
 }
@@ -26,10 +30,10 @@ _stamped: {
 // The same, as text, for the template below: JSON is CUE.
 _stampText: json.Marshal({
 	if _labelsGiven {
-		labels: parameter.labels
+		labels: _labels
 	}
 	if _annotationsGiven {
-		annotations: parameter.annotations
+		annotations: _annotations
 	}
 })
 

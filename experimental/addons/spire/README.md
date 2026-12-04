@@ -306,7 +306,8 @@ vela addon enable experimental/spire trustDomain=prod.acme.io \
   'annotations.acme\.io/owner=platform'
 ```
 
-A dot inside a key is written `\.` on the command line, as above. They are put on:
+A dot inside a key is written `\.` on the command line, as above. A key or a label's value that Kubernetes
+would not accept is refused when enabling. A value of digits only, or `true` or `false`, is taken as that text. They are put on:
 
 - every object the two charts render, CRDs and cluster-scoped objects included;
 - the pod template of every workload among them, so the pods carry them too;
@@ -361,7 +362,8 @@ Three things to know before using it:
 - A CUE template of your own cannot be combined, for the same chart, with `labels` or `annotations`. Put
   the labels in your template, or use kustomize patches, which can.
 
-`labels` and `annotations` have been checked on a cluster with a KubeVela build from its main branch;
+`labels` and `annotations` have been checked on a cluster with KubeVela v1.12.0-alpha.4, the first pre-release with
+the option;
 `postRender` has been checked as far as the component receiving it unchanged.
 
 ## Golden paths

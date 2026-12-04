@@ -1150,6 +1150,39 @@ _partner: {
 	expect: error: =~"postRender.spire.cue cannot be given with labels or annotations"
 }
 
+"a number or a boolean for a label is written as text": test.#AddonRender & {
+	addon: ".."
+	parameter: labels: {"acme.io/cost-center": 42, "acme.io/critical": true}
+	expect: components: {
+		spire: properties: options: postRender: cue: template: =~"\"acme.io/cost-center\":\"42\",\"acme.io/critical\":\"true\""
+		"spire-ns": properties: objects: [{metadata: labels: {"acme.io/cost-center": "42", "acme.io/critical": "true"}}, ...]
+	}
+}
+
+"a label Kubernetes would refuse is refused when enabling": test.#AddonRender & {
+	addon: ".."
+	parameter: labels: "acme.io/team": "identity team"
+	expect: error: =~"labels"
+}
+
+"a label key Kubernetes would refuse is refused when enabling": test.#AddonRender & {
+	addon: ".."
+	parameter: labels: "acme.io/team/owner": "identity"
+	expect: error: =~"labels"
+}
+
+"an annotation's value can be any text, its key not": test.#AddonRender & {
+	addon: ".."
+	parameter: annotations: "acme.io/note": "owned by the identity team, see the wiki"
+	expect: components: spire: properties: options: postRender: cue: template: =~"see the wiki"
+}
+
+"an annotation key Kubernetes would refuse is refused when enabling": test.#AddonRender & {
+	addon: ".."
+	parameter: annotations: "not a key": "x"
+	expect: error: =~"annotations"
+}
+
 "a Pod Security label of a namespace cannot be given another value": test.#AddonRender & {
 	addon: ".."
 	parameter: labels: "pod-security.kubernetes.io/enforce": "baseline"
