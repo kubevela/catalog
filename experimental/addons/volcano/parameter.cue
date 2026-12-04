@@ -332,27 +332,15 @@ values?: {...}
 		// +ui:label=Image
 		// +ui:advanced
 		image?: string
-		// +usage=Deletes 1.0.0's seven admission webhook configurations, which fail closed, the pod ones on every pod in the cluster, and point at paths Volcano 1.16 no longer serves by default. The chart makes its own
+		// +usage=Deletes 1.0.0's seven admission webhook configurations, which fail closed, the pod ones on every pod in the cluster, and point at paths Volcano 1.16 no longer serves by default. The chart makes its own. It runs unless switched off here
 		// +ui:label=Admission 1.x
-		"admission-1x"?: {
-			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
-			// +ui:label=Enabled
-			enabled: *true | bool
-		}
-		// +usage=Deletes what 1.0.0 applied that the chart has no use for and that holds no state, its admission Job and its empty volcano-monitoring namespace. Leaves the CRDs and volcano-system
+		"admission-1x": *true | bool
+		// +usage=Deletes what 1.0.0 applied that the chart has no use for and that holds no state, its admission Job and its empty volcano-monitoring namespace. Leaves the CRDs and volcano-system. It runs unless switched off here
 		// +ui:label=Clean Up 1.x
-		"clean-up-1x"?: {
-			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
-			// +ui:label=Enabled
-			enabled: *true | bool
-		}
-		// +usage=Stamps Helm's ownership on what 1.0.0 applied that the chart renders under the same names, its five CRDs among them, with Helm's keep policy on the CRDs, so every Volcano Job, Queue and PodGroup stays
+		"clean-up-1x": *true | bool
+		// +usage=Stamps Helm's ownership on what 1.0.0 applied that the chart renders under the same names, its five CRDs among them, with Helm's keep policy on the CRDs, so every Volcano Job, Queue and PodGroup stays. It runs unless switched off here
 		// +ui:label=Take Over 1.x
-		"takeover-1x"?: {
-			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
-			// +ui:label=Enabled
-			enabled: *true | bool
-		}
+		"takeover-1x": *true | bool
 	}
 	// A field after migration, so the end marker below is no field's trailing comment, which joins its help.
 	_migrationEnd: true
