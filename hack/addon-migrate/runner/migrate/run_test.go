@@ -272,7 +272,7 @@ func TestRun(t *testing.T) {
 		r := require.New(t)
 		cli := setup(t, map[string]string{"move": touch("migration", "pre", "")}, nil)
 		o := options(PhasePre, "2.0.8")
-		o.Params.Entries = map[string]EntryParams{"mvoe": {}}
+		o.Params.Entries = map[string]bool{"mvoe": false}
 		r.EqualError(Run(ctx, cli, o), "migration parameter mvoe: crossplane has no entry by that name; it has move")
 		r.Empty(cm(t, cli, "touched"))
 	})
