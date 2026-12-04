@@ -26,7 +26,7 @@ parameter: {
 	if adminAccount {
 		// +usage=The kargo-admin Config holding the admin account, in vela-system, which the addon copies into kargo. A Secret of that name made in kargo by hand is used as it is. Name another Config to change the password
 		// +ui:label=Admin Secret
-		// +ui:optionsFrom=configs:kargo-admin
+		// +ui:optionsFrom=configs:kargo-admin;scope=shared
 		adminSecret: *"kargo-admin" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 	}
 	// +usage=Host name Kargo's UI and API are reached at, for its links and its sign-in redirects
