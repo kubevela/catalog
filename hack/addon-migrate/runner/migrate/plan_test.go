@@ -140,9 +140,8 @@ func TestPlan(t *testing.T) {
 	})
 
 	t.Run("a migration switched off on its own", func(t *testing.T) {
-		off := false
 		p := on()
-		p.Entries = map[string]EntryParams{"move": {Enabled: &off}}
+		p.Entries = map[string]bool{"move": false}
 		got, err := Plan([]Entry{entry("move", KindMigration, true), entry("other", KindMigration, true)},
 			Selection{Phase: PhasePre, From: from, To: to, Params: p})
 		require.NoError(t, err)
@@ -166,9 +165,8 @@ func TestPlan(t *testing.T) {
 	})
 
 	t.Run("a replacement that doesn't apply leaves the one it names in", func(t *testing.T) {
-		off := false
 		p := on()
-		p.Entries = map[string]EntryParams{"switched-off": {Enabled: &off}}
+		p.Entries = map[string]bool{"switched-off": false}
 		got, err := Plan([]Entry{
 			entry("a", KindMigration, true),
 			entry("b", KindMigration, true),
@@ -274,15 +272,15 @@ func TestParamsUnmarshal(t *testing.T) {
 	r.NoError(json.Unmarshal([]byte(`{
 		"enabled": true,
 		"attach": ["team-a"],
-		"crossplane-1-to-2": {"enabled": false, "allowExternalStores": true},
-		"takeover": {"releaseName": "cp"}
+		"crossplane-1-to-2": false,
+		"takeover": true
 	}`), &p))
 	r.True(p.Enabled)
 	r.Equal([]string{"team-a"}, p.Attach)
-	r.False(*p.Entries["crossplane-1-to-2"].Enabled)
-	r.Equal(map[string]interface{}{"allowExternalStores": true}, p.Entries["crossplane-1-to-2"].Properties)
-	r.Nil(p.Entries["takeover"].Enabled)
-	r.Equal(map[string]interface{}{"releaseName": "cp"}, p.Entries["takeover"].Properties)
+	r.Equal(map[string]bool{"crossplane-1-to-2": false, "takeover": true}, p.Entries)
+	r.False(enabled(p, "crossplane-1-to-2"))
+	r.True(enabled(p, "takeover"))
+	r.True(enabled(p, "unnamed"), "a migration the parameter doesn't name runs")
 
-	r.EqualError(json.Unmarshal([]byte(`{"takeover": true}`), &Params{}), "migration parameter takeover: want an object of its parameters")
+	r.EqualError(json.Unmarshal([]byte(`{"takeover": {"enabled": false}}`), &Params{}), "migration parameter takeover: want true or false")
 }

@@ -137,6 +137,16 @@ _from2x: {
 	}
 }
 
+"a migration switched off is passed to the Jobs as off, and they leave it out": _from2x & test.#AddonRender & {
+	parameter: migration: "takeover-2x": false
+	expect: application: spec: {
+		components: [{
+			name: =~"^cert-manager-migrate-pre-"
+			properties: cmd: [_, _, _, _, _, _, _, _, _, _, _, "-params", =~#""takeover-2x":false"#, _, _, _, _]
+		}] @contains()
+	}
+}
+
 "the migrations read the 2.x HelmRelease in the addon's namespace": _from2x & test.#AddonRender & {
 	parameter: namespace: "certs"
 	expect: application: spec: {
