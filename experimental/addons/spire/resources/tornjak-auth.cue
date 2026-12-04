@@ -20,6 +20,7 @@ tornjakAuth: {
 	dependsOn: ["spire"]
 	properties: objects: [
 		{
+			_stamped
 			apiVersion: "apps/v1"
 			kind:       "Deployment"
 			metadata: {
@@ -31,6 +32,7 @@ tornjakAuth: {
 				replicas: 1
 				selector: matchLabels: _authLabels
 				template: {
+					_stamped
 					metadata: labels: _authLabels
 					spec: {
 						automountServiceAccountToken: false
@@ -102,6 +104,7 @@ tornjakAuth: {
 			}
 		},
 		{
+			_stamped
 			apiVersion: "v1"
 			kind:       "Service"
 			metadata: {
@@ -115,6 +118,7 @@ tornjakAuth: {
 			}
 		},
 		{
+			_stamped
 			apiVersion: "networking.k8s.io/v1"
 			kind:       "Ingress"
 			metadata: {
@@ -164,6 +168,7 @@ tornjakPolicy: {
 			// sign-in proxy alone, or, without a sign-in, to no pod at all:
 			// a port-forward still reaches them, since it does not come
 			// through the pod network.
+			_stamped
 			apiVersion: "networking.k8s.io/v1"
 			kind:       "NetworkPolicy"
 			metadata: {

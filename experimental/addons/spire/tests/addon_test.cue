@@ -1035,3 +1035,123 @@ _partner: {
 	// Reported where the name is used.
 	expect: error: =~"secretRef.name: invalid value"
 }
+
+"without labels or patches the charts are installed as they render": test.#AddonRender & {
+	addon: ".."
+	expect: components: {
+		"spire-crds": properties: options: postRender?: _|_
+		spire: properties: options: postRender?:        _|_
+		"spire-ns": properties: objects: [{metadata: annotations?: _|_}, ...]
+	}
+}
+
+"labels and annotations go on what the charts render and on the addon's own objects": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		labels: {"acme.io/team": "identity", "acme.io/cost-center": "42"}
+		annotations: "acme.io/owner": "platform"
+		tornjak: {
+			enabled: true
+			auth: {
+				issuerURL:  "https://acme.okta.com"
+				clientID:   "abc"
+				secretName: "tornjak-oidc"
+				host:       "tornjak.acme.io"
+				emailDomains: ["acme.io"]
+			}
+		}
+		federation: partner: {
+			trustDomain:       "partner.example"
+			bundleEndpointURL: "https://spire.partner.example:8443"
+			endpointSPIFFEID:  "spiffe://partner.example/spire/server"
+		}
+	}
+	expect: components: {
+		"spire-crds": properties: options: postRender: {
+			kustomize?: _|_
+			cue: template: =~"metadata: \\{\"labels\":\\{.*\"acme.io/team\":\"identity\".*\\},\"annotations\":\\{\"acme.io/owner\":\"platform\"\\}\\}"
+		}
+		spire: properties: options: postRender: cue: template: =~"spec: template: metadata: \\{\"labels\""
+		"spire-ns": properties: objects: [{
+			metadata: {
+				labels: {
+					"acme.io/team":                       "identity"
+					"pod-security.kubernetes.io/enforce": "privileged"
+				}
+				annotations: "acme.io/owner": "platform"
+			}
+		}, {
+			metadata: labels: "acme.io/cost-center": "42"
+		}]
+		"tornjak-policy": properties: objects: [{metadata: labels: "acme.io/team": "identity"}]
+		"tornjak-auth": properties: objects: [{
+			kind: "Deployment"
+			metadata: labels: {"acme.io/team": "identity", "app.kubernetes.io/name": "tornjak-auth"}
+			spec: template: metadata: {
+				labels: {"acme.io/team": "identity", "app.kubernetes.io/name": "tornjak-auth"}
+				annotations: "acme.io/owner": "platform"
+			}
+		}, {
+			kind: "Service"
+			metadata: labels: "acme.io/team": "identity"
+		}, {
+			kind: "Ingress"
+			metadata: annotations: "acme.io/owner": "platform"
+		}]
+		"spire-federation": properties: objects: [{metadata: labels: "acme.io/team": "identity"}]
+	}
+}
+
+"annotations alone leave the labels out of the template": test.#AddonRender & {
+	addon: ".."
+	parameter: annotations: "acme.io/owner": "platform"
+	expect: components: spire: properties: options: postRender: cue: template: =~"metadata: \\{\"annotations\":\\{\"acme.io/owner\":\"platform\"\\}\\}"
+}
+
+"a chart's patches are handed on as they are": test.#AddonRender & {
+	addon: ".."
+	parameter: postRender: {
+		spire: kustomize: patches: [{
+			target: {kind: "DaemonSet", name: "spire-agent"}
+			patch: "- op: add\n  path: /spec/template/spec/tolerations\n  value: [{operator: Exists}]"
+		}]
+		crds: cue: template: "patch: metadata: labels: crd: \"yes\""
+	}
+	expect: components: {
+		spire: properties: options: postRender: {
+			cue?: _|_
+			kustomize: patches: [{target: {kind: "DaemonSet", name: "spire-agent"}, patch: =~"tolerations"}]
+		}
+		"spire-crds": properties: options: postRender: {
+			kustomize?: _|_
+			cue: template: "patch: metadata: labels: crd: \"yes\""
+		}
+	}
+}
+
+"kustomize patches and labels go together": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		labels: "acme.io/team": "identity"
+		postRender: spire: kustomize: images: [{name: "ghcr.io/spiffe/spire-server", digest: "sha256:abc"}]
+	}
+	expect: components: spire: properties: options: postRender: {
+		kustomize: images: [{digest: "sha256:abc"}]
+		cue: template: =~"acme.io/team"
+	}
+}
+
+"a template of one's own and labels cannot both be given for a chart": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		labels: "acme.io/team": "identity"
+		postRender: spire: cue: template: "patch: {}"
+	}
+	expect: error: =~"postRender.spire.cue cannot be given with labels or annotations"
+}
+
+"a Pod Security label of a namespace cannot be given another value": test.#AddonRender & {
+	addon: ".."
+	parameter: labels: "pod-security.kubernetes.io/enforce": "baseline"
+	expect: error: =~"conflicting values"
+}

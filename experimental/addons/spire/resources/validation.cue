@@ -69,6 +69,10 @@ _checks: {
 
 	"restartOnUpgrade has to be set, true or false, with valuesFrom or with values.spire-server.autoscaling: the addon cannot see how many server replicas they give, and restarting several at once stops them all": !_replicasUnknown || parameter.restartOnUpgrade != _|_
 
+	for chart in ["spire", "crds"] {
+		"postRender.\(chart).cue cannot be given with labels or annotations, which are put on with a template of the addon's own: put them in your template, or patch with postRender.\(chart).kustomize": !_stamps || _postRenderGiven[chart].cue == _|_
+	}
+
 	"federation: each trust domain can be federated with once": len(_federatedDomainSet) == len(_federatedDomains)
 
 	"values.spire-server.replicaCount is above 1 with the server's embedded database, which the replicas would each have their own copy of: give them one database with values.spire-server.dataStore.sql.databaseType": _replicas == 1 || _databaseType != "sqlite3"

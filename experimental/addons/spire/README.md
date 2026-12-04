@@ -57,6 +57,8 @@ Only for some features:
 - Tornjak: a network plugin that enforces NetworkPolicies, port ranges included. Behind a sign-in, also an
   ingress controller and an OIDC application at your identity provider.
 - Federation: a bundle endpoint the other side can reach, and theirs reachable from your SPIRE server.
+- `labels`, `annotations` and `postRender`: KubeVela 1.12.0 or later. See
+  [Labels, annotations and patches](#labels-annotations-and-patches).
 
 ## Install
 
@@ -107,6 +109,8 @@ kubectl -n spire-system get pods     # a spire-agent and a spiffe-csi-driver pod
 | `tornjak.enabled`, `tornjak.auth` | off | Tornjak, and its sign-in. See [Tornjak](#a-web-ui-tornjak). |
 | `values` | | Extra values for the [spire chart](https://github.com/spiffe/helm-charts-hardened/tree/main/charts/spire). |
 | `valuesFrom` | | Chart values read from Secrets or ConfigMaps, for what must not be written here. See [Secrets](#secrets). |
+| `labels`, `annotations` | | Put on every object the addon installs, pod templates included. See [Labels, annotations and patches](#labels-annotations-and-patches). |
+| `postRender.spire`, `postRender.crds` | | Patches for what each chart renders. Same section. |
 
 `values` is merged with what the other parameters produce. A value there replaces one from a parameter left at
 its default, and enabling fails if it contradicts a parameter you set:
@@ -143,6 +147,8 @@ contradicts something the addon owns. What is refused:
 - `valuesFrom`, or the server's autoscaling, without `restartOnUpgrade` set to `true` or `false`: the addon
   cannot see how many server replicas they give, and restarting several at once stops them all.
 - A value in `values` for something a parameter owns, as above.
+- A CUE template in `postRender` for a chart together with `labels` or `annotations`, which use a template
+  of the addon's own.
 
 The traits do the same for an application: `spiffe-helper` refuses two files with one name, a file mode or a
 mount path that is not one, and running as root; `spiffe-id` refuses a property it does not have, a lifetime
@@ -286,6 +292,77 @@ vela addon enable experimental/spire trustDomain=prod.acme.io \
 
 Installing from an OCI registry, and with a login, has been checked as far as KubeVela asking the registry
 for the right chart, not through to an install.
+
+### Labels, annotations and patches
+
+Some clusters admit a workload only with certain labels on it, and many teams want ownership or cost labels
+on everything they run. The chart can label the pods of some of its parts (`values.spire-server.podLabels`,
+`values.spire-agent.podLabels`) and has no setting for the StatefulSet, DaemonSets and Deployments
+themselves. `labels` and `annotations` cover all of it:
+
+```shell
+vela addon enable experimental/spire trustDomain=prod.acme.io \
+  'labels.acme\.io/team=identity' 'labels.acme\.io/cost-center=42' \
+  'annotations.acme\.io/owner=platform'
+```
+
+A dot inside a key is written `\.` on the command line, as above. They are put on:
+
+- every object the two charts render, CRDs and cluster-scoped objects included;
+- the pod template of every workload among them, so the pods carry them too;
+- the objects the addon writes itself: the namespaces, Tornjak's NetworkPolicy and sign-in proxy, and the
+  federation entries.
+
+And not on:
+
+- **The Jobs the chart runs as Helm hooks** at an install or an upgrade, with their ServiceAccounts and
+  roles. Helm does not pass hooks through patches. Where an admission policy refuses those Jobs, turn them
+  off with `values.global.installAndUpgradeHooks.enabled=false` and `values.global.deleteHooks.enabled=false`;
+  the chart's documentation says what they repair.
+- **The two namespaces once they exist.** KubeVela writes a namespace it shares only when it creates it, so
+  `labels` reach the namespaces at the first enable and a later change does not. Label them yourself
+  afterwards, or create them beforehand with `createNamespace=false`.
+- **What the `spiffe-id` trait creates**, and the pods of applications: those belong to the application.
+- The two ConfigMaps in which KubeVela keeps each release's record.
+
+A label the chart already sets cannot be given another value, and neither can the Pod Security labels of
+the namespaces: enabling, or the install, fails with `conflicting values`.
+
+They work by patching what the charts render, which KubeVela's `helmchart` component can do from 1.12.0.
+On an earlier KubeVela, enabling with any of these parameters is refused (`postRender ... field not
+allowed`) and nothing is changed; without them the addon installs as it always did.
+
+**Other patches.** `postRender.spire` and `postRender.crds` are handed, as they are, to the `postRender`
+option of the component that installs that chart: kustomize patches, a CUE template, or both. KubeVela's
+[post-render examples](https://github.com/kubevela/kubevela/tree/master/docs/examples/helmchart-postrender)
+show their form. This is for
+what neither a parameter nor `values` reaches, such as a toleration on an object the chart has no setting
+for, or an image pinned by digest. The parameter, written as YAML to be readable; on the command line a list
+entry is given as `'postRender.spire.kustomize.patches[0].patch=...'`:
+
+```yaml
+postRender:
+  spire:
+    kustomize:
+      patches:
+        - target: {kind: DaemonSet, name: spire-agent}
+          patch: |
+            - op: add
+              path: /spec/template/spec/priorityClassName
+              value: system-node-critical
+```
+
+Three things to know before using it:
+
+- The addon does not check what a patch changes. A patch can move an object out of its namespace, drop a
+  security context or rename the server, and the Pod Security levels and Tornjak's NetworkPolicy that the
+  parameters set up would no longer fit.
+- A patch that names an object stops matching, silently for kustomize, when a later chart version renames it.
+- A CUE template of your own cannot be combined, for the same chart, with `labels` or `annotations`. Put
+  the labels in your template, or use kustomize patches, which can.
+
+`labels` and `annotations` have been checked on a cluster with a KubeVela build from its main branch;
+`postRender` has been checked as far as the component receiving it unchanged.
 
 ## Golden paths
 

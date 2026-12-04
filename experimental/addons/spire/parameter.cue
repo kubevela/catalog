@@ -72,6 +72,23 @@ parameter: {
 			image: *"quay.io/oauth2-proxy/oauth2-proxy:v7.15.6" | string
 		}
 	}
+	// +usage=Labels put on every object the addon installs: those the two charts render, with the pod templates of their workloads, and those the addon writes itself. For clusters whose admission policies ask for labels on workloads, and for ownership or cost labels; the charts have a setting for the labels of some pods and none for the workloads themselves. Needs KubeVela 1.12.0 or later, whose helmchart component can patch what a chart renders. A label the chart already sets cannot be given another value here, and neither can the Pod Security labels of the namespaces. Three things do not get them: the Jobs the chart runs as Helm hooks at an install or upgrade, which Helm keeps from patches; the two namespaces once they exist, which KubeVela writes only when it creates them; and what the spiffe-id trait creates, which belongs to an application.
+	labels?: [string]: string
+	// +usage=Annotations, put on the same objects as labels and with the same conditions.
+	annotations?: [string]: string
+	// +usage=Patches for what the charts render, one set for each chart, handed as they are to the postRender option of KubeVela's helmchart component: kustomize patches, a CUE template, or both. See that component's documentation for their form. Needs KubeVela 1.12.0 or later. It is for what neither a parameter nor values can reach, and what it changes the addon does not check: a patch can undo the namespaces, the security contexts or the Tornjak policy the parameters set up, and one that names an object can stop matching when the chart's version changes. A CUE template cannot be given for a chart together with labels or annotations, which use that place themselves; put them in the template, or patch with kustomize.
+	postRender?: {
+		// +usage=For the spire chart.
+		spire?: {
+			kustomize?: {...}
+			cue?: template: string
+		}
+		// +usage=For the spire-crds chart.
+		crds?: {
+			kustomize?: {...}
+			cue?: template: string
+		}
+	}
 	// +usage=Values for the spire Helm chart read from Secrets or ConfigMaps, for what must not be written into the addon's parameters, such as a database password. Each is in the addon's namespace on the control plane, vela-system, and holds chart values as YAML under the key values.yaml unless key names another. Later entries override earlier ones, and values overrides them all.
 	valuesFrom?: [...{
 		kind: "Secret" | "ConfigMap"

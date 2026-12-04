@@ -49,7 +49,9 @@ _oneNamespace: parameter.serverNamespace == parameter.namespace
 			"pod-security.kubernetes.io/enforce": #level
 			"pod-security.kubernetes.io/audit":   #level
 			"pod-security.kubernetes.io/warn":    #level
+			...
 		}
+		...
 	}
 }
 
@@ -57,9 +59,9 @@ spireNamespace: {
 	name: "spire-ns"
 	type: "k8s-objects"
 	properties: objects: [
-		#namespace & {#name: parameter.namespace, #level: "privileged"},
+		_stamped & #namespace & {#name: parameter.namespace, #level: "privileged"},
 		if !_oneNamespace {
-			#namespace & {#name: parameter.serverNamespace, #level: "restricted"}
+			_stamped & #namespace & {#name: parameter.serverNamespace, #level: "restricted"}
 		},
 	]
 }
@@ -167,6 +169,9 @@ spireCRDs: {
 			createNamespace: false
 			wait:            parameter.waitForReady
 			timeout:         _helmTimeout
+			if len(_postRender.crds) > 0 {
+				postRender: _postRender.crds
+			}
 		}
 	}
 }
@@ -201,6 +206,9 @@ spire: {
 			// the controller manager whose webhook every change to SPIRE's
 			// resources has to pass.
 			recreatePods: _restartOnUpgrade
+			if len(_postRender.spire) > 0 {
+				postRender: _postRender.spire
+			}
 		}
 		if parameter.valuesFrom != _|_ {
 			valuesFrom: parameter.valuesFrom
@@ -219,6 +227,7 @@ spireFederation: {
 	// The controller manager validates these, so it has to be running.
 	dependsOn: ["spire"]
 	properties: objects: [for name, f in parameter.federation {
+		_stamped
 		apiVersion: "spire.spiffe.io/v1alpha1"
 		kind:       "ClusterFederatedTrustDomain"
 		metadata: "name": name
