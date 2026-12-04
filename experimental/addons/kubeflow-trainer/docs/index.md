@@ -185,6 +185,14 @@ vela config create datasets-s3 -n ml --template s3-credentials \
   accessKeyID=... secretAccessKey=... endpoint=https://s3.example.com region=eu-west-1
 ```
 
+To share one Config across namespaces, make it once in `vela-system` and copy it to each namespace that uses it.
+The copies are Secrets of the same name, so a job names it the same way everywhere:
+
+```shell
+vela config create hf-token -n vela-system --template huggingface-credentials token=hf_...
+vela config distribute hf-token -t local/ml -t local/research
+```
+
 A Config is written straight to a Secret of the same name, which Trainer's initializer reads its keys from. The job
 names the Secret, and never holds a credential itself, so none reaches the Application, its revisions, or the
 ResourceTracker that records what KubeVela applied.
