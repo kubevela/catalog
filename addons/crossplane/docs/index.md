@@ -392,7 +392,7 @@ kubectl -n vela-system logs -l app.oam.dev/name=addon-crossplane,batch.kubernete
 ```
 
 The Job keeps retrying, so the upgrade carries on by itself once what it named is fixed, or once you set a `version` it
-allows. To do one migration's part yourself instead, switch it off with `migration.<name>.enabled=false`.
+allows. To do one migration's part yourself instead, switch it off with `migration.<name>=false`.
 
 The Jobs run `ghcr.io/kubevela/addon-migrate:latest`, as the `crossplane-migrate` ServiceAccount, allowed only the
 objects the checks and migrations read and write. `migration.image` takes a mirror's copy.
