@@ -110,7 +110,7 @@ _from001: {
 				image: "ghcr.io/kubevela/addon-migrate:latest"
 				cmd: ["/migrate", "-addon", "crossplane", "-phase", "pre", "-target", "^2",
 					"-repo", "https://charts.crossplane.io/stable", "-chart", "crossplane",
-					"-params", #"{"enabled":false,"attach":["team-a"]}"#,
+					"-params", #"{"enabled":false,"attach":["team-a"],"takeover-001":true}"#,
 					"-context", #"{"namespace":"crossplane-system","installWith":"vela","record":{"name":"crossplane-migrate","namespace":"vela-system"}}"#,
 					"-defaults", #"{"release":"crossplane"}"#]
 			}
@@ -144,7 +144,7 @@ _from001: {
 		enabled: true
 		attach: ["team-a"]
 		image: "registry.example.com/addon-migrate:latest"
-		"takeover-001": enabled: false
+		"takeover-001": false
 	}
 	expect: components: "crossplane-migrate-access": properties: {
 		objects: [{
@@ -157,7 +157,7 @@ _from001: {
 			name: =~"^crossplane-migrate-pre-"
 			properties: {
 				image: "registry.example.com/addon-migrate:latest"
-				cmd: [_, _, _, _, _, _, _, _, _, _, _, "-params", #"{"enabled":true,"attach":["team-a"],"takeover-001":{"enabled":false}}"#, _, _, _, _]
+				cmd: [_, _, _, _, _, _, _, _, _, _, _, "-params", #"{"enabled":true,"attach":["team-a"],"takeover-001":false}"#, _, _, _, _]
 			}
 		}] @contains()
 	}

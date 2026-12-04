@@ -335,13 +335,9 @@ values?: {...}
 		// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/addon-migrate
 		// +ui:label=Image
 		image?: string
-		// +usage=Takes over the release the 0.0.1 addon installed with Flux, so the chart upgrades it in place, by suspending the 0.0.1 HelmRelease and recording its release
+		// +usage=Takes over the release the 0.0.1 addon installed with Flux, so the chart upgrades it in place, by suspending the 0.0.1 HelmRelease and recording its release. It runs unless switched off here
 		// +ui:label=Take Over 001
-		"takeover-001"?: {
-			// +usage=Run this migration, or leave it to one of your own. It runs unless switched off here
-			// +ui:label=Enabled
-			enabled: *true | bool
-		}
+		"takeover-001": *true | bool
 	}
 	// A field after migration, so the end marker below is no field's trailing comment, which joins its help.
 	_migrationEnd: true
