@@ -224,6 +224,7 @@ template: {
 			uri: =~"^(hf|s3)://.+"
 			// +usage=A huggingface-credentials or s3-credentials Config in the job's namespace, for a private dataset
 			// +ui:label=Credentials
+			// +ui:optionsFrom=configs:huggingface-credentials,s3-credentials
 			credentials?: =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
 		}
 		// +usage=A model the runtime's model initializer fetches into /workspace/model before the nodes start. Needs a runtime with initializers
@@ -236,6 +237,7 @@ template: {
 			uri: =~"^(hf|s3)://.+"
 			// +usage=A huggingface-credentials or s3-credentials Config in the job's namespace, for a private or gated model
 			// +ui:label=Credentials
+			// +ui:optionsFrom=configs:huggingface-credentials,s3-credentials
 			credentials?: =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
 		}
 		// +usage=Longest the job may run, in seconds, before Trainer fails it
