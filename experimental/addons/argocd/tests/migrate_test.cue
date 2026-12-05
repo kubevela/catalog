@@ -92,8 +92,6 @@ _from0x: {
 				{apiGroups: ["apps"], resources: ["statefulsets"], resourceNames: ["argocd-application-controller"], verbs: ["get", "delete"]},
 				// Stamping a role or binding means holding what it grants: escalate and bind, on these names only.
 				{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterroles"], resourceNames: ["argocd-application-controller"], verbs: ["get", "patch", "escalate", "bind"]},
-				{apiGroups: ["core.oam.dev"], resources: ["componentdefinitions"], resourceNames: ["argo-app", "argocd-cluster-credential", "argocd-project", "argocd-repository-credential", "helm"], verbs: ["get", "delete"]},
-				{apiGroups: ["core.oam.dev"], resources: ["applications"], verbs: ["list"]},
 			] @contains()
 		}] @contains()
 	}
@@ -109,6 +107,17 @@ _from0x: {
 				selector: componentNames: ["argocd-namespace", "argocd-resources", "appProject"]
 				propagation: "orphan"
 			}]
+		}] @contains()
+	}
+}
+
+// KubeVela's addon upgrade removes 0.1.0's unused definitions itself, so the clean-up leaves them to it.
+"the clean-up touches no definitions and needs no access to them": _from0x & test.#AddonRender & {
+	expect: components: {
+		"argocd-migrations": properties: objects: [{kind: "ConfigMap", data: "clean-up-0x": !~"ComponentDefinition|definitions that no Application"}]
+		"argocd-migrate-access": properties: objects: [{
+			kind: "ClusterRole"
+			rules: [...{apiGroups: [...!="core.oam.dev"]}]
 		}] @contains()
 	}
 }

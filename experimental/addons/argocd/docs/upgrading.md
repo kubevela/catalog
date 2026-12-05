@@ -15,7 +15,7 @@ application controller and repo server, whose selectors the chart changes and Ku
 deletes what 0.1.0 left that holds no state. [What an upgrade runs](#what-an-upgrade-runs) lists each step, in order.
 The `argocd` namespace and the `default` AppProject are left in place, released from the addon.
 
-The upgrade also deletes 0.1.0's definitions. 1.0.0 replaces them like this:
+KubeVela's addon upgrade deletes 0.1.0's definitions, since 1.0.0 doesn't ship them. 1.0.0 replaces them like this:
 
 | 0.1.0 definition | In 1.0.0 |
 | --- | --- |
@@ -25,8 +25,8 @@ The upgrade also deletes 0.1.0's definitions. 1.0.0 replaces them like this:
 | `argocd-repository-credential` | `argocd/v1alpha1/repository`, which takes no credentials: they go in a `repo-creds` Secret you write yourself. See [Repositories and their credentials](/addons/catalog/argocd/guide#repositories-and-their-credentials). |
 | `argocd-project` | `argocd/v1alpha1/app-project`. 0.1.0's never applied on KubeVela 1.12. |
 
-A 0.1.0 definition an Application still uses is kept until the Application moves off it, so the upgrade breaks
-nothing. It still belongs to the addon, so disabling argocd deletes it.
+A 0.1.0 definition an Application still uses is kept, marked deprecated, until the Application moves off it, so the
+upgrade breaks nothing. It still belongs to the addon, so disabling argocd deletes it.
 
 Where the fluxcd addon runs too, 0.1.0's `helm` replaced fluxcd's when 0.1.0 was enabled, so the upgrade leaves the
 cluster with no `helm` definition. Put fluxcd's back afterwards:

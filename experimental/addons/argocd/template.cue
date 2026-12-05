@@ -96,9 +96,6 @@ _migrate: {
 		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["roles"], resourceNames: ["argocd-application-controller"], verbs: ["get", "patch", "escalate", "bind"]},
 		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["rolebindings"], resourceNames: ["argocd-application-controller", "argocd-redis"], verbs: ["get", "patch", "delete"]},
 		{apiGroups: ["networking.k8s.io"], resources: ["networkpolicies"], resourceNames: ["argocd-application-controller-network-policy", "argocd-redis-network-policy", "argocd-repo-server-network-policy"], verbs: ["get", "delete"]},
-		{apiGroups: ["core.oam.dev"], resources: ["componentdefinitions"], resourceNames: ["argo-app", "argocd-cluster-credential", "argocd-project", "argocd-repository-credential", "helm"], verbs: ["get", "delete"]},
-		// The clean-up leaves a 0.1.0 definition any Application still names.
-		{apiGroups: ["core.oam.dev"], resources: ["applications"], verbs: ["list"]},
 	]
 }
 
