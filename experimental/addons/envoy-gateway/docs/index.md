@@ -62,7 +62,8 @@ proxies until a controller takes them again.
 
 It also leaves some of what the chart makes through its Helm hooks, which no uninstall deletes: the Secrets certgen
 made (`envoy`, `envoy-gateway`, `envoy-oidc-hmac` and `envoy-rate-limit`), the namespace, and a cluster-wide
-MutatingWebhookConfiguration, `envoy-gateway-topology-injector.<namespace>`. certgen's own ServiceAccount, Role,
+MutatingWebhookConfiguration, `envoy-gateway-topology-injector.<namespace>` (Argo CD deletes that one with its
+Application; the other installers leave it). certgen's own ServiceAccount, Role,
 ClusterRole and bindings are hooks too, but go as soon as each install or upgrade has run certgen, so nothing of them
 is left to clear. The webhook fails open, so it does no harm, but it points at a Service that's gone. Once nothing else
 of yours is in the namespace, clear them on each cluster the addon ran on:
