@@ -1,0 +1,17 @@
+annotations:
+  addon.name: agent-substrate
+  system.kubernetes: '>=1.35.0'
+  system.vela: '>=v1.12.0-alpha.1'
+apiVersion: v2
+appVersion: 0.2.1
+description: Agent Substrate, a Kubernetes-native runtime for stateful AI agents,
+  installed declaratively with its database, keys and certificate controller.
+home: https://github.com/agent-substrate/substrate
+icon: https://raw.githubusercontent.com/agent-substrate/substrate/main/logo/substrate.png
+keywords:
+- experimental
+- ai
+- agents
+name: agent-substrate
+type: library
+version: 0.2.1

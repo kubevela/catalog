@@ -1,0 +1,5 @@
+definition: workerpool.cue
+output:
+  spec: {replicas: 1}
+want: false
+message: 0/1 workers ready

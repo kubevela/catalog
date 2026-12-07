@@ -1,0 +1,10 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: team-a}
+spec:
+  components:
+    - name: team-pool
+      type: workerpool
+      properties:
+        sandboxClass: microvm
+        workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0

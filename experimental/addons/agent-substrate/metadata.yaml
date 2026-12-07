@@ -1,5 +1,5 @@
 name: agent-substrate
-version: 0.2.1
+version: 0.3.0
 description: Agent Substrate, a Kubernetes-native runtime for stateful AI agents, installed declaratively with its database, keys and certificate controller.
 icon: https://raw.githubusercontent.com/agent-substrate/substrate/main/logo/substrate.png
 url: https://github.com/agent-substrate/substrate

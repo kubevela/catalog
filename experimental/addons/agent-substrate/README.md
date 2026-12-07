@@ -13,6 +13,7 @@ In dependency order:
 3. The `substrate-crds`, `substrate-podcert`, `substrate-atelet` and `substrate` Helm charts from `oci://ghcr.io/kagent-dev/substrate/helm`.
 4. A shared PostgreSQL in `ate-system` (certificate authentication, 500Mi volume) with Substrate's roles and schema.
 5. A NetworkPolicy that lets the API server, and namespaces labelled `ate.dev/database-access=true`, reach the database.
+6. The `workerpool` component definition (see below).
 
 ## Enable
 
@@ -50,6 +51,31 @@ vela addon enable experimental/agent-substrate \
 The node role still needs pull access to the repository. Leave both empty on nodes
 without a provider, such as Kind: atelet mounts the paths from the host and will not start
 if they are missing.
+
+## The workerpool component
+
+The addon installs one component definition, `workerpool`. It writes one `ate.dev/v1` WorkerPool, with parameters checked against the substrate 1.0.0 CRD. Agents can only use a pool in their own namespace, so every namespace with agents needs one.
+
+| Parameter | Default | Becomes |
+| --- | --- | --- |
+| `replicas` | `1` | `spec.replicas` |
+| `sandboxClass` | `gvisor` (or `microvm`) | the one `spec.sandboxClasses` entry; cannot change after creation |
+| `sandboxConfig` | unset: the class's default SandboxConfig | `configRef.name` |
+| `workerImage` | `ghcr.io/kagent-dev/substrate/ateworker-<sandboxClass>:v1.0.0` | `spec.workerImage`. Set it when `chartVersion` is not `1.0.0` |
+| `podLabels`, `podAnnotations`, `resources`, `nodeSelector`, `tolerations`, `nodeAffinity`, `priorityClassName` | unset | `spec.template` |
+| `serviceAccount` | unset: Substrate creates and uses `ateworker` | `spec.template.serviceAccountName` (must exist) |
+
+`vela dry-run` refuses a pool name over 63 characters, a `workerImage` built for the other sandbox class (`ateworker-microvm` with `gvisor`), and pod label or annotation keys in `ate.dev`. The pool is healthy once its sandbox class resolved to a SandboxConfig (condition `Resolved`) and `readyReplicas` reached `replicas`; the status message says which.
+
+`podLabels` go on the worker pods. The WorkerPool's own labels (`metadata.labels`, set with a trait) are the ones Substrate copies to the registered workers, and the ones schedulers select by. For kagent, the kagent addon's `kagent-worker` trait sets them.
+
+### Tests
+
+```shell
+uv run --no-project --with pyyaml python3 tests/run_tests.py [filter]
+```
+
+Render cases in `tests/render/` go through `vela dry-run --offline`; health cases in `tests/health/` evaluate the health policy with `cue`. The runner is [`hack/addons/definition-tests/definition_tests.py`](../../../hack/addons/definition-tests/definition_tests.py). They prove the template and its checks; the CRD's admission rules and the controller are not exercised.
 
 ## Disabling deletes the data
 

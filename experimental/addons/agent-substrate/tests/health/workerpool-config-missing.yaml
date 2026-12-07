@@ -1,0 +1,12 @@
+definition: workerpool.cue
+output:
+  spec: {replicas: 1}
+  status:
+    replicas: 1
+    readyReplicas: 1
+    sandboxClasses:
+      - name: microvm
+        conditions:
+          - {type: Resolved, status: "False", reason: DefaultConfigNotFound}
+want: false
+message: "sandbox class microvm is not resolved: DefaultConfigNotFound"
