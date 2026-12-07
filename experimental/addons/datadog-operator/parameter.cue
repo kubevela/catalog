@@ -7,10 +7,60 @@ parameter: {
 	// +ui:optionsFrom=clusters
 	// +ui:label=Clusters
 	clusters?: [...string]
-	// +usage=Secret in the datadog namespace, on every cluster, holding your Datadog API key as api-key and application key as app-key. Create it before enabling the addon: the operator and the agent read their keys from it, and the addon never takes a key itself
+	// +usage=Secret in the datadog namespace, on every cluster, holding your Datadog API key as api-key and application key as app-key. Create it before enabling the addon: the operator and the agent read their keys from it, and the addon never takes a key itself. With secretSource external-secrets, the Secret External Secrets keeps there instead
 	// +ui:label=Credentials Secret
 	// +ui:placeholder=datadog-secret
 	credentialsSecret: *"datadog-secret" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+
+	// --- shared secret source parameters: synced from hack/addon-secret-source/parameter.cue, do not edit ---
+// +usage=Where the addon's credentials come from: inline, typed into this addon's own parameters (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
+// +ui:section=Credentials
+// +ui:label=Secret Source
+secretSource: *"inline" | "external-secrets"
+if secretSource == "external-secrets" {
+	// +usage=The store the credentials come from. Each one's remote key is set beside the credential it replaces
+	// +ui:section=Credentials
+	// +ui:label=Secret Store
+	secretStore: {
+		// +usage=The store's name
+		// +ui:label=Name
+		// +ui:placeholder=platform
+		name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+		// +usage=ClusterSecretStore, or a SecretStore in the namespace the credentials go to
+		// +ui:label=Kind
+		kind: *"ClusterSecretStore" | "SecretStore"
+		// +usage=How often External Secrets reads the store again, as a duration such as 1h or 15m. A rotated credential reaches the addon's Secret at the next read
+		// +ui:label=Refresh Interval
+		refreshInterval: *"1h" | =~"^([0-9]+(\\.[0-9]+)?(ms|s|m|h))+$"
+	}
+}
+	// --- end shared secret source parameters ---
+	if secretSource == "external-secrets" {
+		// +usage=Where the Datadog API key lives in the store. External Secrets writes it into credentialsSecret as api-key
+		// +ui:section=Credentials
+		// +ui:label=API Key
+		apiKey: {
+			// +usage=The store's key holding it
+			// +ui:label=Key
+			// +ui:placeholder=datadog/api-key
+			key: =~"."
+			// +usage=The property within it holding the key, for a structured secret
+			// +ui:label=Property
+			property?: =~"."
+		}
+		// +usage=Where the Datadog application key lives in the store. External Secrets writes it into credentialsSecret as app-key
+		// +ui:section=Credentials
+		// +ui:label=Application Key
+		appKey: {
+			// +usage=The store's key holding it
+			// +ui:label=Key
+			// +ui:placeholder=datadog/app-key
+			key: =~"."
+			// +usage=The property within it holding the key, for a structured secret
+			// +ui:label=Property
+			property?: =~"."
+		}
+	}
 	// +usage=The Datadog site your organisation is on, as in the address you sign in at: datadoghq.com (US1), us3.datadoghq.com, us5.datadoghq.com, datadoghq.eu (EU1), ap1.datadoghq.com, ap2.datadoghq.com, uk1.datadoghq.com, ddog-gov.com (US1-FED) or us2.ddog-gov.com
 	// +ui:label=Site
 	site: *"datadoghq.com" | "us3.datadoghq.com" | "us5.datadoghq.com" | "datadoghq.eu" | "ap1.datadoghq.com" | "ap2.datadoghq.com" | "uk1.datadoghq.com" | "ddog-gov.com" | "us2.ddog-gov.com"

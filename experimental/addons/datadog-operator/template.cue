@@ -51,6 +51,49 @@ _install: {
 	keepCRDs: [if parameter.values.datadogCRDs.keepCrds != _|_ {parameter.values.datadogCRDs.keepCrds}, parameter.keepCRDs][0]
 }
 
+// With keys from External Secrets, an ExternalSecret keeps credentialsSecret on every cluster. The operator can't start
+// without it, so it goes first, after the namespace it lives in, which the addon takes over if it is already there and
+// never deletes. The namespace is a component of its own: KubeVela dry-runs a component's objects before applying any.
+if parameter.secretSource == "external-secrets" {
+	_secretSource: secrets: "\(parameter.credentialsSecret)": {
+		namespace: _install.namespace
+		data: {"api-key": parameter.apiKey, "app-key": parameter.appKey}
+	}
+}
+_credentials: {
+	let NS = "datadog-namespace"
+	let N = "datadog-credentials"
+	name: N
+	on:   parameter.chartInstall && parameter.secretSource == "external-secrets"
+	components: [if on {
+		name: NS
+		type: "k8s-objects"
+		properties: objects: [{apiVersion: "v1", kind: "Namespace", metadata: name: _install.namespace}]
+	}, if on {
+		name: N
+		type: "k8s-objects"
+		dependsOn: [NS]
+		properties: objects: [for c in _secretSource.components for o in c.properties.objects {o}]
+	}]
+	policies: [if on {
+		type: "take-over"
+		name: "datadog-namespace-take-over"
+		properties: rules: [{selector: {componentNames: [NS], resourceTypes: ["Namespace"]}}]
+	}, if on {
+		type: "garbage-collect"
+		name: "datadog-namespace-keep"
+		properties: rules: [{selector: {componentNames: [NS], resourceTypes: ["Namespace"]}, strategy: "never"}]
+	}]
+}
+// The install's components, each made to wait for the credentials when there are any.
+_installComponents: [for c in _install.components {
+	if !_credentials.on {c}
+	if _credentials.on {
+		{for k, v in c if k != "dependsOn" {(k): v}}
+		dependsOn: [if c.dependsOn != _|_ for d in c.dependsOn {d}, _credentials.name]
+	}
+}]
+
 // KubeVela records every object it applies, the helmchart component's values and the DatadogAgent included, in the
 // ResourceTracker, so keys are only ever read from the Secret people create.
 _keys: [
@@ -114,8 +157,8 @@ output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}, for c in _agent {c}]
-		policies: [for p in _install.policies {p}, {
+		components: [for c in _installComponents {c}, for c in _credentials.components {c}, for c in _agent {c}]
+		policies: [for p in _install.policies {p}, for p in _credentials.policies {p}, {
 			// The operator removes the agents through the DatadogAgentInternal's finalizer, so it must outlive the
 			// DatadogAgent, which stays until that has run.
 			type: "garbage-collect"

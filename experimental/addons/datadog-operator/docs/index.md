@@ -60,10 +60,29 @@ datadog-operator version=2.33.0`.
 The addon never takes a key. KubeVela records every object it applies in the cluster's ResourceTracker, the chart's
 values and the DatadogAgent included, so a key in either would be stored there in plain text. The operator and the agent
 read the keys from the Secret `credentialsSecret` names, `datadog-secret` by default, as `api-key` and `app-key`; a key
-in `values` or in `agentSpec.global.credentials` is refused. The Secret is yours: the addon neither makes nor deletes it.
+in `values` or in `agentSpec.global.credentials` is refused. The Secret is yours: the addon neither makes nor deletes it,
+unless its keys come from a secret store (below).
 
 The application key is what the operator writes to Datadog's API with, so it needs the scopes for whatever the
 `apiResources` controllers you turn on manage (monitors, SLOs, dashboards, synthetics and so on).
+
+### Keys from a secret store
+
+With `secretSource=external-secrets`, the keys come from a store you already run instead of a Secret you make on each
+cluster. The addon makes an ExternalSecret that keeps `credentialsSecret` in `datadog` on every cluster it deploys to,
+before the operator, and applies the `datadog` namespace for it, taking it over if it is already there. It needs the
+[external-secrets](/addons/catalog/external-secrets) addon 1.0.0 or later, which `vela addon enable` installs first,
+and the store on every one of those clusters. `apiKey.key` and `appKey.key` are where the keys sit in the store, with
+`property` for a structured secret:
+
+```shell
+vela addon enable datadog-operator site=datadoghq.eu secretSource=external-secrets \
+  secretStore.name=platform apiKey.key=datadog/api-key appKey.key=datadog/app-key
+```
+
+`secretStore.kind` is `ClusterSecretStore` by default; a `SecretStore` has to be in `datadog`. External Secrets reads
+the store again every `secretStore.refreshInterval`, an hour by default, and the pods take a rotated key when they
+restart, as above.
 
 ### The agent
 
@@ -119,7 +138,8 @@ Disabling the addon is refused while Applications still use its definitions. Del
 runs, so it removes what they made in Datadog. A Datadog resource left in a CRD with no operator is never reconciled,
 and what it made in Datadog stays there.
 
-The Secret is yours and stays. With `keepCRDs` (the default) the Datadog CRDs stay too, whichever installer, with
+The Secret is yours and stays; with `secretSource=external-secrets`, the ExternalSecret and the Secret it kept go after
+the operator, and the `datadog` namespace stays. With `keepCRDs` (the default) the Datadog CRDs stay too, whichever installer, with
 anything still in them: with `features.autoscaling`, that includes the cluster-wide DatadogPodAutoscalerClusterProfiles
 `datadog-optimize-balance`, `datadog-optimize-cost` and `datadog-optimize-performance`. With `keepCRDs=false` the vela
 installer, Flux and Argo CD all delete the CRDs, and every Datadog resource on the cluster with them, without the
