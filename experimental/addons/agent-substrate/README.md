@@ -77,6 +77,8 @@ uv run --no-project --with pyyaml python3 tests/run_tests.py [filter]
 
 Render cases in `tests/render/` go through `vela dry-run --offline`; health cases in `tests/health/` evaluate the health policy with `cue`. The runner is [`hack/addons/definition-tests/definition_tests.py`](../../../hack/addons/definition-tests/definition_tests.py). They prove the template and its checks; the CRD's admission rules and the controller are not exercised.
 
+Checked on a cluster on 2026-12-07 (EKS, Kubernetes 1.37, KubeVela 1.12.0-alpha.3): the addon reached `running` with every `ate-system` pod up, and a `workerpool` component with the kagent addon's `kagent-worker` trait became Resolved and Ready, with health message `1/1 workers ready`.
+
 ## Disabling deletes the data
 
 `vela addon disable agent-substrate` removes the namespaces this addon created. That deletes the database (actor state and anything kagent stored), the snapshot store, and the generated keys. Enabling again creates new keys. Back up the database first if you need it.
@@ -84,6 +86,8 @@ Render cases in `tests/render/` go through `vela dry-run --offline`; health case
 ## Limitations
 
 - The certificate authorities expire after 365 days and nothing rotates them.
+- From Kubernetes 1.37 the API server serves the pod certificate and trust bundle APIs only as `certificates.k8s.io/v1`, which kubelets before 1.37 cannot read. Every node needs a 1.37 kubelet, or the pods stay in `Init` with `ClusterTrustBundle projection is not supported in static kubelet mode`.
+- vela-core's Application webhook downloads each chart within its 10-second timeout. On a fresh vela-core the first `vela addon enable` can fail with `context deadline exceeded` until the charts are cached; run it again.
 - The snapshot store keys are generated once by the bootstrap Job and kept on reruns.
 - Do not upgrade a 0.1.0 install in place. 0.2.0 turns the database from a Deployment into a StatefulSet on the same volume, so the old and new pods would both claim it, and 0.1.0 keeps its `rustfsadmin` keys. Disable both addons and enable them again (this deletes the data).
 - The database setup runs `kubectl exec` from a Job. Its Role only allows that on the database pod, `kagent-postgresql-0`.
