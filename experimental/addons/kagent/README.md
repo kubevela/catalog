@@ -96,6 +96,8 @@ uv run --no-project --with pyyaml python3 tests/run_tests.py [filter]
 
 `tests/render/<case>/app.yaml` goes through `vela dry-run --offline` with this addon's definitions and agent-substrate's (for `kagent-worker` on a `workerpool`). The output has to contain `expected.yaml`, or the run has to fail with each line of `error.txt`. `tests/health/*.yaml` evaluates a definition's `healthPolicy` with `cue` against a status, and its `customStatus` message when the case gives one. The runner is [`hack/addons/definition-tests/definition_tests.py`](../../../hack/addons/definition-tests/definition_tests.py). These tests prove the templates and the CUE-side checks. Admission (the CRDs' own CEL) and the controller are not exercised.
 
+Checked on a cluster on 2026-12-07 (EKS, Kubernetes 1.37, KubeVela 1.12.0-alpha.3, both addons 0.3.0). One Application in `kagent` with all eight definitions reached `running`. Every component's health message matched its `customStatus`: WorkerPool `1/1 workers ready`, ModelConfig `Accepted=True ResolvedRefs=True`, Agent `Ready=True ActorTemplate golden snapshot is ready` (with a `kagent-egress` EgressPolicy), and a `webservice` with `kagent-mcp-endpoint` whose RemoteMCPServer was Accepted with 126 tools discovered. For three error cases (two auth methods, two prompts, memory on a claude harness), the raw CR was also rejected by the CRD's CEL on `kubectl apply --dry-run=server`. For the harness case CEL gives a different message, about setting exactly one of `kagent`, `codex`, `claude` and `byo`. No model call was made; the model key was a placeholder.
+
 ## Parameters
 
 | Name | Default | Description |
