@@ -12,7 +12,7 @@ parameter: {
 	// +ui:optionsFrom=clusters
 	// +ui:label=Clusters
 	clusters?: [...string]
-	// +usage=The gitea-admin Config holding the admin account's username and password, in vela-system, which the addon copies into gitea. Gitea waits for it until it exists. A Secret of that name made in gitea by hand is used as it is. Naming another one is how to change the admin
+	// +usage=The gitea-admin Config holding the admin account's username and password, in vela-system, which the addon copies into gitea. Gitea waits for it until it exists. A Secret of that name made in gitea by hand is used as it is. Naming another one is how to change the admin. With secretSource external-secrets, it names the Secret External Secrets keeps in gitea instead
 	// +ui:label=Admin Secret
 	// +ui:optionsFrom=configs:gitea-admin;scope=shared
 	adminSecret: *"gitea-admin" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
@@ -26,6 +26,46 @@ parameter: {
 	// +ui:optionLabel=initialOnlyNoReset:Set once
 	// +ui:optionLabel=initialOnlyRequireReset:Set once, change at first sign-in
 	adminPasswordMode: *"keepUpdated" | "initialOnlyNoReset" | "initialOnlyRequireReset"
+	// --- shared secret source parameters: synced from hack/addon-secret-source/parameter.cue, do not edit ---
+// +usage=Where the addon's credentials come from: inline, typed into this addon's own parameters (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
+// +ui:section=Credentials
+// +ui:label=Secret Source
+secretSource: *"inline" | "external-secrets"
+if secretSource == "external-secrets" {
+	// +usage=The store the credentials come from. Each one's remote key is set beside the credential it replaces
+	// +ui:section=Credentials
+	// +ui:label=Secret Store
+	secretStore: {
+		// +usage=The store's name
+		// +ui:label=Name
+		// +ui:placeholder=platform
+		name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+		// +usage=ClusterSecretStore, or a SecretStore in the namespace the credentials go to
+		// +ui:label=Kind
+		kind: *"ClusterSecretStore" | "SecretStore"
+		// +usage=How often External Secrets reads the store again, as a duration such as 1h or 15m. A rotated credential reaches the addon's Secret at the next read
+		// +ui:label=Refresh Interval
+		refreshInterval: *"1h" | =~"^([0-9]+(\\.[0-9]+)?(ms|s|m|h))+$"
+	}
+}
+	// --- end shared secret source parameters ---
+	if secretSource == "external-secrets" {
+		// +usage=Where the admin account's username and password live in the store. External Secrets keeps them in the Secret adminSecret names, in gitea, in place of the copy from the gitea-admin Config
+		// +ui:section=Credentials
+		// +ui:label=Admin Credentials
+		adminCredentials: {
+			// +usage=The store's key holding them
+			// +ui:label=Key
+			// +ui:placeholder=gitea/admin
+			key: =~"."
+			// +usage=The property within it holding the username
+			// +ui:label=Username Property
+			usernameProperty: *"username" | =~"."
+			// +usage=The property within it holding the password
+			// +ui:label=Password Property
+			passwordProperty: *"password" | =~"."
+		}
+	}
 	// +usage=Where Gitea keeps its data. sqlite: a file on Gitea's volume, nothing else to run. external: a PostgreSQL, MySQL or SQL Server database you run, set in externalDatabase
 	// +ui:label=Database
 	// +ui:optionLabel=sqlite:SQLite
@@ -58,6 +98,17 @@ parameter: {
 				name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 				// +usage=Key in the Secret holding the password
 				key: *"password" | string
+			}
+			// +usage=Where the password lives in the store, with secretSource external-secrets, if External Secrets should keep the Secret passwordSecret names. Unset: Gitea reads that Secret as it is
+			// +ui:label=Password in the Store
+			passwordRemoteRef?: {
+				// +usage=The store's key holding it
+				// +ui:label=Key
+				// +ui:placeholder=gitea/database
+				key: =~"."
+				// +usage=The property within it holding the password, for a structured secret
+				// +ui:label=Property
+				property?: =~"."
 			}
 			// +usage=For PostgreSQL, how Gitea uses TLS to the database: disable, require, verify-ca or verify-full. Default: the driver's
 			// +ui:advanced

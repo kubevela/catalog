@@ -95,6 +95,37 @@ vela config delete gitea-admin
 
 A new `username` makes a second admin account beside the first, which stays until you remove it in Gitea.
 
+### Credentials from a secret store
+
+With `secretSource=external-secrets`, the admin's username and password come from a store you already run (Vault, AWS
+Secrets Manager, and the rest External Secrets reads) instead of a Config. The addon then makes an ExternalSecret that
+keeps the Secret `adminSecret` names in `gitea`, and runs no copy Job. It needs the
+[external-secrets](/addons/catalog/external-secrets) addon 1.0.0 or later, which `vela addon enable` installs first,
+and a store on every cluster Gitea goes to. `adminCredentials.key` is where the credentials sit in the store, with
+`username` and `password` as its properties unless `usernameProperty` and `passwordProperty` say otherwise:
+
+```shell
+vela addon enable gitea secretSource=external-secrets secretStore.name=platform \
+  adminCredentials.key=gitea/admin
+```
+
+`secretStore.kind` is `ClusterSecretStore` by default; a `SecretStore` has to be in `gitea`. External Secrets reads
+the store again every `secretStore.refreshInterval`, an hour by default, so a password rotated in the store reaches the
+Secret within that, and Gitea at its next restart with `keepUpdated`.
+
+With an external database, `externalDatabase.passwordRemoteRef` has External Secrets keep the database password's
+Secret too, under the name and key `passwordSecret` gives:
+
+```shell
+vela addon enable gitea secretSource=external-secrets secretStore.name=platform \
+  adminCredentials.key=gitea/admin database=external externalDatabase.host=postgres.db.svc:5432 \
+  externalDatabase.user=gitea externalDatabase.passwordSecret.name=gitea-db \
+  externalDatabase.passwordRemoteRef.key=gitea/database externalDatabase.passwordRemoteRef.property=password
+```
+
+Without it, Gitea reads that Secret as you made it. The ExternalSecrets go in with the chart, into the namespace it
+makes, so they work the same with Flux and Argo CD, and go with the chart on disable, their Secrets with them.
+
 Already running gitea, from a `helm install`, your own Argo CD Application or a Flux HelmRelease? [Already running
 gitea?](/addons/catalog/gitea/already-running) has what the addon does with it, what it refuses, and how to hand it
 over.
@@ -166,7 +197,7 @@ With `keepData` on, the default, disabling the addon leaves the `gitea-shared-st
 it, whichever installer installed Gitea: KubeVela's installer is told never to delete it, Flux uninstalls through Helm,
 which honours the claim's `helm.sh/resource-policy: keep`, and Argo CD honours its `Delete=false`. Enabling the addon
 again, with any installer, picks the claim up, repositories and all. The `gitea` namespace stays too. The copy of the
-admin Secret in it goes with the chart, but one you made there yourself stays. The `gitea-admin` and `gitea-access` Configs stay
+admin Secret in it, or the Secrets External Secrets kept, go with the chart, but one you made there yourself stays. The `gitea-admin` and `gitea-access` Configs stay
 too, though their status reads `Error` while the addon is disabled, since their templates go with it; it clears when
 the addon is enabled again. To clear them out:
 

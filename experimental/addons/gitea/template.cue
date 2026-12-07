@@ -43,8 +43,32 @@ _copy: _adminCopy & {
 	#name:      "gitea"
 	#namespace: "gitea"
 	#secret:    parameter.adminSecret
-	#on:        parameter.chartInstall
+	#on:        parameter.chartInstall && parameter.secretSource == "inline"
 }
+
+// With credentials from External Secrets, an ExternalSecret keeps the admin Secret, and the database password's if its
+// remote reference is set. They go in with the chart, as the namespace they are made in is the chart's.
+if parameter.secretSource == "external-secrets" {
+	_secretSource: secrets: {
+		"\(parameter.adminSecret)": {
+			namespace: "gitea"
+			data: {
+				username: {key: parameter.adminCredentials.key, property: parameter.adminCredentials.usernameProperty}
+				password: {key: parameter.adminCredentials.key, property: parameter.adminCredentials.passwordProperty}
+			}
+		}
+		if parameter.database == "external" if parameter.externalDatabase.passwordRemoteRef != _|_ {
+			"\(parameter.externalDatabase.passwordSecret.name)": {
+				namespace: "gitea"
+				data: "\(parameter.externalDatabase.passwordSecret.key)": parameter.externalDatabase.passwordRemoteRef
+			}
+		}
+	}
+}
+_chartObjects: [
+	for o in _copy.chartObjects {o},
+	if parameter.chartInstall for c in _secretSource.components for o in c.properties.objects {o},
+]
 
 _install: {
 	name: "gitea"
@@ -180,7 +204,7 @@ _install: {
 		if parameter.tolerations != _|_ {tolerations: *parameter.tolerations | _}
 		if parameter.affinity != _|_ {affinity: *parameter.affinity | _}
 		if parameter.priorityClassName != _|_ {priorityClassName: *parameter.priorityClassName | _}
-		if _copy.#on {extraDeploy: *_copy.chartObjects | _}
+		if len(_chartObjects) > 0 {extraDeploy: *_chartObjects | _}
 		if _registry != "" || parameter.imagePullSecrets != _|_ {
 			global: {
 				if _registry != "" {imageRegistry: *_registry | _}
@@ -234,6 +258,9 @@ _problems: [
 	},
 	if parameter.database == "external" if parameter.externalDatabase == _|_ {
 		"database external needs externalDatabase: its host, user and passwordSecret"
+	},
+	if parameter.database == "external" if parameter.externalDatabase.passwordRemoteRef != _|_ if parameter.secretSource != "external-secrets" {
+		"externalDatabase.passwordRemoteRef is for secretSource external-secrets: set secretSource, or leave passwordRemoteRef unset"
 	},
 	if parameter.expose == "ingress" || parameter.expose == "gateway" if parameter.host == _|_ {
 		"expose \(parameter.expose) needs host, the name Gitea is reached at"
