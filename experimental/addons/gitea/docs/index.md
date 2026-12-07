@@ -126,6 +126,13 @@ vela addon enable gitea secretSource=external-secrets secretStore.name=platform 
 Without it, Gitea reads that Secret as you made it. The ExternalSecrets go in with the chart, into the namespace it
 makes, so they work the same with Flux and Argo CD, and go with the chart on disable, their Secrets with them.
 
+Switching `secretSource` on a running addon either way changes the Secret in place: External Secrets takes over the
+copy, or the copy Job writes it again from the Config. Gitea keeps the password it has until it restarts:
+
+```shell
+kubectl -n gitea rollout restart deploy/gitea
+```
+
 Already running gitea, from a `helm install`, your own Argo CD Application or a Flux HelmRelease? [Already running
 gitea?](/addons/catalog/gitea/already-running) has what the addon does with it, what it refuses, and how to hand it
 over.
