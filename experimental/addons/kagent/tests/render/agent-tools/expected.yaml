@@ -1,0 +1,16 @@
+objects:
+  - kind: Agent
+    metadata: {name: sre}
+    spec:
+      harnessRef: {name: gwcp}
+      template:
+        inline:
+          tools:
+            - mcp:
+                server: {kind: RemoteMCPServer, name: gwcp-tools}
+                tools: [ccsrag, repo_read]
+                requireApproval: false
+            - mcp:
+                server: {kind: RemoteMCPServer, name: shared, namespace: kagent}
+            - subAgent: {name: reviewer, description: Reviews answers., templateRef: {name: reviewer}}
+    _absent: [spec.template.inline.tools.0.mcp.server.apiGroup]

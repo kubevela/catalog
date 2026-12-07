@@ -1,0 +1,13 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: docs-mcp
+      type: webservice
+      properties:
+        image: ghcr.io/example/docs-mcp:1.0
+        ports: [{port: 8080, expose: true}]
+      traits:
+        - type: kagent-mcp-endpoint
+          properties: {port: 8080, description: Docs search, allowedNamespaces: {from: All}}

@@ -1,0 +1,12 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: x
+      type: kagent-mcp-server
+      properties:
+        url: https://x/mcp
+        description: d
+        tokenPassthrough: true
+        headersFrom: [{name: Authorization, secret: {name: s, key: k}}]

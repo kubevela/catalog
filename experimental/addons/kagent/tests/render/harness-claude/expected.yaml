@@ -1,0 +1,9 @@
+objects:
+  - kind: Harness
+    metadata: {name: coder}
+    spec:
+      claude: {}
+      env: [{name: LOG_LEVEL, value: debug}]
+      substrate:
+        workerPoolRef: {name: team-pool}
+    _absent: [spec.kagent]

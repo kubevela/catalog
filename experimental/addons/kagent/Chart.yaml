@@ -1,0 +1,17 @@
+annotations:
+  addon.name: kagent
+  system.kubernetes: '>=1.35.0'
+  system.vela: '>=v1.12.0-alpha.1'
+apiVersion: v2
+appVersion: 0.3.0
+description: kagent, a Kubernetes-native agent platform, running its agents as Agent
+  Substrate actors.
+home: https://github.com/kagent-dev/kagent
+icon: https://raw.githubusercontent.com/kagent-dev/kagent/main/img/icon-dark.svg
+keywords:
+- experimental
+- ai
+- agents
+name: kagent
+type: library
+version: 0.3.0

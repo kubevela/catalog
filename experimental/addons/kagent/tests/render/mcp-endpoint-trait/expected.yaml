@@ -1,0 +1,9 @@
+objects:
+  - kind: RemoteMCPServer
+    metadata: {name: docs-mcp, namespace: kagent}
+    spec:
+      url: http://docs-mcp.kagent.svc.cluster.local:8080/mcp
+      description: Docs search
+      protocol: STREAMABLE_HTTP
+      timeout: 30s
+      allowedNamespaces: {from: All}

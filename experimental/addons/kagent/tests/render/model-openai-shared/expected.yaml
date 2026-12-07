@@ -1,0 +1,9 @@
+objects:
+  - kind: ModelConfig
+    metadata: {name: gpt}
+    spec:
+      provider: OpenAI
+      model: gpt-5-mini
+      stream: false
+      openAI: {apiFormat: responses, baseUrl: "http://proxy:8080/v1", reasoningEffort: medium}
+      allowedNamespaces: {from: All}

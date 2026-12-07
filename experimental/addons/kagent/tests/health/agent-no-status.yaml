@@ -1,0 +1,4 @@
+definition: kagent-agent.cue
+output:
+  metadata: {generation: 1}
+want: false

@@ -1,0 +1,55 @@
+// Registers a component's own Service as a kagent RemoteMCPServer
+// (api.kagent.dev/v1alpha3, checked against the kagent 1.0.1 CRD), so an MCP server
+// deployed with KubeVela becomes a tool server for agents. The URL is the component's
+// Service, which webservice names after the component.
+"kagent-mcp-endpoint": {
+	type:        "trait"
+	description: "Registers the component's Service as a kagent RemoteMCPServer, so agents can call its MCP tools."
+	labels: "definition.oam.dev/provides": "mcp-endpoint"
+	attributes: {
+		podDisruptive:      false
+		appliesToWorkloads: ["deployments.apps", "statefulsets.apps"]
+		// Healthy once kagent accepted the server, which includes listing its tools.
+		status: healthPolicy: #"""
+			_server: *context.outputs."mcp-endpoint" | {}
+			_conditions: *_server.status.conditions | []
+			_status: *[for c in _conditions if c.type == "Accepted" {c.status}][0] | "Unknown"
+			_observed: *_server.status.observedGeneration | -1
+			_generation: *_server.metadata.generation | 0
+			isHealth: _status == "True" && _observed == _generation
+			"""#
+	}
+}
+
+template: {
+	outputs: "mcp-endpoint": {
+		apiVersion: "api.kagent.dev/v1alpha3"
+		kind:       "RemoteMCPServer"
+		metadata: name: context.name
+		spec: {
+			url:         "http://\(context.name).\(context.namespace).svc.cluster.local:\(parameter.port)\(parameter.path)"
+			description: parameter.description
+			protocol:    parameter.protocol
+			timeout:     parameter.timeout
+			if parameter.allowedNamespaces != _|_ {allowedNamespaces: parameter.allowedNamespaces}
+		}
+	}
+
+	parameter: close({
+		// +usage=Service port the MCP server listens on.
+		port: int & >0 & <65536
+		// +usage=Path of the MCP endpoint.
+		path: *"/mcp" | (string & =~"^/")
+		// +usage=What the server's tools are for. kagent requires it.
+		description: string & !=""
+		// +usage=MCP transport.
+		protocol: *"STREAMABLE_HTTP" | "SSE"
+		// +usage=How long a tool call may take, as a duration.
+		timeout: *"30s" | (string & =~"^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$")
+		// +usage=Namespaces whose Agents may use this server: Same (default), All, or Selector with a selector.
+		allowedNamespaces?: close({
+			from:      "All" | "Same" | "Selector"
+			selector?: {...}
+		})
+	})
+}

@@ -9,6 +9,7 @@ This is an experimental addon. It needs KubeVela v1.12.0-alpha.1 or later.
 1. The `kagent` namespace, labelled for Substrate API and database access.
 2. kagent's roles, schema and connection Secrets in the shared database from `agent-substrate`.
 3. The `kagent-crds` and `kagent` Helm charts from `oci://ghcr.io/kagent-dev/kagent/helm`, with a default `WorkerPool` and the `kagent-default`, `codex-default` and `claude-default` Harnesses.
+4. Component and trait definitions for kagent objects (see [Definitions](#definitions)).
 
 ## Enable
 
@@ -48,6 +49,52 @@ spec:
 ```
 
 The Agent is ready when its `Ready` condition is `True`.
+
+The same agent as an Application, with the `kagent-agent` component:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: my-agent
+  namespace: kagent
+spec:
+  components:
+    - name: my-agent
+      type: kagent-agent
+      properties:
+        description: A helpful assistant
+        systemPrompt: You are a helpful assistant.
+        model:
+          name: default-model-config
+```
+
+## Definitions
+
+Each writes one kagent `api.kagent.dev/v1alpha3` object, with parameters checked against the kagent 1.0.1 CRDs. `vela show <name>` lists the parameters.
+
+| Name | Kind | Writes | Healthy when |
+| --- | --- | --- | --- |
+| `kagent-agent` | component | Agent: prompt, model, MCP servers, subagents, skills | `Ready=True` for the current generation |
+| `kagent-agent-template` | component | AgentTemplate, for subagents and `kagent-agent`'s `template` | always (no status) |
+| `kagent-model` | component | ModelConfig; the API key only as a Secret reference | `Accepted` and `ResolvedRefs` True |
+| `kagent-mcp-server` | component | RemoteMCPServer reachable by URL | `Accepted=True` (tools listed) |
+| `kagent-harness` | component | Harness (`kagent`, `claude` or `codex`; no bring-your-own image) | always (no status) |
+| `kagent-egress` | trait on `kagent-agent` | EgressPolicy `<component>-egress`, added to the Agent's `egressPolicyRefs` | always (no status) |
+| `kagent-mcp-endpoint` | trait on `webservice` | RemoteMCPServer for the component's own Service | `Accepted=True` |
+| `kagent-worker` | trait on agent-substrate's `workerpool` | the labels kagent selects workers by, on the WorkerPool | the pool's own health |
+
+An Agent's Harness, AgentTemplates and EgressPolicies, and the Harness's WorkerPool, must be in the Agent's namespace, because kagent resolves those references only there. A ModelConfig or RemoteMCPServer in another namespace works only when its `allowedNamespaces` admits the Agent's namespace. The chart creates its Harnesses, WorkerPool and default ModelConfig only in `kagent`. So an Application in another namespace brings its own `kagent-harness`, a `workerpool` (agent-substrate 0.3.0 or later) with the `kagent-worker` trait, and a `kagent-model`. Without the trait the pool's workers start, but kagent places no agent on them.
+
+The rules the CRDs enforce with CEL (one prompt source, one auth method, provider settings only for the selected provider, and others) are repeated in the definitions, so `vela dry-run` refuses a bad Application and gives the reason, for example `undefined field: "systemPrompt and systemPromptFrom cannot both be set"`. CUE cannot raise an error of its own, so a failed check looks up a field that does not exist, and the field name is the message.
+
+### Tests
+
+```shell
+uv run --no-project --with pyyaml python3 tests/run_tests.py [filter]
+```
+
+`tests/render/<case>/app.yaml` goes through `vela dry-run --offline` with this addon's definitions and agent-substrate's (for `kagent-worker` on a `workerpool`). The output has to contain `expected.yaml`, or the run has to fail with each line of `error.txt`. `tests/health/*.yaml` evaluates a definition's `healthPolicy` with `cue` against a status, and its `customStatus` message when the case gives one. The runner is [`hack/addons/definition-tests/definition_tests.py`](../../../hack/addons/definition-tests/definition_tests.py). These tests prove the templates and the CUE-side checks. Admission (the CRDs' own CEL) and the controller are not exercised.
 
 ## Parameters
 
