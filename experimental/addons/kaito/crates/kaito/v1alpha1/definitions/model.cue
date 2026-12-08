@@ -178,6 +178,7 @@ template: {
 		// +usage=Secret holding a Hugging Face token under the key HF_TOKEN, for a gated model
 		// +ui:label=Access Secret
 		// +immutable
+		// +ui:type=SecretSelect
 		accessSecret?: string
 
 		// +usage=Container image of a model server listening on port 5000 with an OpenAI-compatible API, such as an AIKit model, instead of a preset. Runs on CPU unless it asks for GPUs

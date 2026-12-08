@@ -120,6 +120,7 @@ template: {
 		nodeSelector?: [string]: string
 		// +usage=Secret holding a Hugging Face token under the key HF_TOKEN, for a gated model
 		// +ui:label=Access Secret
+		// +ui:type=SecretSelect
 		accessSecret?: string
 		// +usage=The training data: one of urls, image or volume
 		// +ui:label=Input
@@ -158,6 +159,7 @@ template: {
 				name: string
 				// +usage=Secret holding the credentials to push it, a docker-registry Secret
 				// +ui:label=Push Secret
+				// +ui:type=SecretSelect
 				pushSecret: string
 			}
 			// +usage=A PersistentVolumeClaim to write the adapter to

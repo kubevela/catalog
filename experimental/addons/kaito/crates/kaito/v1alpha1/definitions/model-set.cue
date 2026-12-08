@@ -200,6 +200,7 @@ template: {
 		// +usage=Secret holding a Hugging Face token under the key HF_TOKEN, for a gated model
 		// +ui:label=Access Secret
 		// +immutable
+		// +ui:type=SecretSelect
 		accessSecret?: string
 		// +usage=Move the replicas onto each new vLLM base image KAITO ships, optionally only in a maintenance window
 		// +ui:advanced
