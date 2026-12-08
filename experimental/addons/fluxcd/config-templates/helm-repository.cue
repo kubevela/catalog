@@ -6,7 +6,7 @@ metadata: {
 	name:        "helm-repository"
 	alias:       "Helm Repository"
 	description: "Config information to authenticate helm chart repository"
-	sensitive:   false
+	sensitive:   true
 	scope:       "project"
 }
 
