@@ -156,9 +156,9 @@ template: {
 			// +usage=Digest to pull, ahead of tag and semver
 			// +ui:label=Digest
 			digest?: =~"^sha256:[a-f0-9]{64}$"
-			// +usage=Secret in the component's namespace with a docker config for the registry
+			// +usage=Secret in the component's namespace with a docker config for the registry. An image-registry Config makes one
 			// +ui:label=Secret
-			// +ui:type=SecretSelect
+			// +ui:optionsFrom=configs:image-registry
 			secretRef?: string
 		}
 		// +usage=A Flux source already in the cluster, instead of git or oci

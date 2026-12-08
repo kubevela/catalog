@@ -70,9 +70,9 @@ template: {
 		// +usage=The artifact is a Helm chart, for a HelmRelease's sourceRef of kind OCIRepository
 		// +ui:label=Helm Chart
 		helmChart: *false | bool
-		// +usage=Secret in the component's namespace with a docker config for the registry
+		// +usage=Secret in the component's namespace with a docker config for the registry. An image-registry Config makes one
 		// +ui:label=Secret
-		// +ui:type=SecretSelect
+		// +ui:optionsFrom=configs:image-registry
 		secretRef?: string
 		// +usage=Cloud identity to sign in to the registry with, instead of a Secret: aws, azure or gcp
 		// +ui:advanced

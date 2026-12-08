@@ -162,9 +162,9 @@ template: {
 			// +ui:label=Namespace
 			namespace?: string
 		}
-		// +usage=Secret in the component's namespace with credentials for the repoURL: username and password, or a docker config for an OCI registry
+		// +usage=Secret in the component's namespace with credentials for the repoURL: username and password, or a docker config for an OCI registry. A helm-repository or image-registry Config makes one
 		// +ui:label=Secret
-		// +ui:type=SecretSelect
+		// +ui:optionsFrom=configs:helm-repository,image-registry
 		secretRef?: string
 		// +usage=How often Flux checks for a new chart and corrects drift, such as 10m or 1h
 		// +ui:label=Interval

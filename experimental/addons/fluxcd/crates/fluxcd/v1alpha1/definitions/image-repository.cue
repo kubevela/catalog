@@ -57,9 +57,9 @@ template: {
 		// +ui:label=Image
 		// +ui:placeholder=ghcr.io/stefanprodan/podinfo
 		image: =~"^[a-zA-Z0-9.-]+(:[0-9]+)?(/[a-z0-9]+([._-]+[a-z0-9]+)*)*$"
-		// +usage=Secret in the component's namespace with a docker config for the registry
+		// +usage=Secret in the component's namespace with a docker config for the registry. An image-registry Config makes one
 		// +ui:label=Secret
-		// +ui:type=SecretSelect
+		// +ui:optionsFrom=configs:image-registry
 		secretRef?: string
 		// +usage=Secret in the component's namespace with a CA (ca.crt) and optionally a client certificate (tls.crt, tls.key) for the registry's TLS
 		// +ui:advanced
