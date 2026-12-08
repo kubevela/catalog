@@ -22,7 +22,7 @@ _keysES: {
 	}
 }
 
-"inline reads the Secret people make, with no credentials component or external-secrets addon": test.#AddonRender & {
+"config reads the Secret people make, with no credentials component or external-secrets addon": test.#AddonRender & {
 	addon: ".."
 	expect: {
 		components: {
