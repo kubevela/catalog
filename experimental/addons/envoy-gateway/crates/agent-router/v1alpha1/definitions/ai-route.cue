@@ -65,7 +65,7 @@ template: {
 				}]
 				if m.timeout != _|_ {timeouts: request: m.timeout}
 			}]
-			if len(parameter.tokenCosts) > 0 {
+			if parameter.tokenCosts != _|_ if len(parameter.tokenCosts) > 0 {
 				llmRequestCosts: [for c in parameter.tokenCosts {
 					metadataKey: c.key
 					type:        c.type
@@ -80,8 +80,8 @@ template: {
 		for m in parameter.models for b in m.backends if b.kind == "InferencePool" if len(m.backends) > 1 {
 			"model \(m.name) sends to InferencePool \(b.name), which must be its only backend"
 		},
-		for c in parameter.tokenCosts if c.type == "CEL" && c.cel == _|_ {"token cost \(c.key) is CEL: give it cel"},
-		for c in parameter.tokenCosts if c.type != "CEL" && c.cel != _|_ {"token cost \(c.key) is \(c.type), which takes no cel"},
+		if parameter.tokenCosts != _|_ for c in parameter.tokenCosts if c.type == "CEL" && c.cel == _|_ {"token cost \(c.key) is CEL: give it cel"},
+		if parameter.tokenCosts != _|_ for c in parameter.tokenCosts if c.type != "CEL" && c.cel != _|_ {"token cost \(c.key) is \(c.type), which takes no cel"},
 	]
 
 	parameter: {
@@ -142,7 +142,7 @@ template: {
 		// +ui:label=Token Costs
 		// +ui:rowKey=key
 		// +ui:itemLabel=key
-		tokenCosts: *[] | [...{
+		tokenCosts?: [...{
 			// +usage=Metadata key to record it under, such as llm_total_token
 			// +ui:label=Key
 			key: =~"."
