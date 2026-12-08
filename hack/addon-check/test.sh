@@ -143,6 +143,10 @@ crate_other_name() { crate "$1" other; }
 crate_bad_line() { crate "$1" demo v1 v1alpha1; }
 crate_bad_key() { crate "$1" demo v1alpha1 v1alpha1 '"demo-v1alpha1-gadget"'; }
 crate_identity() { crate "$1" demo v1alpha1 v1alpha1 gadget $'\t\tcrate:      "demo"\n\t\tapiVersion: "v1alpha1"\n'; }
+crate_gated() {
+	crate "$1" other
+	printf 'scenarios: on: {label: "On", when: true, example: parameter: {}}\ncrates: other: lines: v1alpha1: scenario: "on"\n' >"$1/metadata.cue"
+}
 unknown_scenario() {
 	printf 'scenarios: on: {label: "On", when: true}\ndefinitions: [{name: "demo", scenario: "off"}]\n' >"$1/metadata.cue"
 }
@@ -150,6 +154,8 @@ unknown_scenario() {
 run_case "an addon's crate passes" homed https://homed.example.com "" pass "" crate_ok
 run_case "a crate named for another addon is refused" homed https://homed.example.com "" \
 	"crates/other: an addon's crate is named for the addon, demo" "" crate_other_name
+run_case "a crate of another name passes when metadata.cue switches it on by scenario" homed https://homed.example.com "" \
+	pass "" crate_gated
 run_case "a line's _version.cue names its folder" homed https://homed.example.com "" \
 	"crates/demo/v1/_version.cue: apiVersion is not v1" "" crate_bad_line
 run_case "a line's definition is keyed by its file name" homed https://homed.example.com "" \

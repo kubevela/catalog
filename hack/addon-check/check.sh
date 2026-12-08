@@ -18,7 +18,8 @@
 #                   a mismatch names the string's field and the first line that differs (examples.py). An addon in
 #                   hack/addon-check/untested-examples.txt is exempt until its examples are all tested
 #   +usage          no text in angle brackets, which VelaUX renders as an HTML tag
-#   crates          crates/<crate>/ is the addon's own crate, named for the addon: _crate.cue sets
+#   crates          crates/<crate>/ is the addon's own crate, named for the addon or switched on by a scenario
+#                   under metadata.cue's crates (crates: <crate>: lines: ...): _crate.cue sets
 #                   crate and version, each line v<N>/ has a _version.cue setting that apiVersion,
 #                   and each v<N>/definitions/<name>.cue is keyed <name>, with no crate identity of
 #                   its own (crate, apiVersion, or the crate labels and annotation): the install
@@ -232,11 +233,17 @@ def identity(rel, text):
             out.append("%s: sets %s, which the crate install stamps" % (rel, key))
 for cue in sorted(glob.glob(os.path.join(addon, "definitions", "**", "*.cue"), recursive=True)):
     identity(os.path.relpath(cue, addon), header(cue))
+# A crate of another name is one metadata.cue switches on by scenario, under crates: <crate>: lines.
+meta_cue = os.path.join(addon, "metadata.cue")
+meta_text = open(meta_cue).read() if os.path.isfile(meta_cue) else ""
+def gated(crate):
+    at = re.search(r"^crates:", meta_text, flags=re.M)
+    return bool(at) and re.search(r'(^|[\s{,])"?%s"?\s*:\s*\{?\s*lines\s*:' % re.escape(crate), meta_text[at.end():]) is not None
 for crate_dir in sorted(glob.glob(os.path.join(addon, "crates", "*", ""))):
     crate = os.path.basename(os.path.dirname(crate_dir))
     rel_crate = os.path.relpath(crate_dir, addon).rstrip("/")
-    if crate != os.path.basename(addon):
-        out.append("%s: an addon's crate is named for the addon, %s" % (rel_crate, os.path.basename(addon)))
+    if crate != os.path.basename(addon) and not gated(crate):
+        out.append("%s: an addon's crate is named for the addon, %s, or switched on by scenario under crates in metadata.cue" % (rel_crate, os.path.basename(addon)))
         continue
     spec = os.path.join(crate_dir, "_crate.cue")
     text = open(spec).read() if os.path.isfile(spec) else ""
