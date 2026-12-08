@@ -160,10 +160,12 @@ template: {
 		apiKeySecret?: {
 			// +usage=Name of the Secret, in the Application's namespace
 			// +ui:label=Name
+			// +ui:type=SecretSelect
 			name: string
 			// +usage=Key in the Secret holding the API key
 			// +ui:label=Key
 			// +ui:placeholder=OPENAI_API_KEY
+			// +ui:type=SecretKeySelect
 			key?: string
 		}
 		// +usage=Send the caller's bearer token to the provider as the API key, instead of a key from a Secret

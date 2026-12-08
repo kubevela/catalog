@@ -79,9 +79,11 @@ template: {
 			secret: {
 				// +usage=Name of the Secret
 				// +ui:label=Name
+				// +ui:type=SecretSelect
 				name: string
 				// +usage=Key in the Secret
 				// +ui:label=Key
+				// +ui:type=SecretKeySelect
 				key: string
 			}
 		})]

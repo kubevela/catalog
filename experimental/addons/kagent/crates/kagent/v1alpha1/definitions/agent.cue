@@ -108,6 +108,7 @@ template: {
 			configMap?: string
 			// +usage=Secret holding the prompt
 			// +ui:label=Secret
+			// +ui:type=SecretSelect
 			secret?: string
 			// +usage=Key holding the prompt
 			// +ui:label=Key
