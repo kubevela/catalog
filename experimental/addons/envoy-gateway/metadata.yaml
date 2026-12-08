@@ -1,6 +1,6 @@
 name: envoy-gateway
 version: 1.0.0
-description: Envoy Gateway runs Envoy as the Kubernetes Gateway API's implementation, so Gateways and HTTPRoutes route traffic into the cluster.
+description: Envoy Gateway runs Envoy as the Kubernetes Gateway API's implementation, so Gateways and HTTPRoutes route traffic into the cluster, and with Agent Router, formerly Envoy AI Gateway, gives apps one OpenAI-compatible endpoint for every model and MCP server.
 icon: https://raw.githubusercontent.com/envoyproxy/gateway/main/site/assets/icons/logo.svg
 url: https://gateway.envoyproxy.io/
 
