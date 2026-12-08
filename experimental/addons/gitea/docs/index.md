@@ -54,8 +54,8 @@ What the copy Job, `gitea-admin-copy`, may do:
 - **Check the keys.** A Secret in `vela-system` without `username` or `password` isn't copied: the Job's log names the
   missing key, and it checks again every 10 seconds until you add it.
 - **Generate when there's nothing to copy.** With no Secret in either namespace, it writes the generated admin into
-  `gitea`. To set your own later, make the Secret in `vela-system` and delete the Job: KubeVela runs it again, and it
-  copies yours over the generated one.
+  `gitea`. To set your own later, make the Secret in `vela-system` and run
+  `vela workflow restart addon-gitea -n vela-system`: the Job runs again and copies yours over the generated one.
 - **Run briefly.** It runs when the addon is enabled and again whenever `adminSecret` changes, and exits as soon as the
   Secret is in place.
 - **Step aside for your own Secret.** A Secret of that name you make in `gitea` yourself works without the copy: the
