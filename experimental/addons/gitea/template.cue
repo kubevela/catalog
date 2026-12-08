@@ -1,11 +1,6 @@
 package main
 
-import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
-	"strings"
-)
+import "strings"
 
 // The chart names its objects <release>-gitea, or the release alone when it holds "gitea".
 _release: [if parameter.releaseName != _|_ {parameter.releaseName}, "gitea"][0]
@@ -39,11 +34,20 @@ _persistence: *parameter.persistence | {enabled: true, size: "10Gi"}
 // Gitea's SSH server is off unless ssh is set.
 _ssh: *parameter.ssh | {enabled: false, serviceType: "ClusterIP"}
 
-_copy: _adminCopy & {
+_copy: _secretCopy & {
 	#name:      "gitea"
 	#namespace: "gitea"
 	#secret:    parameter.adminSecret
 	#on:        parameter.chartInstall && parameter.secretSource == "config"
+	#keys: ["username", "password"]
+	// With no Secret made, an admin of Gitea's own default name and a random password.
+	#generate: {
+		image: "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
+		script: """
+			printf gitea_admin >"$OUT/username"
+			head -c 24 /dev/urandom | base64 | tr -d '/+=\\n' >"$OUT/password"
+			"""
+	}
 }
 
 // With credentials from External Secrets, an ExternalSecret keeps the admin Secret, and the database password's if its
@@ -299,124 +303,5 @@ output: {
 				}]
 			},
 		]
-	}
-}
-
-// _adminCopy copies the admin Config's Secret from vela-system, where VelaUX and vela config create put a system
-// Config, into the namespace the chart reads it from. A Job does the copy so the credentials never pass through
-// KubeVela, which records what it applies in the ResourceTracker. Its access: get on that one Secret in vela-system,
-// from the addon; get, update and patch on it in the chart's namespace, and create there, as RBAC can't narrow create
-// to a name, from a Role the chart makes, since the namespace is the chart's. The copy is owned by that Role, so it goes
-// when the chart does. A Secret of that name already there that the Job didn't make is left alone.
-_adminCopy: {
-	#name:      string
-	#namespace: string
-	#secret:    string
-	#on:        bool
-
-	let N = "\(#name)-admin-copy"
-	let Script = """
-		set -eu
-		while :; do
-			if label=$(kubectl get secret "$SECRET" -n "$NAMESPACE" -o jsonpath='{.metadata.labels.addons\\.oam\\.dev/copied-from}' 2>/dev/null); then
-				if [ "$label" != vela-system ]; then
-					echo "$NAMESPACE/$SECRET was made by hand: left as it is"
-					exit 0
-				fi
-			fi
-			if data=$(kubectl get secret "$SECRET" -n vela-system -o jsonpath='{.data}' 2>/dev/null) && [ -n "$data" ]; then
-				if uid=$(kubectl get role "$ROLE" -n "$NAMESPACE" -o jsonpath='{.metadata.uid}' 2>/dev/null) && [ -n "$uid" ]; then
-					printf '{"apiVersion":"v1","kind":"Secret","type":"Opaque","metadata":{"name":"%s","namespace":"%s","labels":{"addons.oam.dev/copied-from":"vela-system"},"ownerReferences":[{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"Role","name":"%s","uid":"%s"}]},"data":%s}' \\
-						"$SECRET" "$NAMESPACE" "$ROLE" "$uid" "$data" |
-						kubectl apply --server-side --force-conflicts --field-manager=kubevela-addon -f - >/dev/null
-					echo "copied vela-system/$SECRET to $NAMESPACE"
-					exit 0
-				fi
-			fi
-			echo "waiting for the Secret $SECRET in vela-system, or in $NAMESPACE, and for the chart's Role $ROLE"
-			sleep 10
-		done
-		"""
-	let Spec = {
-		type: "task"
-		dependsOn: ["\(N)-access"]
-		properties: {
-			// Pinned by digest: kubectl.
-			image:   "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
-			restart: "OnFailure"
-			cmd: ["sh", "-c", Script]
-			env: [
-				{name: "HOME", value: "/tmp"},
-				{name: "SECRET", value: #secret},
-				{name: "NAMESPACE", value: #namespace},
-				{name: "ROLE", value: N},
-			]
-		}
-		traits: [{type: "service-account", properties: name: N}, {
-			type: "json-patch"
-			properties: operations: [
-				{op: "add", path: "/spec/backoffLimit", value: 1000},
-				{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}},
-				{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
-					allowPrivilegeEscalation: false
-					readOnlyRootFilesystem:   true
-					capabilities: drop: ["ALL"]
-				}},
-				{op: "add", path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: {}}]},
-				{op: "add", path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
-			]
-		}]
-	}
-
-	// The chart's objects: the Role and RoleBinding in its namespace.
-	chartObjects: [...{...}]
-	components: [...{...}]
-	policies: [...{...}]
-	if #on {
-		chartObjects: [{
-			apiVersion: "rbac.authorization.k8s.io/v1"
-			kind:       "Role"
-			metadata: name: N
-			rules: [
-				{apiGroups: [""], resources: ["secrets"], resourceNames: [#secret], verbs: ["get", "update", "patch"]},
-				{apiGroups: [""], resources: ["secrets"], verbs: ["create"]},
-				{apiGroups: ["rbac.authorization.k8s.io"], resources: ["roles"], resourceNames: [N], verbs: ["get"]},
-			]
-		}, {
-			apiVersion: "rbac.authorization.k8s.io/v1"
-			kind:       "RoleBinding"
-			metadata: name: N
-			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: N}
-			subjects: [{kind: "ServiceAccount", name: N, namespace: "vela-system"}]
-		}]
-		components: [{
-			name: "\(N)-access"
-			type: "k8s-objects"
-			properties: objects: [{
-				apiVersion: "v1"
-				kind:       "ServiceAccount"
-				metadata: {name: N, namespace: "vela-system"}
-			}, {
-				apiVersion: "rbac.authorization.k8s.io/v1"
-				kind:       "Role"
-				metadata: {name: N, namespace: "vela-system"}
-				rules: [{apiGroups: [""], resources: ["secrets"], resourceNames: [#secret], verbs: ["get"]}]
-			}, {
-				apiVersion: "rbac.authorization.k8s.io/v1"
-				kind:       "RoleBinding"
-				metadata: {name: N, namespace: "vela-system"}
-				roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: N}
-				subjects: [{kind: "ServiceAccount", name: N, namespace: "vela-system"}]
-			}]
-		},
-			// A Job's pod template can't change, so another Secret is another Job.
-			Spec & {name: "\(N)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(Spec))), 0, 10))"},
-		]
-		policies: [{
-			// Deleting a Job orphans its pods unless told otherwise.
-			name: "\(N)-clean-up"
-			type: "garbage-collect"
-			properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]
-		}]
 	}
 }

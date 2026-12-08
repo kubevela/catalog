@@ -17,24 +17,33 @@ crate's definitions are named. Each has its own reference page, linked from the 
 
 ## Install
 
-The addon is in the catalog's experimental registry. Gitea's admin account comes from a Config of the addon's
-`gitea-admin` template, so its password never passes through an Application. Make it in `vela-system`, where VelaUX's
-Configs page and `vela config create` put a system Config. The template ships with the addon, so the first enable
-installs it and waits for the Config; on a cluster that has never had the addon, enable it, make the Config, and Gitea
-starts as soon as it is there:
+The addon is in the catalog's experimental registry. Gitea's admin account comes from the Secret `adminSecret` names,
+`gitea-admin` by default, in `vela-system`, so its password never passes through an Application. Make it before you
+enable the addon, by hand or with whatever already writes your Secrets (GitOps, Sealed Secrets, External Secrets), and
+Gitea starts with your password:
 
 ```shell
 vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
+kubectl create secret generic gitea-admin -n vela-system \
+  --from-literal=username=gitea_admin --from-literal=password="$(openssl rand -base64 24)"
 vela addon enable gitea
-vela config create gitea-admin --template gitea-admin \
-  username=gitea_admin password="$(openssl rand -base64 24)"
 ```
 
-In VelaUX, the form's Generate button makes the password in the browser. Gitea reads the Secret from the `gitea`
-namespace, so a Job the addon runs copies it there: the Job reads that one Secret and writes it straight to `gitea`,
-so the password never passes through KubeVela. A Secret of that name you made in `gitea` yourself is used as it is
-and never overwritten. On `clusters` other than the hub, the Config's Secret has to be in each cluster's
-`vela-system` too.
+It needs the keys `username` and `password`. Once the addon is enabled, its `gitea-admin` Config template is another way
+to make the same Secret: VelaUX's Configs page, where the form's Generate button makes the password in the browser, or
+`vela config create gitea-admin --template gitea-admin username=gitea_admin password=...`.
+
+Skip the Secret and the addon makes one for you: the admin `gitea_admin` with a random password, in the `gitea`
+namespace. Read it back with:
+
+```shell
+kubectl -n gitea get secret gitea-admin -o jsonpath='{.data.password}' | base64 -d
+```
+
+Gitea reads the Secret from the `gitea` namespace, so a Job the addon runs copies it there: the Job reads that one
+Secret and writes it straight to `gitea`, so the password never passes through KubeVela. A Secret of that name you made
+in `gitea` yourself is used as it is and never overwritten. On `clusters` other than the hub, the Secret has to be in
+each cluster's `vela-system` too, or each cluster generates its own.
 
 What the copy Job, `gitea-admin-copy`, may do:
 
@@ -42,19 +51,15 @@ What the copy Job, `gitea-admin-copy`, may do:
 - **Write Secrets in `gitea`.** Kubernetes RBAC can't limit `create` to one name, so its account may create any Secret
   in the `gitea` namespace; updating is limited to the admin Secret's name. Its Role and binding come with the chart and
   go with it.
+- **Check the keys.** A Secret in `vela-system` without `username` or `password` isn't copied: the Job's log names the
+  missing key, and it checks again every 10 seconds until you add it.
+- **Generate when there's nothing to copy.** With no Secret in either namespace, it writes the generated admin into
+  `gitea`. To set your own later, make the Secret in `vela-system` and delete the Job: KubeVela runs it again, and it
+  copies yours over the generated one.
 - **Run briefly.** It runs when the addon is enabled and again whenever `adminSecret` changes, and exits as soon as the
-  copy is made. Until the Config exists it waits, checking every 10 seconds.
+  Secret is in place.
 - **Step aside for your own Secret.** A Secret of that name you make in `gitea` yourself works without the copy: the
   Job sees it wasn't copied, leaves it alone and exits.
-
-`vela addon enable` waits for Gitea to be ready, so it returns once the Config is made, or times out if it never is;
-Gitea itself keeps waiting either way. The Config's name must be the one `adminSecret` names, `gitea-admin` by
-default. Keep the password somewhere safe: the Config is sensitive, so neither `vela config` nor VelaUX shows it
-again. To read it back from the cluster:
-
-```shell
-kubectl -n gitea get secret gitea-admin -o jsonpath='{.data.password}' | base64 -d
-```
 
 This installs Gitea `1.27.3` from the project's chart `12.7.0` at `https://dl.gitea.com/charts`, into the `gitea`
 namespace, on the hub alone, or on the clusters `clusters` names. Check it is running:
@@ -68,7 +73,7 @@ The addon needs KubeVela 1.12 or later.
 ### Signing in
 
 By default Gitea is reachable only inside the cluster, at `http://gitea-http.gitea.svc.cluster.local:3000`. From a
-laptop, forward a port and sign in at `http://localhost:3000` with the Config's username and password:
+laptop, forward a port and sign in at `http://localhost:3000` with the admin Secret's username and password:
 
 ```shell
 kubectl -n gitea port-forward svc/gitea-http 3000:3000
@@ -83,14 +88,14 @@ from the Secret every time it starts, so a password changed in Gitea's own setti
 `initialOnlyNoReset` sets it once, when the account is made, and `initialOnlyRequireReset` also has the admin change it
 at the first sign-in.
 
-To change the password, make a new Config and point `adminSecret` at it; with `keepUpdated` the new password applies
-when Gitea restarts, which the parameter change does. Then delete the old Config:
+To change the password, make a new Secret and point `adminSecret` at it; with `keepUpdated` the new password applies
+when Gitea restarts, which the parameter change does. Then delete the old one:
 
 ```shell
-vela config create gitea-admin-2 --template gitea-admin \
-  username=gitea_admin password="$(openssl rand -base64 24)"
+kubectl create secret generic gitea-admin-2 -n vela-system \
+  --from-literal=username=gitea_admin --from-literal=password="$(openssl rand -base64 24)"
 vela addon upgrade gitea adminSecret=gitea-admin-2
-vela config delete gitea-admin
+kubectl delete secret gitea-admin -n vela-system
 ```
 
 A new `username` makes a second admin account beside the first, which stays until you remove it in Gitea.
@@ -98,7 +103,7 @@ A new `username` makes a second admin account beside the first, which stays unti
 ### Credentials from a secret store
 
 With `secretSource=external-secrets`, the admin's username and password come from a store you already run (Vault, AWS
-Secrets Manager, and the rest External Secrets reads) instead of a Config. The addon then makes an ExternalSecret that
+Secrets Manager, and the rest External Secrets reads) instead of a Secret in `vela-system`. The addon then makes an ExternalSecret that
 keeps the Secret `adminSecret` names in `gitea`, and runs no copy Job. It needs the
 [external-secrets](/addons/catalog/external-secrets) addon 1.0.0 or later, which `vela addon enable` installs first,
 and a store on every cluster Gitea goes to. `adminCredentials.key` is where the credentials sit in the store, with
@@ -127,7 +132,7 @@ Without it, Gitea reads that Secret as you made it. The ExternalSecrets go in wi
 makes, so they work the same with Flux and Argo CD, and go with the chart on disable, their Secrets with them.
 
 Switching `secretSource` on a running addon either way changes the Secret in place: External Secrets takes over the
-copy, or the copy Job writes it again from the Config. Gitea keeps the password it has until it restarts:
+copy, or the copy Job writes it again from the Secret in `vela-system`. Gitea keeps the password it has until it restarts:
 
 ```shell
 kubectl -n gitea rollout restart deploy/gitea
@@ -204,13 +209,14 @@ With `keepData` on, the default, disabling the addon leaves the `gitea-shared-st
 it, whichever installer installed Gitea: KubeVela's installer is told never to delete it, Flux uninstalls through Helm,
 which honours the claim's `helm.sh/resource-policy: keep`, and Argo CD honours its `Delete=false`. Enabling the addon
 again, with any installer, picks the claim up, repositories and all. The `gitea` namespace stays too. The copy of the
-admin Secret in it, or the Secrets External Secrets kept, go with the chart, but one you made there yourself stays. The `gitea-admin` and `gitea-access` Configs stay
-too, though their status reads `Error` while the addon is disabled, since their templates go with it; it clears when
-the addon is enabled again. To clear them out:
+admin Secret in it, the generated one, or the Secrets External Secrets kept, go with the chart, but one you made there
+yourself stays. The admin Secret in `vela-system` stays too, and so do any `gitea-admin` and `gitea-access` Configs,
+though a Config's status reads `Error` while the addon is disabled, since its template goes with it; it clears when the
+addon is enabled again. To clear them out:
 
 ```shell
 kubectl -n gitea delete pvc gitea-shared-storage
-vela config delete gitea-admin
+kubectl delete secret gitea-admin -n vela-system
 kubectl delete namespace gitea
 ```
 

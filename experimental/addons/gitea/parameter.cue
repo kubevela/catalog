@@ -12,7 +12,7 @@ parameter: {
 	// +ui:optionsFrom=clusters
 	// +ui:label=Clusters
 	clusters?: [...string]
-	// +usage=The gitea-admin Config holding the admin account's username and password, in vela-system, which the addon copies into gitea. Gitea waits for it until it exists. A Secret of that name made in gitea by hand is used as it is. Naming another one is how to change the admin. With secretSource external-secrets, it names the Secret External Secrets keeps in gitea instead
+	// +usage=The Secret in vela-system holding the admin's username and password, made before or after enabling: by hand (kubectl create secret generic gitea-admin -n vela-system --from-literal=username=... --from-literal=password=...) or as a gitea-admin Config. The addon copies it into gitea. With none, the addon generates an admin, gitea_admin with a random password, in gitea: read it with kubectl get secret gitea-admin -n gitea. A Secret of that name made in gitea by hand is used as it is. Naming another one is how to change the admin. With secretSource external-secrets, it names the Secret External Secrets keeps in gitea instead
 	// +ui:label=Admin Secret
 	// +ui:optionsFrom=configs:gitea-admin;scope=shared
 	adminSecret: *"gitea-admin" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
@@ -27,7 +27,7 @@ parameter: {
 	// +ui:optionLabel=initialOnlyRequireReset:Set once, change at first sign-in
 	adminPasswordMode: *"keepUpdated" | "initialOnlyNoReset" | "initialOnlyRequireReset"
 	// --- shared secret source parameters: synced from hack/addon-secret-source/parameter.cue, do not edit ---
-// +usage=Where the addon's credentials come from: config, a Config made in VelaUX or with vela config create, named beside each credential (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
+// +usage=Where the addon's credentials come from: config, a Secret named beside each credential that you make before or after enabling, by hand or as a Config in VelaUX or with vela config create (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
 // +ui:section=Credentials
 // +ui:label=Secret Source
 secretSource: *"config" | "external-secrets"

@@ -5,14 +5,15 @@ Installs [Gitea](https://about.gitea.com), a self-hosted Git service, from the p
 SQLite or a database you run, with its data on a volume the addon keeps when it is disabled. Workflow steps make
 repositories, webhooks and deploy keys through Gitea's API.
 
-It's in the catalog's experimental registry, which the first line adds. The admin account comes from a Config of the
-addon's `gitea-admin` template in `vela-system`, which the addon copies into `gitea`; Gitea waits for it.
+It's in the catalog's experimental registry, which the first line adds. The admin account comes from the Secret
+`gitea-admin` in `vela-system`, which the addon copies into `gitea`. Make it first to choose the password, or let the
+addon generate one.
 
 ```shell
 vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
+kubectl create secret generic gitea-admin -n vela-system \
+  --from-literal=username=gitea_admin --from-literal=password="$(openssl rand -base64 24)"   # optional
 vela addon enable gitea                            # Gitea 1.27.3 on chart 12.7.0, inside the cluster only
-vela config create gitea-admin --template gitea-admin \
-  username=gitea_admin password="$(openssl rand -base64 24)"
 vela addon enable gitea expose=ingress host=git.example.com   # reached through an Ingress
 vela addon enable gitea installWith=flux           # through a Flux HelmRelease; needs the fluxcd addon 4.0.0 or later
 ```
@@ -25,7 +26,7 @@ vela addon enable gitea installWith=flux           # through a Flux HelmRelease;
 
 | Config template | Scope | What it holds |
 | --- | --- | --- |
-| `gitea-admin` | system, sensitive | The admin account's username and password, as the Secret `adminSecret` names, copied into `gitea` |
+| `gitea-admin` | system, sensitive | The admin account's username and password, as the Secret `adminSecret` names, copied into `gitea`; once the addon is enabled, another way to make that Secret |
 | `gitea-access` | project | Gitea's URL, a username and an access token, which the steps authenticate with |
 
 The steps are the `v1alpha1` API line of the `gitea` crate, so an Application names each in full, as

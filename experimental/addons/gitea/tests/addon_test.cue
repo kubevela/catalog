@@ -245,8 +245,8 @@ _inCluster: "http://gitea-http.gitea.svc.cluster.local:3000/"
 	expect: error: =~"latest"
 }
 
-// The admin Config's Secret: made in vela-system, where VelaUX and vela config create put a system Config, and copied
-// into gitea by a Job, so the credentials never pass through KubeVela.
+// The admin Secret: made in vela-system, by hand or as a Config, and copied into gitea by a Job, so the credentials
+// never pass through KubeVela. With none, the Job generates one from what its init container writes.
 _adminCopyJob: {
 	#secret: *"gitea-admin" | string
 	name:    =~"^gitea-admin-copy-[0-9a-f]{10}$"
@@ -256,9 +256,26 @@ _adminCopyJob: {
 		image:   =~"^alpine/k8s:[0-9.]+@sha256:[0-9a-f]{64}$"
 		restart: "OnFailure"
 		cmd: ["sh", "-c", =~"get secret .{1,3}SECRET.{1,3} -n vela-system" & =~"addons.oam.dev/copied-from" & !~"stringData"]
-		env: [{name: "HOME", value: "/tmp"}, {name: "SECRET", value: #secret}, {name: "NAMESPACE", value: "gitea"}, {name: "ROLE", value: "gitea-admin-copy"}] @exact()
+		env: [
+			{name: "HOME", value: "/tmp"},
+			{name: "SECRET", value: #secret},
+			{name: "NAMESPACE", value: "gitea"},
+			{name: "ROLE", value: "gitea-admin-copy"},
+			{name: "KEYS", value: "username password"},
+			{name: "OUT", value: "/generated"},
+		] @exact()
 	}
-	traits: [{type: "service-account", properties: name: "gitea-admin-copy"}, {type: "json-patch"}]
+	traits: [{type: "service-account", properties: name: "gitea-admin-copy"}, {
+		type: "json-patch"
+		properties: operations: [{
+			path: "/spec/template/spec/initContainers"
+			value: [{
+				name:  "generate"
+				image: =~"^alpine/k8s:[0-9.]+@sha256:[0-9a-f]{64}$"
+				command: ["sh", "-c", =~"printf gitea_admin >\"\\$OUT/username\"" & =~"/dev/urandom .*>\"\\$OUT/password\""]
+			}]
+		}] @contains()
+	}]
 }
 
 // The chart's Role and RoleBinding, in gitea, letting the Job write that one Secret.
@@ -266,7 +283,7 @@ _adminCopyChartObjects: [{
 	kind: "Role"
 	metadata: name: "gitea-admin-copy"
 	rules: [
-		{apiGroups: [""], resources: ["secrets"], resourceNames: ["gitea-admin"], verbs: ["get", "update", "patch"]},
+		{apiGroups: [""], resources: ["secrets"], resourceNames: ["gitea-admin", "gitea-admin-generated"], verbs: ["get", "update", "patch"]},
 		{apiGroups: [""], resources: ["secrets"], verbs: ["create"]},
 		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["roles"], resourceNames: ["gitea-admin-copy"], verbs: ["get"]},
 	] @exact()
@@ -302,11 +319,11 @@ _adminCopyChartObjects: [{
 	}
 }
 
-"another adminSecret is another copy Job, with access to that Secret alone": test.#AddonRender & {
+"another adminSecret is another copy Job, with access to that Secret and its generated one alone": test.#AddonRender & {
 	addon: ".."
 	parameter: adminSecret: "gitea-admin-2"
 	expect: {
-		components: gitea: properties: values: extraDeploy: [{rules: [{resourceNames: ["gitea-admin-2"]}, _, _]}, _]
+		components: gitea: properties: values: extraDeploy: [{rules: [{resourceNames: ["gitea-admin-2", "gitea-admin-2-generated"]}, _, _]}, _]
 		components: "gitea-admin-copy-access": properties: objects: [_, {rules: [{resourceNames: ["gitea-admin-2"]}]}, _]
 		application: spec: components: [_adminCopyJob & {#secret: "gitea-admin-2"}] @contains()
 	}
