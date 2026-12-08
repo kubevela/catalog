@@ -8,19 +8,16 @@ for everything else.
 
 ## Code of Conduct
 
-By participating you agree to uphold the CNCF Code of Conduct. See
-[CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md).
+Please read [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) before taking part.
 
 ## Finding something to work on
 
 Pick up a [good first issue](https://github.com/kubevela/catalog/labels/good%20first%20issue)
 or a [help wanted](https://github.com/kubevela/catalog/labels/help%20wanted) issue, or
 [open a new issue](https://github.com/kubevela/catalog/issues/new) if none exists.
-Before starting work, comment on the issue and get it assigned to you by a
-maintainer. Unless you are a maintainer, a pull request without an assigned
-issue will not be picked up and may be closed. See
-[Issues before pull requests](https://github.com/kubevela/community/blob/main/GOVERNANCE.md#issues-before-pull-requests)
-for the exemptions.
+Before starting work, comment on the issue and ask a maintainer to assign it
+to you. [Issues before pull requests](https://github.com/kubevela/community/blob/main/GOVERNANCE.md#issues-before-pull-requests)
+explains why and lists the exemptions.
 
 ## Quick start
 
@@ -38,16 +35,9 @@ See [Create an addon](./README.md#create-an-addon) and [Contribute an addon](./R
 
 ## Pull request titles and commit messages
 
-Use `<Type>[optional scope]: <subject>`, with the type capitalized:
-
-```
-Fix: handle a missing kubeconfig
-Feat(cli): add a --dry-run flag
-Docs: fix the install example
-```
-
-`<Type>` is one of Feat, Fix, Docs, Test, Chore, CI, Perf, Refactor, Revert or
-Style.
+Use `<Type>[optional scope]: <subject>`, with the type capitalized, for example
+`Fix: handle a missing kubeconfig` or `Feat(cli): add a --dry-run flag`. The
+accepted types are listed in [Commit message format](https://kubevela.io/docs/contributor/code-contribute#commit-message-format).
 
 ## Sign your commits (DCO)
 
