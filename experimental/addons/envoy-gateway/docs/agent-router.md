@@ -50,6 +50,9 @@ its chart goes through `values`, under `agent-router`, as the chart's
 
 No definition takes a key. A backend names a Secret in its own namespace, `credentialsSecret`, and the gateway reads the
 key from there; the key never passes through an Application, so it never lands in KubeVela's records of what it applied.
+Agent Router's controller does copy it, into the configuration it writes for each Gateway's external processor: a
+Secret in the addon's namespace, `<gateway>-<gateway namespace>-<hash>` and its `-part-000`, `-part-001` and so on. So
+whoever can read Secrets in `envoy-gateway-system` can read every provider key behind every Gateway.
 Which key the Secret holds depends on the provider:
 
 | Provider | Secret key |
@@ -197,6 +200,14 @@ Gateway's extension manager off again. As with Envoy Gateway's, the CRDs stay.
 Agent Router puts a finalizer on what its definitions make, so delete the Applications using `agent-router` definitions
 first, while the controller is still there to let them go. Envoy proxies keep their external processor until they are
 next restarted.
+
+Agent Router never deletes the Secrets it writes for a Gateway's external processor, not when the Gateway goes and not
+when the controller does, and they hold copies of the provider keys. Once a Gateway is gone, delete its Secrets by name
+(for the Gateway `ai` in the namespace `ai`):
+
+```shell
+kubectl -n envoy-gateway-system get secret -o name | grep '^secret/ai-ai-[0-9a-f]\{12\}' | xargs kubectl -n envoy-gateway-system delete
+```
 
 Under Argo CD, the two seed Secrets, and the certificate's Secret cert-manager issued
 (`self-signed-cert-for-mutating-webhook`), stay in the namespace. Once you're done with them:
