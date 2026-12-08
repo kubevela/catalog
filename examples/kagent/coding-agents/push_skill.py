@@ -89,6 +89,16 @@ def build(folder: Path) -> tuple[bytes, bytes, bytes]:
     return layer, config, manifest
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib would repeat the Authorization header on a redirect to any host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
 class Registry:
     """Just enough of the OCI distribution API to push blobs and a manifest."""
 
@@ -102,32 +112,43 @@ class Registry:
 
     def request(self, method: str, url: str, body: bytes | None = None, content_type: str | None = None):
         url = urllib.parse.urljoin(self.base, url)
+        # An upload Location may point at another host (blob storage); it gets no credential.
+        same_host = urllib.parse.urlsplit(url).netloc == urllib.parse.urlsplit(self.base).netloc
         for attempt in range(2):
             req = urllib.request.Request(url, data=body, method=method)
             if content_type:
                 req.add_header("Content-Type", content_type)
-            if self.auth:
+            if self.auth and same_host:
                 req.add_header("Authorization", self.auth)
             try:
-                return urllib.request.urlopen(req, timeout=60)
+                return OPENER.open(req, timeout=60)
             except urllib.error.HTTPError as e:
                 challenge = e.headers.get("WWW-Authenticate", "")
                 if e.code == 401 and attempt == 0 and challenge.startswith("Bearer "):
                     self.auth = "Bearer " + self.token(challenge)
                     continue
-                if e.code == 404 and method == "HEAD":
+                if method == "HEAD" and e.code == 404:
                     return None
+                if method == "HEAD" and 300 <= e.code < 400:
+                    return e  # redirected to blob storage: the blob exists
+
                 raise SystemExit(f"{method} {url}: HTTP {e.code} {e.read()[:200]!r}") from None
         raise SystemExit(f"{method} {url}: still unauthorized after the token exchange")
 
     def token(self, challenge: str) -> str:
         fields = dict(re.findall(r'(\w+)="([^"]*)"', challenge))
+        realm = fields.get("realm", "")
+        # The registry chooses the token service, which may be another host (Docker Hub's
+        # is auth.docker.io). Credentials go there only over https.
+        if self.basic and urllib.parse.urlsplit(realm).scheme != "https":
+            raise SystemExit(f"refusing to send registry credentials to token service {realm!r}: not https")
+        print(f"token from {urllib.parse.urlsplit(realm).netloc}", file=sys.stderr)
         query = {k: fields[k] for k in ("service", "scope") if k in fields}
         query.setdefault("scope", f"repository:{self.repository}:pull,push")
-        req = urllib.request.Request(fields["realm"] + "?" + urllib.parse.urlencode(query))
+        req = urllib.request.Request(realm + "?" + urllib.parse.urlencode(query))
         if self.basic:
             req.add_header("Authorization", self.basic)
-        with urllib.request.urlopen(req, timeout=60) as response:
+        with OPENER.open(req, timeout=60) as response:
             answer = json.load(response)
         return answer.get("token") or answer["access_token"]
 
