@@ -159,9 +159,11 @@ template: {
 			secretRef?: {
 				// +usage=Name of the Secret
 				// +ui:label=Name
+				// +ui:type=SecretSelect
 				name: string
 				// +usage=Key in the Secret that holds the value
 				// +ui:label=Key
+				// +ui:type=SecretKeySelect
 				key: string
 			}
 		}]
