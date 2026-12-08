@@ -31,10 +31,10 @@ parameter: {
 	}
 
 	// --- shared secret source parameters: synced from hack/addon-secret-source/parameter.cue, do not edit ---
-// +usage=Where the addon's credentials come from: inline, typed into this addon's own parameters (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
+// +usage=Where the addon's credentials come from: config, a Config made in VelaUX or with vela config create, named beside each credential (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
 // +ui:section=Credentials
 // +ui:label=Secret Source
-secretSource: *"inline" | "external-secrets"
+secretSource: *"config" | "external-secrets"
 if secretSource == "external-secrets" {
 	// +usage=The store the credentials come from. Each one's remote key is set beside the credential it replaces
 	// +ui:section=Credentials

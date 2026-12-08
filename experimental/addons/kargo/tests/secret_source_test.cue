@@ -21,7 +21,7 @@ _adminES: {
 	}
 }
 
-"inline copies the admin Config and needs no external-secrets addon": test.#AddonRender & {
+"config copies the admin Config and needs no external-secrets addon": test.#AddonRender & {
 	addon: ".."
 	expect: {
 		components: "kargo-admin-copy-access": type: "k8s-objects"

@@ -19,7 +19,7 @@ _copy: _adminCopy & {
 	#name:      "kargo"
 	#namespace: "kargo"
 	#secret: [if parameter.adminAccount {parameter.adminSecret}, ""][0]
-	#on: parameter.chartInstall && parameter.adminAccount && parameter.secretSource == "inline"
+	#on: parameter.chartInstall && parameter.adminAccount && parameter.secretSource == "config"
 }
 
 // With credentials from External Secrets, an ExternalSecret keeps the admin Secret. It goes in with the chart, as the
