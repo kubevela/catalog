@@ -59,14 +59,17 @@ template: {
 		username?: string
 		// +usage=Secret in the component's namespace with the credentials: a token key, or an address key holding a URL with a token in it
 		// +ui:label=Secret
+		// +ui:type=SecretSelect
 		secretRef?: string
 		// +usage=Secret in the component's namespace with a CA (ca.crt) and optionally a client certificate (tls.crt, tls.key) for the address's TLS
 		// +ui:advanced
 		// +ui:label=Certificate Secret
+		// +ui:type=SecretSelect
 		certSecretRef?: string
 		// +usage=Secret in the component's namespace with the proxy to send through: an address key, and optional username and password
 		// +ui:advanced
 		// +ui:label=Proxy Secret
+		// +ui:type=SecretSelect
 		proxySecretRef?: string
 		// +usage=How long sending one event may take, such as 15s. Default: Flux's, 15s
 		// +ui:advanced

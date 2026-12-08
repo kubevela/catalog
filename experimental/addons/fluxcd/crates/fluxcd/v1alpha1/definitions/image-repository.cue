@@ -59,10 +59,12 @@ template: {
 		image: =~"^[a-zA-Z0-9.-]+(:[0-9]+)?(/[a-z0-9]+([._-]+[a-z0-9]+)*)*$"
 		// +usage=Secret in the component's namespace with a docker config for the registry
 		// +ui:label=Secret
+		// +ui:type=SecretSelect
 		secretRef?: string
 		// +usage=Secret in the component's namespace with a CA (ca.crt) and optionally a client certificate (tls.crt, tls.key) for the registry's TLS
 		// +ui:advanced
 		// +ui:label=Certificate Secret
+		// +ui:type=SecretSelect
 		certSecretRef?: string
 		// +usage=Cloud identity to sign in to the registry with, instead of a Secret: aws, azure or gcp
 		// +ui:advanced

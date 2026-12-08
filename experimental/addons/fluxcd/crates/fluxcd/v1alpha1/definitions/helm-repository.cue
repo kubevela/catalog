@@ -67,10 +67,12 @@ template: {
 		url: =~"^(https?|oci)://.+"
 		// +usage=Secret in the component's namespace with the credentials: username and password, or a docker config for an OCI registry
 		// +ui:label=Secret
+		// +ui:type=SecretSelect
 		secretRef?: string
 		// +usage=Secret in the component's namespace with a CA (ca.crt) and optionally a client certificate (tls.crt, tls.key) for the repository's TLS
 		// +ui:advanced
 		// +ui:label=Certificate Secret
+		// +ui:type=SecretSelect
 		certSecretRef?: string
 		// +usage=Cloud identity to sign in to an OCI registry with, instead of a Secret: aws, azure or gcp
 		// +ui:advanced

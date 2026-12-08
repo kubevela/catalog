@@ -70,6 +70,7 @@ template: {
 		commit?: string
 		// +usage=Secret in the component's namespace with the credentials: username and password, or an SSH identity and known_hosts
 		// +ui:label=Secret
+		// +ui:type=SecretSelect
 		secretRef?: string
 		// +usage=How often Flux pulls the repository, such as 5m
 		// +ui:label=Interval

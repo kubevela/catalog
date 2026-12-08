@@ -49,6 +49,7 @@ template: {
 		// +usage=The username of basic auth repo.
 		username?: string
 		// +usage=The password of basic auth repo.
+		// +ui:type=Password
 		password?: string
 		// +usage=The ca certificate of helm repository. don't need base64 encode.
 		caFile?: string

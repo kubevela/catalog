@@ -114,6 +114,7 @@ template: {
 		signingKey?: {
 			// +usage=Secret in the component's namespace with the key: git.asc and an optional passphrase for gpg, identity and an optional password for ssh
 			// +ui:label=Secret
+			// +ui:type=SecretSelect
 			secretRef: string
 			// +usage=Kind of key: gpg or ssh
 			// +ui:label=Type

@@ -63,6 +63,7 @@ template: {
 		type: "generic" | "generic-hmac" | "github" | "gitlab" | "bitbucket" | "harbor" | "dockerhub" | "quay" | "gcr" | "nexus" | "acr" | "cdevents"
 		// +usage=Secret in the component's namespace with the token key that callers sign or send with, and from which the webhook's path is made
 		// +ui:label=Secret
+		// +ui:type=SecretSelect
 		secretRef: string
 		// +usage=Events of the caller to act on, such as push. Default: every event
 		// +ui:label=Events

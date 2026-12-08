@@ -72,6 +72,7 @@ template: {
 		helmChart: *false | bool
 		// +usage=Secret in the component's namespace with a docker config for the registry
 		// +ui:label=Secret
+		// +ui:type=SecretSelect
 		secretRef?: string
 		// +usage=Cloud identity to sign in to the registry with, instead of a Secret: aws, azure or gcp
 		// +ui:advanced

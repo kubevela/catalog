@@ -70,6 +70,7 @@ template: {
 		prefix?: string
 		// +usage=Secret in the component's namespace with the credentials: accesskey and secretkey for S3, serviceaccount for GCP, or the Azure account keys
 		// +ui:label=Secret
+		// +ui:type=SecretSelect
 		secretRef?: string
 		// +usage=Connect over plain HTTP instead of HTTPS
 		// +ui:advanced

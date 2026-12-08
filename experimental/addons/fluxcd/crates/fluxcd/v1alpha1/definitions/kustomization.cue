@@ -137,6 +137,7 @@ template: {
 			commit?: string
 			// +usage=Secret in the component's namespace with the credentials: username and password, or an SSH identity and known_hosts
 			// +ui:label=Secret
+			// +ui:type=SecretSelect
 			secretRef?: string
 		}
 		// +usage=An OCI artifact of manifests for Flux to pull, as a source of the component's own
@@ -157,6 +158,7 @@ template: {
 			digest?: =~"^sha256:[a-f0-9]{64}$"
 			// +usage=Secret in the component's namespace with a docker config for the registry
 			// +ui:label=Secret
+			// +ui:type=SecretSelect
 			secretRef?: string
 		}
 		// +usage=A Flux source already in the cluster, instead of git or oci
@@ -200,6 +202,7 @@ template: {
 		// +usage=Secret in the component's namespace with the keys to decrypt SOPS-encrypted manifests
 		// +ui:advanced
 		// +ui:label=Decryption Secret
+		// +ui:type=SecretSelect
 		decryptionSecret?: string
 		// +usage=Other Kustomizations in the component's namespace that must be ready first
 		// +ui:advanced
