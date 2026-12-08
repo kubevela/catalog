@@ -320,9 +320,26 @@ _adminCopyJob: {
 		image:   =~"^alpine/k8s:[0-9.]+@sha256:[0-9a-f]{64}$"
 		restart: "OnFailure"
 		cmd: ["sh", "-c", =~"get secret .{1,3}SECRET.{1,3} -n vela-system" & =~"addons.oam.dev/copied-from" & !~"stringData"]
-		env: [{name: "HOME", value: "/tmp"}, {name: "SECRET", value: #secret}, {name: "NAMESPACE", value: "kargo"}, {name: "ROLE", value: "kargo-admin-copy"}] @exact()
+		env: [
+			{name: "HOME", value: "/tmp"},
+			{name: "SECRET", value: #secret},
+			{name: "NAMESPACE", value: "kargo"},
+			{name: "ROLE", value: "kargo-admin-copy"},
+			{name: "KEYS", value: "ADMIN_ACCOUNT_PASSWORD_HASH ADMIN_ACCOUNT_TOKEN_SIGNING_KEY"},
+			{name: "OUT", value: "/generated"},
+		] @exact()
 	}
-	traits: [{type: "service-account", properties: name: "kargo-admin-copy"}, {type: "json-patch"}]
+	traits: [{type: "service-account", properties: name: "kargo-admin-copy"}, {
+		type: "json-patch"
+		properties: operations: [{
+			path: "/spec/template/spec/initContainers"
+			value: [{
+				name:  "generate"
+				image: =~"^httpd:[0-9.]+-alpine@sha256:[0-9a-f]{64}$"
+				command: ["sh", "-c", =~"htpasswd -bnBC 10 .*>\"\\$OUT/ADMIN_ACCOUNT_PASSWORD_HASH\"" & =~">\"\\$OUT/ADMIN_ACCOUNT_TOKEN_SIGNING_KEY\"" & =~">\"\\$OUT/password\""]
+			}]
+		}] @contains()
+	}]
 }
 
 // The chart's Role and RoleBinding, in kargo, letting the Job write that one Secret.
@@ -330,7 +347,7 @@ _adminCopyChartObjects: [{
 	kind: "Role"
 	metadata: name: "kargo-admin-copy"
 	rules: [
-		{apiGroups: [""], resources: ["secrets"], resourceNames: ["kargo-admin"], verbs: ["get", "update", "patch"]},
+		{apiGroups: [""], resources: ["secrets"], resourceNames: ["kargo-admin", "kargo-admin-generated"], verbs: ["get", "update", "patch"]},
 		{apiGroups: [""], resources: ["secrets"], verbs: ["create"]},
 		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["roles"], resourceNames: ["kargo-admin-copy"], verbs: ["get"]},
 	] @exact()
@@ -340,7 +357,7 @@ _adminCopyChartObjects: [{
 	subjects: [{kind: "ServiceAccount", name: "kargo-admin-copy", namespace: "vela-system"}] @exact()
 }]
 
-"a Job copies the admin Config's Secret from vela-system into kargo": test.#AddonRender & {
+"a Job copies the admin Secret from vela-system into kargo": test.#AddonRender & {
 	addon: ".."
 	expect: {
 		components: kargo: properties: values: extraObjects: _adminCopyChartObjects
@@ -366,11 +383,11 @@ _adminCopyChartObjects: [{
 	}
 }
 
-"another adminSecret is another copy Job, with access to that Secret alone": test.#AddonRender & {
+"another adminSecret is another copy Job, with access to that Secret and its generated one alone": test.#AddonRender & {
 	addon: ".."
 	parameter: adminSecret: "kargo-admin-2026"
 	expect: {
-		components: kargo: properties: values: extraObjects: [{rules: [{resourceNames: ["kargo-admin-2026"]}, _, _]}, _]
+		components: kargo: properties: values: extraObjects: [{rules: [{resourceNames: ["kargo-admin-2026", "kargo-admin-2026-generated"]}, _, _]}, _]
 		components: "kargo-admin-copy-access": properties: objects: [_, {rules: [{resourceNames: ["kargo-admin-2026"]}]}, _]
 		application: spec: components: [_adminCopyJob & {#secret: "kargo-admin-2026"}] @contains()
 	}

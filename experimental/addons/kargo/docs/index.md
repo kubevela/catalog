@@ -51,40 +51,56 @@ Application applies in its ResourceTracker, so a credential set through the addo
 text. The addon refuses `values.api.adminAccount.passwordHash` and `values.api.adminAccount.tokenSigningKey` for the
 same reason.
 
-Instead, the addon ships the `kargo-admin` config template. Create a Config of it in `vela-system`, where VelaUX's
-Configs page and `vela config create` put a system Config, before or after enabling the addon:
+Instead, make the Secret yourself in `vela-system`, before or after enabling the addon, by hand or with whatever
+already writes your Secrets (GitOps, Sealed Secrets, External Secrets). It needs the keys `ADMIN_ACCOUNT_PASSWORD_HASH`,
+a bcrypt hash, and `ADMIN_ACCOUNT_TOKEN_SIGNING_KEY`, 32 characters or more:
 
 ```shell
-vela config create kargo-admin --template kargo-admin \
-  passwordHash="$(htpasswd -bnBC 10 "" 'a-good-password' | tr -d ':\n')" \
-  tokenSigningKey="$(openssl rand -base64 48 | tr -d '=+/' | head -c 32)"
+kubectl create secret generic kargo-admin -n vela-system \
+  --from-literal=ADMIN_ACCOUNT_PASSWORD_HASH="$(htpasswd -bnBC 10 "" 'a-good-password' | tr -d ':\n')" \
+  --from-literal=ADMIN_ACCOUNT_TOKEN_SIGNING_KEY="$(openssl rand -base64 48 | tr -d '=+/' | head -c 32)"
 ```
 
-In VelaUX, the form's Generate buttons make both in the browser: the password is shown once to copy, and only its
-bcrypt hash goes in the Config. `tokenSigningKey` is 32 characters or more.
+Once the addon is enabled, its `kargo-admin` config template is another way to make the same Secret: VelaUX's Configs
+page, whose Generate buttons make both in the browser (the password is shown once to copy, and only its bcrypt hash
+goes in the Config), or `vela config create kargo-admin --template kargo-admin passwordHash=... tokenSigningKey=...`.
+
+Skip the Secret and the addon makes one for you, with a random password. Kargo's chart reads every key of the admin
+Secret into its API server's environment, so the password itself goes in a second Secret, `kargo-admin-generated`, which
+Kargo never reads. Sign in with:
+
+```shell
+kubectl -n kargo get secret kargo-admin-generated -o jsonpath='{.data.password}' | base64 -d
+```
 
 Kargo reads the Secret from the `kargo` namespace, so a Job the addon runs copies it there, and Kargo's API server
 starts once the copy is in place. The Job reads that one Secret and writes it straight to `kargo`, so the credentials
 never pass through KubeVela, and the copy goes when the chart does. A Secret of that name you made in `kargo` yourself
-is used as it is and never overwritten. On `clusters` other than the hub, the Config's Secret has to be in each
-cluster's `vela-system` too.
+is used as it is and never overwritten. On `clusters` other than the hub, the Secret has to be in each cluster's
+`vela-system` too, or each cluster generates its own.
 
 What the copy Job, `kargo-admin-copy`, may do:
 
 - **Read one Secret.** In `vela-system` it may read only the Secret `adminSecret` names, nothing else there.
 - **Write Secrets in `kargo`.** Kubernetes RBAC can't limit `create` to one name, so its account may create any Secret
-  in the `kargo` namespace; updating is limited to the admin Secret's name. Its Role and binding come with the chart and
-  go with it.
+  in the `kargo` namespace; updating is limited to the admin Secret's name and its generated one. Its Role and binding
+  come with the chart and go with it.
+- **Check the keys.** A Secret in `vela-system` without both keys isn't copied: the Job's log names the missing one, and
+  it checks again every 10 seconds until you add it.
+- **Generate when there's nothing to copy.** With no Secret in either namespace, it writes the generated account into
+  `kargo`, making the hash with `htpasswd` in an init container. To set your own later, make the Secret in
+  `vela-system` and delete the Job: KubeVela runs it again, and it copies yours over the generated one.
 - **Run briefly.** It runs when the addon is enabled and again whenever `adminSecret` changes, and exits as soon as the
-  copy is made. Until the Config exists it waits, checking every 10 seconds.
+  Secret is in place.
 - **Step aside for your own Secret.** A Secret of that name you make in `kargo` yourself works without the copy: the
   Job sees it wasn't copied, leaves it alone and exits.
 
-To change the password, create a second Config, then point the addon at it. The new name is a new copy, and Kargo
+To change the password, make a second Secret, then point the addon at it. The new name is a new copy, and Kargo
 restarts onto it:
 
 ```shell
-vela config create kargo-admin-2 --template kargo-admin passwordHash=... tokenSigningKey=...
+kubectl create secret generic kargo-admin-2 -n vela-system \
+  --from-literal=ADMIN_ACCOUNT_PASSWORD_HASH=... --from-literal=ADMIN_ACCOUNT_TOKEN_SIGNING_KEY=...
 vela addon upgrade kargo adminSecret=kargo-admin-2
 ```
 
@@ -94,7 +110,7 @@ that signs in through [OIDC](#signing-in-through-oidc) alone.
 ### Admin credentials from a secret store
 
 With `secretSource=external-secrets`, the password hash and the token signing key come from a store you already run
-instead of a Config. The addon then makes an ExternalSecret that keeps the Secret `adminSecret` names in `kargo`, and
+instead of a Secret in `vela-system`. The addon then makes an ExternalSecret that keeps the Secret `adminSecret` names in `kargo`, and
 runs no copy Job. It needs the [external-secrets](/addons/catalog/external-secrets) addon 1.0.0 or later, which
 `vela addon enable` installs first, and a store on every cluster Kargo goes to, the hub alone by default.
 `adminCredentials.key` is where they sit in the store, with `passwordHash` and `tokenSigningKey` as its properties

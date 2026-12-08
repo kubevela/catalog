@@ -14,13 +14,14 @@ vela addon enable kargo certificates=existing-cert-manager # a cert-manager you 
 vela addon enable kargo expose=ingress host=kargo.example.com
 ```
 
-Kargo's admin account reads its password hash and token signing key from a Config of the addon's `kargo-admin` config
-template, in `vela-system`. A Job copies its Secret into `kargo`, so neither passes through an Application:
+Kargo's admin account reads its password hash and token signing key from the Secret `kargo-admin` in `vela-system`,
+which a Job copies into `kargo`, so neither passes through an Application. Make it before enabling to choose the
+password, or let the addon generate one (read it with `kubectl -n kargo get secret kargo-admin-generated`):
 
 ```shell
-vela config create kargo-admin --template kargo-admin \
-  passwordHash="$(htpasswd -bnBC 10 "" 'a-good-password' | tr -d ':\n')" \
-  tokenSigningKey="$(openssl rand -base64 48 | tr -d '=+/' | head -c 32)"
+kubectl create secret generic kargo-admin -n vela-system \
+  --from-literal=ADMIN_ACCOUNT_PASSWORD_HASH="$(htpasswd -bnBC 10 "" 'a-good-password' | tr -d ':\n')" \
+  --from-literal=ADMIN_ACCOUNT_TOKEN_SIGNING_KEY="$(openssl rand -base64 48 | tr -d '=+/' | head -c 32)"
 ```
 
 | Definition | Type | What it is |
@@ -37,7 +38,7 @@ vela config create kargo-admin --template kargo-admin \
 
 | Config template | Scope | What it writes |
 | --- | --- | --- |
-| `kargo-admin` | System | The Secret `adminSecret` names, in `vela-system`, copied into `kargo`: the admin account's password hash and token signing key |
+| `kargo-admin` | System | The Secret `adminSecret` names, in `vela-system`, copied into `kargo`: the admin account's password hash and token signing key; once the addon is enabled, another way to make that Secret |
 | `kargo-credentials` | Project | Credentials for a Git repository, image registry or chart repository, as the labelled Secret Kargo reads |
 
 The definitions are the `v1alpha1` API line of the `kargo` crate, so an Application names each in full, as

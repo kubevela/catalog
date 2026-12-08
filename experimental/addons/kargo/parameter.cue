@@ -24,14 +24,14 @@ parameter: {
 	// +ui:label=Admin Account
 	adminAccount: *true | bool
 	if adminAccount {
-		// +usage=The kargo-admin Config holding the admin account, in vela-system, which the addon copies into kargo. A Secret of that name made in kargo by hand is used as it is. Name another Config to change the password. With secretSource external-secrets, it names the Secret External Secrets keeps in kargo instead
+		// +usage=The Secret in vela-system holding the admin account as ADMIN_ACCOUNT_PASSWORD_HASH (bcrypt) and ADMIN_ACCOUNT_TOKEN_SIGNING_KEY, made before or after enabling: by hand or as a kargo-admin Config. The addon copies it into kargo. With none, the addon generates a password in kargo: read it with kubectl get secret kargo-admin-generated -n kargo. A Secret of that name made in kargo by hand is used as it is. Name another Secret to change the password. With secretSource external-secrets, it names the Secret External Secrets keeps in kargo instead
 		// +ui:label=Admin Secret
 		// +ui:optionsFrom=configs:kargo-admin;scope=shared
 		adminSecret: *"kargo-admin" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 	}
 
 	// --- shared secret source parameters: synced from hack/addon-secret-source/parameter.cue, do not edit ---
-// +usage=Where the addon's credentials come from: config, a Config made in VelaUX or with vela config create, named beside each credential (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
+// +usage=Where the addon's credentials come from: config, a Secret named beside each credential that you make before or after enabling, by hand or as a Config in VelaUX or with vela config create (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
 // +ui:section=Credentials
 // +ui:label=Secret Source
 secretSource: *"config" | "external-secrets"
