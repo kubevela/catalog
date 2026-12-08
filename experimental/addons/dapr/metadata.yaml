@@ -1,16 +1,12 @@
 name: dapr
-version: 1.0.0
-description: Distributed application sidecar provider standard interface
-icon: "https://raw.githubusercontent.com/dapr/dapr/master/img/dapr_logo.svg"
-url: https://dapr.io/
+version: 2.0.0
+description: Dapr gives each app a sidecar with building blocks for state, pub/sub, bindings, secrets, service invocation, actors and workflows, behind one API, each backed by whichever store or broker the environment has.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/dapr/icon/color/dapr-icon-color.svg
+url: https://dapr.io
 
 tags:
-- data-mesh
-- standard-interface
+  - Graduated
+  - Application Definition & Image Build
 
-deployTo:
-  control_plane: true
-  runtime_cluster: true
-
-dependencies:
-- name: fluxcd
+system:
+  vela: ">=1.12.0"
