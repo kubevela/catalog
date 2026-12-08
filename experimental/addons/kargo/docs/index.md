@@ -89,7 +89,8 @@ What the copy Job, `kargo-admin-copy`, may do:
   it checks again every 10 seconds until you add it.
 - **Generate when there's nothing to copy.** With no Secret in either namespace, it writes the generated account into
   `kargo`, making the hash with `htpasswd` in an init container. To set your own later, make the Secret in
-  `vela-system` and delete the Job: KubeVela runs it again, and it copies yours over the generated one.
+  `vela-system` and run `vela workflow restart addon-kargo -n vela-system`: the Job runs again and copies yours over
+  the generated one.
 - **Run briefly.** It runs when the addon is enabled and again whenever `adminSecret` changes, and exits as soon as the
   Secret is in place.
 - **Step aside for your own Secret.** A Secret of that name you make in `kargo` yourself works without the copy: the
