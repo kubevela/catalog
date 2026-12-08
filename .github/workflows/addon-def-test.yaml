@@ -56,6 +56,8 @@ jobs:
           hack/addon-install/sync.sh --check
           hack/addon-migrate/sync.sh --check
           hack/addon-secret-source/sync.sh --check
+          # dapr's Component types and components-contrib's schema for the version it pins.
+          hack/dapr-components/sync.sh --check
           hack/addon-check/check.sh
           hack/addon-check/test.sh
 
