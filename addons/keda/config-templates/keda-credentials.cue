@@ -22,6 +22,11 @@ template: {
 		"gcp-service-account": ["GoogleApplicationCredentials"]
 		datadog: ["apiKey", "appKey", "datadogSite"]
 		github: ["personalAccessToken"]
+		"azure-storage": ["connection"]
+		"azure-eventhub": ["connection", "storageConnection"]
+		"azure-cosmosdb": ["connection", "leaseConnection"]
+		"azure-service-principal": ["tenantId", "clientId", "clientSecret"]
+		"azure-pipelines": ["personalAccessToken"]
 	}
 
 	output: {
@@ -36,11 +41,12 @@ template: {
 		stringData: {
 			if parameter.type == "other" {parameter.values}
 			for k in *_keys[parameter.type] | [] if parameter[k] != _|_ {(k): parameter[k]}
+			if parameter.type == "azure-cosmosdb" if parameter.leaseConnection == _|_ {leaseConnection: parameter.connection}
 		}
 	}
 
 	parameter: {
-		// +usage=What the credentials are: basic (a user and password), bearer (a token), api-key, tls (a client certificate), rabbitmq (the broker's URL with its user and password), kafka (a SASL user), postgresql or azure-servicebus (a connection string), redis, aws-access-key, gcp-service-account, datadog, github, or other for any scaler's keys by hand
+		// +usage=What the credentials are: basic (a user and password), bearer (a token), api-key, tls (a client certificate), rabbitmq (the broker's URL with its user and password), kafka (a SASL user), postgresql or azure-servicebus (a connection string), redis, aws-access-key, gcp-service-account, datadog, github, an Azure storage account, Event Hubs, Cosmos DB, service principal or Pipelines token, or other for any scaler's keys by hand
 		// +ui:label=Type
 		// +ui:optionLabel=basic:Basic
 		// +ui:optionLabel=bearer:Bearer Token
@@ -55,8 +61,13 @@ template: {
 		// +ui:optionLabel=gcp-service-account:GCP Service Account
 		// +ui:optionLabel=datadog:Datadog
 		// +ui:optionLabel=github:GitHub
+		// +ui:optionLabel=azure-storage:Azure Storage Account
+		// +ui:optionLabel=azure-eventhub:Azure Event Hubs
+		// +ui:optionLabel=azure-cosmosdb:Azure Cosmos DB
+		// +ui:optionLabel=azure-service-principal:Azure Service Principal
+		// +ui:optionLabel=azure-pipelines:Azure Pipelines
 		// +ui:optionLabel=other:Other
-		type: *"basic" | "bearer" | "api-key" | "tls" | "rabbitmq" | "kafka" | "postgresql" | "redis" | "azure-servicebus" | "aws-access-key" | "gcp-service-account" | "datadog" | "github" | "other"
+		type: *"basic" | "bearer" | "api-key" | "tls" | "rabbitmq" | "kafka" | "postgresql" | "redis" | "azure-servicebus" | "aws-access-key" | "gcp-service-account" | "datadog" | "github" | "azure-storage" | "azure-eventhub" | "azure-cosmosdb" | "azure-service-principal" | "azure-pipelines" | "other"
 
 		if type == "basic" || type == "kafka" {
 			// +usage=User name
@@ -145,6 +156,50 @@ template: {
 			// +usage=Your Datadog site, such as datadoghq.eu. Default: datadoghq.com
 			// +ui:label=Site
 			datadogSite?: string
+		}
+		if type == "azure-storage" {
+			// +usage=The storage account's connection string, for azure-blob and azure-queue triggers. Prefer workload identity (trigger-auth's podIdentity, with the trigger's accountName) where the cluster has it
+			// +ui:label=Connection String
+			// +ui:type=Password
+			connection: =~"AccountName=|UseDevelopmentStorage=true"
+		}
+		if type == "azure-eventhub" {
+			// +usage=The Event Hubs connection string, for the namespace or the event hub
+			// +ui:label=Event Hubs Connection String
+			// +ui:type=Password
+			connection: =~"Endpoint=sb://"
+			// +usage=The connection string of the storage account holding the checkpoints
+			// +ui:label=Storage Connection String
+			// +ui:type=Password
+			storageConnection: =~"AccountName=|UseDevelopmentStorage=true"
+		}
+		if type == "azure-cosmosdb" {
+			// +usage=The connection string of the account holding the monitored container
+			// +ui:label=Connection String
+			// +ui:type=Password
+			connection: =~"AccountEndpoint="
+			// +usage=The connection string of the account holding the lease container. Default: the connection string above
+			// +ui:label=Lease Connection String
+			// +ui:type=Password
+			leaseConnection?: =~"AccountEndpoint="
+		}
+		if type == "azure-service-principal" {
+			// +usage=The Microsoft Entra tenant ID, for azure-app-insights, azure-cosmosdb, azure-data-explorer, azure-log-analytics and azure-monitor triggers. Prefer workload identity (trigger-auth's podIdentity) where the cluster has it
+			// +ui:label=Tenant ID
+			tenantId: =~"^[0-9a-fA-F-]{36}$"
+			// +usage=The service principal's client (application) ID
+			// +ui:label=Client ID
+			clientId: =~"^[0-9a-fA-F-]{36}$"
+			// +usage=The client secret
+			// +ui:label=Client Secret
+			// +ui:type=Password
+			clientSecret: =~"."
+		}
+		if type == "azure-pipelines" {
+			// +usage=A personal access token that can read the organization's agent pools
+			// +ui:label=Personal Access Token
+			// +ui:type=Password
+			personalAccessToken: =~"."
 		}
 		if type == "github" {
 			// +usage=A personal access token, or a fine-grained token, that can read the repositories' workflow runs

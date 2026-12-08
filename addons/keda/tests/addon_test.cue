@@ -486,6 +486,15 @@ _keep: "helm.sh/resource-policy": "keep"
 	}
 }
 
+// What a Config of each type writes is proven on a cluster; here, that the template offers the vendor types.
+"the scaler credentials template offers the Azure types, and a Cosmos DB lease account defaulting to the first": test.#AddonRender & {
+	addon: ".."
+	expect: configTemplates: "config-template-keda-credentials": data: {
+		schema:   =~"- azure-storage\\s+- azure-eventhub\\s+- azure-cosmosdb\\s+- azure-service-principal\\s+- azure-pipelines\\s"
+		template: =~"leaseConnection: parameter.connection"
+	}
+}
+
 "with the HTTP add-on, its release is uninstalled before KEDA's, while KEDA still clears the interceptor's ScaledObject": test.#AddonRender & {
 	addon: ".."
 	parameter: httpAddon: true

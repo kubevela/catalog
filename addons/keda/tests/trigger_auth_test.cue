@@ -124,7 +124,7 @@ _ta: {
 }
 
 "refuses a trigger-auth with nothing to read": test.#ComponentRender & _ta & {
-	expect: error: =~"trigger-auth needs credentials, secrets, configMaps, env, podIdentity, vault or boundServiceAccountTokens"
+	expect: error: =~"trigger-auth needs credentials, secrets, configMaps, env, podIdentity, vault, boundServiceAccountTokens or datadogClusterAgent"
 }
 
 "names who uses it": test.#ComponentStatus & _ta & {
@@ -137,4 +137,113 @@ _ta: {
 	parameter: credentials: {secret: "rabbitmq", type: "rabbitmq"}
 	observed: output: status: {}
 	expect: {healthy: true, message: "Not used by any ScaledObject or ScaledJob yet"}
+}
+
+// Vendor credential types.
+
+"an Azure storage account's connection string, for azure-blob and azure-queue": test.#ComponentRender & _ta & {
+	parameter: credentials: {secret: "azurite", type: "azure-storage"}
+	expect: output: spec: {secretTargetRef: [{parameter: "connection", name: "azurite", key: "connection"}]} @exact()
+}
+
+"Event Hubs read the hub's and the checkpoint storage's connection strings": test.#ComponentRender & _ta & {
+	parameter: credentials: {secret: "events", type: "azure-eventhub"}
+	expect: output: spec: {secretTargetRef: [
+		{parameter: "connection", name: "events", key: "connection"},
+		{parameter: "storageConnection", name: "events", key: "storageConnection"},
+	]} @exact()
+}
+
+"Cosmos DB reads the monitored and the lease account's connection strings": test.#ComponentRender & _ta & {
+	parameter: credentials: {secret: "cosmos", type: "azure-cosmosdb"}
+	expect: output: spec: {secretTargetRef: [
+		{parameter: "connection", name: "cosmos", key: "connection"},
+		{parameter: "leaseConnection", name: "cosmos", key: "leaseConnection"},
+	]} @exact()
+}
+
+"a service principal, also under the names azure-app-insights and azure-monitor read": test.#ComponentRender & _ta & {
+	parameter: credentials: {secret: "azure", type: "azure-service-principal"}
+	expect: output: spec: {secretTargetRef: [
+		{parameter: "tenantId", name: "azure", key: "tenantId"},
+		{parameter: "clientId", name: "azure", key: "clientId"},
+		{parameter: "clientSecret", name: "azure", key: "clientSecret"},
+		{parameter: "activeDirectoryClientId", name: "azure", key: "clientId"},
+		{parameter: "activeDirectoryClientPassword", name: "azure", key: "clientSecret"},
+	]} @exact()
+}
+
+"an Azure Pipelines token": test.#ComponentRender & _ta & {
+	parameter: credentials: {secret: "azure-devops", type: "azure-pipelines"}
+	expect: output: spec: {secretTargetRef: [{parameter: "personalAccessToken", name: "azure-devops", key: "personalAccessToken"}]} @exact()
+}
+
+"AWS access keys": test.#ComponentRender & _ta & {
+	parameter: credentials: {secret: "aws", type: "aws-access-key"}
+	expect: output: spec: {secretTargetRef: [
+		{parameter: "awsAccessKeyID", name: "aws", key: "awsAccessKeyID"},
+		{parameter: "awsSecretAccessKey", name: "aws", key: "awsSecretAccessKey"},
+	]} @exact()
+}
+
+"refuses a credentials type it doesn't know": test.#ComponentRender & _ta & {
+	parameter: credentials: {secret: "x", type: "azure-blob"}
+	expect: error: =~"azure-blob"
+}
+
+// The Datadog Cluster Agent.
+
+"the Datadog Cluster Agent: its settings from a ConfigMap of their own, its token for a ServiceAccount": test.#ComponentRender & {
+	definition: "keda/v1alpha1/trigger-auth"
+	context: {name: "datadog", namespace: "shop"}
+	parameter: datadogClusterAgent: serviceAccountName: "datadog-metrics-reader"
+	expect: {
+		output: spec: {
+			configMapTargetRef: [
+				{parameter: "authModes", name: "datadog-datadog-cluster-agent", key: "authModes"},
+				{parameter: "datadogNamespace", name: "datadog-datadog-cluster-agent", key: "datadogNamespace"},
+				{parameter: "datadogMetricsService", name: "datadog-datadog-cluster-agent", key: "datadogMetricsService"},
+				{parameter: "datadogMetricsServicePort", name: "datadog-datadog-cluster-agent", key: "datadogMetricsServicePort"},
+				{parameter: "unsafeSsl", name: "datadog-datadog-cluster-agent", key: "unsafeSsl"},
+			]
+			boundServiceAccountToken: [{parameter: "bearerToken", serviceAccountName: "datadog-metrics-reader"}]
+		} @exact()
+		outputs: "datadog-cluster-agent": {
+			apiVersion: "v1"
+			kind:       "ConfigMap"
+			metadata: {name: "datadog-datadog-cluster-agent", namespace: "shop"}
+			data: {
+				authModes:                 "bearer"
+				datadogNamespace:          "datadog"
+				datadogMetricsService:     "datadog-cluster-agent-metrics-api"
+				datadogMetricsServicePort: "8443"
+				unsafeSsl:                 "false"
+			} @exact()
+		}
+	}
+}
+
+"the Datadog Cluster Agent somewhere else, beside tokens and ConfigMaps of your own": test.#ComponentRender & _ta & {
+	parameter: {
+		datadogClusterAgent: {namespace: "monitoring", service: "dca-metrics", port: 443, unsafeSsl: true, serviceAccountName: "reader"}
+		configMaps: [{parameter: "vhostName", name: "settings", key: "vhost"}]
+		boundServiceAccountTokens: [{parameter: "token", serviceAccountName: "other"}]
+	}
+	expect: {
+		output: spec: {
+			configMapTargetRef: [{parameter: "vhostName", name: "settings", key: "vhost"}, _, _, _, _, _]
+			boundServiceAccountToken: [{parameter: "token", serviceAccountName: "other"}, {parameter: "bearerToken", serviceAccountName: "reader"}]
+		}
+		outputs: "datadog-cluster-agent": data: {datadogNamespace: "monitoring", datadogMetricsService: "dca-metrics", datadogMetricsServicePort: "443", unsafeSsl: "true"}
+	}
+}
+
+"refuses the Datadog Cluster Agent without a ServiceAccount to sign in as": test.#ComponentRender & _ta & {
+	parameter: datadogClusterAgent: namespace: "datadog"
+	expect: error: =~"serviceAccountName"
+}
+
+"renders no ConfigMap without the Cluster Agent": test.#ComponentRender & _ta & {
+	parameter: credentials: {secret: "rabbitmq", type: "rabbitmq"}
+	expect: outputs: "datadog-cluster-agent"?: _|_
 }
