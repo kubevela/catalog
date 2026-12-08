@@ -45,8 +45,9 @@ vela addon enable keda version=2.20.2
 ```
 
 `version` takes an exact version or a range within 2.x from 2.20.0 on, such as `~2.21.0`, passed to the installer as
-written. The `other` trigger type checks a scaler's settings against KEDA 2.21.1's scaler schema, so a range that
-moves KEDA to a later minor can bring settings the check doesn't know yet: pin an exact version if you rely on them.
+written. The typed AWS, GCP and Azure triggers, and the check on the `other` trigger type, come from KEDA 2.21.1's
+scaler schema, so a range that moves KEDA to a later minor can bring settings they don't know yet: pin an exact
+version if you rely on them. On 2.20, a setting 2.21 added is passed to KEDA, which ignores it.
 
 ### Parameters
 
@@ -145,8 +146,9 @@ traits:
 ```
 
 The common scalers have a typed form, with only their own fields: `cpu`, `memory`, `prometheus`, `kafka`, `rabbitmq`,
-`aws-sqs-queue`, `redis`, `redis-streams`, `gcp-pubsub`, `azure-servicebus`, `nats-jetstream`, `metrics-api`,
-`kubernetes-workload`, `datadog` and `cron`. Every other scaler is `type: other`, naming it in `scaler` and its
+`redis`, `redis-streams`, `nats-jetstream`, `metrics-api`, `kubernetes-workload`, `datadog` and `cron`, and AWS's,
+GCP's and Azure's services, from SQS and Kinesis to Pub/Sub and Event Hubs: see
+[AWS, GCP and Azure](/addons/catalog/keda/cloud-scalers). Every other scaler is `type: other`, naming it in `scaler` and its
 settings in `metadata`, as [KEDA's scaler page](https://keda.sh/docs/2.21/scalers/) names them. Those settings are
 checked against KEDA's own scaler schema when the Application is applied: an unknown setting is refused with the ones
 the scaler reads, and so is a secret written into `metadata`, which belongs in a [TriggerAuthentication](#credentials).
@@ -243,8 +245,9 @@ components:
 
 `scope: cluster` makes a ClusterTriggerAuthentication instead, for triggers in any namespace, reading Secrets from
 KEDA's own namespace. A trigger-auth also takes other Secrets, ConfigMaps, the workload's environment, a cloud pod
-identity, HashiCorp Vault and bound service account tokens. For pod identity, KEDA's own ServiceAccount needs the
-identity too: set the addon's `podIdentity`.
+identity, HashiCorp Vault, bound service account tokens and the Datadog Cluster Agent. For pod identity, KEDA's own
+ServiceAccount needs the identity too: set the addon's `podIdentity`. Which credentials each cloud's triggers read is
+on [AWS, GCP and Azure](/addons/catalog/keda/cloud-scalers#signing-in).
 
 `restrictSecretAccess=true` keeps KEDA to Secrets in its own namespace, which suits a cluster whose tenants mustn't
 reach each other's Secrets through KEDA: TriggerAuthentications reading a Secret then fail, and ClusterTriggerAuthentications

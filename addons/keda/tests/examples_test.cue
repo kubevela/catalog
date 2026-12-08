@@ -203,3 +203,165 @@ _kedaAutoScaler: yaml.Unmarshal(#"""
 	parameter: _c.traits[0].properties
 	expect: outputs: scaler: spec: {minReplicaCount: 1, maxReplicaCount: 5, idleReplicaCount: 0, triggers: [{type: "cron"}]}
 }
+
+_autoscalerAWS: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: clicks
+	  namespace: shop
+	spec:
+	  components:
+	    - name: aws
+	      type: keda/v1alpha1/trigger-auth
+	      properties:
+	        podIdentity:
+	          provider: aws
+	          identityOwner: workload
+	    - name: collector
+	      type: webservice
+	      properties:
+	        image: ghcr.io/example/click-collector:2.3
+	        cpu: "0.5"
+	      traits:
+	        - type: keda/v1alpha1/autoscaler
+	          properties:
+	            minReplicas: 1
+	            maxReplicas: 8
+	            triggers:
+	              - name: cpu
+	                type: cpu
+	                value: 70
+	              - name: shards
+	                type: aws-kinesis-stream
+	                streamName: clicks
+	                awsRegion: eu-west-1
+	                shardCount: 1
+	                authentication:
+	                  name: aws
+	"""#)
+
+"the autoscaler page's AWS example renders its trigger-auth": test.#ComponentRender & {
+	_c:         _autoscalerAWS.spec.components[0]
+	definition: _c.type
+	context: {name: _c.name, namespace: _autoscalerAWS.metadata.namespace}
+	parameter: _c.properties
+	expect: output: spec: {podIdentity: {provider: "aws", identityOwner: "workload"}} @exact()
+}
+
+"the autoscaler page's AWS example scales on CPU and Kinesis shards": test.#TraitRender & {
+	_c:         _autoscalerAWS.spec.components[1]
+	definition: _c.traits[0].type
+	context: {name: _c.name, namespace: _autoscalerAWS.metadata.namespace}
+	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: _c.name}
+	parameter: _c.traits[0].properties
+	expect: outputs: scaledobject: spec: {
+		minReplicaCount: 1
+		maxReplicaCount: 8
+		triggers: [
+			{name: "cpu", type: "cpu", metadata: value: "70"},
+			{name: "shards", type: "aws-kinesis-stream", authenticationRef: name: "aws", metadata: {streamName: "clicks", awsRegion: "eu-west-1", shardCount: "1", activationShardCount: "0"} @exact()},
+		]
+	}
+}
+
+_scaledJobSQS: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: imports
+	  namespace: shop
+	spec:
+	  components:
+	    - name: aws
+	      type: keda/v1alpha1/trigger-auth
+	      properties:
+	        credentials:
+	          secret: aws
+	          type: aws-access-key
+	    - name: imports
+	      type: keda/v1alpha1/scaled-job
+	      properties:
+	        image: ghcr.io/example/order-import:3.1
+	        maxReplicas: 10
+	        triggers:
+	          - name: imports
+	            type: aws-sqs-queue
+	            queueURL: https://sqs.eu-west-1.amazonaws.com/111122223333/imports
+	            awsRegion: eu-west-1
+	            queueLength: 1
+	            authentication:
+	              name: aws
+	"""#)
+
+"the scaled-job page's SQS example reads access keys": test.#ComponentRender & {
+	_c:         _scaledJobSQS.spec.components[0]
+	definition: _c.type
+	context: {name: _c.name, namespace: _scaledJobSQS.metadata.namespace}
+	parameter: _c.properties
+	expect: output: spec: {secretTargetRef: [
+		{parameter: "awsAccessKeyID", name: "aws", key: "awsAccessKeyID"},
+		{parameter: "awsSecretAccessKey", name: "aws", key: "awsSecretAccessKey"},
+	]} @exact()
+}
+
+"the scaled-job page's SQS example drains the queue": test.#ComponentRender & {
+	_c:         _scaledJobSQS.spec.components[1]
+	definition: _c.type
+	context: {name: _c.name, namespace: _scaledJobSQS.metadata.namespace, appName: _scaledJobSQS.metadata.name}
+	parameter: _c.properties
+	expect: output: spec: {
+		maxReplicaCount: 10
+		triggers: [{type: "aws-sqs-queue", authenticationRef: name: "aws", metadata: {queueURL: "https://sqs.eu-west-1.amazonaws.com/111122223333/imports", queueLength: "1"}}]
+	}
+}
+
+_triggerAuthAzure: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: shop-scaling
+	  namespace: shop
+	spec:
+	  components:
+	    - name: storage
+	      type: keda/v1alpha1/trigger-auth
+	      properties:
+	        credentials:
+	          secret: storage
+	          type: azure-storage
+	"""#)
+
+"the trigger-auth page's Azure storage example renders": test.#ComponentRender & {
+	_c:         _triggerAuthAzure.spec.components[0]
+	definition: _c.type
+	context: {name: _c.name, namespace: _triggerAuthAzure.metadata.namespace}
+	parameter: _c.properties
+	expect: output: spec: {secretTargetRef: [{parameter: "connection", name: "storage", key: "connection"}]} @exact()
+}
+
+_triggerAuthDatadog: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: shop-scaling
+	  namespace: shop
+	spec:
+	  components:
+	    - name: datadog
+	      type: keda/v1alpha1/trigger-auth
+	      properties:
+	        datadogClusterAgent:
+	          serviceAccountName: datadog-metrics-reader
+	"""#)
+
+"the trigger-auth page's Datadog Cluster Agent example renders": test.#ComponentRender & {
+	_c:         _triggerAuthDatadog.spec.components[0]
+	definition: _c.type
+	context: {name: _c.name, namespace: _triggerAuthDatadog.metadata.namespace}
+	parameter: _c.properties
+	expect: {
+		output: spec: boundServiceAccountToken: [{parameter: "bearerToken", serviceAccountName: "datadog-metrics-reader"}]
+		outputs: "datadog-cluster-agent": data: {datadogNamespace: "datadog", datadogMetricsService: "datadog-cluster-agent-metrics-api"}
+	}
+}
