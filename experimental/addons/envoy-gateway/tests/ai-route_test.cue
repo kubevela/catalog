@@ -83,6 +83,11 @@ _model: {
 	}
 }
 
+"an empty tokenCosts records nothing": test.#ComponentRender & _aiRoute & {
+	parameter: {gateway: "ai", models: [{name: "m", backends: [{name: "b"}]}], tokenCosts: []}
+	expect: output: spec: llmRequestCosts?: _|_
+}
+
 "refuses a CEL cost without its expression": test.#ComponentRender & _aiRoute & {
 	parameter: {gateway: "ai", models: [{name: "m", backends: [{name: "b"}]}], tokenCosts: [{key: "k", type: "CEL"}]}
 	expect: error: =~"token cost k is CEL: give it cel"
