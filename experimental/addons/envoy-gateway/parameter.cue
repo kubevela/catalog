@@ -24,13 +24,13 @@ parameter: {
 	// +usage=GatewayClass the addon creates for Envoy Gateway, which Gateways name in gatewayClassName
 	// +ui:label=Gateway Class
 	gatewayClass: *"envoy-gateway" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-	// +usage=Replicas of the Envoy Gateway controller. One leads at a time; the others take over if it goes. Each Gateway's proxies scale on their own
+	// +usage=Replicas of the Envoy Gateway controller, and of Agent Router's with aiGateway. One leads at a time; the others take over if it goes. Each Gateway's proxies scale on their own
 	// +ui:label=Replicas
 	replicas: *1 | int & >=1
-	// +usage=Keep the Envoy Gateway controller available through node drains, with a PodDisruptionBudget. Needs replicas of 2 or more
+	// +usage=Keep the Envoy Gateway controller, and Agent Router's with aiGateway, available through node drains, with a PodDisruptionBudget. Needs replicas of 2 or more
 	// +ui:label=High Availability
 	highAvailability: *false | bool
-	// +usage=CPU and memory for the Envoy Gateway controller. Default: the chart's, 100m and 256Mi requested, 1024Mi limit
+	// +usage=CPU and memory for the Envoy Gateway controller. Default: the chart's, 100m and 256Mi requested, 1024Mi limit. Agent Router's controller takes the values override
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Resources
@@ -58,12 +58,12 @@ parameter: {
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 	}
-	// +usage=Run the Envoy Gateway controller only on nodes with these labels
+	// +usage=Run the Envoy Gateway controller, and Agent Router's, only on nodes with these labels
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Node Selector
 	nodeSelector?: [string]: string
-	// +usage=Taints the Envoy Gateway controller tolerates, so it can run on nodes kept for it
+	// +usage=Taints the Envoy Gateway controller, and Agent Router's, tolerate, so they can run on nodes kept for them
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Tolerations
@@ -80,7 +80,7 @@ parameter: {
 		// +ui:label=Toleration Seconds
 		tolerationSeconds?: int
 	}]
-	// +usage=Kubernetes affinity rules for the Envoy Gateway controller, as in a pod spec
+	// +usage=Kubernetes affinity rules for the Envoy Gateway controller, and Agent Router's, as in a pod spec
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Affinity
@@ -271,22 +271,45 @@ parameter: {
 			}]
 		}
 	}
-	// +usage=PriorityClass for the Envoy Gateway controller
+	// +usage=PriorityClass for the Envoy Gateway controller, and Agent Router's
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Priority Class
 	priorityClassName?: string
-	// +usage=Registry to pull Envoy Gateway's images from instead of docker.io, such as a mirror, for the controller, the Envoy proxies and the rate limiter alike. The images keep their paths under it, such as envoyproxy/gateway
+	// +usage=Registry to pull Envoy Gateway's images from instead of docker.io, such as a mirror, for the controller, the Envoy proxies and the rate limiter alike, and Agent Router's. The images keep their paths under it, such as envoyproxy/gateway
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Image Registry
 	// +ui:placeholder=registry.example.com
 	imageRegistry?: string
-	// +usage=Secrets holding the credentials to pull Envoy Gateway's images, for the controller and the Envoy proxies
+	// +usage=Secrets holding the credentials to pull Envoy Gateway's images, for the controller and the Envoy proxies, and Agent Router's
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Image Pull Secrets
 	imagePullSecrets?: [...string]
+	// +usage=Install Agent Router, formerly Envoy AI Gateway, beside Envoy Gateway: one OpenAI-compatible endpoint for hosted and self-hosted models and for MCP servers, with the providers' credentials kept on the gateway. Configures Envoy Gateway for it and installs the agent-router definitions. Agent Router 1.3 needs Envoy Gateway 1.10.0 or later
+	// +ui:section=Agent Router
+	// +ui:label=Agent Router
+	aiGateway: *false | bool
+	// +usage=Agent Router version, exact, at 1.2.0 or later: its chart's, and the release whose CRDs the addon applies
+	// +ui:section=Agent Router
+	// +ui:label=Agent Router Version
+	// +ui:placeholder=1.3.0
+	// +ui:showWhen=aiGateway
+	aiGatewayVersion: *"1.3.0" | string
+	// +usage=Let routes send to InferencePools, the self-hosted model pools of the Gateway API Inference Extension, such as those KServe's LLMInferenceService makes. Needs the InferencePool CRD on the cluster
+	// +ui:advanced
+	// +ui:section=Agent Router
+	// +ui:label=Inference Pools
+	// +ui:showWhen=aiGateway
+	inferencePools: *false | bool
+	// +usage=Where the CRDs Job downloads Agent Router's CRDs, as this URL, then /v and the version, then /manifests/charts/ai-gateway-crds-helm/templates/ and each CRD's file. Default: the project's GitHub repository. Set a mirror holding the same layout where clusters can't reach GitHub
+	// +ui:advanced
+	// +ui:section=Agent Router
+	// +ui:label=Agent Router CRDs URL
+	// +ui:placeholder=https://raw.githubusercontent.com/theagentrouter/agent-router
+	// +ui:showWhen=aiGateway
+	aiGatewayCRDsURL: *"https://raw.githubusercontent.com/theagentrouter/agent-router" | =~"^https?://"
 
 	// --- shared install parameters: synced from hack/addon-install/parameter.cue, do not edit ---
 // +usage=Install the chart. Set false for the definitions alone, beside a tool you already run another way
