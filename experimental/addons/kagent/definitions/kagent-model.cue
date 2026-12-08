@@ -66,8 +66,8 @@ template: {
 			model:    parameter.model
 			stream:   parameter.stream
 			if parameter.apiKey != _|_ {
-				apiKeySecret:    parameter.apiKey.secret
-				apiKeySecretKey: parameter.apiKey.key
+				apiKeySecret: parameter.apiKey.secret
+				if parameter.apiKey.key != _|_ {apiKeySecretKey: parameter.apiKey.key}
 			}
 			if parameter.tokenPassthrough != _|_ {tokenPassthrough: parameter.tokenPassthrough}
 			if parameter.actorJwt != _|_ {actorJwt: parameter.actorJwt}
@@ -87,10 +87,10 @@ template: {
 		model: string & !=""
 		// +usage=Stream responses from the model.
 		stream: *true | bool
-		// +usage=Secret in this namespace and the key in it that holds the API key. Bedrock and SAPAICore can do without one.
+		// +usage=Secret in this namespace and the key in it that holds the API key. Bedrock and SAPAICore can do without one. Leave out key for the claude and codex harnesses: they read the provider's standard variables (ANTHROPIC_API_KEY, AWS_BEARER_TOKEN_BEDROCK) from the whole Secret and refuse a key name.
 		apiKey?: close({
 			secret: string & !=""
-			key:    string & !=""
+			key?:   string & !=""
 		})
 		// +usage=Forward the caller's token to the model instead of a key. Not for Gemini, GeminiVertexAI or AnthropicVertexAI.
 		tokenPassthrough?: bool
