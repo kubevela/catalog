@@ -66,6 +66,8 @@ template: {
 			if parameter.features != _|_ {
 				features: [for n in [for k, _ in parameter.features {k}] {name: n, enabled: parameter.features[n]}]
 			}
+			if parameter.httpPipeline != _|_ {httpPipeline: handlers: [for h in parameter.httpPipeline {name: h.name, type: h.type}]}
+			if parameter.appHttpPipeline != _|_ {appHttpPipeline: handlers: [for h in parameter.appHttpPipeline {name: h.name, type: h.type}]}
 			if parameter.accessControl != _|_ {
 				accessControl: {
 					defaultAction: parameter.accessControl.defaultAction
@@ -98,6 +100,16 @@ template: {
 			"tracing to otel takes the collector's host and port, such as otel-collector.monitoring.svc:4317, with no scheme: set secure for TLS"
 		},
 	]
+
+	#Handler: {
+		// +usage=The middleware Component's name
+		// +ui:label=Name
+		name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+		// +usage=Its type, such as middleware.http.ratelimit
+		// +ui:label=Type
+		// +ui:placeholder=middleware.http.ratelimit
+		type: =~"^middleware\\.http\\.[a-z0-9.]+$"
+	}
 
 	parameter: {
 		// +usage=Send traces of the calls through the sidecars to a collector
@@ -135,6 +147,16 @@ template: {
 		// +ui:label=Features
 		// +ui:type=SwitchMap
 		features?: [string]: bool
+		// +usage=HTTP middleware run on requests reaching the app through the sidecar, in order, each a Component from the dapr/v1alpha1/component definition
+		// +ui:advanced
+		// +ui:label=HTTP Pipeline
+		// +ui:itemLabel=name
+		httpPipeline?: [...#Handler]
+		// +usage=HTTP middleware run on the app's own calls out through the sidecar, in order
+		// +ui:advanced
+		// +ui:label=App HTTP Pipeline
+		// +ui:itemLabel=name
+		appHttpPipeline?: [...#Handler]
 		// +usage=Which apps may invoke the apps taking this Configuration, and which of their operations
 		// +ui:label=Access Control
 		accessControl?: {

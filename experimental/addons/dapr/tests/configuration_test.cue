@@ -74,3 +74,19 @@ _conf: {
 		details: {samplingRate: "1", defaultAction: "deny"}
 	}
 }
+
+"middleware in the sidecar's pipelines, by the Component's name and type": test.#ComponentRender & _conf & {
+	parameter: {
+		httpPipeline: [{name: "ratelimit", type: "middleware.http.ratelimit"}]
+		appHttpPipeline: [{name: "bearer", type: "middleware.http.bearer"}]
+	}
+	expect: output: spec: {
+		httpPipeline: handlers: [{name: "ratelimit", type: "middleware.http.ratelimit"}]
+		appHttpPipeline: handlers: [{name: "bearer", type: "middleware.http.bearer"}]
+	}
+}
+
+"refuses a pipeline handler that isn't HTTP middleware": test.#ComponentRender & _conf & {
+	parameter: httpPipeline: [{name: "statestore", type: "state.redis"}]
+	expect: error: =~"state\\.redis"
+}
