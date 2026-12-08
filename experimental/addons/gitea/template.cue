@@ -43,7 +43,7 @@ _copy: _adminCopy & {
 	#name:      "gitea"
 	#namespace: "gitea"
 	#secret:    parameter.adminSecret
-	#on:        parameter.chartInstall && parameter.secretSource == "inline"
+	#on:        parameter.chartInstall && parameter.secretSource == "config"
 }
 
 // With credentials from External Secrets, an ExternalSecret keeps the admin Secret, and the database password's if its

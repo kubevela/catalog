@@ -26,7 +26,7 @@ _adminES: {
 	}
 }
 
-"inline copies the admin Config and needs no external-secrets addon": test.#AddonRender & {
+"config copies the admin Config and needs no external-secrets addon": test.#AddonRender & {
 	addon: ".."
 	expect: {
 		components: {
@@ -139,7 +139,7 @@ _adminES: {
 	expect: error: =~"key"
 }
 
-"refuses a database password remote reference with inline credentials": test.#AddonRender & {
+"refuses a database password remote reference with config credentials": test.#AddonRender & {
 	addon: ".."
 	parameter: _externalDB & {externalDatabase: passwordRemoteRef: key: "gitea/database"}
 	expect: error: =~"passwordRemoteRef is for secretSource external-secrets"
