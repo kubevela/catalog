@@ -85,6 +85,7 @@ template: {
 			hostname?: string
 			// +usage=Secret in the component's namespace with the TLS certificate and key, for HTTPS
 			// +ui:label=TLS Secret
+			// +ui:type=SecretSelect
 			tlsSecret?: string
 			// +usage=Namespaces whose routes may attach: Same, the Gateway's own, or All
 			// +ui:advanced
