@@ -68,7 +68,7 @@ You can refer [this doc](https://kubevela.io/docs/platform-engineers/addon/intro
 
 ## Contribute an addon
 
-All contributions are welcome, just send a pull request to this repo following the below rules:
+All contributions are welcome. Open an issue first and get it assigned to you (see [CONTRIBUTING.md](./CONTRIBUTING.md)), then send a pull request following the rules below:
 
 - A new addon should be accepted as experimental one first with the following necessary information:
   - An accessible icon url and source url defined in addon's `metadata.yaml`.
