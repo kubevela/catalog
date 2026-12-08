@@ -232,6 +232,9 @@ addons:
   spark-kubernetes-operator:
     category: AI and Big Data
     logo: https://github.com/apache.png?size=200
+  spire:
+    category: Security
+    logo: https://raw.githubusercontent.com/cncf/artwork/main/projects/spire/icon/color/spire-icon-color.svg
   terraform:
     category: KubeVela
     logo: https://github.com/hashicorp.png?size=200
