@@ -68,7 +68,7 @@ _secretSource: {
 // A Secret missing one of #keys isn't copied: the Job says which key is missing and waits. With #generate, when neither
 // Secret exists the Job makes one in the chart's namespace instead, from the files #generate.script writes into $OUT,
 // one per key; any file not named in #keys, such as the password a hash was made from, goes into <secret>-generated,
-// which the chart never reads. A Secret made in vela-system later replaces it once the Job runs again.
+// which the chart never reads. A Secret made in vela-system later replaces it once the addon's workflow is restarted.
 _secretCopy: {
 	#name:      string
 	#namespace: string
@@ -118,7 +118,7 @@ _secretCopy: {
 					exit 0
 				fi
 			elif [ "$label" = generated ]; then
-				echo "$NAMESPACE/$SECRET was generated: to set your own, make $SECRET in vela-system and delete this Job, which KubeVela runs again"
+				echo "$NAMESPACE/$SECRET was generated: to set your own, make $SECRET in vela-system and run vela workflow restart addon-\(#name) -n vela-system"
 				exit 0
 			elif [ -n "${OUT:-}" ] && [ -n "$uid" ]; then
 				data= extra=
