@@ -180,8 +180,10 @@ template: {
 			// +ui:label=From Secret
 			secret?: {
 				// +usage=Secret in the job's namespace
+				// +ui:type=SecretSelect
 				name: string
 				// +usage=Key in the Secret
+				// +ui:type=SecretKeySelect
 				key: string
 			}
 		}]
