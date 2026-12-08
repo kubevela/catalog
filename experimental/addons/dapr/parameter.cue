@@ -24,7 +24,7 @@ parameter: {
 	// +ui:advanced
 	// +ui:label=Mutual TLS
 	mtls: *true | bool
-	// +usage=Where the scheduler keeps actor reminders, workflow timers and scheduled jobs. persistent: a volume per scheduler replica, kept when the addon is disabled. in-memory: lost whenever a scheduler pod restarts
+	// +usage=Where the scheduler keeps actor reminders, workflow timers and scheduled jobs. persistent: a volume per scheduler replica, which Kubernetes keeps when the addon is disabled, until deleted in its namespace with kubectl delete pvc -l app=dapr-scheduler-server. in-memory: lost whenever a scheduler pod restarts
 	// +ui:label=Scheduler Storage
 	// +ui:optionLabel=persistent:Persistent
 	// +ui:optionLabel=in-memory:In Memory

@@ -1,0 +1,1 @@
+`dapr-subscribe-injection` gives the component's pods a Dapr sidecar reaching the app on `port`, as it did in addon 1.0.0. New work is better on [`dapr/v1alpha1/sidecar`](/addons/catalog/dapr/definitions/dapr-v1alpha1-sidecar).

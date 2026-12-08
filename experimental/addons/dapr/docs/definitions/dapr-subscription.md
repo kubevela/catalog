@@ -1,0 +1,1 @@
+`dapr-subscription` writes a `dapr.io/v1alpha1` Subscription of the component's app to `topic` on `pubsubname`, delivered to `route`, as it did in addon 1.0.0. New work is better on [`dapr/v1alpha1/subscription`](/addons/catalog/dapr/definitions/dapr-v1alpha1-subscription), with routing rules and a dead letter topic.
