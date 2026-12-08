@@ -101,6 +101,12 @@ Already running envoy-gateway, from a `helm install`, your own Argo CD Applicati
 running envoy-gateway?](/addons/catalog/envoy-gateway/already-running) has what the addon does with it, what it refuses,
 and how to hand it over.
 
+## Agent Router
+
+`aiGateway=true` installs [Agent Router](/addons/catalog/envoy-gateway/agent-router), formerly Envoy AI Gateway, beside
+Envoy Gateway: one OpenAI-compatible endpoint for every model your apps use, hosted or self-hosted, with the providers'
+credentials kept on the gateway, and the `agent-router` definitions to describe it.
+
 ## A Gateway, and routes to it
 
 `envoy-gateway/v1alpha1/gateway` writes a Gateway that listens on HTTP port 80 by default. `envoy-gateway/v1alpha1/http-route`
