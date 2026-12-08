@@ -18,12 +18,28 @@ latest=$(git ls-remote --tags --refs https://github.com/kubevela/kubevela.git 'v
 [ -n "$latest" ] || { echo "pin-kubevela.sh: no release tags found in kubevela/kubevela" >&2; exit 1; }
 current=$(go list -m -f '{{.Version}}' "$module")
 
+# newer says whether version $1 is later than $2. A release is later than its own pre-releases, so a pin to a
+# pre-release that carries what the generator needs holds until that release is out.
+newer() {
+  local a=${1#v} b=${2#v}
+  local ab=${a%%-*} bb=${b%%-*}
+  if [ "$ab" != "$bb" ]; then
+    [ "$(printf '%s\n%s\n' "$ab" "$bb" | sort -V | tail -1)" = "$ab" ]
+    return
+  fi
+  [ "$a" = "$ab" ] && [ "$b" != "$bb" ]
+}
+
 if $check; then
-  if [ "$current" != "$latest" ]; then
+  if newer "$latest" "$current"; then
     echo "pin-kubevela.sh: go.mod pins $current; the newest release is $latest (run hack/addon-docs/pin-kubevela.sh)" >&2
     exit 1
   fi
-  echo "pin-kubevela.sh: $current is the newest release"
+  echo "pin-kubevela.sh: $current is at or past the newest release, $latest"
+  exit 0
+fi
+if ! newer "$latest" "$current"; then
+  echo "pin-kubevela.sh: keeping $current, at or past the newest release, $latest"
   exit 0
 fi
 
