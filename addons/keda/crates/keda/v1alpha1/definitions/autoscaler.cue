@@ -262,7 +262,7 @@ template: {
 		// +usage=Name of the trigger, unique in the list. KEDA reports each trigger's activity under it
 		// +ui:label=Name
 		name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-		// +usage=What to scale on: cpu or memory use, a Prometheus query, a queue or stream's backlog, a metrics API, a count of pods, Datadog, a cron window, or other for any other KEDA scaler
+		// +usage=What to scale on: cpu or memory use, a Prometheus query, a queue or stream's backlog, a metrics API, a count of pods, Datadog, a cron window, an AWS, GCP or Azure service, or other for any other KEDA scaler
 		// +ui:label=Type
 		// +ui:optionLabel=cpu:CPU
 		// +ui:optionLabel=memory:Memory
@@ -279,8 +279,25 @@ template: {
 		// +ui:optionLabel=kubernetes-workload:Kubernetes Workload
 		// +ui:optionLabel=datadog:Datadog
 		// +ui:optionLabel=cron:Cron Window
+		// +ui:optionLabel=aws-cloudwatch:AWS CloudWatch
+		// +ui:optionLabel=aws-dynamodb:AWS DynamoDB
+		// +ui:optionLabel=aws-dynamodb-streams:AWS DynamoDB Streams
+		// +ui:optionLabel=aws-kinesis-stream:AWS Kinesis Stream
+		// +ui:optionLabel=azure-app-insights:Azure Application Insights
+		// +ui:optionLabel=azure-blob:Azure Blob Storage
+		// +ui:optionLabel=azure-cosmosdb:Azure Cosmos DB
+		// +ui:optionLabel=azure-data-explorer:Azure Data Explorer
+		// +ui:optionLabel=azure-eventhub:Azure Event Hubs
+		// +ui:optionLabel=azure-log-analytics:Azure Log Analytics
+		// +ui:optionLabel=azure-monitor:Azure Monitor
+		// +ui:optionLabel=azure-pipelines:Azure Pipelines
+		// +ui:optionLabel=azure-queue:Azure Queue Storage
+		// +ui:optionLabel=gcp-cloudtasks:GCP Cloud Tasks (deprecated by KEDA)
+		// +ui:optionLabel=gcp-spanner:GCP Spanner
+		// +ui:optionLabel=gcp-stackdriver:GCP Stackdriver (deprecated by KEDA)
+		// +ui:optionLabel=gcp-storage:GCP Storage
 		// +ui:optionLabel=other:Other KEDA Scaler
-		type: "cpu" | "memory" | "prometheus" | "kafka" | "rabbitmq" | "aws-sqs-queue" | "redis" | "redis-streams" | "gcp-pubsub" | "azure-servicebus" | "nats-jetstream" | "metrics-api" | "kubernetes-workload" | "datadog" | "cron" | "other"
+		type: "cpu" | "memory" | "prometheus" | "kafka" | "rabbitmq" | "aws-sqs-queue" | "redis" | "redis-streams" | "gcp-pubsub" | "azure-servicebus" | "nats-jetstream" | "metrics-api" | "kubernetes-workload" | "datadog" | "cron" | "aws-cloudwatch" | "aws-dynamodb" | "aws-dynamodb-streams" | "aws-kinesis-stream" | "azure-app-insights" | "azure-blob" | "azure-cosmosdb" | "azure-data-explorer" | "azure-eventhub" | "azure-log-analytics" | "azure-monitor" | "azure-pipelines" | "azure-queue" | "gcp-cloudtasks" | "gcp-spanner" | "gcp-stackdriver" | "gcp-storage" | "other"
 		// +usage=The TriggerAuthentication or ClusterTriggerAuthentication holding the credentials this trigger reads, such as one from the keda/v1alpha1/trigger-auth component
 		// +ui:label=Authentication
 		authentication?: {
@@ -620,6 +637,762 @@ template: {
 			// +ui:label=Replicas
 			replicas: int & >=1
 		}
+		if type == "aws-cloudwatch" {
+			// +usage=The metric's namespace, with metricName and the dimensions. Leave empty when giving expression
+			// +ui:label=Namespace
+			// +ui:placeholder=AWS/SQS
+			namespace?: string
+			// +usage=The metric. Leave empty when giving expression
+			// +ui:label=Metric Name
+			// +ui:placeholder=ApproximateNumberOfMessagesVisible
+			metricName?: string
+			// +usage=The metric's dimension names, each matching the dimension value at the same place
+			// +ui:label=Dimension Names
+			dimensionName?: [...string]
+			// +usage=The dimension values, in the order of the dimension names
+			// +ui:label=Dimension Values
+			dimensionValue?: [...string]
+			// +usage=A CloudWatch Metrics Insights query returning one series, in place of namespace, metricName and the dimensions
+			// +ui:label=Expression
+			// +ui:placeholder=SELECT MAX(ApproximateNumberOfMessagesVisible) FROM "AWS/SQS" WHERE QueueName = 'orders'
+			expression?: string
+			// +usage=The metric's value per replica to scale on
+			// +ui:label=Target Value
+			targetMetricValue: number
+			// +usage=The value above which the workload scales up from zero
+			// +ui:label=Activation Target Value
+			activationTargetMetricValue?: number
+			// +usage=The value to read when CloudWatch returns no data, with ignoreNullValues on
+			// +ui:label=Min Metric Value
+			minMetricValue: *0 | number
+			// +usage=Read no data as minMetricValue, rather than an error
+			// +ui:advanced
+			// +ui:label=Ignore Null Values
+			ignoreNullValues: *true | bool
+			// +usage=Seconds of data each read covers, a multiple of metricStatPeriod
+			// +ui:advanced
+			// +ui:label=Metric Collection Time
+			metricCollectionTime: *300 | int & >=1
+			// +usage=The statistic, such as Average, Sum, Maximum, SampleCount or a percentile like p99
+			// +ui:advanced
+			// +ui:label=Metric Stat
+			metricStat: *"Average" | string
+			// +usage=The unit to read the metric in, such as Count or Bytes
+			// +ui:advanced
+			// +ui:label=Metric Unit
+			metricUnit?: string
+			// +usage=Seconds each data point covers
+			// +ui:advanced
+			// +ui:label=Metric Stat Period
+			metricStatPeriod: *300 | int & >=1
+			// +usage=Seconds before now the read ends, for metrics CloudWatch publishes late
+			// +ui:advanced
+			// +ui:label=Metric End Time Offset
+			metricEndTimeOffset: *0 | int & >=0
+			// +usage=The account the metric is in, when it isn't the one the credentials are from (cross-account observability)
+			// +ui:advanced
+			// +ui:label=AWS Account ID
+			awsAccountId?: =~"^[0-9]{12}$"
+			// +usage=The region
+			// +ui:label=AWS Region
+			// +ui:placeholder=eu-west-1
+			awsRegion: string & =~"."
+			// +usage=An endpoint in place of AWS's own, such as LocalStack's
+			// +ui:advanced
+			// +ui:label=AWS Endpoint
+			awsEndpoint?: =~"^https?://"
+			// +usage=Whose AWS identity reads it, the workload's pods or KEDA's operator, when the trigger-auth's podIdentity leaves it open
+			// +ui:advanced
+			// +ui:label=Identity Owner
+			// +ui:optionLabel=pod:Pod
+			// +ui:optionLabel=operator:KEDA Operator
+			identityOwner?: "pod" | "operator"
+		}
+		if type == "aws-dynamodb" {
+			// +usage=The table
+			// +ui:label=Table Name
+			tableName: string & =~"."
+			// +usage=The query's key condition, naming its attributes and values by the placeholders below
+			// +ui:label=Key Condition Expression
+			// +ui:placeholder=#k = :v
+			keyConditionExpression: string & =~"."
+			// +usage=The expression's attribute name placeholders, as JSON
+			// +ui:label=Expression Attribute Names
+			// +ui:placeholder={"#k": "status"}
+			expressionAttributeNames: string & =~"."
+			// +usage=The expression's value placeholders, as DynamoDB JSON
+			// +ui:label=Expression Attribute Values
+			// +ui:placeholder={":v": {"S": "waiting"}}
+			expressionAttributeValues: string & =~"."
+			// +usage=Items the query matches, per replica
+			// +ui:label=Target Value
+			targetValue: int & >=1
+			// +usage=Items above which the workload scales up from zero
+			// +ui:label=Activation Target Value
+			activationTargetValue: *0 | int & >=0
+			// +usage=A secondary index to query rather than the table
+			// +ui:advanced
+			// +ui:label=Index Name
+			indexName?: string
+			// +usage=A filter on the items the key condition finds, by the same placeholders
+			// +ui:advanced
+			// +ui:label=Filter Expression
+			filterExpression?: string
+			// +usage=The region
+			// +ui:label=AWS Region
+			// +ui:placeholder=eu-west-1
+			awsRegion: string & =~"."
+			// +usage=An endpoint in place of AWS's own, such as LocalStack's
+			// +ui:advanced
+			// +ui:label=AWS Endpoint
+			awsEndpoint?: =~"^https?://"
+			// +usage=Whose AWS identity reads it, the workload's pods or KEDA's operator, when the trigger-auth's podIdentity leaves it open
+			// +ui:advanced
+			// +ui:label=Identity Owner
+			// +ui:optionLabel=pod:Pod
+			// +ui:optionLabel=operator:KEDA Operator
+			identityOwner?: "pod" | "operator"
+		}
+		if type == "aws-dynamodb-streams" {
+			// +usage=The table whose stream to read
+			// +ui:label=Table Name
+			tableName: string & =~"."
+			// +usage=Open shards per replica
+			// +ui:label=Shard Count
+			shardCount: *2 | int & >=1
+			// +usage=Shards above which the workload scales up from zero
+			// +ui:label=Activation Shard Count
+			activationShardCount: *0 | int & >=0
+			// +usage=The region
+			// +ui:label=AWS Region
+			// +ui:placeholder=eu-west-1
+			awsRegion: string & =~"."
+			// +usage=An endpoint in place of AWS's own, such as LocalStack's
+			// +ui:advanced
+			// +ui:label=AWS Endpoint
+			awsEndpoint?: =~"^https?://"
+			// +usage=Whose AWS identity reads it, the workload's pods or KEDA's operator, when the trigger-auth's podIdentity leaves it open
+			// +ui:advanced
+			// +ui:label=Identity Owner
+			// +ui:optionLabel=pod:Pod
+			// +ui:optionLabel=operator:KEDA Operator
+			identityOwner?: "pod" | "operator"
+		}
+		if type == "aws-kinesis-stream" {
+			// +usage=The stream
+			// +ui:label=Stream Name
+			streamName: string & =~"."
+			// +usage=Shards per replica
+			// +ui:label=Shard Count
+			shardCount: *2 | int & >=1
+			// +usage=Shards above which the workload scales up from zero
+			// +ui:label=Activation Shard Count
+			activationShardCount: *0 | int & >=0
+			// +usage=The region
+			// +ui:label=AWS Region
+			// +ui:placeholder=eu-west-1
+			awsRegion: string & =~"."
+			// +usage=An endpoint in place of AWS's own, such as LocalStack's
+			// +ui:advanced
+			// +ui:label=AWS Endpoint
+			awsEndpoint?: =~"^https?://"
+			// +usage=Whose AWS identity reads it, the workload's pods or KEDA's operator, when the trigger-auth's podIdentity leaves it open
+			// +ui:advanced
+			// +ui:label=Identity Owner
+			// +ui:optionLabel=pod:Pod
+			// +ui:optionLabel=operator:KEDA Operator
+			identityOwner?: "pod" | "operator"
+		}
+		if type == "azure-app-insights" {
+			// +usage=The metric, as Application Insights names it
+			// +ui:label=Metric ID
+			// +ui:placeholder=requests/count
+			metricId: string & =~"."
+			// +usage=How the metric's points are combined, such as avg, sum, min, max or count
+			// +ui:label=Aggregation Type
+			// +ui:placeholder=avg
+			metricAggregationType: string & =~"."
+			// +usage=The window each read combines, hours:minutes
+			// +ui:label=Aggregation Timespan
+			// +ui:placeholder=0:5
+			metricAggregationTimespan: =~"^[0-9]+:[0-9]{1,2}$"
+			// +usage=The metric's value per replica
+			// +ui:label=Target Value
+			targetValue: number
+			// +usage=The value above which the workload scales up from zero
+			// +ui:label=Activation Target Value
+			activationTargetValue: *0 | number
+			// +usage=An OData filter on the metric's dimensions
+			// +ui:label=Metric Filter
+			// +ui:placeholder=cloud/roleName eq 'shop'
+			metricFilter?: string
+			// +usage=The Application Insights resource's application ID
+			// +ui:label=Application Insights ID
+			applicationInsightsId?: string
+			// +usage=The workload's environment variable holding the application insights id, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Application Insights ID From Env
+			applicationInsightsIdFromEnv?: string & =~"."
+			// +usage=The Microsoft Entra tenant
+			// +ui:label=Tenant ID
+			tenantId?: string
+			// +usage=The workload's environment variable holding the tenant id, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Tenant ID From Env
+			tenantIdFromEnv?: string & =~"."
+			// +usage=A service principal's client ID, when not signing in with workload identity. Its secret comes through authentication
+			// +ui:advanced
+			// +ui:label=Client ID
+			clientId?: string
+			// +usage=The workload's environment variable holding the client id, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Client ID From Env
+			clientIdFromEnv?: string & =~"."
+			// +usage=Read no data as 0, rather than an error
+			// +ui:advanced
+			// +ui:label=Ignore Null Values
+			ignoreNullValues: *false | bool
+			// +usage=The Azure cloud, such as AzurePublicCloud, AzureChinaCloud, AzureUSGovernmentCloud, or Private with its endpoint below
+			// +ui:advanced
+			// +ui:label=Cloud
+			cloud?: string
+			// +usage=The resource URL, for a Private cloud
+			// +ui:advanced
+			// +ui:label=App Insights Resource URL
+			appInsightsResourceURL?: string
+			// +usage=The workload's environment variable holding activeDirectoryClientPassword, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Active Directory Client Password From Env
+			activeDirectoryClientPasswordFromEnv?: string & =~"."
+			// Refused with a message naming where each belongs.
+			[=~"^(activeDirectoryClientPassword)$"]: _
+		}
+		if type == "azure-blob" {
+			// +usage=The blob container
+			// +ui:label=Container Name
+			blobContainerName: string & =~"."
+			// +usage=Blobs per replica
+			// +ui:label=Blob Count
+			blobCount: *5 | int & >=1
+			// +usage=Blobs above which the workload scales up from zero
+			// +ui:label=Activation Blob Count
+			activationBlobCount: *0 | int & >=0
+			// +usage=Count only blobs whose names start with this
+			// +ui:label=Prefix
+			blobPrefix?: string
+			// +usage=The storage account, with workload identity. Leave empty when authentication gives a connection string
+			// +ui:label=Account Name
+			accountName?: string
+			// +usage=The folder delimiter in blob names
+			// +ui:advanced
+			// +ui:label=Delimiter
+			blobDelimiter: *"/" | string
+			// +usage=Count blobs in folders below the prefix too
+			// +ui:advanced
+			// +ui:label=Recursive
+			recursive: *false | bool
+			// +usage=Count only blobs whose names match this glob, in place of prefix and delimiter
+			// +ui:advanced
+			// +ui:label=Glob Pattern
+			globPattern?: string
+			// +usage=The storage endpoint suffix, outside Azure's public cloud
+			// +ui:advanced
+			// +ui:label=Endpoint Suffix
+			// +ui:placeholder=core.chinacloudapi.cn
+			endpointSuffix?: string
+			// +usage=The workload's environment variable holding connection, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Connection From Env
+			connectionFromEnv?: string & =~"."
+			// Refused with a message naming where each belongs.
+			[=~"^(connection)$"]: _
+		}
+		if type == "azure-cosmosdb" {
+			// +usage=The database holding the monitored container
+			// +ui:label=Database ID
+			databaseId: string & =~"."
+			// +usage=The monitored container
+			// +ui:label=Container ID
+			containerId: string & =~"."
+			// +usage=The database holding the change feed processor's lease container
+			// +ui:label=Lease Database ID
+			leaseDatabaseId: string & =~"."
+			// +usage=The lease container
+			// +ui:label=Lease Container ID
+			leaseContainerId: string & =~"."
+			// +usage=The change feed processor's name, as the workload starts it
+			// +ui:label=Processor Name
+			processorName: string & =~"."
+			// +usage=Unread changes per replica
+			// +ui:label=Change Feed Lag Threshold
+			changeFeedLagThreshold: *100 | int & >=1
+			// +usage=Unread changes above which the workload scales up from zero
+			// +ui:label=Activation Change Feed Lag Threshold
+			activationChangeFeedLagThreshold: *0 | int & >=0
+			// +usage=The account's endpoint, with workload identity or a service principal. Leave empty when authentication gives a connection string
+			// +ui:label=Endpoint
+			// +ui:placeholder=https://shop.documents.azure.com:443/
+			endpoint?: =~"^https://"
+			// +usage=The lease account's endpoint, the same as endpoint when the lease container is in that account
+			// +ui:label=Lease Endpoint
+			leaseEndpoint?: =~"^https://"
+			// +usage=The workload's environment variable holding connection, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Connection From Env
+			connectionFromEnv?: string & =~"."
+			// +usage=The workload's environment variable holding leaseConnection, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Lease Connection From Env
+			leaseConnectionFromEnv?: string & =~"."
+			// +usage=The workload's environment variable holding cosmosDBKey, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Cosmos DB Key From Env
+			cosmosDBKeyFromEnv?: string & =~"."
+			// +usage=The workload's environment variable holding leaseCosmosDBKey, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Lease Cosmos DB Key From Env
+			leaseCosmosDBKeyFromEnv?: string & =~"."
+			// Refused with a message naming where each belongs.
+			[=~"^(clientId|clientSecret|connection|cosmosDBKey|leaseConnection|leaseCosmosDBKey|tenantId)$"]: _
+		}
+		if type == "azure-data-explorer" {
+			// +usage=The cluster's URI
+			// +ui:label=Endpoint
+			// +ui:placeholder=https://shop.westeurope.kusto.windows.net
+			endpoint: =~"^https://"
+			// +usage=The database
+			// +ui:label=Database Name
+			databaseName: string & =~"."
+			// +usage=A Kusto query returning one number in its first column
+			// +ui:label=Query
+			query: string & =~"."
+			// +usage=The query's value per replica
+			// +ui:label=Threshold
+			threshold: number
+			// +usage=The value above which the workload scales up from zero
+			// +ui:label=Activation Threshold
+			activationThreshold: *0 | number
+			// +usage=The Microsoft Entra tenant, for a service principal. Leave empty with workload identity
+			// +ui:advanced
+			// +ui:label=Tenant ID
+			tenantId?: string
+			// +usage=The workload's environment variable holding the tenant id, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Tenant ID From Env
+			tenantIdFromEnv?: string & =~"."
+			// +usage=The service principal's client ID. Leave empty with workload identity; its secret comes through authentication
+			// +ui:advanced
+			// +ui:label=Client ID
+			clientId?: string
+			// +usage=The workload's environment variable holding the client id, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Client ID From Env
+			clientIdFromEnv?: string & =~"."
+			// Refused with a message naming where each belongs.
+			[=~"^(clientSecret)$"]: _
+		}
+		if type == "azure-eventhub" {
+			// +usage=The Event Hubs namespace, with workload identity. Leave empty when authentication gives a connection string
+			// +ui:label=Event Hub Namespace
+			eventHubNamespace?: string
+			// +usage=The workload's environment variable holding the event hub namespace, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Event Hub Namespace From Env
+			eventHubNamespaceFromEnv?: string & =~"."
+			// +usage=The event hub, unless the connection string names it
+			// +ui:label=Event Hub Name
+			eventHubName?: string
+			// +usage=The workload's environment variable holding the event hub name, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Event Hub Name From Env
+			eventHubNameFromEnv?: string & =~"."
+			// +usage=The consumer group whose checkpoints count
+			// +ui:label=Consumer Group
+			consumerGroup: *"$Default" | string
+			// +usage=Unprocessed events per replica
+			// +ui:label=Unprocessed Event Threshold
+			unprocessedEventThreshold: *64 | int & >=1
+			// +usage=Unprocessed events above which the workload scales up from zero
+			// +ui:label=Activation Unprocessed Event Threshold
+			activationUnprocessedEventThreshold: *0 | int & >=0
+			// +usage=The checkpoint storage account, with workload identity
+			// +ui:label=Storage Account Name
+			storageAccountName?: string
+			// +usage=The checkpoint container, when the SDK the workload uses doesn't name it from the consumer group
+			// +ui:label=Blob Container
+			blobContainer?: string
+			// +usage=How the workload's SDK stores checkpoints, such as azureFunction, blobMetadata, goSdk or dapr. Leave empty for the legacy layout
+			// +ui:advanced
+			// +ui:label=Checkpoint Strategy
+			checkpointStrategy?: string
+			// +usage=Unprocessed events above which a partition's checkpoint counts as stale
+			// +ui:advanced
+			// +ui:label=Stale Partition Info Threshold
+			stalePartitionInfoThreshold: *10000 | int & >=1
+			// +usage=The workload's environment variable holding connection, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Connection From Env
+			connectionFromEnv?: string & =~"."
+			// +usage=The workload's environment variable holding storageConnection, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Storage Connection From Env
+			storageConnectionFromEnv?: string & =~"."
+			// Refused with a message naming where each belongs.
+			[=~"^(connection|storageConnection)$"]: _
+		}
+		if type == "azure-log-analytics" {
+			// +usage=The Log Analytics workspace
+			// +ui:label=Workspace ID
+			workspaceId?: string
+			// +usage=The workload's environment variable holding the workspace id, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Workspace ID From Env
+			workspaceIdFromEnv?: string & =~"."
+			// +usage=A Kusto query returning one row, its first column the value and an optional second the threshold
+			// +ui:label=Query
+			query: string & =~"."
+			// +usage=The query's value per replica
+			// +ui:label=Threshold
+			threshold: number
+			// +usage=The value above which the workload scales up from zero
+			// +ui:label=Activation Threshold
+			activationThreshold: *0 | number
+			// +usage=The Microsoft Entra tenant, for a service principal. Leave empty with workload identity
+			// +ui:advanced
+			// +ui:label=Tenant ID
+			tenantId?: string
+			// +usage=The workload's environment variable holding the tenant id, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Tenant ID From Env
+			tenantIdFromEnv?: string & =~"."
+			// +usage=The service principal's client ID. Leave empty with workload identity; its secret comes through authentication
+			// +ui:advanced
+			// +ui:label=Client ID
+			clientId?: string
+			// +usage=The workload's environment variable holding the client id, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Client ID From Env
+			clientIdFromEnv?: string & =~"."
+			// +usage=The workload's environment variable holding clientSecret, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Client Secret From Env
+			clientSecretFromEnv?: string & =~"."
+			// +usage=The Azure cloud, such as AzurePublicCloud, AzureChinaCloud, AzureUSGovernmentCloud, or Private with its endpoint below
+			// +ui:advanced
+			// +ui:label=Cloud
+			cloud: *"azurePublicCloud" | string
+			// +usage=The resource URL, for a Private cloud
+			// +ui:advanced
+			// +ui:label=Log Analytics Resource URL
+			logAnalyticsResourceURL?: string
+			// +usage=Skip checking the API's certificate
+			// +ui:advanced
+			// +ui:label=Unsafe SSL
+			unsafeSsl: *false | bool
+			// +usage=How long a query may take, as a duration such as 30s
+			// +ui:advanced
+			// +ui:label=Timeout
+			timeout?: =~"^[0-9]+(ms|s|m|h)$"
+			// Refused with a message naming where each belongs.
+			[=~"^(clientSecret)$"]: _
+		}
+		if type == "azure-monitor" {
+			// +usage=The resource, provider/type/name
+			// +ui:label=Resource URI
+			// +ui:placeholder=Microsoft.ContainerService/managedClusters/shop
+			resourceURI: string & =~"."
+			// +usage=The resource's subscription
+			// +ui:label=Subscription ID
+			subscriptionId: string & =~"."
+			// +usage=The resource's resource group
+			// +ui:label=Resource Group
+			resourceGroupName: string & =~"."
+			// +usage=The Microsoft Entra tenant
+			// +ui:label=Tenant ID
+			tenantId: string & =~"."
+			// +usage=The metric
+			// +ui:label=Metric Name
+			// +ui:placeholder=kube_pod_status_ready
+			metricName: string & =~"."
+			// +usage=How the metric's points are combined, such as Average, Total, Minimum, Maximum or Count
+			// +ui:label=Aggregation Type
+			// +ui:placeholder=Average
+			metricAggregationType: string & =~"."
+			// +usage=The metric's value per replica
+			// +ui:label=Target Value
+			targetValue: number
+			// +usage=The value above which the workload scales up from zero
+			// +ui:label=Activation Target Value
+			activationTargetValue: *0 | number
+			// +usage=The metric's namespace, for a custom metric
+			// +ui:advanced
+			// +ui:label=Metric Namespace
+			metricNamespace?: string
+			// +usage=A filter on the metric's dimensions
+			// +ui:advanced
+			// +ui:label=Metric Filter
+			// +ui:placeholder=namespace eq 'shop'
+			metricFilter?: string
+			// +usage=The window each read covers, hours:minutes:seconds
+			// +ui:advanced
+			// +ui:label=Metric Interval
+			// +ui:placeholder=0:5:0
+			metricInterval?: string
+			// +usage=The interval points are combined over, hours:minutes:seconds
+			// +ui:advanced
+			// +ui:label=Aggregation Interval
+			// +ui:placeholder=0:1:0
+			metricAggregationInterval?: string
+			// +usage=A service principal's client ID, when not signing in with workload identity. Its secret comes through authentication
+			// +ui:advanced
+			// +ui:label=Client ID
+			clientId?: string
+			// +usage=The workload's environment variable holding the client id, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Client ID From Env
+			clientIdFromEnv?: string & =~"."
+			// +usage=The workload's environment variable holding activeDirectoryClientPassword, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Active Directory Client Password From Env
+			activeDirectoryClientPasswordFromEnv?: string & =~"."
+			// +usage=The Azure cloud, such as AzurePublicCloud, AzureChinaCloud, AzureUSGovernmentCloud, or Private with its endpoint below
+			// +ui:advanced
+			// +ui:label=Cloud
+			cloud?: string
+			// +usage=The Azure Resource Manager endpoint, for a Private cloud
+			// +ui:advanced
+			// +ui:label=Resource Manager Endpoint
+			azureResourceManagerEndpoint?: string
+			// Refused with a message naming where each belongs.
+			[=~"^(activeDirectoryClientPassword)$"]: _
+		}
+		if type == "azure-pipelines" {
+			// +usage=The Azure DevOps organization
+			// +ui:label=Organization URL
+			// +ui:placeholder=https://dev.azure.com/shop
+			organizationURL?: =~"^https://"
+			// +usage=The workload's environment variable holding the organization url, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Organization URL From Env
+			organizationURLFromEnv?: string & =~"."
+			// +usage=The agent pool; or give poolId
+			// +ui:label=Pool Name
+			poolName?: string
+			// +usage=The agent pool's ID, in place of poolName
+			// +ui:label=Pool ID
+			poolId?: int & >=1
+			// +usage=Queued jobs per replica
+			// +ui:label=Target Queue Length
+			targetPipelinesQueueLength: *1 | int & >=1
+			// +usage=Queued jobs above which the workload scales up from zero
+			// +ui:label=Activation Target Queue Length
+			activationTargetPipelinesQueueLength: *0 | int & >=0
+			// +usage=Capabilities these agents have, comma-separated, to count only the jobs that demand them
+			// +ui:advanced
+			// +ui:label=Demands
+			demands?: string
+			// +usage=The template agent's name, to count only jobs that would run on this template's agents
+			// +ui:advanced
+			// +ui:label=Parent
+			parent?: string
+			// +usage=Jobs to read from the pool's queue at most
+			// +ui:advanced
+			// +ui:label=Jobs To Fetch
+			jobsToFetch: *250 | int & >=1
+			// +usage=Read only the jobs not yet finished, which is quicker on a busy pool
+			// +ui:advanced
+			// +ui:label=Fetch Unfinished Jobs Only
+			fetchUnfinishedJobsOnly: *false | bool
+			// +usage=Count running jobs, not only queued ones
+			// +ui:advanced
+			// +ui:label=Scale On In-Flight
+			scaleOnInFlight: *true | bool
+			// +usage=Count a job only when these agents meet all its demands
+			// +ui:advanced
+			// +ui:label=Require All Demands
+			requireAllDemands: *false | bool
+			// +usage=Count a job only when its demands match these agents' exactly
+			// +ui:advanced
+			// +ui:label=Require All Demands And Ignore Others
+			requireAllDemandsAndIgnoreOthers: *false | bool
+			// +usage=Compare demands without regard to case
+			// +ui:advanced
+			// +ui:label=Case Insensitive Demands
+			caseInsensitiveDemandsProcessing: *false | bool
+			// +usage=The workload's environment variable holding personalAccessToken, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Personal Access Token From Env
+			personalAccessTokenFromEnv?: string & =~"."
+			// Refused with a message naming where each belongs.
+			[=~"^(personalAccessToken)$"]: _
+		}
+		if type == "azure-queue" {
+			// +usage=The queue
+			// +ui:label=Queue Name
+			queueName: string & =~"."
+			// +usage=Messages per replica
+			// +ui:label=Queue Length
+			queueLength: *5 | int & >=1
+			// +usage=Messages above which the workload scales up from zero
+			// +ui:label=Activation Queue Length
+			activationQueueLength: *0 | int & >=0
+			// +usage=Count all messages, or only those visible now
+			// +ui:advanced
+			// +ui:label=Queue Length Strategy
+			// +ui:optionLabel=all:All
+			// +ui:optionLabel=visibleonly:Visible Only
+			queueLengthStrategy: *"all" | "visibleonly"
+			// +usage=The storage account, with workload identity. Leave empty when authentication gives a connection string
+			// +ui:label=Account Name
+			accountName?: string
+			// +usage=The storage endpoint suffix, outside Azure's public cloud
+			// +ui:advanced
+			// +ui:label=Endpoint Suffix
+			// +ui:placeholder=core.chinacloudapi.cn
+			endpointSuffix?: string
+			// +usage=The workload's environment variable holding connection, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Connection From Env
+			connectionFromEnv?: string & =~"."
+			// Refused with a message naming where each belongs.
+			[=~"^(connection)$"]: _
+		}
+		if type == "gcp-cloudtasks" {
+			// +usage=The project the queue is in
+			// +ui:label=Project ID
+			projectId: string & =~"."
+			// +usage=The queue
+			// +ui:label=Queue Name
+			queueName: string & =~"."
+			// +usage=Tasks waiting per replica
+			// +ui:label=Value
+			value: *100 | number
+			// +usage=Tasks above which the workload scales up from zero
+			// +ui:label=Activation Value
+			activationValue: *0 | number
+			// +usage=Minutes of data each read covers
+			// +ui:advanced
+			// +ui:label=Filter Duration
+			filterDuration?: int & >=1
+			// +usage=The workload's environment variable holding credentials, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Credentials From Env
+			credentialsFromEnv?: string & =~"."
+			// +usage=The workload's environment variable holding the path to a service account's JSON key file
+			// +ui:advanced
+			// +ui:label=Credentials From Env File
+			credentialsFromEnvFile?: string
+			// Refused with a message naming where each belongs.
+			[=~"^(credentials)$"]: _
+		}
+		if type == "gcp-spanner" {
+			// +usage=The project the instance is in
+			// +ui:label=Project ID
+			projectId: string & =~"."
+			// +usage=The Spanner instance
+			// +ui:label=Instance ID
+			instanceId: string & =~"."
+			// +usage=The database
+			// +ui:label=Database ID
+			databaseId: string & =~"."
+			// +usage=SQL returning one INT64 in its first column
+			// +ui:label=Query
+			// +ui:placeholder=SELECT COUNT(*) FROM jobs WHERE state = 'waiting'
+			query: string & =~"."
+			// +usage=The query's value per replica
+			// +ui:label=Target Value
+			targetValue: *5 | number
+			// +usage=The value above which the workload scales up from zero
+			// +ui:label=Activation Value
+			activationValue: *0 | number
+			// +usage=The workload's environment variable holding credentials, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Credentials From Env
+			credentialsFromEnv?: string & =~"."
+			// +usage=The workload's environment variable holding the path to a service account's JSON key file
+			// +ui:advanced
+			// +ui:label=Credentials From Env File
+			credentialsFromEnvFile?: string
+			// Refused with a message naming where each belongs.
+			[=~"^(credentials)$"]: _
+		}
+		if type == "gcp-stackdriver" {
+			// +usage=The project the metric is in
+			// +ui:label=Project ID
+			projectId: string & =~"."
+			// +usage=A Cloud Monitoring filter selecting one time series
+			// +ui:label=Filter
+			// +ui:placeholder=metric.type="storage.googleapis.com/network/received_bytes_count"
+			filter: string & =~"."
+			// +usage=The metric's value per replica
+			// +ui:label=Target Value
+			targetValue: *5 | number
+			// +usage=The value above which the workload scales up from zero
+			// +ui:label=Activation Target Value
+			activationTargetValue: *0 | number
+			// +usage=The value to read when the series has no data. Leave empty to read no data as an error
+			// +ui:advanced
+			// +ui:label=Value If Null
+			valueIfNull?: number
+			// +usage=Minutes of data each read covers
+			// +ui:advanced
+			// +ui:label=Filter Duration
+			filterDuration?: int & >=1
+			// +usage=Seconds each aligned point covers, 60 or more
+			// +ui:advanced
+			// +ui:label=Alignment Period Seconds
+			alignmentPeriodSeconds?: int & >=60
+			// +usage=How points are aligned in each period, such as mean, max or sum
+			// +ui:advanced
+			// +ui:label=Alignment Aligner
+			alignmentAligner?: string
+			// +usage=How series are combined, such as mean, max or sum
+			// +ui:advanced
+			// +ui:label=Alignment Reducer
+			alignmentReducer?: string
+			// +usage=The workload's environment variable holding credentials, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Credentials From Env
+			credentialsFromEnv?: string & =~"."
+			// +usage=The workload's environment variable holding the path to a service account's JSON key file
+			// +ui:advanced
+			// +ui:label=Credentials From Env File
+			credentialsFromEnvFile?: string
+			// Refused with a message naming where each belongs.
+			[=~"^(credentials)$"]: _
+		}
+		if type == "gcp-storage" {
+			// +usage=The bucket
+			// +ui:label=Bucket Name
+			bucketName: string & =~"."
+			// +usage=Objects per replica
+			// +ui:label=Target Object Count
+			targetObjectCount: *100 | int & >=1
+			// +usage=Objects above which the workload scales up from zero
+			// +ui:label=Activation Target Object Count
+			activationTargetObjectCount: *0 | int & >=0
+			// +usage=Count only objects whose names start with this
+			// +ui:label=Prefix
+			blobPrefix?: string
+			// +usage=Count only objects up to this character after the prefix, as a folder
+			// +ui:advanced
+			// +ui:label=Delimiter
+			blobDelimiter?: string
+			// +usage=Objects to count at most, which caps each read's cost
+			// +ui:advanced
+			// +ui:label=Max Bucket Items To Scan
+			maxBucketItemsToScan: *1000 | int & >=1
+			// +usage=The workload's environment variable holding credentials, which KEDA reads in its place
+			// +ui:advanced
+			// +ui:label=Credentials From Env
+			credentialsFromEnv?: string & =~"."
+			// +usage=The workload's environment variable holding the path to a service account's JSON key file
+			// +ui:advanced
+			// +ui:label=Credentials From Env File
+			credentialsFromEnvFile?: string
+			// Refused with a message naming where each belongs.
+			[=~"^(credentials)$"]: _
+		}
 		if type == "other" {
 			// +usage=Any KEDA scaler without a typed form here, such as postgresql or github-runner
 			// +ui:label=Scaler
@@ -793,6 +1566,11 @@ template: {
 					desiredReplicas: (_s & {in: t.replicas}).out
 				}
 				if t.type == "other" {t.metadata}
+				if _vendor[t.type] != _|_ {
+					let V = _vendor[t.type]
+					for f, k in V.keys if t[f] != _|_ if V.join[f] == _|_ {(k): (_s & {in: t[f]}).out}
+					for f, sep in V.join if t[f] != _|_ {(V.keys[f]): strings.Join(t[f], sep)}
+				}
 			}
 		}, for s in schedules {
 			name: s.name
@@ -828,6 +1606,26 @@ template: {
 				},
 				for k in S.requiredUnlessAuth if t.authentication == _|_ if t.metadata[k] == _|_ if t.metadata["\(k)FromEnv"] == _|_ {
 					"trigger \(t.name): \(t.scaler) needs \(k), in metadata or through authentication"
+				},
+			]
+		}]
+
+		// What _vendor says of each typed vendor trigger: settings refused in it, settings needed in it or elsewhere, and
+		// settings that go together.
+		_vendorProblems: [for t in triggers if _vendor[t.type] != _|_ {
+			let V = _vendor[t.type]
+			let Has = {for f, _ in V.keys if t[f] != _|_ {(f): true}}
+			[
+				for k, m in V.refuse if t[k] != _|_ {"trigger \(t.name): \(m)"},
+				for n in V.needs if len([for a in n.any if Has[a] != _|_ {a}]) == 0 if !n.auth || t.authentication == _|_ {
+					"trigger \(t.name): \(n.message)"
+				},
+				for r in V.exactlyOne if len([for a in r.fields if Has[a] != _|_ {a}]) != 1 {"trigger \(t.name): \(r.message)"},
+				for r in V.together
+				let N = len([for a in r.fields if Has[a] != _|_ {a}])
+				if N != 0 if N != len(r.fields) {"trigger \(t.name): \(r.message)"},
+				for r in V.sameLength if Has[r.fields[0]] != _|_ if Has[r.fields[1]] != _|_ if len(t[r.fields[0]]) != len(t[r.fields[1]]) {
+					"trigger \(t.name): \(r.message)"
 				},
 			]
 		}]
@@ -879,7 +1677,167 @@ template: {
 				"trigger \(t.name): topicName needs subscriptionName"
 			},
 			for ps in _otherProblems for p in ps {p},
+			for ps in _vendorProblems for p in ps {p},
 		]
+	}
+
+	// _vendor is what KEDA 2.21.1's scaler schema and hack/keda-scalers/vendors/ say of each typed vendor trigger: its fields
+	// and the KEDA settings they render as (keys), lists and their separators (join), settings refused in the trigger
+	// and why (refuse), settings needed in the trigger or elsewhere (needs), and fields that go together.
+	_vendor: {
+		"aws-cloudwatch": {
+			keys: {namespace: "namespace", metricName: "metricName", dimensionName: "dimensionName", dimensionValue: "dimensionValue", expression: "expression", targetMetricValue: "targetMetricValue", activationTargetMetricValue: "activationTargetMetricValue", minMetricValue: "minMetricValue", ignoreNullValues: "ignoreNullValues", metricCollectionTime: "metricCollectionTime", metricStat: "metricStat", metricUnit: "metricUnit", metricStatPeriod: "metricStatPeriod", metricEndTimeOffset: "metricEndTimeOffset", awsAccountId: "awsAccountId", awsRegion: "awsRegion", awsEndpoint: "awsEndpoint", identityOwner: "identityOwner"}
+			join: {dimensionName: ";", dimensionValue: ";"}
+			refuse: {}
+			needs: [{any: ["targetMetricValue"], auth: false, message: "aws-cloudwatch needs targetMetricValue"}, {any: ["awsRegion"], auth: false, message: "aws-cloudwatch needs awsRegion"}]
+			exactlyOne: [{fields: ["expression", "metricName"], message: "aws-cloudwatch reads exactly one of expression or metricName"}]
+			together: [{fields: ["namespace", "metricName", "dimensionName", "dimensionValue"], message: "aws-cloudwatch reads namespace, metricName, dimensionName and dimensionValue together, or none of them"}]
+			sameLength: [{fields: ["dimensionName", "dimensionValue"], message: "aws-cloudwatch needs as many dimensionName as dimensionValue"}]
+		}
+		"aws-dynamodb": {
+			keys: {tableName: "tableName", keyConditionExpression: "keyConditionExpression", expressionAttributeNames: "expressionAttributeNames", expressionAttributeValues: "expressionAttributeValues", targetValue: "targetValue", activationTargetValue: "activationTargetValue", indexName: "indexName", filterExpression: "filterExpression", awsRegion: "awsRegion", awsEndpoint: "awsEndpoint", identityOwner: "identityOwner"}
+			join: {}
+			refuse: {}
+			needs: [{any: ["tableName"], auth: false, message: "aws-dynamodb needs tableName"}, {any: ["keyConditionExpression"], auth: false, message: "aws-dynamodb needs keyConditionExpression"}, {any: ["expressionAttributeNames"], auth: false, message: "aws-dynamodb needs expressionAttributeNames"}, {any: ["expressionAttributeValues"], auth: false, message: "aws-dynamodb needs expressionAttributeValues"}, {any: ["targetValue"], auth: false, message: "aws-dynamodb needs targetValue"}, {any: ["awsRegion"], auth: false, message: "aws-dynamodb needs awsRegion"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"aws-dynamodb-streams": {
+			keys: {tableName: "tableName", shardCount: "shardCount", activationShardCount: "activationShardCount", awsRegion: "awsRegion", awsEndpoint: "awsEndpoint", identityOwner: "identityOwner"}
+			join: {}
+			refuse: {}
+			needs: [{any: ["tableName"], auth: false, message: "aws-dynamodb-streams needs tableName"}, {any: ["awsRegion"], auth: false, message: "aws-dynamodb-streams needs awsRegion"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"aws-kinesis-stream": {
+			keys: {streamName: "streamName", shardCount: "shardCount", activationShardCount: "activationShardCount", awsRegion: "awsRegion", awsEndpoint: "awsEndpoint", identityOwner: "identityOwner"}
+			join: {}
+			refuse: {}
+			needs: [{any: ["streamName"], auth: false, message: "aws-kinesis-stream needs streamName"}, {any: ["awsRegion"], auth: false, message: "aws-kinesis-stream needs awsRegion"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"azure-app-insights": {
+			keys: {metricId: "metricId", metricAggregationType: "metricAggregationType", metricAggregationTimespan: "metricAggregationTimespan", targetValue: "targetValue", activationTargetValue: "activationTargetValue", metricFilter: "metricFilter", applicationInsightsId: "applicationInsightsId", applicationInsightsIdFromEnv: "applicationInsightsIdFromEnv", tenantId: "tenantId", tenantIdFromEnv: "tenantIdFromEnv", clientId: "activeDirectoryClientId", clientIdFromEnv: "activeDirectoryClientIdFromEnv", ignoreNullValues: "ignoreNullValues", cloud: "cloud", appInsightsResourceURL: "appInsightsResourceURL", activeDirectoryClientPasswordFromEnv: "activeDirectoryClientPasswordFromEnv"}
+			join: {}
+			refuse: {activeDirectoryClientPassword: "azure-app-insights reads activeDirectoryClientPassword only from a TriggerAuthentication: put it in a Secret and name the TriggerAuthentication in authentication, or read it from the workload's environment with activeDirectoryClientPasswordFromEnv"}
+			needs: [{any: ["metricId"], auth: false, message: "azure-app-insights needs metricId"}, {any: ["metricAggregationType"], auth: false, message: "azure-app-insights needs metricAggregationType"}, {any: ["metricAggregationTimespan"], auth: false, message: "azure-app-insights needs metricAggregationTimespan"}, {any: ["targetValue"], auth: false, message: "azure-app-insights needs targetValue"}, {any: ["applicationInsightsId", "applicationInsightsIdFromEnv"], auth: true, message: "azure-app-insights needs applicationInsightsId, in the trigger, as applicationInsightsIdFromEnv or through authentication"}, {any: ["tenantId", "tenantIdFromEnv"], auth: true, message: "azure-app-insights needs tenantId, in the trigger, as tenantIdFromEnv or through authentication"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"azure-blob": {
+			keys: {blobContainerName: "blobContainerName", blobCount: "blobCount", activationBlobCount: "activationBlobCount", blobPrefix: "blobPrefix", accountName: "accountName", blobDelimiter: "blobDelimiter", recursive: "recursive", globPattern: "globPattern", endpointSuffix: "endpointSuffix", connectionFromEnv: "connectionFromEnv"}
+			join: {}
+			refuse: {connection: "connection is a secret: put it in a Secret and name a TriggerAuthentication reading it in authentication, or read it from the workload's environment with connectionFromEnv"}
+			needs: [{any: ["blobContainerName"], auth: false, message: "azure-blob needs blobContainerName"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"azure-cosmosdb": {
+			keys: {databaseId: "databaseId", containerId: "containerId", leaseDatabaseId: "leaseDatabaseId", leaseContainerId: "leaseContainerId", processorName: "processorName", changeFeedLagThreshold: "changeFeedLagThreshold", activationChangeFeedLagThreshold: "activationChangeFeedLagThreshold", endpoint: "endpoint", leaseEndpoint: "leaseEndpoint", connectionFromEnv: "connectionFromEnv", leaseConnectionFromEnv: "leaseConnectionFromEnv", cosmosDBKeyFromEnv: "cosmosDBKeyFromEnv", leaseCosmosDBKeyFromEnv: "leaseCosmosDBKeyFromEnv"}
+			join: {}
+			refuse: {clientId: "azure-cosmosdb reads clientId only from a TriggerAuthentication: put it in a Secret and name the TriggerAuthentication in authentication", clientSecret: "azure-cosmosdb reads clientSecret only from a TriggerAuthentication: put it in a Secret and name the TriggerAuthentication in authentication", connection: "connection is a secret: put it in a Secret and name a TriggerAuthentication reading it in authentication, or read it from the workload's environment with connectionFromEnv", cosmosDBKey: "azure-cosmosdb reads cosmosDBKey only from a TriggerAuthentication: put it in a Secret and name the TriggerAuthentication in authentication, or read it from the workload's environment with cosmosDBKeyFromEnv", leaseConnection: "leaseConnection is a secret: put it in a Secret and name a TriggerAuthentication reading it in authentication, or read it from the workload's environment with leaseConnectionFromEnv", leaseCosmosDBKey: "azure-cosmosdb reads leaseCosmosDBKey only from a TriggerAuthentication: put it in a Secret and name the TriggerAuthentication in authentication, or read it from the workload's environment with leaseCosmosDBKeyFromEnv", tenantId: "azure-cosmosdb reads tenantId only from a TriggerAuthentication: put it in a Secret and name the TriggerAuthentication in authentication"}
+			needs: [{any: ["databaseId"], auth: false, message: "azure-cosmosdb needs databaseId"}, {any: ["containerId"], auth: false, message: "azure-cosmosdb needs containerId"}, {any: ["leaseDatabaseId"], auth: false, message: "azure-cosmosdb needs leaseDatabaseId"}, {any: ["leaseContainerId"], auth: false, message: "azure-cosmosdb needs leaseContainerId"}, {any: ["processorName"], auth: false, message: "azure-cosmosdb needs processorName"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"azure-data-explorer": {
+			keys: {endpoint: "endpoint", databaseName: "databaseName", query: "query", threshold: "threshold", activationThreshold: "activationThreshold", tenantId: "tenantId", tenantIdFromEnv: "tenantIdFromEnv", clientId: "clientId", clientIdFromEnv: "clientIdFromEnv"}
+			join: {}
+			refuse: {clientSecret: "azure-data-explorer reads clientSecret only from a TriggerAuthentication: put it in a Secret and name the TriggerAuthentication in authentication"}
+			needs: [{any: ["endpoint"], auth: false, message: "azure-data-explorer needs endpoint"}, {any: ["databaseName"], auth: false, message: "azure-data-explorer needs databaseName"}, {any: ["query"], auth: false, message: "azure-data-explorer needs query"}, {any: ["threshold"], auth: false, message: "azure-data-explorer needs threshold"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"azure-eventhub": {
+			keys: {eventHubNamespace: "eventHubNamespace", eventHubNamespaceFromEnv: "eventHubNamespaceFromEnv", eventHubName: "eventHubName", eventHubNameFromEnv: "eventHubNameFromEnv", consumerGroup: "consumerGroup", unprocessedEventThreshold: "unprocessedEventThreshold", activationUnprocessedEventThreshold: "activationUnprocessedEventThreshold", storageAccountName: "storageAccountName", blobContainer: "blobContainer", checkpointStrategy: "checkpointStrategy", stalePartitionInfoThreshold: "stalePartitionInfoThreshold", connectionFromEnv: "connectionFromEnv", storageConnectionFromEnv: "storageConnectionFromEnv"}
+			join: {}
+			refuse: {connection: "azure-eventhub reads connection only from a TriggerAuthentication: put it in a Secret and name the TriggerAuthentication in authentication, or read it from the workload's environment with connectionFromEnv", storageConnection: "azure-eventhub reads storageConnection only from a TriggerAuthentication: put it in a Secret and name the TriggerAuthentication in authentication, or read it from the workload's environment with storageConnectionFromEnv"}
+			needs: []
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"azure-log-analytics": {
+			keys: {workspaceId: "workspaceId", workspaceIdFromEnv: "workspaceIdFromEnv", query: "query", threshold: "threshold", activationThreshold: "activationThreshold", tenantId: "tenantId", tenantIdFromEnv: "tenantIdFromEnv", clientId: "clientId", clientIdFromEnv: "clientIdFromEnv", clientSecretFromEnv: "clientSecretFromEnv", cloud: "cloud", logAnalyticsResourceURL: "logAnalyticsResourceURL", unsafeSsl: "unsafeSsl", timeout: "timeout"}
+			join: {}
+			refuse: {clientSecret: "clientSecret is a secret: put it in a Secret and name a TriggerAuthentication reading it in authentication, or read it from the workload's environment with clientSecretFromEnv"}
+			needs: [{any: ["workspaceId", "workspaceIdFromEnv"], auth: true, message: "azure-log-analytics needs workspaceId, in the trigger, as workspaceIdFromEnv or through authentication"}, {any: ["query"], auth: false, message: "azure-log-analytics needs query"}, {any: ["threshold"], auth: false, message: "azure-log-analytics needs threshold"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"azure-monitor": {
+			keys: {resourceURI: "resourceURI", subscriptionId: "subscriptionId", resourceGroupName: "resourceGroupName", tenantId: "tenantId", metricName: "metricName", metricAggregationType: "metricAggregationType", targetValue: "targetValue", activationTargetValue: "activationTargetValue", metricNamespace: "metricNamespace", metricFilter: "metricFilter", metricInterval: "metricInterval", metricAggregationInterval: "metricAggregationInterval", clientId: "activeDirectoryClientId", clientIdFromEnv: "activeDirectoryClientIdFromEnv", activeDirectoryClientPasswordFromEnv: "activeDirectoryClientPasswordFromEnv", cloud: "cloud", azureResourceManagerEndpoint: "azureResourceManagerEndpoint"}
+			join: {}
+			refuse: {activeDirectoryClientPassword: "activeDirectoryClientPassword is a secret: put it in a Secret and name a TriggerAuthentication reading it in authentication, or read it from the workload's environment with activeDirectoryClientPasswordFromEnv"}
+			needs: [{any: ["resourceURI"], auth: false, message: "azure-monitor needs resourceURI"}, {any: ["subscriptionId"], auth: false, message: "azure-monitor needs subscriptionId"}, {any: ["resourceGroupName"], auth: false, message: "azure-monitor needs resourceGroupName"}, {any: ["tenantId"], auth: false, message: "azure-monitor needs tenantId"}, {any: ["metricName"], auth: false, message: "azure-monitor needs metricName"}, {any: ["metricAggregationType"], auth: false, message: "azure-monitor needs metricAggregationType"}, {any: ["targetValue"], auth: false, message: "azure-monitor needs targetValue"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"azure-pipelines": {
+			keys: {organizationURL: "organizationURL", organizationURLFromEnv: "organizationURLFromEnv", poolName: "poolName", poolId: "poolID", targetPipelinesQueueLength: "targetPipelinesQueueLength", activationTargetPipelinesQueueLength: "activationTargetPipelinesQueueLength", demands: "demands", parent: "parent", jobsToFetch: "jobsToFetch", fetchUnfinishedJobsOnly: "fetchUnfinishedJobsOnly", scaleOnInFlight: "scaleOnInFlight", requireAllDemands: "requireAllDemands", requireAllDemandsAndIgnoreOthers: "requireAllDemandsAndIgnoreOthers", caseInsensitiveDemandsProcessing: "caseInsensitiveDemandsProcessing", personalAccessTokenFromEnv: "personalAccessTokenFromEnv"}
+			join: {}
+			refuse: {personalAccessToken: "azure-pipelines reads personalAccessToken only from a TriggerAuthentication: put it in a Secret and name the TriggerAuthentication in authentication, or read it from the workload's environment with personalAccessTokenFromEnv"}
+			needs: [{any: ["organizationURL", "organizationURLFromEnv"], auth: true, message: "azure-pipelines needs organizationURL, in the trigger, as organizationURLFromEnv or through authentication"}]
+			exactlyOne: [{fields: ["poolName", "poolId"], message: "azure-pipelines reads exactly one of poolName or poolId"}]
+			together: []
+			sameLength: []
+		}
+		"azure-queue": {
+			keys: {queueName: "queueName", queueLength: "queueLength", activationQueueLength: "activationQueueLength", queueLengthStrategy: "queueLengthStrategy", accountName: "accountName", endpointSuffix: "endpointSuffix", connectionFromEnv: "connectionFromEnv"}
+			join: {}
+			refuse: {connection: "connection is a secret: put it in a Secret and name a TriggerAuthentication reading it in authentication, or read it from the workload's environment with connectionFromEnv"}
+			needs: [{any: ["queueName"], auth: false, message: "azure-queue needs queueName"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"gcp-cloudtasks": {
+			keys: {projectId: "projectID", queueName: "queueName", value: "value", activationValue: "activationValue", filterDuration: "filterDuration", credentialsFromEnv: "credentialsFromEnv", credentialsFromEnvFile: "credentialsFromEnvFile"}
+			join: {}
+			refuse: {credentials: "credentials is a secret: put it in a Secret and name a TriggerAuthentication reading it in authentication, or read it from the workload's environment with credentialsFromEnv"}
+			needs: [{any: ["projectId"], auth: false, message: "gcp-cloudtasks needs projectId"}, {any: ["queueName"], auth: false, message: "gcp-cloudtasks needs queueName"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"gcp-spanner": {
+			keys: {projectId: "projectId", instanceId: "instanceId", databaseId: "databaseId", query: "query", targetValue: "targetValue", activationValue: "activationValue", credentialsFromEnv: "credentialsFromEnv", credentialsFromEnvFile: "credentialsFromEnvFile"}
+			join: {}
+			refuse: {credentials: "credentials is a secret: put it in a Secret and name a TriggerAuthentication reading it in authentication, or read it from the workload's environment with credentialsFromEnv"}
+			needs: [{any: ["projectId"], auth: false, message: "gcp-spanner needs projectId"}, {any: ["instanceId"], auth: false, message: "gcp-spanner needs instanceId"}, {any: ["databaseId"], auth: false, message: "gcp-spanner needs databaseId"}, {any: ["query"], auth: false, message: "gcp-spanner needs query"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"gcp-stackdriver": {
+			keys: {projectId: "projectId", filter: "filter", targetValue: "targetValue", activationTargetValue: "activationTargetValue", valueIfNull: "valueIfNull", filterDuration: "filterDuration", alignmentPeriodSeconds: "alignmentPeriodSeconds", alignmentAligner: "alignmentAligner", alignmentReducer: "alignmentReducer", credentialsFromEnv: "credentialsFromEnv", credentialsFromEnvFile: "credentialsFromEnvFile"}
+			join: {}
+			refuse: {credentials: "credentials is a secret: put it in a Secret and name a TriggerAuthentication reading it in authentication, or read it from the workload's environment with credentialsFromEnv"}
+			needs: [{any: ["projectId"], auth: false, message: "gcp-stackdriver needs projectId"}, {any: ["filter"], auth: false, message: "gcp-stackdriver needs filter"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
+		"gcp-storage": {
+			keys: {bucketName: "bucketName", targetObjectCount: "targetObjectCount", activationTargetObjectCount: "activationTargetObjectCount", blobPrefix: "blobPrefix", blobDelimiter: "blobDelimiter", maxBucketItemsToScan: "maxBucketItemsToScan", credentialsFromEnv: "credentialsFromEnv", credentialsFromEnvFile: "credentialsFromEnvFile"}
+			join: {}
+			refuse: {credentials: "credentials is a secret: put it in a Secret and name a TriggerAuthentication reading it in authentication, or read it from the workload's environment with credentialsFromEnv"}
+			needs: [{any: ["bucketName"], auth: false, message: "gcp-storage needs bucketName"}]
+			exactlyOne: []
+			together: []
+			sameLength: []
+		}
 	}
 
 	// #OtherScaler is every scaler in KEDA 2.21.1's scaler schema a trigger of type other can name.

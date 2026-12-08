@@ -1,18 +1,37 @@
 #!/usr/bin/env bash
 # Syncs the keda addon's trigger block into the crate definitions that take triggers.
 #
-# The block is hack/keda-scalers/triggers.cue (the typed triggers, the cron schedules and the checks), followed by
-# what KEDA's scaler schema says of every scaler a trigger of type other can name: the settings it reads from
-# metadata, from the workload's environment (<key>FromEnv) and only from a TriggerAuthentication, which it needs, and
-# the values each takes. It goes between the markers below in each definition listed in DEFS, one tab in.
+# The block is hack/keda-scalers/triggers.cue (the hand-typed triggers, the cron schedules and the checks), with the
+# typed vendor triggers generated from KEDA's scaler schema and the overlays in hack/keda-scalers/vendors/, followed by
+# what the schema says of every scaler a trigger of type other can name: the settings it reads from metadata, from
+# the workload's environment (<key>FromEnv) and only from a TriggerAuthentication, which it needs, and the values each
+# takes. It goes between the markers below in each definition listed in DEFS, one tab in.
 #
 #   hack/keda-scalers/sync.sh                  sync from the schema of the KEDA version addons/keda pins
-#   hack/keda-scalers/sync.sh --check          change nothing; exit 1 if a definition is out of step
+#   hack/keda-scalers/sync.sh --check          change nothing; exit 1 if a definition is out of step, or an overlay
+#                                              and the schema disagree
 #   hack/keda-scalers/sync.sh --schema <file>  read the schema from a file rather than KEDA's release
 #
 # The schema is scalers-schema-<version>.json from KEDA's GitHub release for the version parameter.cue defaults to,
-# so a new pin brings the scalers of that release. Needs python3 and curl (unless --schema).
-# Exit codes: 0 in step (or synced), 1 out of step under --check, 2 usage, a missing tool or a bad schema.
+# so a new pin brings the scalers of that release. Needs python3 with PyYAML, and curl (unless --schema).
+# Exit codes: 0 in step (or synced), 1 out of step, 2 usage, a missing tool or a bad schema.
+#
+# A vendor overlay (vendors/<vendor>.yaml) maps each scaler it types to:
+#   label        the trigger type's name in the form
+#   fields       one entry per setting KEDA reads from a trigger's metadata, keyed by KEDA's name; the sync fails on
+#                one missing, or one the schema doesn't have:
+#     label, usage, placeholder, advanced    the form's label, help, placeholder, and whether it waits under More
+#     name       the field's name in the trigger where KEDA's reads badly; rendered back as KEDA's
+#     type       string (the default), int, number, bool, or list (KEDA's separated values)
+#     min, pattern, enum, optionLabels       constraints beyond the schema's, and labels for enum values
+#     default    replaces the schema's default; null leaves the field optional with none
+#     required   true: needed in the trigger itself; false: optional, whatever the schema says
+#     secret     true: refused in the trigger as a secret, with <key>FromEnv offered where KEDA reads env
+#     env        false: no <key>FromEnv field, though KEDA reads one
+#   rules        checks across fields, by field name: exactlyOne, together (all or none), sameLength (two lists)
+# From the schema: which settings exist, which are needed (in the trigger, or where KEDA also reads them from a
+# TriggerAuthentication or the environment, in one of those), defaults, enums, list separators, <key>FromEnv fields,
+# and the settings refused in the trigger: those KEDA reads only from a TriggerAuthentication, and secrets.
 set -euo pipefail
 
 check=0
@@ -59,11 +78,14 @@ if [ -z "$schema" ]; then
 	fi
 fi
 
-python3 -B - "$schema" "$src/triggers.cue" "$addon" "$check" "$version" $DEFS <<'PY'
-import json, sys
+python3 -c 'import yaml' 2>/dev/null || { echo "keda-scalers: python3 cannot import yaml: pip install pyyaml" >&2; exit 2; }
 
-schema_file, triggers_file, addon, check, version = sys.argv[1:6]
-defs = sys.argv[6:]
+python3 -B - "$schema" "$src/triggers.cue" "$addon" "$check" "$version" "$src/vendors" $DEFS <<'PY'
+import glob, json, os, re, sys
+import yaml
+
+schema_file, triggers_file, addon, check, version, vendors_dir = sys.argv[1:7]
+defs = sys.argv[7:]
 check = check == "1"
 BEGIN = "\t// --- keda triggers: synced from hack/keda-scalers by hack/keda-scalers/sync.sh, do not edit ---"
 END = "\t// --- end keda triggers ---"
@@ -113,9 +135,228 @@ for s in sorted(scalers, key=lambda s: s["type"]):
     out.append("\t%s: {keys: %s, env: %s, auth: %s, required: %s, requiredUnlessAuth: %s, enums: %s}" % (
         q(t), qlist(keys), qlist(env), qlist(auth), qlist(required), qlist(unless), enum_s))
 
+# --- typed vendor triggers, from the schema and the overlays ---
+SECRET = re.compile(r"^(password|apiKey|appKey|token|bearerToken|connection|connectionString|accessKey|secretKey|clientSecret)$|(Password|Secret|Token)$")
+OVERLAY_KEYS = {"label", "usage", "placeholder", "advanced", "name", "type", "min", "pattern", "enum", "optionLabels",
+                "default", "required", "secret", "env"}
+by_type = {s["type"]: s for s in scalers}
+disagree = []
+
+def merged(s):
+    params = {}
+    for p in s["parameters"]:
+        m = params.setdefault(p["name"], {"M": False, "A": False, "E": False, "opt": False, "default": None, "dep": False, "enum": None, "sep": None})
+        m["M"] |= bool(p.get("metadataVariableReadable"))
+        m["A"] |= bool(p.get("triggerAuthenticationVariableReadable"))
+        m["E"] |= bool(p.get("envVariableReadable"))
+        m["opt"] |= bool(p.get("optional"))
+        m["dep"] |= bool(p.get("deprecated"))
+        if "default" in p:
+            m["default"] = p["default"]
+        if p.get("allowedValue"):
+            m["enum"] = p["allowedValue"]
+        if p.get("separator"):
+            m["sep"] = p["separator"]
+    return {k: v for k, v in params.items() if not v["dep"]}
+
+def words(k):
+    w = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", k)
+    w = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", w)
+    return w[0].upper() + w[1:]
+
+def typed_default(t, d, where):
+    try:
+        if t == "int":
+            return str(int(d))
+        if t == "number":
+            return str(float(d)) if "." in str(d) else str(int(d))
+        if t == "bool":
+            if str(d).lower() not in ("true", "false"):
+                raise ValueError(d)
+            return str(d).lower()
+        if t == "list":
+            raise ValueError("a list takes no default")
+        return q(str(d))
+    except ValueError as e:
+        disagree.append("%s: default %r is not a %s (%s)" % (where, d, t, e))
+        return None
+
+vendor_files = sorted(glob.glob(os.path.join(vendors_dir, "*.yaml")))
+labels, blocks, table, vendor_names = [], [], [], []
+for vf in vendor_files:
+    vname = os.path.basename(vf)
+    overlay = yaml.safe_load(open(vf)) or {}
+    for scaler, ov in overlay.items():
+        where = "%s %s" % (vname, scaler)
+        if scaler not in by_type:
+            disagree.append("%s: KEDA %s has no scaler %s" % (where, version, scaler))
+            continue
+        params = merged(by_type[scaler])
+        ofields = ov.get("fields") or {}
+        for k in ofields:
+            if k not in params:
+                disagree.append("%s: KEDA %s's %s has no setting %s" % (where, version, scaler, k))
+            bad = set(ofields[k] or {}) - OVERLAY_KEYS
+            if bad:
+                disagree.append("%s.%s: unknown overlay keys %s" % (where, k, ", ".join(sorted(bad))))
+        vendor_names.append(scaler)
+        labels.append("// +ui:optionLabel=%s:%s" % (scaler, ov["label"]))
+        lines = ["if type == %s {" % q(scaler)]
+        keys, join, refuse, needs = {}, {}, {}, []
+        order = [k for k in ofields if k in params] + [k for k in params if k not in ofields]
+        for k in order:
+            m = params[k]
+            o = ofields.get(k) or {}
+            base = k[:-len("FromEnv")] if k.endswith("FromEnv") else None
+            if base and base in params:
+                continue  # offered as base's <key>FromEnv
+            secret = o.get("secret", False) or (m["M"] and bool(SECRET.search(k)))
+            env_ok = m["E"] and o.get("env", True) and not k.endswith("FromEnvFile") and not k.endswith("FromEnv")
+            field = o.get("name", k)
+            if not m["M"] or secret:
+                if not m["M"] and not (m["A"] or m["E"]):
+                    continue
+                if secret:
+                    msg = "%s is a secret: put it in a Secret and name a TriggerAuthentication reading it in authentication" % k
+                    if env_ok:
+                        msg += ", or read it from the workload's environment with %sFromEnv" % k
+                else:
+                    msg = "%s reads %s only from a TriggerAuthentication: put it in a Secret and name the TriggerAuthentication in authentication" % (scaler, k)
+                    if env_ok:
+                        msg += ", or read it from the workload's environment with %sFromEnv" % k
+                refuse[k] = msg
+            else:
+                if k not in ofields:
+                    disagree.append("%s: KEDA %s's %s reads %s, which the overlay doesn't type" % (where, version, scaler, k))
+                    continue
+                for need in ("label", "usage"):
+                    if need not in o:
+                        disagree.append("%s.%s: no %s" % (where, k, need))
+                t = o.get("type", "list" if m["sep"] else "string")
+                if t == "list" and not m["sep"]:
+                    disagree.append("%s.%s: list, but KEDA %s reads it as one value" % (where, k, version))
+                enum = o.get("enum", m["enum"])
+                d = o["default"] if "default" in o else m["default"]
+                dflt = None if d is None else typed_default(t, d, "%s.%s" % (where, k))
+                if enum and d is not None and str(d) not in enum:
+                    disagree.append("%s.%s: default %s is not one of %s" % (where, k, d, enum))
+                if "required" in o:
+                    required, need_alt = bool(o["required"]), False
+                else:
+                    needed = not m["opt"] and m["default"] is None and "default" not in o
+                    required = needed and not (m["A"] or m["E"])
+                    need_alt = needed and (m["A"] or m["E"])
+                if dflt is not None:
+                    required = False
+                if t == "int":
+                    c = "int" + (" & >=%d" % o["min"] if "min" in o else "")
+                elif t == "number":
+                    c = "number" + (" & >=%s" % o["min"] if "min" in o else "")
+                elif t == "bool":
+                    c = "bool"
+                elif t == "list":
+                    c = "[...string]"
+                elif enum:
+                    c = " | ".join(q(e) for e in enum)
+                elif "pattern" in o:
+                    c = "=~" + q(o["pattern"])
+                else:
+                    c = "string & =~\".\"" if required else "string"
+                if dflt is not None:
+                    c = ("*%s | %s" % (dflt, c)) if not enum else " | ".join(("*" if e == str(d) else "") + q(e) for e in enum)
+                if t == "list" and required:
+                    c += " & [_, ...]"
+                lines.append("\t// +usage=%s" % o.get("usage", ""))
+                if o.get("advanced"):
+                    lines.append("\t// +ui:advanced")
+                lines.append("\t// +ui:label=%s" % o.get("label", words(k)))
+                if "placeholder" in o:
+                    lines.append("\t// +ui:placeholder=%s" % o["placeholder"])
+                for v, lb in (o.get("optionLabels") or {}).items():
+                    lines.append("\t// +ui:optionLabel=%s:%s" % (v, lb))
+                lines.append("\t%s%s: %s" % (field, "" if (required or dflt is not None) else "?", c))
+                keys[field] = k
+                if m["sep"]:
+                    join[field] = m["sep"]
+                if required:
+                    needs.append({"any": [field], "auth": False, "message": "%s needs %s" % (scaler, field)})
+                if need_alt:
+                    alts = [field] + (["%sFromEnv" % field] if env_ok else [])
+                    where_ = ", ".join(x for x in ["in the trigger", ("as %sFromEnv" % field) if env_ok else "", "through authentication" if m["A"] else ""] if x)
+                    where_ = re.sub(r", ([^,]*)$", r" or \1", where_)
+                    needs.append({"any": alts, "auth": m["A"], "message": "%s needs %s, %s" % (scaler, field, where_)})
+            if env_ok:
+                ef = "%sFromEnv" % field
+                lab = (o.get("label") or words(k))
+                lines.append("\t// +usage=The workload's environment variable holding %s, which KEDA reads in its place" % ("the " + lab.lower() if m["M"] and not secret else k))
+                lines.append("\t// +ui:advanced")
+                lines.append("\t// +ui:label=%s From Env" % lab)
+                lines.append("\t%s?: string & =~\".\"" % ef)
+                keys[ef] = "%sFromEnv" % k
+        if refuse:
+            lines.append("\t// Refused with a message naming where each belongs.")
+            lines.append("\t[=~%s]: _" % q("^(" + "|".join(sorted(refuse)) + ")$"))
+        lines.append("}")
+        blocks.extend(lines)
+        rules = ov.get("rules") or {}
+        rmsg = {
+            "exactlyOne": lambda fs: "%s reads exactly one of %s" % (scaler, " or ".join(fs)),
+            "together": lambda fs: "%s reads %s together, or none of them" % (scaler, ", ".join(fs[:-1]) + " and " + fs[-1]),
+            "sameLength": lambda fs: "%s needs as many %s as %s" % (scaler, fs[0], fs[1]),
+        }
+        rout = {}
+        for kind, groups in rules.items():
+            if kind not in rmsg:
+                disagree.append("%s: unknown rule %s" % (where, kind))
+                continue
+            for fs in groups:
+                for f in fs:
+                    if f not in keys:
+                        disagree.append("%s: rule %s names %s, which isn't a field" % (where, kind, f))
+                rout.setdefault(kind, []).append("{fields: %s, message: %s}" % (qlist(fs), q(rmsg[kind](fs))))
+        table.append("\t%s: {" % q(scaler))
+        table.append("\t\tkeys: {%s}" % ", ".join("%s: %s" % (f, q(k)) for f, k in keys.items()))
+        table.append("\t\tjoin: {%s}" % ", ".join("%s: %s" % (f, q(v)) for f, v in join.items()))
+        table.append("\t\trefuse: {%s}" % ", ".join("%s: %s" % (f, q(v)) for f, v in sorted(refuse.items())))
+        table.append("\t\tneeds: [%s]" % ", ".join("{any: %s, auth: %s, message: %s}" % (qlist(n["any"]), str(n["auth"]).lower(), q(n["message"])) for n in needs))
+        for kind in ("exactlyOne", "together", "sameLength"):
+            table.append("\t\t%s: [%s]" % (kind, ", ".join(rout.get(kind, []))))
+        table.append("\t}")
+
+if disagree:
+    for d in disagree:
+        print("keda-scalers: %s" % d, file=sys.stderr)
+    print("keda-scalers: the vendor overlays and KEDA %s's scaler schema disagree; fix hack/keda-scalers/vendors/" % version, file=sys.stderr)
+    sys.exit(1)
+
 body = open(triggers_file).read().rstrip("\n")
+MARKS = {
+    "\t//keda:vendor-option-labels": ["\t" + l for l in labels],
+    "\t//keda:vendor-fields": ["\t" + l if l else "" for l in blocks],
+}
+lines_in = body.split("\n")
+for m in MARKS:
+    if m not in lines_in:
+        print("keda-scalers: triggers.cue has no %s line" % m.strip(), file=sys.stderr)
+        sys.exit(2)
+out_body = []
+for l in lines_in:
+    out_body.extend(MARKS.get(l, [l]))
+body = "\n".join(out_body)
+ENUM = '"cron" | "other"'
+if body.count(ENUM) != 1:
+    print("keda-scalers: triggers.cue's type enum has no %s to add the vendor triggers to" % ENUM, file=sys.stderr)
+    sys.exit(2)
+body = body.replace(ENUM, '"cron" | %s | "other"' % " | ".join(q(n) for n in vendor_names))
 gen = "\n".join([
     body,
+    "",
+    "// _vendor is what KEDA %s's scaler schema and hack/keda-scalers/vendors/ say of each typed vendor trigger: its fields" % version,
+    "// and the KEDA settings they render as (keys), lists and their separators (join), settings refused in the trigger",
+    "// and why (refuse), settings needed in the trigger or elsewhere (needs), and fields that go together.",
+    "_vendor: {",
+] + table + [
+    "}",
     "",
     "// #OtherScaler is every scaler in KEDA %s's scaler schema a trigger of type other can name." % version,
     "#OtherScaler: " + " | ".join(q(n) for n in names),

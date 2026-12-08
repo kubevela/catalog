@@ -1,0 +1,140 @@
+# GCP's scalers, typed in keda's triggers beside the hand-written gcp-pubsub. The format is in hack/keda-scalers/sync.sh.
+# Credentials are GCP Workload Identity (a trigger-auth's podIdentity gcp), or a service account key from a
+# keda-credentials Config of type gcp-service-account; KEDA deprecated Cloud Tasks and Stackdriver, which read MQL, for
+# its prometheus scaler on Google Cloud Managed Service for Prometheus, but still runs them.
+
+gcp-cloudtasks:
+  label: GCP Cloud Tasks (deprecated by KEDA)
+  fields:
+    projectID:
+      name: projectId
+      label: Project ID
+      usage: The project the queue is in
+    queueName:
+      label: Queue Name
+      usage: The queue
+    value:
+      label: Value
+      usage: Tasks waiting per replica
+      type: number
+    activationValue:
+      label: Activation Value
+      usage: Tasks above which the workload scales up from zero
+      type: number
+    filterDuration:
+      label: Filter Duration
+      usage: Minutes of data each read covers
+      type: int
+      min: 1
+      advanced: true
+    credentials: &credentials
+      secret: true
+    credentialsFromEnvFile: &envfile
+      label: Credentials From Env File
+      usage: The workload's environment variable holding the path to a service account's JSON key file
+      advanced: true
+
+gcp-spanner:
+  label: GCP Spanner
+  fields:
+    projectId:
+      label: Project ID
+      usage: The project the instance is in
+    instanceId:
+      label: Instance ID
+      usage: The Spanner instance
+    databaseId:
+      label: Database ID
+      usage: The database
+    query:
+      label: Query
+      usage: SQL returning one INT64 in its first column
+      placeholder: SELECT COUNT(*) FROM jobs WHERE state = 'waiting'
+    targetValue:
+      label: Target Value
+      usage: The query's value per replica
+      type: number
+    activationValue:
+      label: Activation Value
+      usage: The value above which the workload scales up from zero
+      type: number
+    credentials: *credentials
+    credentialsFromEnvFile: *envfile
+
+gcp-stackdriver:
+  label: GCP Stackdriver (deprecated by KEDA)
+  fields:
+    projectId:
+      label: Project ID
+      usage: The project the metric is in
+    filter:
+      label: Filter
+      usage: A Cloud Monitoring filter selecting one time series
+      placeholder: metric.type="storage.googleapis.com/network/received_bytes_count"
+    targetValue:
+      label: Target Value
+      usage: The metric's value per replica
+      type: number
+    activationTargetValue:
+      label: Activation Target Value
+      usage: The value above which the workload scales up from zero
+      type: number
+    valueIfNull:
+      label: Value If Null
+      usage: The value to read when the series has no data. Leave empty to read no data as an error
+      type: number
+      advanced: true
+    filterDuration:
+      label: Filter Duration
+      usage: Minutes of data each read covers
+      type: int
+      min: 1
+      advanced: true
+    alignmentPeriodSeconds:
+      label: Alignment Period Seconds
+      usage: Seconds each aligned point covers, 60 or more
+      type: int
+      min: 60
+      advanced: true
+    alignmentAligner:
+      label: Alignment Aligner
+      usage: How points are aligned in each period, such as mean, max or sum
+      advanced: true
+    alignmentReducer:
+      label: Alignment Reducer
+      usage: How series are combined, such as mean, max or sum
+      advanced: true
+    credentials: *credentials
+    credentialsFromEnvFile: *envfile
+
+gcp-storage:
+  label: GCP Storage
+  fields:
+    bucketName:
+      label: Bucket Name
+      usage: The bucket
+    targetObjectCount:
+      label: Target Object Count
+      usage: Objects per replica
+      type: int
+      min: 1
+    activationTargetObjectCount:
+      label: Activation Target Object Count
+      usage: Objects above which the workload scales up from zero
+      type: int
+      min: 0
+    blobPrefix:
+      label: Prefix
+      usage: Count only objects whose names start with this
+    blobDelimiter:
+      label: Delimiter
+      usage: Count only objects up to this character after the prefix, as a folder
+      advanced: true
+    maxBucketItemsToScan:
+      label: Max Bucket Items To Scan
+      usage: Objects to count at most, which caps each read's cost
+      type: int
+      min: 1
+      advanced: true
+    credentials: *credentials
+    credentialsFromEnvFile: *envfile

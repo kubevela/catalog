@@ -4,7 +4,7 @@
 	// +usage=Name of the trigger, unique in the list. KEDA reports each trigger's activity under it
 	// +ui:label=Name
 	name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-	// +usage=What to scale on: cpu or memory use, a Prometheus query, a queue or stream's backlog, a metrics API, a count of pods, Datadog, a cron window, or other for any other KEDA scaler
+	// +usage=What to scale on: cpu or memory use, a Prometheus query, a queue or stream's backlog, a metrics API, a count of pods, Datadog, a cron window, an AWS, GCP or Azure service, or other for any other KEDA scaler
 	// +ui:label=Type
 	// +ui:optionLabel=cpu:CPU
 	// +ui:optionLabel=memory:Memory
@@ -21,6 +21,7 @@
 	// +ui:optionLabel=kubernetes-workload:Kubernetes Workload
 	// +ui:optionLabel=datadog:Datadog
 	// +ui:optionLabel=cron:Cron Window
+	//keda:vendor-option-labels
 	// +ui:optionLabel=other:Other KEDA Scaler
 	type: "cpu" | "memory" | "prometheus" | "kafka" | "rabbitmq" | "aws-sqs-queue" | "redis" | "redis-streams" | "gcp-pubsub" | "azure-servicebus" | "nats-jetstream" | "metrics-api" | "kubernetes-workload" | "datadog" | "cron" | "other"
 	// +usage=The TriggerAuthentication or ClusterTriggerAuthentication holding the credentials this trigger reads, such as one from the keda/v1alpha1/trigger-auth component
@@ -362,6 +363,7 @@
 		// +ui:label=Replicas
 		replicas: int & >=1
 	}
+	//keda:vendor-fields
 	if type == "other" {
 		// +usage=Any KEDA scaler without a typed form here, such as postgresql or github-runner
 		// +ui:label=Scaler
@@ -535,6 +537,11 @@
 				desiredReplicas: (_s & {in: t.replicas}).out
 			}
 			if t.type == "other" {t.metadata}
+			if _vendor[t.type] != _|_ {
+				let V = _vendor[t.type]
+				for f, k in V.keys if t[f] != _|_ if V.join[f] == _|_ {(k): (_s & {in: t[f]}).out}
+				for f, sep in V.join if t[f] != _|_ {(V.keys[f]): strings.Join(t[f], sep)}
+			}
 		}
 	}, for s in schedules {
 		name: s.name
@@ -570,6 +577,26 @@
 			},
 			for k in S.requiredUnlessAuth if t.authentication == _|_ if t.metadata[k] == _|_ if t.metadata["\(k)FromEnv"] == _|_ {
 				"trigger \(t.name): \(t.scaler) needs \(k), in metadata or through authentication"
+			},
+		]
+	}]
+
+	// What _vendor says of each typed vendor trigger: settings refused in it, settings needed in it or elsewhere, and
+	// settings that go together.
+	_vendorProblems: [for t in triggers if _vendor[t.type] != _|_ {
+		let V = _vendor[t.type]
+		let Has = {for f, _ in V.keys if t[f] != _|_ {(f): true}}
+		[
+			for k, m in V.refuse if t[k] != _|_ {"trigger \(t.name): \(m)"},
+			for n in V.needs if len([for a in n.any if Has[a] != _|_ {a}]) == 0 if !n.auth || t.authentication == _|_ {
+				"trigger \(t.name): \(n.message)"
+			},
+			for r in V.exactlyOne if len([for a in r.fields if Has[a] != _|_ {a}]) != 1 {"trigger \(t.name): \(r.message)"},
+			for r in V.together
+			let N = len([for a in r.fields if Has[a] != _|_ {a}])
+			if N != 0 if N != len(r.fields) {"trigger \(t.name): \(r.message)"},
+			for r in V.sameLength if Has[r.fields[0]] != _|_ if Has[r.fields[1]] != _|_ if len(t[r.fields[0]]) != len(t[r.fields[1]]) {
+				"trigger \(t.name): \(r.message)"
 			},
 		]
 	}]
@@ -621,5 +648,6 @@
 			"trigger \(t.name): topicName needs subscriptionName"
 		},
 		for ps in _otherProblems for p in ps {p},
+		for ps in _vendorProblems for p in ps {p},
 	]
 }

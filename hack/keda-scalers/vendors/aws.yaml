@@ -1,0 +1,181 @@
+# AWS's scalers, typed in keda's triggers beside the hand-written aws-sqs-queue. The format is in hack/keda-scalers/sync.sh.
+# Credentials are a trigger-auth's podIdentity aws (IRSA or EKS Pod Identity), or a keda-credentials Config of type
+# aws-access-key.
+
+aws-cloudwatch:
+  label: AWS CloudWatch
+  fields:
+    namespace:
+      label: Namespace
+      usage: The metric's namespace, with metricName and the dimensions. Leave empty when giving expression
+      placeholder: AWS/SQS
+    metricName:
+      label: Metric Name
+      usage: The metric. Leave empty when giving expression
+      placeholder: ApproximateNumberOfMessagesVisible
+    dimensionName:
+      label: Dimension Names
+      usage: The metric's dimension names, each matching the dimension value at the same place
+      type: list
+    dimensionValue:
+      label: Dimension Values
+      usage: The dimension values, in the order of the dimension names
+      type: list
+    expression:
+      label: Expression
+      usage: A CloudWatch Metrics Insights query returning one series, in place of namespace, metricName and the dimensions
+      placeholder: SELECT MAX(ApproximateNumberOfMessagesVisible) FROM "AWS/SQS" WHERE QueueName = 'orders'
+    targetMetricValue:
+      label: Target Value
+      usage: The metric's value per replica to scale on
+      type: number
+    activationTargetMetricValue:
+      label: Activation Target Value
+      usage: The value above which the workload scales up from zero
+      type: number
+    minMetricValue:
+      label: Min Metric Value
+      usage: The value to read when CloudWatch returns no data, with ignoreNullValues on
+      type: number
+      default: 0
+    ignoreNullValues:
+      label: Ignore Null Values
+      usage: Read no data as minMetricValue, rather than an error
+      type: bool
+      advanced: true
+    metricCollectionTime:
+      label: Metric Collection Time
+      usage: Seconds of data each read covers, a multiple of metricStatPeriod
+      type: int
+      min: 1
+      advanced: true
+    metricStat:
+      label: Metric Stat
+      usage: The statistic, such as Average, Sum, Maximum, SampleCount or a percentile like p99
+      advanced: true
+    metricUnit:
+      label: Metric Unit
+      usage: The unit to read the metric in, such as Count or Bytes
+      advanced: true
+    metricStatPeriod:
+      label: Metric Stat Period
+      usage: Seconds each data point covers
+      type: int
+      min: 1
+      advanced: true
+    metricEndTimeOffset:
+      label: Metric End Time Offset
+      usage: Seconds before now the read ends, for metrics CloudWatch publishes late
+      type: int
+      min: 0
+      advanced: true
+    awsAccountId:
+      label: AWS Account ID
+      usage: The account the metric is in, when it isn't the one the credentials are from (cross-account observability)
+      pattern: "^[0-9]{12}$"
+      advanced: true
+    awsRegion: &region
+      label: AWS Region
+      usage: The region
+      placeholder: eu-west-1
+      required: true
+    awsEndpoint: &endpoint
+      label: AWS Endpoint
+      usage: An endpoint in place of AWS's own, such as LocalStack's
+      pattern: "^https?://"
+      advanced: true
+    identityOwner: &owner
+      label: Identity Owner
+      usage: Whose AWS identity reads it, the workload's pods or KEDA's operator, when the trigger-auth's podIdentity leaves it open
+      enum: [pod, operator]
+      optionLabels: {pod: Pod, operator: KEDA Operator}
+      advanced: true
+  rules:
+    exactlyOne:
+      - [expression, metricName]
+    together:
+      - [namespace, metricName, dimensionName, dimensionValue]
+    sameLength:
+      - [dimensionName, dimensionValue]
+
+aws-dynamodb:
+  label: AWS DynamoDB
+  fields:
+    tableName:
+      label: Table Name
+      usage: The table
+    keyConditionExpression:
+      label: Key Condition Expression
+      usage: The query's key condition, naming its attributes and values by the placeholders below
+      placeholder: "#k = :v"
+    expressionAttributeNames:
+      label: Expression Attribute Names
+      usage: The expression's attribute name placeholders, as JSON
+      placeholder: '{"#k": "status"}'
+    expressionAttributeValues:
+      label: Expression Attribute Values
+      usage: The expression's value placeholders, as DynamoDB JSON
+      placeholder: '{":v": {"S": "waiting"}}'
+    targetValue:
+      label: Target Value
+      usage: Items the query matches, per replica
+      type: int
+      min: 1
+      default: null
+      required: true
+    activationTargetValue:
+      label: Activation Target Value
+      usage: Items above which the workload scales up from zero
+      type: int
+      min: 0
+    indexName:
+      label: Index Name
+      usage: A secondary index to query rather than the table
+      advanced: true
+    filterExpression:
+      label: Filter Expression
+      usage: A filter on the items the key condition finds, by the same placeholders
+      advanced: true
+    awsRegion: *region
+    awsEndpoint: *endpoint
+    identityOwner: *owner
+
+aws-dynamodb-streams:
+  label: AWS DynamoDB Streams
+  fields:
+    tableName:
+      label: Table Name
+      usage: The table whose stream to read
+    shardCount:
+      label: Shard Count
+      usage: Open shards per replica
+      type: int
+      min: 1
+    activationShardCount:
+      label: Activation Shard Count
+      usage: Shards above which the workload scales up from zero
+      type: int
+      min: 0
+    awsRegion: *region
+    awsEndpoint: *endpoint
+    identityOwner: *owner
+
+aws-kinesis-stream:
+  label: AWS Kinesis Stream
+  fields:
+    streamName:
+      label: Stream Name
+      usage: The stream
+    shardCount:
+      label: Shard Count
+      usage: Shards per replica
+      type: int
+      min: 1
+    activationShardCount:
+      label: Activation Shard Count
+      usage: Shards above which the workload scales up from zero
+      type: int
+      min: 0
+    awsRegion: *region
+    awsEndpoint: *endpoint
+    identityOwner: *owner
