@@ -1,4 +1,4 @@
-// +usage=Where the addon's credentials come from: config, a Config made in VelaUX or with vela config create, named beside each credential (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
+// +usage=Where the addon's credentials come from: config, a Secret named beside each credential that you make before or after enabling, by hand or as a Config in VelaUX or with vela config create (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
 // +ui:section=Credentials
 // +ui:label=Secret Source
 secretSource: *"config" | "external-secrets"

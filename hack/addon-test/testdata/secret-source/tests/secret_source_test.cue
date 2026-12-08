@@ -6,7 +6,7 @@ _es: {
 	adminCredentials: key: "widget/admin"
 }
 
-"inline renders no ExternalSecret and needs no external-secrets addon": test.#AddonRender & {
+"config renders no ExternalSecret and needs no external-secrets addon": test.#AddonRender & {
 	addon: ".."
 	expect: {
 		components: {
