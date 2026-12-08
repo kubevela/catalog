@@ -1,0 +1,123 @@
+# Coding agents on kagent
+
+Five coding agents that work on public GitHub repositories. They run Claude Code (the
+`claude` harness) in Agent Substrate sandboxes:
+
+| Agent | Takes | Gives back |
+| --- | --- | --- |
+| `coding-review` | a pull request URL | findings grouped as Blocking, Should fix and Nit, with `file:line` |
+| `coding-bugfix` | an issue that reports a bug | root cause, a failing test, the fix as a diff |
+| `coding-implement` | an issue that asks for a feature | the change and its tests as a diff, one test per acceptance criterion |
+| `coding-design` | a topic and a repository URL | a design document as one HTML page |
+| `coding-agent` | any of the above | picks the flow itself (`prompts/router.md`) and says which on its first line |
+
+Use `coding-agent` alone, or the four single-flow agents, or both: they share the
+Harness, the model and the prompt parts.
+
+By default the agents are read-only. They clone and read, run the repository's tests,
+and put the whole result in their reply. In publish mode (`GITHUB_TOKEN` set at deploy
+time, and `mode: publish` in the request) they also push a branch and open a draft pull
+request, or post the review as a comment. The agent never sees the token: it sends
+`Authorization: placeholder`, and Substrate's egress gateway puts the real header on the
+request to github.com or api.github.com.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `application.yaml` | Application `coding-agents`: the `claude` Harness and the five Agents, each with the `kagent-egress` trait for GitHub |
+| `model-bedrock.yaml`, `model-anthropic.yaml` | Application `coding-agents-model`: the ModelConfig `coding-model`, on Bedrock or on the Anthropic API |
+| `prompts/` | the prompt parts: `common.md` (sandbox, modes, reply format), `router.md`, and one file per flow |
+| `skills/` | the skills the flows use, one folder each |
+| `push_skill.py` | builds a skill folder into a one-layer OCI image and pushes it; standard library only |
+| `deploy.sh` | puts it all on the cluster |
+| `ask.py` | sends one request over A2A and prints the reply; standard library only |
+
+## Requirements
+
+- KubeVela with the `agent-substrate` and `kagent` addons, 0.3.0 or later. Everything goes
+  in the `kagent` namespace, where the kagent chart creates the `kagent-default` WorkerPool.
+- A model: a Bedrock API key (`AWS_BEARER_TOKEN_BEDROCK`) for a region that serves
+  `us.anthropic.claude-opus-5-5`, or an Anthropic API key.
+- An OCI registry for the skill images, and nodes that can pull from it. A public
+  repository works anywhere. A private ECR repository works when the agent-substrate
+  addon has `imageCredentialProviderBinDir` and `imageCredentialProviderConfig` set
+  (atelet pulls skill images itself, with the node's credential provider).
+- `kubectl`, `jq` and `python3` where you run `deploy.sh`.
+
+The skills are images, not git sources, because the `claude` harness clones git
+skills inside the sandbox while it builds it, before github.com resolves there.
+
+## Deploy
+
+```shell
+export SKILLS_REGISTRY=ghcr.io SKILLS_REPOSITORY=my-org/coding-skills
+export SKILL_REGISTRY_USER=my-user SKILL_REGISTRY_PASSWORD=...   # if the push needs credentials
+export AWS_BEARER_TOKEN_BEDROCK=...   # or: export ANTHROPIC_API_KEY=...
+export GITHUB_TOKEN=...               # optional, for publish mode
+./deploy.sh
+```
+
+With `ANTHROPIC_API_KEY` set, `deploy.sh` uses the Anthropic API. Otherwise it uses Bedrock
+(`BEDROCK_REGION`, default `us-west-2`). Then it creates the ConfigMap
+`coding-agents-prompts` (each agent's prompt is `common.md` followed by its flow), pushes
+each skill folder and writes the digests into the Agents, and waits until all five are
+Ready. It is safe to run again: a folder that has not changed gives the same digest.
+
+For publish mode use a fine-grained token limited to the repositories the agents may
+write to, with contents and pull requests read and write. `deploy.sh` stores it in Secret
+`coding-agents-github` and adds it to the GitHub destinations of each Agent's
+EgressPolicy.
+
+The ModelConfig sets no key name under `apiKey`. The `claude` harness reads the
+provider's standard variable (`AWS_BEARER_TOKEN_BEDROCK`, `ANTHROPIC_API_KEY`) from the
+whole Secret and refuses a key name. On Bedrock it takes no setting other than the
+region, so prompt caching stays off.
+
+## Use
+
+```shell
+kubectl -n kagent port-forward svc/kagent-controller 8083:8083 &
+
+python3 ask.py coding-review 'mode: read-only' 'request: https://github.com/<owner>/<repo>/pull/<n>'
+python3 ask.py coding-bugfix 'mode: read-only' 'request: https://github.com/<owner>/<repo>/issues/<n>'
+python3 ask.py coding-design 'mode: read-only' 'topic: how releases are cut' 'repo: https://github.com/<owner>/<repo>'
+python3 ask.py coding-agent  'mode: publish'   'request: https://github.com/<owner>/<repo>/issues/<n>'
+```
+
+Each argument after the agent name is one line of the request (`prompts/common.md`, "The
+request"). Progress goes to stderr and the reply to stdout. Every reply ends with a
+`## Decisions` section (what the agent decided where a skill would have asked) and a
+`## Result` section. For `coding-design` in read-only mode the Result is the whole HTML
+page, so `python3 ask.py coding-design ... > reply.md` and cut the page out of it.
+
+A review takes a few minutes, and a fix or a feature longer: the agent clones the
+repository and runs its tests.
+
+## The sandbox
+
+The agents have bash, git, busybox `wget` and `tar`. They have no curl, node, package
+manager or root. Their EgressPolicy lets them reach github.com, api.github.com and
+release-assets.githubusercontent.com, and nothing else besides the model. That is
+enough to clone, read the REST API, and install a static CPython 3.12 the first time a
+flow needs Python (the command and its checksum are in `prompts/common.md`). Package
+indexes do not resolve, so they run tests with the standard library only. To let them
+install dependencies, add the index to the `kagent-egress` destinations in
+`application.yaml` and change the Sandbox section of `prompts/common.md`.
+
+## Skills
+
+`code-review`, `diagnosing-bugs`, `tdd` and `implement` are Matt Pocock's skills, copied
+unchanged from https://github.com/mattpocock/skills at
+`64dedfb8f9e7fa11ecdac4d0a3d11f26feabb390` (MIT, `skills/LICENSE-mattpocock-skills`).
+`design-doc` was written for this example. In the sandbox the harness names them
+`kagent-skills:<name>`, which is how the prompts refer to them.
+
+## Checked
+
+On 2026-12-07 on EKS (Kubernetes 1.37, KubeVela 1.12.0-alpha.3, both addons 0.3.0, kagent
+1.0.1), with Bedrock and the skills in a private ECR repository: `deploy.sh` brought all
+five Agents to Ready, and `coding-review` reviewed https://github.com/kubevela/catalog/pull/856
+in read-only mode in about two minutes. It loaded the `code-review` skill, ran `make
+check-addon-semver`, and checked the change against the issue the pull request fixes.
+Not checked: the Anthropic API path and publish mode.

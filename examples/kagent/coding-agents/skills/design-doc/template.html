@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{TITLE}}</title>
+<style>
+:root { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; }
+/* Layout: masthead, sticky tab bar (Overview, Design, Operations, History; the URL hash names the tab), one reading column per tab. Teal is the only accent. */
+:root {
+  --bg: #f6f8f9; --surface: #ffffff; --fg: #17232b; --muted: #55676f; --rule: #d7e0e4;
+  --accent: #0b6b86; --accent-soft: #dcedf2; --good: #1c7a4a; --warn: #a35c00; --bad: #b3362b;
+  --good-soft: #def1e6; --warn-soft: #f8ead2; --bad-soft: #f7dfdc;
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --font-head: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1a20; --surface: #15232b; --fg: #e4edf1; --muted: #9bb0b9; --rule: #26373f;
+    --accent: #5cc0dc; --accent-soft: #17323d; --good: #62c58f; --warn: #e2a24c; --bad: #ef8a80;
+    --good-soft: #14331f; --warn-soft: #382a10; --bad-soft: #3a1a17; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1a20; --surface: #15232b; --fg: #e4edf1; --muted: #9bb0b9; --rule: #26373f;
+  --accent: #5cc0dc; --accent-soft: #17323d; --good: #62c58f; --warn: #e2a24c; --bad: #ef8a80;
+  --good-soft: #14331f; --warn-soft: #382a10; --bad-soft: #3a1a17; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+.gutter { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 860px; margin-inline: auto; }
+.mast { background: var(--surface); border-bottom: 1px solid var(--rule); }
+.mast .wrap { padding-block: 32px 18px; display: flex; flex-direction: column; gap: 10px; }
+.tabbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--surface); border-bottom: 1px solid var(--rule); }
+.tabs { max-width: 860px; margin: 0 auto; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: thin; }
+.tab { flex: 0 0 auto; border: 0; border-bottom: 3px solid transparent; background: none; padding: 12px 14px 9px; font: 600 14px var(--font-body); color: var(--muted); cursor: pointer; white-space: nowrap; }
+.tab:hover { color: var(--fg); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.panel { padding-block: 32px 72px; }
+.panel[hidden] { display: none; }
+.lead { font-size: 16.5px; max-width: 66ch; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 600 12.5px var(--font-body); padding: 3px 10px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--muted); }
+.chip.acc { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+button.chip { cursor: pointer; }
+ol.hist { list-style: none; padding: 0; margin: 0; }
+ol.hist > li { display: grid; grid-template-columns: 110px 1fr; gap: 18px; padding: 18px 0; border-top: 1px solid var(--rule); }
+ol.hist > li:first-child { border-top: 0; padding-top: 4px; }
+ol.hist .hv { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+ol.hist .hv b { font-family: var(--font-mono); font-size: 14px; color: var(--accent); font-weight: 500; }
+ol.hist h3 { margin: 0 0 6px; }
+@media (max-width: 560px) { ol.hist > li { grid-template-columns: 1fr; gap: 6px; } }
+main { display: flex; flex-direction: column; gap: 40px; }
+section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1, h2, h3 { font-family: var(--font-head); font-weight: 600; line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(30px, 5vw, 42px); letter-spacing: -0.01em; }
+h2 { font-size: 22px; padding-top: 8px; border-top: 1px solid var(--rule); }
+h3 { font-size: 16px; }
+p { margin: 0; max-width: 68ch; }
+.sub { color: var(--muted); font-size: 14px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+a { color: var(--accent); }
+.verdict { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.scroll { overflow-x: auto; max-width: 100%; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); font-weight: 500; white-space: nowrap; }
+td:first-child { white-space: nowrap; }
+.pill { font-family: var(--font-mono); font-size: 11.5px; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
+.pill.ok { background: var(--good-soft); color: var(--good); }
+.pill.part { background: var(--warn-soft); color: var(--warn); }
+.pill.no { background: var(--bad-soft); color: var(--bad); }
+ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; max-width: 70ch; }
+pre.diagram { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px; overflow-x: auto; margin: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.foot { color: var(--muted); font-size: 13px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.stat { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 12px 16px; min-width: 0; }
+.stat b { display: block; font-family: var(--font-head); font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 13px; }
+</style>
+</head><body>
+
+<header class="mast gutter">
+  <div class="wrap">
+    <div class="eyebrow">Design as built · designed {{YYYY-MM-DD}} · updated {{YYYY-MM-DD}}</div>
+    <h1>{{TITLE}}</h1>
+    <p class="sub">{{One or two sentences: what it is, how big, where it runs, who uses it.}}</p>
+    <p class="sub">Implementation: <a href="{{REPO_URL}}"><code>{{org/repo}}</code></a>. Decisions are in <code>docs/adr/</code>, requirements in <code>docs/spec.md</code>.</p>
+  </div>
+</header>
+
+<div class="tabbar gutter">
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" id="t-overview" data-tab="overview" aria-controls="tab-overview" aria-selected="true">Overview</button>
+    <button class="tab" role="tab" id="t-design" data-tab="design" aria-controls="tab-design" aria-selected="false">Design</button>
+    <button class="tab" role="tab" id="t-operations" data-tab="operations" aria-controls="tab-operations" aria-selected="false">Operations</button>
+    <button class="tab" role="tab" id="t-history" data-tab="history" aria-controls="tab-history" aria-selected="false">History</button>
+  </div>
+</div>
+
+<!-- ===================== OVERVIEW ===================== -->
+<div class="panel gutter" role="tabpanel" id="tab-overview" aria-labelledby="t-overview">
+<main class="wrap">
+  <section>
+    <h2>Summary</h2>
+    <p><strong>What it is.</strong> {{The problem, and the measured reason it exists.}}</p>
+    <div class="stats">
+      <div class="stat"><b>{{N}}</b><span>{{what N counts}}</span></div>
+      <div class="stat"><b>{{N}}</b><span>{{what N counts}}</span></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>How it works</h3><p>{{...}}</p></div>
+      <div class="card"><h3>How to use it</h3><p>{{...}}</p></div>
+      <div class="card"><h3>Who gets in</h3><p>{{...}}</p></div>
+      <div class="card"><h3>How good it is</h3><p>{{measured result, with its date}}</p></div>
+    </div>
+    <div class="scroll"><table>
+      <tr><th>Area</th><th>State on {{YYYY-MM-DD}}</th><th></th></tr>
+      <tr><td>{{area}}</td><td>{{state, with PR numbers}}</td><td><span class="pill ok">done</span></td></tr>
+      <tr><td>{{area}}</td><td>{{state}}</td><td><span class="pill part">open</span></td></tr>
+      <tr><td>{{area}}</td><td>{{state}}</td><td><span class="pill no">not started</span></td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <div class="verdict">
+      <div><strong>What is built.</strong> {{...}}</div>
+      <div><strong>What changed from the design.</strong> {{...}}</div>
+      <div><strong>What is left.</strong> {{...}}</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Rollout</h2>
+    <div class="scroll"><table>
+      <tr><th>Phase</th><th>What happens</th><th>Status</th></tr>
+      <tr><td>1</td><td>{{...}}</td><td><span class="pill part">done on dev, int open</span></td></tr>
+    </table></div>
+  </section>
+</main>
+</div>
+
+<!-- ===================== DESIGN ===================== -->
+<div class="panel gutter" role="tabpanel" id="tab-design" aria-labelledby="t-design" hidden>
+<main class="wrap">
+  <section>
+    <h2>Why a separate {{thing}}</h2>
+    <ul><li><strong>{{Alternative}}.</strong> {{why not}}</li></ul>
+  </section>
+
+  <section>
+    <h2>Scope</h2>
+    <div class="scroll"><table>
+      <tr><th>Topic</th><th>As built</th></tr>
+      <tr><td>{{topic}}</td><td>{{...}}</td></tr>
+    </table></div>
+    <p class="sub">Changed from the design: {{...}}</p>
+  </section>
+
+  <section>
+    <h2>Architecture</h2>
+    <figure style="margin:0"><pre class="diagram">
+{{ASCII diagram, plain text, at most 90 columns}}
+    </pre></figure>
+    <div class="grid2">
+      <div class="card"><h3>{{layer}}</h3><p>{{...}}</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Interface</h2>
+    <div class="scroll"><table>
+      <tr><th>Tool or route</th><th>Answers</th></tr>
+      <tr><td><code>{{name}}</code></td><td>{{...}}</td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Security</h2>
+    <ul><li><strong>Identity.</strong> {{...}}</li></ul>
+  </section>
+
+  <section>
+    <h2>Decisions</h2>
+    <p>Each choice above has a decision record in <code>docs/adr/</code>.</p>
+    <div class="scroll"><table>
+      <tr><th>ADR</th><th>Decision</th></tr>
+      <tr><td><a href="{{REPO_URL}}/blob/main/docs/adr/{{file}}">{{0001}}</a></td><td>{{title}}<div class="sub">{{supersedes / superseded by, if any}}</div></td></tr>
+    </table></div>
+  </section>
+</main>
+</div>
+
+<!-- ===================== OPERATIONS ===================== -->
+<div class="panel gutter" role="tabpanel" id="tab-operations" aria-labelledby="t-operations" hidden>
+<main class="wrap">
+  <section>
+    <h2>{{Sync, scheduling or data flow}}</h2>
+    <ul><li><strong>{{topic}}.</strong> {{...}}</li></ul>
+  </section>
+  <section>
+    <h2>Hosting and operations</h2>
+    <ul><li><strong>Deployment.</strong> {{...}}</li><li><strong>Seen in operation.</strong> {{incidents, with dates}}</li></ul>
+  </section>
+  <section>
+    <h2>Quality gate</h2>
+    <div class="scroll"><table>
+      <tr><th>Check</th><th>Passed</th><th>Items found</th></tr>
+      <tr><td>{{...}}</td><td>{{n of m}}</td><td>{{n of m}}</td></tr>
+    </table></div>
+    <p class="sub">{{Which run, which commit, which date; what the misses are.}}</p>
+  </section>
+  <section>
+    <h2>Measured</h2>
+    <div class="scroll"><table>
+      <tr><th>Item</th><th>Result</th><th>Status</th></tr>
+      <tr><td>{{...}}</td><td>{{...}}</td><td><span class="pill ok">measured</span></td></tr>
+    </table></div>
+    <p class="foot">Updated from {{sources}} up to {{YYYY-MM-DD}}.</p>
+  </section>
+</main>
+</div>
+
+<!-- ===================== HISTORY ===================== -->
+<div class="panel gutter" role="tabpanel" id="tab-history" aria-labelledby="t-history" hidden>
+<main class="wrap">
+  <section>
+    <h2>What changed, and why</h2>
+    <p>Newest first. <b>Design</b> entries change the {{service}}; <b>Page</b> entries change only this page. Every published version is also in the artifact's version history.</p>
+    <ol class="hist">
+      <li>
+        <div class="hv"><b>{{YYYY-MM-DD}}</b><span>Page</span></div>
+        <div><h3>{{short title}}</h3><ul><li>{{what changed on the page}}</li></ul></div>
+      </li>
+      <li>
+        <div class="hv"><b>{{YYYY-MM-DD}}</b><span>Design</span></div>
+        <div><h3>{{short title}}</h3><ul><li><a href="{{REPO_URL}}/pull/{{N}}">#{{N}}</a>: {{what changed, and the ADR}}</li></ul></div>
+      </li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+(function () {
+  var btns = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+  var TABS = btns.map(function (b) { return b.getAttribute('data-tab'); });
+  function show(name, scroll) {
+    if (TABS.indexOf(name) < 0) name = TABS[0];
+    TABS.forEach(function (t) { document.getElementById('tab-' + t).hidden = t !== name; });
+    btns.forEach(function (b) { var on = b.getAttribute('data-tab') === name; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+    if (scroll) window.scrollTo(0, 0);
+  }
+  function fromHash() { return (location.hash || '').replace('#', '').split('/')[0]; }
+  btns.forEach(function (b, i) {
+    b.addEventListener('click', function () { var n = b.getAttribute('data-tab'); if (location.hash !== '#' + n) location.hash = n; else show(n, true); });
+    b.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
+      e.preventDefault(); var nb = btns[(i + d + btns.length) % btns.length]; nb.focus(); nb.click();
+    });
+  });
+  document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { location.hash = b.getAttribute('data-go'); }); });
+  window.addEventListener('hashchange', function () { show(fromHash(), true); });
+  show(fromHash(), false);
+})();
+</script>
+</body></html>

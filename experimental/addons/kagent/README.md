@@ -70,6 +70,8 @@ spec:
           name: default-model-config
 ```
 
+[`examples/kagent/coding-agents`](../../../examples/kagent/coding-agents) is a larger example: five coding agents on the `claude` harness, with skills, egress and a model on Bedrock or the Anthropic API.
+
 ## Definitions
 
 Each writes one kagent `api.kagent.dev/v1alpha3` object, except `kagent-worker`, which only labels an Agent Substrate `WorkerPool`. Parameters are checked against the kagent 1.0.1 CRDs. `vela show <name>` lists the parameters.
@@ -85,7 +87,7 @@ Each writes one kagent `api.kagent.dev/v1alpha3` object, except `kagent-worker`,
 | `kagent-mcp-endpoint` | trait on `webservice` | RemoteMCPServer for the component's own Service | `Accepted=True` |
 | `kagent-worker` | trait on agent-substrate's `workerpool` | the labels kagent selects workers by, on the WorkerPool | the pool's own health |
 
-An Agent's Harness, AgentTemplates and EgressPolicies, and the Harness's WorkerPool, must be in the Agent's namespace, because kagent resolves those references only there. A ModelConfig or RemoteMCPServer in another namespace works only when its `allowedNamespaces` admits the Agent's namespace. The chart creates its Harnesses, WorkerPool and default ModelConfig only in `kagent`. So an Application in another namespace brings its own `kagent-harness`, a `workerpool` (agent-substrate 0.3.0 or later) with the `kagent-worker` trait, and a `kagent-model`. Without the trait the pool's workers start, but kagent places no agent on them.
+An Agent's Harness, AgentTemplates and EgressPolicies, and the Harness's WorkerPool, must be in the Agent's namespace, because kagent resolves those references only there. A ModelConfig or RemoteMCPServer in another namespace works only when its `allowedNamespaces` admits the Agent's namespace. For a ModelConfig with an API key that is not enough on Substrate: the egress gateway resolves the key's Secret for the Agent's atespace, and refuses (HTTP 403, "atespace ... is not permitted to resolve secrets in namespace ...") unless agent-substrate's `credentialNamespaces` grants that namespace, which gives the atespace every Secret there. Give such a namespace its own `kagent-model` and Secret instead. The chart creates its Harnesses, WorkerPool and default ModelConfig only in `kagent`. So an Application in another namespace brings its own `kagent-harness`, a `workerpool` (agent-substrate 0.3.0 or later) with the `kagent-worker` trait, and a `kagent-model`. Without the trait the pool's workers start, but kagent places no agent on them.
 
 The rules the CRDs enforce with CEL (one prompt source, one auth method, provider settings only for the selected provider, and others) are repeated in the definitions, so `vela dry-run` refuses a bad Application and gives the reason, for example `undefined field: "systemPrompt and systemPromptFrom cannot both be set"`. CUE cannot raise an error of its own, so a failed check looks up a field that does not exist, and the field name is the message.
 
