@@ -179,6 +179,10 @@
 		// +ui:optionLabel=pod:Pod
 		// +ui:optionLabel=operator:KEDA Operator
 		identityOwner?: "pod" | "operator"
+		// +usage=An endpoint in place of AWS's own, such as LocalStack's
+		// +ui:advanced
+		// +ui:label=AWS Endpoint
+		awsEndpoint?: =~"^https?://"
 	}
 	if type == "redis" || type == "redis-streams" {
 		// +usage=host:port of Redis
@@ -462,6 +466,7 @@
 				scaleOnInFlight:       (_s & {in: t.scaleOnInFlight}).out
 				scaleOnDelayed:        (_s & {in: t.scaleOnDelayed}).out
 				if t.identityOwner != _|_ {identityOwner: t.identityOwner}
+				if t.awsEndpoint != _|_ {awsEndpoint: t.awsEndpoint}
 			}
 			if t.type == "redis" || t.type == "redis-streams" {
 				address: t.address

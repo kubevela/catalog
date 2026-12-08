@@ -512,3 +512,13 @@ _sj: {
 	]
 	expect: outputs: scaledobject: spec: triggers: [{type: "cpu"}, {type: "aws-kinesis-stream"}]
 }
+
+"aws-sqs-queue against LocalStack, through awsEndpoint": test.#TraitRender & _vas & {
+	parameter: triggers: [{name: "imports", type: "aws-sqs-queue", queueURL: "https://sqs.us-east-1.amazonaws.com/000000000000/imports", awsRegion: "us-east-1", awsEndpoint: "http://localstack.aws.svc:4566"}]
+	expect: outputs: scaledobject: spec: triggers: [{metadata: awsEndpoint: "http://localstack.aws.svc:4566"}]
+}
+
+"refuses an SQS endpoint that isn't a URL": test.#TraitRender & _vas & {
+	parameter: triggers: [{name: "imports", type: "aws-sqs-queue", queueURL: "https://sqs.us-east-1.amazonaws.com/000000000000/imports", awsRegion: "us-east-1", awsEndpoint: "localstack:4566"}]
+	expect: error: =~"awsEndpoint"
+}
