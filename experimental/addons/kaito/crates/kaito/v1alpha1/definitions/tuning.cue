@@ -157,9 +157,9 @@ template: {
 				// +ui:label=Name
 				// +ui:placeholder=registry.example.com/adapters/support-tone:0.1.0
 				name: string
-				// +usage=Secret holding the credentials to push it, a docker-registry Secret
+				// +usage=Secret holding the credentials to push it, a docker-registry Secret, such as an image-registry Config makes
 				// +ui:label=Push Secret
-				// +ui:type=SecretSelect
+				// +ui:optionsFrom=configs:image-registry
 				pushSecret: string
 			}
 			// +usage=A PersistentVolumeClaim to write the adapter to
