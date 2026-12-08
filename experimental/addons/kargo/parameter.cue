@@ -24,10 +24,51 @@ parameter: {
 	// +ui:label=Admin Account
 	adminAccount: *true | bool
 	if adminAccount {
-		// +usage=The kargo-admin Config holding the admin account, in vela-system, which the addon copies into kargo. A Secret of that name made in kargo by hand is used as it is. Name another Config to change the password
+		// +usage=The kargo-admin Config holding the admin account, in vela-system, which the addon copies into kargo. A Secret of that name made in kargo by hand is used as it is. Name another Config to change the password. With secretSource external-secrets, it names the Secret External Secrets keeps in kargo instead
 		// +ui:label=Admin Secret
 		// +ui:optionsFrom=configs:kargo-admin;scope=shared
 		adminSecret: *"kargo-admin" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+	}
+
+	// --- shared secret source parameters: synced from hack/addon-secret-source/parameter.cue, do not edit ---
+// +usage=Where the addon's credentials come from: inline, typed into this addon's own parameters (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
+// +ui:section=Credentials
+// +ui:label=Secret Source
+secretSource: *"inline" | "external-secrets"
+if secretSource == "external-secrets" {
+	// +usage=The store the credentials come from. Each one's remote key is set beside the credential it replaces
+	// +ui:section=Credentials
+	// +ui:label=Secret Store
+	secretStore: {
+		// +usage=The store's name
+		// +ui:label=Name
+		// +ui:placeholder=platform
+		name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+		// +usage=ClusterSecretStore, or a SecretStore in the namespace the credentials go to
+		// +ui:label=Kind
+		kind: *"ClusterSecretStore" | "SecretStore"
+		// +usage=How often External Secrets reads the store again, as a duration such as 1h or 15m. A rotated credential reaches the addon's Secret at the next read
+		// +ui:label=Refresh Interval
+		refreshInterval: *"1h" | =~"^([0-9]+(\\.[0-9]+)?(ms|s|m|h))+$"
+	}
+}
+	// --- end shared secret source parameters ---
+	if secretSource == "external-secrets" if adminAccount {
+		// +usage=Where the admin account's password hash and token signing key live in the store. External Secrets keeps them in the Secret adminSecret names, in kargo, in place of the copy from the kargo-admin Config
+		// +ui:section=Credentials
+		// +ui:label=Admin Credentials
+		adminCredentials: {
+			// +usage=The store's key holding them
+			// +ui:label=Key
+			// +ui:placeholder=kargo/admin
+			key: =~"."
+			// +usage=The property within it holding the bcrypt hash of the admin password
+			// +ui:label=Password Hash Property
+			passwordHashProperty: *"passwordHash" | =~"."
+			// +usage=The property within it holding the token signing key, 32 characters or more
+			// +ui:label=Token Signing Key Property
+			tokenSigningKeyProperty: *"tokenSigningKey" | =~"."
+		}
 	}
 	// +usage=Host name Kargo's UI and API are reached at, for its links and its sign-in redirects
 	// +ui:label=Host

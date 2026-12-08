@@ -91,6 +91,31 @@ vela addon upgrade kargo adminSecret=kargo-admin-2
 A new signing key signs out every admin session. `adminAccount=false` turns the admin account off, for an installation
 that signs in through [OIDC](#signing-in-through-oidc) alone.
 
+### Admin credentials from a secret store
+
+With `secretSource=external-secrets`, the password hash and the token signing key come from a store you already run
+instead of a Config. The addon then makes an ExternalSecret that keeps the Secret `adminSecret` names in `kargo`, and
+runs no copy Job. It needs the [external-secrets](/addons/catalog/external-secrets) addon 1.0.0 or later, which
+`vela addon enable` installs first, and a store on every cluster Kargo goes to, the hub alone by default.
+`adminCredentials.key` is where they sit in the store, with `passwordHash` and `tokenSigningKey` as its properties
+unless `passwordHashProperty` and `tokenSigningKeyProperty` say otherwise:
+
+```shell
+vela addon enable kargo secretSource=external-secrets secretStore.name=platform adminCredentials.key=kargo/admin
+```
+
+`secretStore.kind` is `ClusterSecretStore` by default; a `SecretStore` has to be in `kargo`. External Secrets reads the
+store again every `secretStore.refreshInterval`, an hour by default. Kargo's API server reads the Secret as it starts,
+so a rotated password or key applies once it restarts:
+
+```shell
+kubectl -n kargo rollout restart deployment/kargo-api
+```
+
+The ExternalSecret goes in with the chart, into the namespace it makes, so it works the same with Flux and Argo CD,
+and goes with the chart on disable, its Secret with it. Switching `secretSource` on a running addon changes the Secret
+in place either way; restart the API server as above to take it.
+
 ### Certificates
 
 Kargo's API server, its Kubernetes webhooks server and its external webhooks server each serve TLS. `certificates`

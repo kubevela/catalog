@@ -19,8 +19,24 @@ _copy: _adminCopy & {
 	#name:      "kargo"
 	#namespace: "kargo"
 	#secret: [if parameter.adminAccount {parameter.adminSecret}, ""][0]
-	#on: parameter.chartInstall && parameter.adminAccount
+	#on: parameter.chartInstall && parameter.adminAccount && parameter.secretSource == "inline"
 }
+
+// With credentials from External Secrets, an ExternalSecret keeps the admin Secret. It goes in with the chart, as the
+// namespace it is made in is the chart's.
+if parameter.secretSource == "external-secrets" if parameter.adminAccount {
+	_secretSource: secrets: "\(parameter.adminSecret)": {
+		namespace: "kargo"
+		data: {
+			ADMIN_ACCOUNT_PASSWORD_HASH: {key: parameter.adminCredentials.key, property: parameter.adminCredentials.passwordHashProperty}
+			ADMIN_ACCOUNT_TOKEN_SIGNING_KEY: {key: parameter.adminCredentials.key, property: parameter.adminCredentials.tokenSigningKeyProperty}
+		}
+	}
+}
+_chartObjects: [
+	for o in _copy.chartObjects {o},
+	if parameter.chartInstall for c in _secretSource.components for o in c.properties.objects {o},
+]
 
 _install: {
 	name:      "kargo"
@@ -149,7 +165,7 @@ _install: {
 		if parameter.resources != _|_ {
 			for w in _workloads {(w): resources: *parameter.resources | _}
 		}
-		if _copy.#on {extraObjects: *_copy.chartObjects | _}
+		if len(_chartObjects) > 0 {extraObjects: *_chartObjects | _}
 		if _registry != "" || parameter.imagePullSecrets != _|_ {
 			image: {
 				if _registry != "" {repository: *"\(_registry)/akuity/kargo" | _}
