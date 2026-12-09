@@ -1,5 +1,5 @@
 A Dapr state store: where apps keep key/value state through their sidecars, and where actors keep theirs. `type`
-picks the store, without the `state.` prefix Dapr's own Components carry, and `metadata` takes that store's fields,
+picks the store, `redis` by default, without the `state.` prefix Dapr's own Components carry, and `metadata` takes that store's fields,
 typed from components-contrib's schema for the Dapr version the addon installs. A field the store doesn't read, a
 required one left out, or a value outside a field's choices is refused before anything is applied. Every stable and
 beta state store has a type here; an alpha one goes through [`component`](/addons/catalog/dapr/definitions/dapr-v1alpha1-component)

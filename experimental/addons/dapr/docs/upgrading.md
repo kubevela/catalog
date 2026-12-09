@@ -32,8 +32,15 @@ the new sidecar as their pods restart
 ```
 
 The refusal comes from a check that runs as a Job in `vela-system` ahead of the chart, reading that one HelmRelease
-and changing nothing. With `chartInstall=false` the upgrade is refused outright, as replacing 1.0.0 would delete its
-HelmRelease, and Flux would uninstall Dapr with it.
+and changing nothing. `vela status addon-dapr -n vela-system` shows its step, `migrate-pre`, as failed; the message
+above is in the Job's log:
+
+```shell
+kubectl -n vela-system logs -l app.oam.dev/name=addon-dapr,batch.kubernetes.io/job-name --tail=3 --prefix
+```
+
+With `chartInstall=false` the upgrade is refused outright, as replacing 1.0.0 would delete its HelmRelease, and Flux
+would uninstall Dapr with it.
 
 To reinstall:
 
