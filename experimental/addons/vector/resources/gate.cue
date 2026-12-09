@@ -1,0 +1,105 @@
+package main
+
+// _gateScript runs beside each node agent: it builds the agent's per-namespace config from the ConfigMaps KubeVela
+// writes, and makes it live only once Vector accepts it. Its own tests are in tests/gate/.
+_gateScript: #"""
+	#!/bin/sh
+	# The gate: builds the Vector config for each namespace from the ConfigMaps the sidecar copies into $STAGING
+	# (namespace_<ns>.configmap_<name>.<key>), and makes it live in $LIVE only once Vector accepts it beside the base
+	# config and every other namespace's. A namespace whose new config is refused keeps its last good one.
+	#
+	# Per namespace: its feed (ns_<ns>, throttled to $RATE events a second when set); a route to each aggregator that
+	# left a marker (key "service"); and each logs pipeline (keys app, component, vrl, sinks), whose events go to the
+	# relay stamped with the platform sinks they name. Teams never write Vector config: only VRL, inside a remap.
+	#
+	# Vector reloads on any write in $LIVE, so a file there is written only when it changes.
+	set -u
+	STAGING=${STAGING:-/staging} LIVE=${LIVE:-/etc/vector-routes} BASE=${BASE:-/etc/vector/vector.yaml}
+	PERIOD=${PERIOD:-5} RATE=${RATE:-} SCOPE=${SCOPE:-} PLATFORM_SINKS=${PLATFORM_SINKS:-}
+	WORK=/tmp/gate
+	mkdir -p "$WORK/refused"
+
+	name_ok() { echo "$1" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'; }
+	# id turns a Kubernetes name into a Vector component id part.
+	id() { echo "$1" | tr '-' '_'; }
+	val() { cat "$STAGING/namespace_$1.configmap_$2.$3" 2>/dev/null; }
+
+	# render <ns> writes the namespace's config to stdout, or fails with the reason on stderr.
+	render() {
+	  local ns=$1 n cms cm svc vrl app comp named list s p sinks
+	  n=$(id "$1")
+	  cms=$(ls "$STAGING" | sed -n "s/^namespace_$ns\.configmap_\([a-z0-9.-]*\)\.[a-z]*\$/\1/p" | sort -u)
+	  printf 'transforms:\n'
+	  if [ -n "$RATE" ]; then
+	    printf '  nsf_%s:\n    type: filter\n    inputs: [k8s]\n    condition: %s\n' "$n" "'.kubernetes.pod_namespace == \"$ns\"'"
+	    printf '  ns_%s:\n    type: throttle\n    inputs: [nsf_%s]\n    threshold: %s\n    window_secs: 1\n' "$n" "$n" "$RATE"
+	  else
+	    printf '  ns_%s:\n    type: filter\n    inputs: [k8s]\n    condition: %s\n' "$n" "'.kubernetes.pod_namespace == \"$ns\"'"
+	  fi
+	  sinks=""
+	  for cm in $cms; do
+	    svc=$(val "$ns" "$cm" service)
+	    if [ -n "$svc" ]; then
+	      name_ok "$svc" || { echo "aggregator $cm: service \"$svc\" is not a name" >&2; return 1; }
+	      sinks="$sinks
+	  agg_${n}_$(id "$svc"):
+	    type: vector
+	    inputs: [ns_$n]
+	    address: http://$svc.$ns.svc:6000
+	    healthcheck: {enabled: false}
+	    buffer: {type: memory, max_events: 500, when_full: drop_newest}"
+	      continue
+	    fi
+	    vrl=$(val "$ns" "$cm" vrl) || continue
+	    app=$(val "$ns" "$cm" app) comp=$(val "$ns" "$cm" component) named=$(val "$ns" "$cm" sinks)
+	    name_ok "$app" && name_ok "$comp" || { echo "pipeline $cm: app \"$app\" or component \"$comp\" is not a name" >&2; return 1; }
+	    [ -n "$PLATFORM_SINKS" ] || { echo "pipeline $cm: the platform has no sinks" >&2; return 1; }
+	    [ -n "$named" ] || { echo "pipeline $cm: names no sink" >&2; return 1; }
+	    list=""
+	    for s in $named; do
+	      case " $PLATFORM_SINKS " in *" $s "*) ;; *) echo "pipeline $cm: \"$s\" is not one of the platform's sinks: $PLATFORM_SINKS" >&2; return 1;; esac
+	      list="$list${list:+, }\"$s\""
+	    done
+	    if echo "$vrl" | grep -q 'get_env_var'; then echo "pipeline $cm: get_env_var is not allowed" >&2; return 1; fi
+	    p="${n}_$(id "$app")_$(id "$comp")"
+	    printf '  sel_%s:\n    type: filter\n    inputs: [ns_%s]\n    condition: %s\n' "$p" "$n" \
+	      "'.kubernetes.pod_labels.\"app.oam.dev/name\" == \"$app\" && .kubernetes.pod_labels.\"app.oam.dev/component\" == \"$comp\"'"
+	    printf '  app_%s:\n    type: remap\n    inputs: [sel_%s]\n    drop_on_abort: true\n    source: |-\n' "$p" "$p"
+	    echo "$vrl" | sed 's/^/      /'
+	    printf '      .vector_platform_sinks = [%s]\n      .vector_namespace = "%s"\n' "$list" "$ns"
+	  done
+	  if [ -n "$sinks" ]; then printf 'sinks:%s\n' "$sinks"; fi
+	}
+
+	while true; do
+	  want=""
+	  for ns in $(ls "$STAGING" 2>/dev/null | sed -n 's/^namespace_\([a-z0-9-]*\)\.configmap_.*/\1/p' | sort -u); do
+	    [ -z "$SCOPE" ] || [ "$ns" = "$SCOPE" ] || continue
+	    want="$want $ns"
+	    out="$LIVE/$ns.yaml" new="$WORK/$ns.yaml"
+	    if ! render "$ns" > "$new" 2> "$WORK/$ns.err"; then
+	      reason=$(cat "$WORK/$ns.err")
+	      cmp -s "$WORK/$ns.err" "$WORK/refused/$ns.err" || echo "refused $ns: $reason (last good config still live)"
+	      cp "$WORK/$ns.err" "$WORK/refused/$ns.err"; continue
+	    fi
+	    cmp -s "$new" "$out" && continue
+	    cmp -s "$new" "$WORK/refused/$ns.yaml" && continue
+	    others=$(ls "$LIVE"/*.yaml 2>/dev/null | grep -v "/$ns.yaml\$")
+	    if res=$(vector validate --no-environment "$BASE" $others "$new" 2>&1); then
+	      cp "$new" "$out.new" && mv "$out.new" "$out"
+	      rm -f "$WORK/refused/$ns.yaml" "$WORK/refused/$ns.err"
+	      echo "accepted $ns"
+	    else
+	      cp "$new" "$WORK/refused/$ns.yaml"
+	      echo "refused $ns: $(echo "$res" | grep -E '^ *x |error' | head -3 | tr '\n' ' ')(last good config still live)"
+	    fi
+	  done
+	  for l in "$LIVE"/*.yaml; do
+	    [ -e "$l" ] || continue
+	    n=$(basename "$l" .yaml)
+	    case " $want " in *" $n "*) ;; *) rm -f "$l"; echo "removed $n";; esac
+	  done
+	  [ "${ONCE:-}" = 1 ] && exit 0
+	  sleep "$PERIOD"
+	done
+	"""#

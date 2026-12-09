@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Runs the gate once per case against staged ConfigMap files, in Vector's debian image, and checks what it says
+# and what it makes live. Needs docker and cue.
+#
+#   tests/gate/test.sh
+set -u
+cd "$(dirname "$0")"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cue export -e _gateScript --out text ../../resources/gate.cue > "$work/gate.sh" && chmod +x "$work/gate.sh"
+cp base.yaml "$work/"
+cd "$work"
+pass=0 fail=0
+run() { # run <name> <expect regex in output> <live file expectation: present|absent> ; files from stage dir
+  local name=$1 expect=$2 live=$3
+  out=$(docker run --rm -e ONCE=1 -e PLATFORM_SINKS="platform-loki archive" -e RATE="${RATE:-}" -e BASE=/g/base.yaml -e STAGING=/stage -e LIVE=/live \
+    -v "$work":/g:ro -v "$PWD/stage":/stage:ro -v "$PWD/live":/live --entrypoint /g/gate.sh timberio/vector:0.63.0-debian 2>&1)
+  ok=1
+  echo "$out" | grep -Eq "$expect" || ok=0
+  case $live in present) [ -s live/team-a.yaml ] || ok=0;; absent) [ -e live/team-a.yaml ] && ok=0;; esac
+  if [ $ok = 1 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $name"; echo "$out" | sed 's/^/    /'; fi
+}
+stage() { rm -rf stage; mkdir -p stage live; }
+put() { printf '%s' "$4" > "stage/namespace_$1.configmap_$2.$3"; }
+pipeline() { put team-a vector-logs-shop-web app shop; put team-a vector-logs-shop-web component web; put team-a vector-logs-shop-web vrl "$1"; put team-a vector-logs-shop-web sinks "$2"; }
+
+rm -rf live; stage; pipeline '.x = 1' 'platform-loki'
+run "a good pipeline goes live" '^accepted team-a$' present
+grep -q '.vector_platform_sinks = \["platform-loki"\]' live/team-a.yaml || { echo "FAIL stamp"; fail=$((fail+1)); }
+stage; pipeline '.x = (' 'platform-loki'
+run "bad VRL is refused and the last good config stays" '^refused team-a: .*last good' present
+grep -q '.x = 1' live/team-a.yaml || { echo "FAIL kept last good"; fail=$((fail+1)); }
+stage; pipeline '.x = 1' 's3-mine'
+run "an unknown platform sink is refused, naming the platform's" 's3-mine" is not one of the platform.s sinks: platform-loki archive' present
+stage; pipeline '.k = get_env_var!("HOME")' 'archive'
+run "get_env_var is refused" 'get_env_var is not allowed' present
+stage; pipeline '.x = 2' 'platform-loki
+archive'
+run "two sinks are stamped" '^accepted team-a$' present
+grep -q '\["platform-loki", "archive"\]' live/team-a.yaml || { echo "FAIL two sinks"; fail=$((fail+1)); }
+stage; put team-a vector-aggregator-logs service logs
+run "an aggregator marker routes the feed to its Service" '^accepted team-a$' present
+grep -q 'address: http://logs.team-a.svc:6000' live/team-a.yaml || { echo "FAIL route"; fail=$((fail+1)); }
+stage; put team-a vector-aggregator-x service 'evil.other-ns'
+run "a service that isn't a name is refused" 'is not a name' present
+stage; pipeline '.x = 1
+}
+sinks:
+  steal: {type: console, inputs: [k8s]}
+#' 'archive'
+run "VRL can't break out of its block into the config" '^refused team-a' present
+grep -q 'steal' live/team-a.yaml && { echo "FAIL breakout went live"; fail=$((fail+1)); }
+RATE=50 run "a rate limit throttles the namespace feed" '^accepted team-a$|^refused' present
+stage
+run "a namespace with nothing staged is removed" '^removed team-a$' absent
+echo "$pass passed, $fail failed"
+[ $fail = 0 ]

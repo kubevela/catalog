@@ -1,0 +1,455 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"list"
+	"strings"
+)
+
+// The relay's address is fixed, so the aggregators' definitions, which can't read the addon's parameters, can name it.
+_namespace: "vector"
+
+_install: {
+	name:      "vector"
+	namespace: _namespace
+	chart: {
+		source:  "vector"
+		repoURL: "https://helm.vector.dev"
+		version: parameter.version
+		// The gate validates every config with Vector 0.63.
+		minVersion: "0.63.0"
+	}
+	charts: [
+		{name: "vector", values: _agent},
+		if len(parameter.sinks) > 0 {name: "vector-relay", values: _relay},
+		// One chart per namespace, however often it is listed: _problems names the repeat.
+		for i, d in parameter.dedicatedAgents if !list.Contains([for x in list.Slice(parameter.dedicatedAgents, 0, i) {x.namespace}], d.namespace) {
+			name: "vector-\(d.namespace)", values: (#Dedicated & {_ns: d.namespace}).out
+		},
+	]
+	// Vector has no CRDs.
+	keepCRDs: false
+}
+
+// Each namespace's feed, pipelines and routes are generated under these prefixes, which a team's names never take.
+_sinkNames: [for s in parameter.sinks {s.name}]
+_problems: [
+	for i, s in parameter.sinks if list.Contains(list.Slice(_sinkNames, 0, i), s.name) {"sinks names \(s.name) more than once"},
+	for i, d in parameter.dedicatedAgents if list.Contains([for x in list.Slice(parameter.dedicatedAgents, 0, i) {x.namespace}], d.namespace) {
+		"dedicatedAgents names \(d.namespace) more than once"
+	},
+	for s in parameter.sinks if s.type != "s3" && s.type != "console" && s.endpoint == _|_ {"sink \(s.name) needs an endpoint"},
+	for s in parameter.sinks if s.type == "s3" && (s.bucket == _|_ || s.region == _|_) {"sink \(s.name) needs a bucket and a region"},
+]
+if len(_problems) > 0 {
+	_refuse: "\(_problems[0])": true & false
+}
+
+// _pods are the pod settings every agent shares.
+_pods: {
+	if parameter.nodeSelector != _|_ {nodeSelector: *parameter.nodeSelector | _}
+	if parameter.tolerations != _|_ {tolerations: *parameter.tolerations | _}
+	if parameter.affinity != _|_ {affinity: *parameter.affinity | _}
+	if parameter.priorityClassName != _|_ {priorityClassName: *parameter.priorityClassName | _}
+	if parameter.imagePullSecrets != _|_ {image: pullSecrets: *[for n in parameter.imagePullSecrets {name: n}] | _}
+	if parameter.imageRegistry != _|_ {image: repository: *"\(parameter.imageRegistry)/vector" | _}
+	resources: *{requests: {cpu: "50m", memory: "64Mi"}, limits: memory: "512Mi"} | _
+	if parameter.resources != _|_ {resources: parameter.resources}
+
+	// The agent's own logs are never collected, so nothing it prints can loop back to it.
+	podLabels: "vector.dev/collect": "false"
+	service: enabled:                false
+	serviceHeadless: enabled:        false
+}
+
+let Relay = len(parameter.sinks) > 0
+
+// #AgentConfig is an agent's base config: its source, and the sinks the gate's generated config feeds.
+#AgentConfig: {
+	_source: {...}
+	out: {
+		data_dir: "/vector-data-dir"
+		sources: k8s: {type: "kubernetes_logs"} & _source
+		// Pipelines are app_*, which must match something.
+		transforms: app__none: {type: "filter", inputs: ["k8s"], condition: "false"}
+		sinks: {
+			// Something must read the source while no route does.
+			none: {type: "blackhole", inputs: ["k8s", if !Relay {"app_*"}], print_interval_secs: 0}
+			if Relay {
+				to_relay: {
+					type: "vector"
+					inputs: ["app_*"]
+					address: "http://vector-relay.\(_namespace).svc:6000"
+					healthcheck: enabled: false
+					buffer: {type: "memory", max_events: 1000, when_full: "drop_newest"}
+				}
+			}
+		}
+	}
+}
+
+// #Sidecars are the gate and the sidecar that copies the ConfigMaps it reads, for an agent reading scope ("ALL" for
+// the shared one).
+#Sidecars: {
+	_scope: string
+	out: [{
+		name:  "configmaps"
+		image: "kiwigrid/k8s-sidecar:2.14.3"
+		env: [
+			{name: "LABEL", value: "vector.addons.oam.dev/kind"},
+			{name: "FOLDER", value: "/staging"},
+			{name: "RESOURCE", value: "configmap"},
+			{name: "NAMESPACE", value: _scope},
+			{name: "UNIQUE_FILENAMES", value: "true"},
+		]
+		resources: {requests: {cpu: "10m", memory: "64Mi"}, limits: memory: "128Mi"}
+		volumeMounts: [{name: "staging", mountPath: "/staging"}]
+	}, {
+		name: "gate"
+		// The debian image has a shell, and validates as the agent would load it.
+		image: "timberio/vector:0.63.0-debian"
+		command: ["/gate/gate.sh"]
+		env: [
+			{name: "STAGING", value: "/staging"},
+			{name: "LIVE", value: "/etc/vector-routes"},
+			{name: "BASE", value: "/etc/vector/vector.yaml"},
+			{name: "PLATFORM_SINKS", value: strings.Join(_sinkNames, " ")},
+			if parameter.namespaceRateLimit != _|_ {{name: "RATE", value: "\(parameter.namespaceRateLimit)"}},
+			if _scope != "ALL" {{name: "SCOPE", value: _scope}},
+		]
+		resources: {requests: {cpu: "10m", memory: "64Mi"}, limits: memory: "256Mi"}
+		volumeMounts: [
+			{name: "staging", mountPath: "/staging", readOnly: true},
+			{name: "routes", mountPath: "/etc/vector-routes"},
+			{name: "config", mountPath: "/etc/vector", readOnly: true},
+			{name: "gate", mountPath: "/gate"},
+		]
+	}]
+	_gateMap: string
+	volumes: [
+		{name: "routes", emptyDir: {}},
+		{name: "staging", emptyDir: {}},
+		{name: "gate", configMap: {name: _gateMap, defaultMode: 493}},
+	]
+}
+
+let Shared = #Sidecars & {_scope: "ALL", _gateMap: "vector-gate"}
+
+_agent: _pods & {
+	role: "Agent"
+	// The gate's routes are a second config directory, watched.
+	args: ["--config-dir", "/etc/vector/", "--config-dir", "/etc/vector-routes/", "--watch-config"]
+	rbac: extraRules: [{apiGroups: [""], resources: ["configmaps"], verbs: ["get", "list", "watch"]}]
+	customConfig: (#AgentConfig & {_source: {
+		extra_namespace_label_selector: "vector.dev/collector!=dedicated"
+		extra_label_selector:           "vector.dev/collect!=false"
+	}}).out
+	extraContainers: Shared.out
+	extraVolumes:    Shared.volumes
+	extraVolumeMounts: [{name: "routes", mountPath: "/etc/vector-routes", readOnly: true}]
+	extraObjects: [_gateMap & {metadata: name: "vector-gate"}, if parameter.admissionPolicy.enabled for o in _admission {o}]
+}
+
+_gateMap: {
+	apiVersion: "v1"
+	kind:       "ConfigMap"
+	metadata: {name: string, namespace: _namespace}
+	data: "gate.sh": _gateScript
+}
+
+// #Dedicated is a dedicated agent's values: its namespace alone, its own place on disk, and its own gate.
+#Dedicated: {
+	_ns: string
+	let Name = "vector-\(_ns)"
+	let Side = #Sidecars & {_scope: _ns, _gateMap: "\(Name)-gate"}
+	out: _pods & {
+		role: "Agent"
+		args: ["--config-dir", "/etc/vector/", "--config-dir", "/etc/vector-routes/", "--watch-config"]
+		persistence: hostPath: path: "/var/lib/\(Name)"
+		customConfig: (#AgentConfig & {_source: {
+			extra_field_selector: "metadata.namespace=\(_ns)"
+			extra_label_selector: "vector.dev/collect!=false"
+			// It starts after the shared agent has read the namespace: what came before is the shared agent's.
+			read_from:                "end"
+			glob_minimum_cooldown_ms: 5000
+		}}).out
+		extraContainers: Side.out
+		extraVolumes:    Side.volumes
+		extraVolumeMounts: [{name: "routes", mountPath: "/etc/vector-routes", readOnly: true}]
+		extraObjects: [_gateMap & {metadata: name: "\(Name)-gate"}, {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "Role"
+			metadata: {name: "\(Name)-configmaps", namespace: _ns}
+			rules: [{apiGroups: [""], resources: ["configmaps"], verbs: ["get", "list", "watch"]}]
+		}, {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "RoleBinding"
+			metadata: {name: "\(Name)-configmaps", namespace: _ns}
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: "\(Name)-configmaps"}
+			subjects: [{kind: "ServiceAccount", name: Name, namespace: _namespace}]
+		}]
+	}
+}
+
+// Only KubeVela, and whoever the platform allows, writes what the agents' gates read.
+_admission: [{
+	apiVersion: "admissionregistration.k8s.io/v1"
+	kind:       "ValidatingAdmissionPolicy"
+	metadata: name: "vector-configmaps"
+	spec: {
+		failurePolicy: "Fail"
+		matchConstraints: {
+			resourceRules: [{apiGroups: [""], apiVersions: ["v1"], operations: ["CREATE", "UPDATE", "DELETE"], resources: ["configmaps"]}]
+			objectSelector: matchExpressions: [{key: "vector.addons.oam.dev/kind", operator: "Exists"}]
+		}
+		validations: [{
+			expression: "request.userInfo.username in \(json.Marshal(["system:serviceaccount:vela-system:kubevela-vela-core", for a in parameter.admissionPolicy.allowed {a}]))"
+			message:    "only KubeVela writes the ConfigMaps Vector's agents read: change the Application instead"
+		}]
+	}
+}, {
+	apiVersion: "admissionregistration.k8s.io/v1"
+	kind:       "ValidatingAdmissionPolicyBinding"
+	metadata: name: "vector-configmaps"
+	spec: {policyName: "vector-configmaps", validationActions: ["Deny"]}
+}]
+
+// The relay runs the platform's sinks, so their credentials stay in the vector namespace.
+#EnvName: {
+	sink: string
+	key:  string
+	out:  "VECTOR_SINK_\(strings.ToUpper(strings.Replace(sink, "-", "_", -1)))_\(key)"
+}
+_relay: {
+	role:     "Stateless-Aggregator"
+	replicas: parameter.relay.replicas
+	podLabels: "vector.dev/collect": "false"
+	if parameter.imageRegistry != _|_ {image: repository: *"\(parameter.imageRegistry)/vector" | _}
+	if parameter.imagePullSecrets != _|_ {image: pullSecrets: *[for n in parameter.imagePullSecrets {name: n}] | _}
+	service: ports: [{name: "vector", port: 6000, protocol: "TCP"}]
+	let Creds = [for s in parameter.sinks if s.credentials != _|_ for k, secretKey in s.credentials {
+		let Env = [
+			if k == "user" {"USER"},
+			if k == "password" {"PASSWORD"},
+			if k == "accessKeyId" {"ACCESS_KEY_ID"},
+			if k == "secretAccessKey" {"SECRET_ACCESS_KEY"},
+		][0]
+		{name: (#EnvName & {sink: s.name, key: Env}).out, valueFrom: secretKeyRef: {name: "vector-sink-credentials", key: secretKey}}
+	}]
+	if len(Creds) > 0 {env: Creds}
+	customConfig: {
+		data_dir: "/vector-data-dir"
+		sources: vector_in: {type: "vector", address: "0.0.0.0:6000"}
+		transforms: {
+			if parameter.namespaceRateLimit != _|_ {
+				vector_limit: {type: "throttle", inputs: ["vector_in"], threshold: parameter.namespaceRateLimit, window_secs: 1, key_field: "{{ vector_namespace }}"}
+			}
+			vector_pick: {
+				type: "route"
+				inputs: [[if parameter.namespaceRateLimit != _|_ {"vector_limit"}, "vector_in"][0]]
+				route: {for s in parameter.sinks {(s.name): "includes(array(.vector_platform_sinks) ?? [], \"\(s.name)\")"}}
+			}
+		}
+		sinks: {for s in parameter.sinks {(s.name): (#RelaySink & {_s: s}).out}}
+	}
+	extraObjects: [{
+		apiVersion: "networking.k8s.io/v1"
+		kind:       "NetworkPolicy"
+		metadata: {name: "vector-relay", namespace: _namespace}
+		spec: {
+			podSelector: matchLabels: "app.kubernetes.io/instance": "vector-relay"
+			policyTypes: ["Ingress"]
+			ingress: [{
+				from: [
+					// Every agent's release is vector or vector-<namespace>.
+					{podSelector: matchExpressions: [{key: "app.kubernetes.io/instance", operator: "In", values: ["vector", for d in parameter.dedicatedAgents {"vector-\(d.namespace)"}]}]},
+					if parameter.relay.fromAggregators {{namespaceSelector: {}, podSelector: matchLabels: "app.kubernetes.io/name": "vector-aggregator"}},
+				]
+				ports: [{port: 6000}]
+			}]
+		}
+	}]
+}
+
+#RelaySink: {
+	_s: #Sink
+	let In = ["vector_pick.\(_s.name)"]
+	let Basic = {
+		if _s.credentials != _|_ if _s.credentials.user != _|_ {
+			auth: {
+				strategy: "basic"
+				user:     "${\((#EnvName & {sink: _s.name, key: "USER"}).out)}"
+				password: "${\((#EnvName & {sink: _s.name, key: "PASSWORD"}).out)}"
+			}
+		}
+	}
+	out: {
+		if _s.type == "loki" {
+			Basic
+			type:     "loki"
+			inputs:   In
+			endpoint: _s.endpoint
+			encoding: codec:          "json"
+			labels: vector_namespace: "{{ vector_namespace }}"
+		}
+		if _s.type == "elasticsearch" {
+			Basic
+			type:   "elasticsearch"
+			inputs: In
+			endpoints: [_s.endpoint]
+		}
+		if _s.type == "http" {
+			Basic
+			type:   "http"
+			inputs: In
+			uri:    _s.endpoint
+			encoding: codec: "json"
+		}
+		if _s.type == "s3" {
+			type:   "aws_s3"
+			inputs: In
+			bucket: _s.bucket
+			region: _s.region
+			encoding: codec: "json"
+			if _s.credentials != _|_ if _s.credentials.accessKeyId != _|_ {
+				auth: {
+					access_key_id:     "${\((#EnvName & {sink: _s.name, key: "ACCESS_KEY_ID"}).out)}"
+					secret_access_key: "${\((#EnvName & {sink: _s.name, key: "SECRET_ACCESS_KEY"}).out)}"
+				}
+			}
+		}
+		if _s.type == "console" {
+			type:   "console"
+			inputs: In
+			encoding: codec: "json"
+		}
+	}
+}
+
+// The handover moves a namespace between the shared agent and its own: label it once its agent has run SETTLE
+// seconds without a restart, and unlabel one leaving, then wait SWITCHBACK seconds before the workflow ends and
+// KubeVela removes that agent, so its last batches reach the shared agent's buffers first.
+let Previous = [if context.addon.previousParameters != _|_ if context.addon.previousParameters.dedicatedAgents != _|_ {
+	[for d in context.addon.previousParameters.dedicatedAgents {d.namespace}]
+}, []][0]
+let Joining = [for d in parameter.dedicatedAgents {d.namespace}]
+let Leaving = [for n in Previous if !list.Contains(Joining, n) {n}]
+_handover: {
+	let Spec = {
+		type: "task"
+		dependsOn: [
+			if parameter.installWith == "vela" for n in Joining {"vector-\(n)"},
+			if parameter.installWith != "vela" {"vector"},
+			"vector-handover-access",
+		]
+		properties: {
+			// Pinned by digest: kubectl, curl and yq.
+			image:   "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
+			restart: "OnFailure"
+			cmd: ["sh", "-c", _handoverScript]
+			env: [
+				{name: "HOME", value: "/tmp"},
+				{name: "JOINING", value: strings.Join(Joining, " ")},
+				{name: "LEAVING", value: strings.Join(Leaving, " ")},
+				{name: "SETTLE", value: "120"},
+				{name: "SWITCHBACK", value: "150"},
+			]
+		}
+		traits: [{type: "service-account", properties: name: "vector-handover"}, {
+			type: "json-patch"
+			properties: operations: [
+				{op: "add", path: "/spec/backoffLimit", value: 1000},
+				{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}},
+				{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
+					allowPrivilegeEscalation: false
+					readOnlyRootFilesystem:   true
+					capabilities: drop: ["ALL"]
+				}},
+				{op: "add", path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: {}}]},
+				{op: "add", path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
+			]
+		}]
+	}
+
+	// A Job's pod template can't change, so another set of namespaces is another Job.
+	job: Spec & {name: "vector-handover-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(Spec))), 0, 10))"}
+	access: {
+		name: "vector-handover-access"
+		type: "k8s-objects"
+		properties: objects: [{
+			apiVersion: "v1"
+			kind:       "ServiceAccount"
+			metadata: {name: "vector-handover", namespace: "vela-system"}
+		}, {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "ClusterRole"
+			metadata: name: "vector-handover"
+			rules: [{apiGroups: [""], resources: ["namespaces"], resourceNames: [for n in Joining {n}, for n in Leaving {n}], verbs: ["get", "patch"]}]
+		}, {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "ClusterRoleBinding"
+			metadata: name: "vector-handover"
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: "vector-handover"}
+			subjects: [{kind: "ServiceAccount", name: "vector-handover", namespace: "vela-system"}]
+		}, {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "Role"
+			metadata: {name: "vector-handover", namespace: _namespace}
+			rules: [{apiGroups: ["apps"], resources: ["daemonsets"], verbs: ["get", "list", "watch"]}, {apiGroups: [""], resources: ["pods"], verbs: ["get", "list"]}]
+		}, {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "RoleBinding"
+			metadata: {name: "vector-handover", namespace: _namespace}
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: "vector-handover"}
+			subjects: [{kind: "ServiceAccount", name: "vector-handover", namespace: "vela-system"}]
+		}]
+	}
+}
+
+_handoverScript: """
+	set -eu
+	for ns in $JOINING; do
+		[ "$(kubectl get namespace "$ns" -o jsonpath='{.metadata.labels.vector\\.dev/collector}')" = dedicated ] && continue
+		until kubectl -n vector get daemonset "vector-$ns" >/dev/null 2>&1; do sleep 5; done
+		kubectl -n vector rollout status daemonset "vector-$ns" --timeout=10m
+		sleep "$SETTLE"
+		restarts=$(kubectl -n vector get pods -l "app.kubernetes.io/instance=vector-$ns" -o jsonpath='{range .items[*]}{.status.containerStatuses[*].restartCount}{" "}{end}')
+		for r in $restarts; do
+			[ "$r" = 0 ] || { echo "vector-$ns restarted within ${SETTLE}s: $ns stays with the shared agent"; exit 1; }
+		done
+		kubectl label namespace "$ns" vector.dev/collector=dedicated --overwrite
+		echo "handed $ns to vector-$ns"
+	done
+	for ns in $LEAVING; do
+		kubectl label namespace "$ns" vector.dev/collector- 2>/dev/null || true
+		echo "handed $ns back to the shared agent"
+		sleep "$SWITCHBACK"
+	done
+	"""
+
+output: {
+	apiVersion: "core.oam.dev/v1beta1"
+	kind:       "Application"
+	spec: {
+		components: [
+			for c in _install.components {c},
+			if parameter.chartInstall if len(Joining)+len(Leaving) > 0 {_handover.access},
+			if parameter.chartInstall if len(Joining)+len(Leaving) > 0 {_handover.job},
+		]
+		policies: [for p in _install.policies {p}, {
+			type: "topology"
+			name: "deploy-vector"
+			properties: {
+				if parameter.clusters != _|_ {clusters: parameter.clusters}
+				if parameter.clusters == _|_ {clusterLabelSelector: {}}
+			}
+		}, {
+			// Deleting a Job orphans its pods unless told otherwise.
+			name: "vector-handover-clean-up"
+			type: "garbage-collect"
+			properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]
+		}]
+	}
+}
