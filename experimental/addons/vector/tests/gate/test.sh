@@ -101,5 +101,11 @@ stage; pipeline '.x = 1' 'platform-loki'; put team-a vector-logs-shop-web sample
 run "a bad keep condition is refused" '^refused team-a' present
 stage
 run "a namespace with nothing staged is removed" '^removed team-a$' absent
+# The gate is its container's first process: it must stop on SIGTERM, or the pod waits out its grace period.
+docker rm -f gate-term >/dev/null 2>&1
+docker run -d --name gate-term -e PLATFORM_SINKS="platform-loki" -e PERIOD=30 -e BASE=/g/base.yaml -e STAGING=/stage -e LIVE=/live \
+  -v "$work":/g:ro -v "$PWD/stage":/stage:ro --tmpfs /live --entrypoint /g/gate.sh timberio/vector:0.63.0-debian >/dev/null
+sleep 3; t0=$(date +%s); docker stop -t 20 gate-term >/dev/null; took=$(( $(date +%s) - t0 )); docker rm -f gate-term >/dev/null
+if [ "$took" -le 3 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL the gate stops on SIGTERM (took ${took}s)"; fi
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]
