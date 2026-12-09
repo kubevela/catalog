@@ -11,8 +11,10 @@ Five coding agents that work on public GitHub repositories. They run Claude Code
 | `coding-design` | a topic and a repository URL | a design document as one HTML page |
 | `coding-agent` | any of the above | picks the flow itself (`prompts/router.md`) and says which on its first line |
 
-Use `coding-agent` alone, or the four single-flow agents, or both: they share the
-Harness, the model and the prompt parts.
+Each agent is its own Application, so you can deploy, roll back or delete one without
+touching the others. Deploy `coding-agent` alone, the four single-flow agents, or all
+five (the default); pick with `AGENTS` (Deploy). They share the Harness, the model and
+the prompt parts.
 
 By default the agents are read-only. They clone and read, run the repository's tests,
 and put the whole result in their reply. In publish mode (`GITHUB_TOKEN` set at deploy
@@ -25,7 +27,8 @@ request to github.com or api.github.com.
 
 | File | What it is |
 | --- | --- |
-| `application.yaml` | Application `coding-agents`: the `claude` Harness and the five Agents, each with the `kagent-egress` trait for GitHub |
+| `runtime.yaml` | Application `coding-agents-runtime`: the `claude` Harness `coding-harness` the agents run on |
+| `agents/<name>.yaml` | one Application per agent, named like the agent: its Agent with the `kagent-egress` trait for GitHub |
 | `model-bedrock.yaml`, `model-anthropic.yaml` | Application `coding-agents-model`: the ModelConfig `coding-model`, on Bedrock or on the Anthropic API |
 | `prompts/` | the prompt parts: `common.md` (sandbox, modes, reply format), `router.md`, and one file per flow |
 | `skills/` | the skills the flows use, one folder each |
@@ -55,14 +58,14 @@ export SKILLS_REGISTRY=ghcr.io SKILLS_REPOSITORY=my-org/coding-skills
 export SKILL_REGISTRY_USER=my-user SKILL_REGISTRY_PASSWORD=...   # if the push needs credentials
 export AWS_BEARER_TOKEN_BEDROCK=...   # or: export ANTHROPIC_API_KEY=...
 export GITHUB_TOKEN=...               # optional, for publish mode
-./deploy.sh
+./deploy.sh                           # all five; or: AGENTS=coding-agent ./deploy.sh
 ```
 
 With `ANTHROPIC_API_KEY` set, `deploy.sh` uses the Anthropic API. Otherwise it uses Bedrock
 (`BEDROCK_REGION`, default `us-west-2`). Then it creates the ConfigMap
 `coding-agents-prompts` (each agent's prompt is `common.md` followed by its flow), pushes
-each skill folder and writes the digests into the Agents, and waits until all five are
-Ready. It is safe to run again: a folder that has not changed gives the same digest.
+each skill folder, applies `runtime.yaml` and then each agent in `AGENTS` with the
+digests filled in, and waits until those Agents are Ready. It is safe to run again: a folder that has not changed gives the same digest.
 
 For publish mode use a fine-grained token limited to the repositories the agents may
 write to, with contents and pull requests read and write. `deploy.sh` stores it in Secret
@@ -103,7 +106,7 @@ enough to clone, read the REST API, and install a static CPython 3.12 the first 
 flow needs Python (the command and its checksum are in `prompts/common.md`). Package
 indexes do not resolve, so they run tests with the standard library only. To let them
 install dependencies, add the index to the `kagent-egress` destinations in
-`application.yaml` and change the Sandbox section of `prompts/common.md`.
+`agents/<name>.yaml` and change the Sandbox section of `prompts/common.md`.
 
 ## Skills
 
@@ -120,4 +123,11 @@ On 2026-12-07 on EKS (Kubernetes 1.37, KubeVela 1.12.0-alpha.3, both addons 0.3.
 five Agents to Ready, and `coding-review` reviewed https://github.com/kubevela/catalog/pull/856
 in read-only mode in about two minutes. It loaded the `code-review` skill, ran `make
 check-addon-semver`, and checked the change against the issue the pull request fixes.
+
+On 2026-12-09 on the same cluster, after splitting the agents into one Application each:
+`deploy.sh` brought the runtime and all five Agents to Ready, and `coding-review` reviewed
+the same pull request again. Deleting the `coding-design` Application left the Harness
+and the other four Agents Ready, and `AGENTS=coding-design ./deploy.sh` brought it back
+without touching them.
+
 Not checked: the Anthropic API path and publish mode.

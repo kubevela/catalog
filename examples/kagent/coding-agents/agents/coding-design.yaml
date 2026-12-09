@@ -1,0 +1,30 @@
+# coding-design: Writes design documents.
+# Runs on coding-harness (runtime.yaml) with coding-model (model-*.yaml). Apply it with
+# deploy.sh, which fills in the skill digests and, with GITHUB_TOKEN, the credential.
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: coding-design
+  namespace: kagent
+spec:
+  components:
+    - name: coding-design
+      type: kagent-agent
+      properties:
+        harness: coding-harness
+        description: Writes a design document for a repository.
+        model: {name: coding-model}
+        systemPromptFrom: {name: coding-agents-prompts, key: design}
+        skills:
+          - {name: design-doc, oci: "<skills-image>@sha256:<design-doc-digest>"}
+      traits:
+        - type: kagent-egress
+          properties:
+            # GitHub only, and no credential: the agents read public repositories, which
+            # needs none. deploy.sh adds the credential when GITHUB_TOKEN is set (README).
+            # release-assets.githubusercontent.com serves the static CPython the prompt
+            # installs: the claude harness image has no python3.
+            destinations:
+              - origin: https://github.com
+              - origin: https://api.github.com
+              - origin: https://release-assets.githubusercontent.com

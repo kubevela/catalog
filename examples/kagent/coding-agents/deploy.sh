@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy the coding agents (README.md). Re-runnable: each run pushes the skills again
-# (same folder, same digest), refreshes the Secrets and the prompts, and applies both
-# Applications.
+# (same folder, same digest), refreshes the Secrets and the prompts, and applies the
+# model, the runtime (the Harness) and one Application per agent.
 #
 #   SKILLS_REGISTRY=ghcr.io SKILLS_REPOSITORY=my-org/coding-skills ./deploy.sh
 #
@@ -13,6 +13,10 @@
 #   SKILLS_REGISTRY, SKILLS_REPOSITORY   where push_skill.py pushes the skill images;
 #                              the cluster's nodes have to be able to pull from there
 #   SKILL_REGISTRY_USER, SKILL_REGISTRY_PASSWORD   push credentials, if it needs any
+# Agents:
+#   AGENTS                     which agents/<name>.yaml to deploy, separated by spaces;
+#                              default all five, e.g. AGENTS=coding-agent for the one-agent
+#                              shape or AGENTS="coding-review coding-bugfix"
 # Publish mode (optional):
 #   GITHUB_TOKEN               a token that may push branches and open pull requests;
 #                              without it the agents can only read public repositories
@@ -27,6 +31,12 @@ NS=kagent
 : "${SKILLS_REPOSITORY:?set SKILLS_REPOSITORY, for example my-org/coding-skills}"
 
 step() { printf '\n== %s\n' "$1"; }
+
+read -r -a agents <<<"${AGENTS:-coding-agent coding-review coding-bugfix coding-implement coding-design}"
+(( ${#agents[@]} )) || { echo "AGENTS is empty" >&2; exit 1; }
+for agent in "${agents[@]}"; do
+  [[ -f "$HERE/agents/$agent.yaml" ]] || { echo "AGENTS: no agents/$agent.yaml" >&2; exit 1; }
+done
 
 # secret NAME VARIABLE|KEY=VARIABLE...: create or update Secret NAME, each key holding the
 # value of an environment variable (named like the key unless KEY= says otherwise). The
@@ -103,7 +113,9 @@ else
 fi
 
 step "Agents"
-render "$HERE/application.yaml" |
+# fill: an agent Application as JSON, with its skill digests and, in publish mode, the
+# GitHub credential on its egress destinations.
+fill() {
   jq --arg image "$SKILLS_REGISTRY/$SKILLS_REPOSITORY" --argjson digests "$digests" --argjson publish "$publish" '
     {"https://github.com": "git", "https://api.github.com": "api"} as $auth
     | .spec.components |= map(
@@ -115,13 +127,20 @@ render "$HERE/application.yaml" |
                   . + {secret: {name: "coding-agents-github", key: $auth[.origin]}} else . end)
               else . end)
             else . end
-        else . end)' |
-  kubectl apply -f -
+        else . end)'
+}
+
+# The runtime first: an agent applied before its Harness exists stays not Ready until the
+# Harness appears.
+render "$HERE/runtime.yaml" | kubectl apply -f -
+for agent in "${agents[@]}"; do
+  render "$HERE/agents/$agent.yaml" | fill | kubectl apply -f -
+done
 
 kubectl -n "$NS" wait application/coding-agents-model --for=jsonpath='{.status.status}'=running --timeout=300s
-kubectl -n "$NS" wait application/coding-agents --for=jsonpath='{.status.status}'=running --timeout=900s
-kubectl -n "$NS" wait agent/coding-agent agent/coding-review agent/coding-bugfix agent/coding-implement agent/coding-design \
-  --for=condition=Ready --timeout=900s
+kubectl -n "$NS" wait application/coding-agents-runtime --for=jsonpath='{.status.status}'=running --timeout=900s
+kubectl -n "$NS" wait "${agents[@]/#/application/}" --for=jsonpath='{.status.status}'=running --timeout=900s
+kubectl -n "$NS" wait "${agents[@]/#/agent/}" --for=condition=Ready --timeout=900s
 
 step "Done"
 cat <<'MSG'
