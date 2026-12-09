@@ -418,8 +418,6 @@ A dedicated agent needs up to 512Mi as it starts, and settles well below that.
 - The `log-metrics` trait's metric names are checked when it is applied, but two components in one namespace naming the
   same metric with different types aren't: the gate accepts both, and Prometheus reads whichever it scrapes. Give each a
   name of its own.
-- When the relay's pods are replaced, by an upgrade or a restart, the node agents can take a few minutes to reach the new
-  ones. They hold 1,000 events each meanwhile and drop newer ones beyond that.
 - The `logs` trait can't check its `sinks` against the platform's when it is applied, since a definition can't read the
   addon's parameters. The gate refuses an unknown one, and says so in its log.
 - Disabling the addon leaves the `vector.dev/collector=dedicated` label on a dedicated agent's namespace, so enabling it
