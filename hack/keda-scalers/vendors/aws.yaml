@@ -6,12 +6,8 @@ aws-cloudwatch:
   label: AWS CloudWatch
   fields:
     namespace:
-      label: Namespace
-      usage: The metric's namespace, with metricName and the dimensions. Leave empty when giving expression
       placeholder: AWS/SQS
     metricName:
-      label: Metric Name
-      usage: The metric. Leave empty when giving expression
       placeholder: ApproximateNumberOfMessagesVisible
     dimensionName:
       label: Dimension Names
@@ -39,8 +35,6 @@ aws-cloudwatch:
       type: number
       default: 0
     ignoreNullValues:
-      label: Ignore Null Values
-      usage: Read no data as minMetricValue, rather than an error
       type: bool
       advanced: true
     metricCollectionTime:
@@ -75,8 +69,6 @@ aws-cloudwatch:
       pattern: "^[0-9]{12}$"
       advanced: true
     awsRegion: &region
-      label: AWS Region
-      usage: The region
       placeholder: eu-west-1
       required: true
     awsEndpoint: &endpoint
@@ -85,8 +77,6 @@ aws-cloudwatch:
       pattern: "^https?://"
       advanced: true
     identityOwner: &owner
-      label: Identity Owner
-      usage: Whose AWS identity reads it, the workload's pods or KEDA's operator, when the trigger-auth's podIdentity leaves it open
       enum: [pod, operator]
       optionLabels: {pod: Pod, operator: KEDA Operator}
       advanced: true
@@ -102,8 +92,6 @@ aws-dynamodb:
   label: AWS DynamoDB
   fields:
     tableName:
-      label: Table Name
-      usage: The table
     keyConditionExpression:
       label: Key Condition Expression
       usage: The query's key condition, naming its attributes and values by the placeholders below
@@ -117,15 +105,11 @@ aws-dynamodb:
       usage: The expression's value placeholders, as DynamoDB JSON
       placeholder: '{":v": {"S": "waiting"}}'
     targetValue:
-      label: Target Value
-      usage: Items the query matches, per replica
       type: int
       min: 1
       default: null
       required: true
     activationTargetValue:
-      label: Activation Target Value
-      usage: Items above which the workload scales up from zero
       type: int
       min: 0
     indexName:
@@ -144,11 +128,7 @@ aws-dynamodb-streams:
   label: AWS DynamoDB Streams
   fields:
     tableName:
-      label: Table Name
-      usage: The table whose stream to read
     shardCount:
-      label: Shard Count
-      usage: Open shards per replica
       type: int
       min: 1
     activationShardCount:
@@ -167,8 +147,6 @@ aws-kinesis-stream:
       label: Stream Name
       usage: The stream
     shardCount:
-      label: Shard Count
-      usage: Shards per replica
       type: int
       min: 1
     activationShardCount:

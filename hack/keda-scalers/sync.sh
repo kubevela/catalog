@@ -7,9 +7,14 @@
 # the workload's environment (<key>FromEnv) and only from a TriggerAuthentication, which it needs, and the values each
 # takes. It goes between the markers below in each definition listed in DEFS, one tab in.
 #
+# A field more than one trigger type has (awsRegion, query, value) is drawn once in VelaUX, so its label and help come
+# from hack/keda-scalers/shared.yaml, written to read right for every type sharing it. The sync gives the generated
+# fields that text, and fails when a hand-typed field in triggers.cue differs from it, or two types share a field
+# with different help and shared.yaml has no entry for it.
+#
 #   hack/keda-scalers/sync.sh                  sync from the schema of the KEDA version addons/keda pins
-#   hack/keda-scalers/sync.sh --check          change nothing; exit 1 if a definition is out of step, or an overlay
-#                                              and the schema disagree
+#   hack/keda-scalers/sync.sh --check          change nothing; exit 1 if a definition is out of step, an overlay
+#                                              and the schema disagree, or a shared field's help differs
 #   hack/keda-scalers/sync.sh --schema <file>  read the schema from a file rather than KEDA's release
 #
 # The schema is scalers-schema-<version>.json from KEDA's GitHub release for the version parameter.cue defaults to,
@@ -20,7 +25,8 @@
 #   label        the trigger type's name in the form
 #   fields       one entry per setting KEDA reads from a trigger's metadata, keyed by KEDA's name; the sync fails on
 #                one missing, or one the schema doesn't have:
-#     label, usage, placeholder, advanced    the form's label, help, placeholder, and whether it waits under More
+#     label, usage, placeholder, advanced    the form's label, help, placeholder, and whether it waits under More;
+#                                            label and usage only for a field shared.yaml doesn't have
 #     name       the field's name in the trigger where KEDA's reads badly; rendered back as KEDA's
 #     type       string (the default), int, number, bool, or list (KEDA's separated values)
 #     min, pattern, enum, optionLabels       constraints beyond the schema's, and labels for enum values
@@ -45,7 +51,7 @@ while [ $# -gt 0 ]; do
 		shift
 		;;
 	-h | --help)
-		sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -80,18 +86,19 @@ fi
 
 python3 -c 'import yaml' 2>/dev/null || { echo "keda-scalers: python3 cannot import yaml: pip install pyyaml" >&2; exit 2; }
 
-python3 -B - "$schema" "$src/triggers.cue" "$addon" "$check" "$version" "$src/vendors" $DEFS <<'PY'
+python3 -B - "$schema" "$src/triggers.cue" "$addon" "$check" "$version" "$src/vendors" "$src/shared.yaml" $DEFS <<'PY'
 import glob, json, os, re, sys
 import yaml
 
-schema_file, triggers_file, addon, check, version, vendors_dir = sys.argv[1:7]
-defs = sys.argv[7:]
+schema_file, triggers_file, addon, check, version, vendors_dir, shared_file = sys.argv[1:8]
+defs = sys.argv[8:]
 check = check == "1"
 BEGIN = "\t// --- keda triggers: synced from hack/keda-scalers by hack/keda-scalers/sync.sh, do not edit ---"
 END = "\t// --- end keda triggers ---"
 # Typed in #Trigger with settings type other can't give, so not offered there.
 UNTYPED_ONLY = {"cpu", "memory"}
 
+shared = yaml.safe_load(open(shared_file)) or {}
 try:
     data = json.load(open(schema_file))
     scalers = data["scalers"]
@@ -230,8 +237,11 @@ for vf in vendor_files:
                     disagree.append("%s: KEDA %s's %s reads %s, which the overlay doesn't type" % (where, version, scaler, k))
                     continue
                 for need in ("label", "usage"):
-                    if need not in o:
+                    if field in shared and need in o:
+                        disagree.append("%s.%s: its %s is %s's in shared.yaml" % (where, k, need, field))
+                    if field not in shared and need not in o:
                         disagree.append("%s.%s: no %s" % (where, k, need))
+                o = dict(o, **shared.get(field, {}))
                 t = o.get("type", "list" if m["sep"] else "string")
                 if t == "list" and not m["sep"]:
                     disagree.append("%s.%s: list, but KEDA %s reads it as one value" % (where, k, version))
@@ -323,13 +333,55 @@ for vf in vendor_files:
             table.append("\t\t%s: [%s]" % (kind, ", ".join(rout.get(kind, []))))
         table.append("\t}")
 
+body = open(triggers_file).read().rstrip("\n")
+
+def branch_fields(text, indent):
+    """Each trigger type's fields in text, with their label and help: {field: {type: (label, usage)}}."""
+    by = {}
+    cur, com = None, []
+    for l in text.split("\n"):
+        m = re.match(r"^%sif type == \"([^\"]+)\" \{" % indent, l)
+        if m:
+            cur, com = m.group(1), []
+            continue
+        if cur and l == indent + "}":
+            cur = None
+            continue
+        if not cur:
+            continue
+        t = l.strip()
+        if t.startswith("//"):
+            com.append(t)
+            continue
+        m = re.match(r"^(\w+)\??:", t)
+        if m and l.startswith(indent + "\t") and not l.startswith(indent + "\t\t"):
+            label = [c[len("// +ui:label="):] for c in com if c.startswith("// +ui:label=")]
+            usage = [c[len("// +usage="):] for c in com if c.startswith("// +usage=")]
+            by.setdefault(m.group(1), {})[cur] = (label[0] if label else "", usage[0] if usage else "")
+        com = []
+    return by
+
+# A field two trigger types share is drawn once in VelaUX, so it takes shared.yaml's label and help in every type.
+fields = branch_fields(body, "\t")
+for f, by in branch_fields("\n".join(blocks), "").items():
+    for t, v in by.items():
+        fields.setdefault(f, {})[t] = v
+for f, by in sorted(fields.items()):
+    if f in shared:
+        for t, (label, usage) in sorted(by.items()):
+            if (label, usage) != (shared[f].get("label"), shared[f].get("usage")):
+                disagree.append("triggers.cue: %s's %s has its own label or help; give it shared.yaml's" % (t, f))
+    elif len(by) > 1 and len(set(by.values())) > 1:
+        disagree.append("shared.yaml: %s is in %s, with different help; give it one there" % (f, ", ".join(sorted(by))))
+for f in sorted(set(shared) - set(fields)):
+    disagree.append("shared.yaml: no trigger type has %s" % f)
+
 if disagree:
     for d in disagree:
         print("keda-scalers: %s" % d, file=sys.stderr)
-    print("keda-scalers: the vendor overlays and KEDA %s's scaler schema disagree; fix hack/keda-scalers/vendors/" % version, file=sys.stderr)
+    print("keda-scalers: triggers.cue, the overlays, shared.yaml and KEDA %s's scaler schema disagree" % version, file=sys.stderr)
     sys.exit(1)
 
-body = open(triggers_file).read().rstrip("\n")
 MARKS = {
     "\t//keda:vendor-option-labels": ["\t" + l for l in labels],
     "\t//keda:vendor-fields": ["\t" + l if l else "" for l in blocks],

@@ -8,18 +8,10 @@ gcp-cloudtasks:
   fields:
     projectID:
       name: projectId
-      label: Project ID
-      usage: The project the queue is in
     queueName:
-      label: Queue Name
-      usage: The queue
     value:
-      label: Value
-      usage: Tasks waiting per replica
       type: number
     activationValue:
-      label: Activation Value
-      usage: Tasks above which the workload scales up from zero
       type: number
     filterDuration:
       label: Filter Duration
@@ -38,25 +30,15 @@ gcp-spanner:
   label: GCP Spanner
   fields:
     projectId:
-      label: Project ID
-      usage: The project the instance is in
     instanceId:
       label: Instance ID
       usage: The Spanner instance
     databaseId:
-      label: Database ID
-      usage: The database
     query:
-      label: Query
-      usage: SQL returning one INT64 in its first column
       placeholder: SELECT COUNT(*) FROM jobs WHERE state = 'waiting'
     targetValue:
-      label: Target Value
-      usage: The query's value per replica
       type: number
     activationValue:
-      label: Activation Value
-      usage: The value above which the workload scales up from zero
       type: number
     credentials: *credentials
     credentialsFromEnvFile: *envfile
@@ -65,19 +47,13 @@ gcp-stackdriver:
   label: GCP Stackdriver (deprecated by KEDA)
   fields:
     projectId:
-      label: Project ID
-      usage: The project the metric is in
     filter:
       label: Filter
       usage: A Cloud Monitoring filter selecting one time series
       placeholder: metric.type="storage.googleapis.com/network/received_bytes_count"
     targetValue:
-      label: Target Value
-      usage: The metric's value per replica
       type: number
     activationTargetValue:
-      label: Activation Target Value
-      usage: The value above which the workload scales up from zero
       type: number
     valueIfNull:
       label: Value If Null
@@ -124,11 +100,7 @@ gcp-storage:
       type: int
       min: 0
     blobPrefix:
-      label: Prefix
-      usage: Count only objects whose names start with this
     blobDelimiter:
-      label: Delimiter
-      usage: Count only objects up to this character after the prefix, as a folder
       advanced: true
     maxBucketItemsToScan:
       label: Max Bucket Items To Scan

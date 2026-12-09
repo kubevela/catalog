@@ -331,23 +331,23 @@ template: {
 			// +ui:placeholder=http://prometheus-server.o11y-system.svc:9090
 			serverAddress: =~"^https?://"
 			// VelaUX draws one Query row for this and datadog's, so it hides with datadog's clusterAgent on.
-			// +usage=The query: PromQL returning one number, or for datadog a Datadog metrics query read through Datadog's API
+			// +usage=The query: PromQL returning one number for prometheus; a Datadog metrics query read through Datadog's API for datadog; Kusto returning one number in its first column for Data Explorer, or one row, the value first and an optional threshold second, for Log Analytics; SQL returning one INT64 in its first column for Spanner
 			// +ui:label=Query
 			// +ui:showWhen=clusterAgent == null
 			query: string & =~"."
-			// +usage=The value per replica to scale on
+			// +usage=The value per replica to scale on, from the query
 			// +ui:label=Threshold
 			threshold: number
 			// +usage=The value above which the workload scales up from zero
 			// +ui:label=Activation Threshold
 			activationThreshold?: number
-			// +usage=Tenant namespace, for a multi-tenant Prometheus such as Thanos
+			// +usage=A namespace: a tenant's, for a multi-tenant Prometheus such as Thanos; the Service Bus namespace, with pod identity (leave it empty when authentication gives a connection string); or the CloudWatch metric's, with metricName and the dimensions (leave it empty when giving expression)
 			// +ui:label=Namespace
 			namespace?: string
-			// +usage=Read an empty result as 0 rather than an error
+			// +usage=Read an empty result, or no data, as a value rather than an error: 0, or CloudWatch's minMetricValue. On by default, off for Application Insights
 			// +ui:label=Ignore Null Values
 			ignoreNullValues: *true | bool
-			// +usage=Skip checking Prometheus' certificate
+			// +usage=Skip checking the server's certificate
 			// +ui:label=Unsafe SSL
 			unsafeSsl: *false | bool
 		}
@@ -367,16 +367,16 @@ template: {
 			// +ui:label=Bootstrap Servers
 			// +ui:placeholder=kafka.kafka.svc:9092
 			bootstrapServers: string & =~"."
-			// +usage=The consumer group whose lag counts
+			// +usage=The consumer group: whose lag counts for Kafka; whose pending entries count for Redis Streams, which scales on the stream's length when it's empty; whose checkpoints count for Event Hubs, $Default unless set
 			// +ui:label=Consumer Group
 			consumerGroup: string & =~"."
 			// +usage=The topic. Leave empty for every topic the group consumes
 			// +ui:label=Topic
 			topic?: string
-			// +usage=Lag per replica to scale on
+			// +usage=Lag (Kafka) or pending messages (NATS JetStream) per replica to scale on
 			// +ui:label=Lag Threshold
 			lagThreshold: *10 | int & >=1
-			// +usage=Lag above which the workload scales up from zero
+			// +usage=Lag (Kafka) or pending messages (NATS JetStream) above which the workload scales up from zero
 			// +ui:label=Activation Lag Threshold
 			activationLagThreshold: *0 | int & >=0
 			// +usage=Where a group with no committed offset starts: latest or earliest
@@ -411,13 +411,13 @@ template: {
 			// +usage=The broker without credentials, such as amqp://rabbitmq.queues.svc:5672/ or http://rabbitmq.queues.svc:15672/. Leave empty to read the whole host, credentials included, through authentication
 			// +ui:label=Host
 			host?: =~"^(amqps?|https?)://"
-			// +usage=The queue
+			// +usage=The queue; for Service Bus, or give topicName and subscriptionName
 			// +ui:label=Queue Name
 			queueName: string & =~"."
-			// +usage=Messages, or messages a second, per replica
+			// +usage=The value per replica to scale on: messages, or messages a second, for RabbitMQ (20 by default); messages, or seconds, for Pub/Sub (10); pods for kubernetes-workload; tasks waiting for Cloud Tasks (100)
 			// +ui:label=Value
 			value: *20 | number
-			// +usage=The value above which the workload scales up from zero
+			// +usage=The value above which the workload scales up from zero: pods for kubernetes-workload, tasks for Cloud Tasks
 			// +ui:label=Activation Value
 			activationValue?: number
 			// +usage=auto (from the host's scheme), amqp or http
@@ -432,7 +432,7 @@ template: {
 			// +ui:label=Queue URL
 			// +ui:placeholder=https://sqs.eu-west-1.amazonaws.com/111122223333/orders
 			queueURL: =~"^https://"
-			// +usage=The queue's region
+			// +usage=The AWS region
 			// +ui:label=AWS Region
 			// +ui:placeholder=eu-west-1
 			awsRegion: string & =~"."
@@ -442,13 +442,13 @@ template: {
 			// +usage=Messages above which the workload scales up from zero
 			// +ui:label=Activation Queue Length
 			activationQueueLength: *0 | int & >=0
-			// +usage=Count messages being processed, not only those waiting
+			// +usage=Count work in progress too, not only what's waiting: messages being processed for SQS, running jobs for Azure Pipelines
 			// +ui:label=Scale On In-Flight
 			scaleOnInFlight: *true | bool
 			// +usage=Count delayed messages too
 			// +ui:label=Scale On Delayed
 			scaleOnDelayed: *false | bool
-			// +usage=Whose AWS identity reads the queue: the workload's pods, or KEDA's operator
+			// +usage=Whose AWS identity reads it, the workload's pods or KEDA's operator, when the trigger-auth's podIdentity leaves it open
 			// +ui:label=Identity Owner
 			// +ui:optionLabel=pod:Pod
 			// +ui:optionLabel=operator:KEDA Operator
@@ -485,7 +485,7 @@ template: {
 			// +usage=The stream
 			// +ui:label=Stream
 			stream: string & =~"."
-			// +usage=The consumer group: scale on its pending entries. Leave empty to scale on the stream's length
+			// +usage=The consumer group: whose lag counts for Kafka; whose pending entries count for Redis Streams, which scales on the stream's length when it's empty; whose checkpoints count for Event Hubs, $Default unless set
 			// +ui:label=Consumer Group
 			consumerGroup?: string
 			// +usage=Pending entries, or with no consumer group stream entries, per replica
@@ -493,30 +493,30 @@ template: {
 			target: *5 | int & >=1
 		}
 		if type == "gcp-pubsub" {
-			// +usage=The subscription; or give topicName
+			// +usage=The subscription: for Pub/Sub, or give topicName; for Service Bus, the topic's
 			// +ui:label=Subscription Name
 			subscriptionName?: string
-			// +usage=The topic, when there's no subscription to name
+			// +usage=The topic: for Pub/Sub, when there's no subscription to name
 			// +ui:label=Topic Name
 			topicName?: string
-			// +usage=Messages, or seconds, per replica
+			// +usage=The value per replica to scale on: messages, or messages a second, for RabbitMQ (20 by default); messages, or seconds, for Pub/Sub (10); pods for kubernetes-workload; tasks waiting for Cloud Tasks (100)
 			// +ui:label=Value
 			value: *10 | number
-			// +usage=The value above which the workload scales up from zero
+			// +usage=The value above which the workload scales up from zero: pods for kubernetes-workload, tasks for Cloud Tasks
 			// +ui:label=Activation Value
 			activationValue?: number
 		}
 		if type == "azure-servicebus" {
-			// +usage=The queue; or give topicName and subscriptionName
+			// +usage=The queue; for Service Bus, or give topicName and subscriptionName
 			// +ui:label=Queue Name
 			queueName?: string
-			// +usage=The topic
+			// +usage=The topic: for Pub/Sub, when there's no subscription to name
 			// +ui:label=Topic Name
 			topicName?: string
-			// +usage=The topic's subscription
+			// +usage=The subscription: for Pub/Sub, or give topicName; for Service Bus, the topic's
 			// +ui:label=Subscription Name
 			subscriptionName?: string
-			// +usage=The Service Bus namespace, with pod identity. Leave empty when authentication gives a connection string
+			// +usage=A namespace: a tenant's, for a multi-tenant Prometheus such as Thanos; the Service Bus namespace, with pod identity (leave it empty when authentication gives a connection string); or the CloudWatch metric's, with metricName and the dimensions (leave it empty when giving expression)
 			// +ui:label=Namespace
 			namespace?: string
 			// +usage=Messages per replica
@@ -540,10 +540,10 @@ template: {
 			// +usage=The consumer
 			// +ui:label=Consumer
 			consumer: string & =~"."
-			// +usage=Pending messages per replica
+			// +usage=Lag (Kafka) or pending messages (NATS JetStream) per replica to scale on
 			// +ui:label=Lag Threshold
 			lagThreshold: *10 | int & >=1
-			// +usage=Pending messages above which the workload scales up from zero
+			// +usage=Lag (Kafka) or pending messages (NATS JetStream) above which the workload scales up from zero
 			// +ui:label=Activation Lag Threshold
 			activationLagThreshold?: int & >=0
 			// +usage=Reach the monitoring endpoint over https
@@ -557,10 +557,10 @@ template: {
 			// +usage=Where the value is in the response: a GJSON path for json, a path for xml or yaml, the metric's name for prometheus
 			// +ui:label=Value Location
 			valueLocation: string & =~"."
-			// +usage=The value per replica to scale on
+			// +usage=The value per replica to scale on: for DynamoDB, the items the query matches
 			// +ui:label=Target Value
 			targetValue: number
-			// +usage=The value above which the workload scales up from zero
+			// +usage=The value above which the workload scales up from zero: for DynamoDB, the items the query matches
 			// +ui:label=Activation Target Value
 			activationTargetValue?: number
 			// +usage=The response's format
@@ -570,7 +570,7 @@ template: {
 			// +ui:optionLabel=yaml:YAML
 			// +ui:optionLabel=prometheus:Prometheus
 			format: *"json" | "xml" | "yaml" | "prometheus"
-			// +usage=Skip checking the API's certificate
+			// +usage=Skip checking the server's certificate
 			// +ui:label=Unsafe SSL
 			unsafeSsl: *false | bool
 		}
@@ -578,15 +578,15 @@ template: {
 			// +usage=Label selector of the pods to count, such as app=backend
 			// +ui:label=Pod Selector
 			podSelector: string & =~"."
-			// +usage=Those pods per replica
+			// +usage=The value per replica to scale on: messages, or messages a second, for RabbitMQ (20 by default); messages, or seconds, for Pub/Sub (10); pods for kubernetes-workload; tasks waiting for Cloud Tasks (100)
 			// +ui:label=Value
 			value: number & >0
-			// +usage=Pods above which the workload scales up from zero
+			// +usage=The value above which the workload scales up from zero: pods for kubernetes-workload, tasks for Cloud Tasks
 			// +ui:label=Activation Value
 			activationValue?: number
 		}
 		if type == "datadog" {
-			// +usage=The query: PromQL returning one number, or for datadog a Datadog metrics query read through Datadog's API
+			// +usage=The query: PromQL returning one number for prometheus; a Datadog metrics query read through Datadog's API for datadog; Kusto returning one number in its first column for Data Explorer, or one row, the value first and an optional threshold second, for Log Analytics; SQL returning one INT64 in its first column for Spanner
 			// +ui:label=Query
 			// +ui:showWhen=clusterAgent == null
 			query?: string & =~"."
@@ -642,11 +642,11 @@ template: {
 			replicas: int & >=1
 		}
 		if type == "aws-cloudwatch" {
-			// +usage=The metric's namespace, with metricName and the dimensions. Leave empty when giving expression
+			// +usage=A namespace: a tenant's, for a multi-tenant Prometheus such as Thanos; the Service Bus namespace, with pod identity (leave it empty when authentication gives a connection string); or the CloudWatch metric's, with metricName and the dimensions (leave it empty when giving expression)
 			// +ui:label=Namespace
 			// +ui:placeholder=AWS/SQS
 			namespace?: string
-			// +usage=The metric. Leave empty when giving expression
+			// +usage=The metric: for datadog, the DatadogMetric; for CloudWatch, leave it empty when giving expression
 			// +ui:label=Metric Name
 			// +ui:placeholder=ApproximateNumberOfMessagesVisible
 			metricName?: string
@@ -669,7 +669,7 @@ template: {
 			// +usage=The value to read when CloudWatch returns no data, with ignoreNullValues on
 			// +ui:label=Min Metric Value
 			minMetricValue: *0 | number
-			// +usage=Read no data as minMetricValue, rather than an error
+			// +usage=Read an empty result, or no data, as a value rather than an error: 0, or CloudWatch's minMetricValue. On by default, off for Application Insights
 			// +ui:advanced
 			// +ui:label=Ignore Null Values
 			ignoreNullValues: *true | bool
@@ -697,7 +697,7 @@ template: {
 			// +ui:advanced
 			// +ui:label=AWS Account ID
 			awsAccountId?: =~"^[0-9]{12}$"
-			// +usage=The region
+			// +usage=The AWS region
 			// +ui:label=AWS Region
 			// +ui:placeholder=eu-west-1
 			awsRegion: string & =~"."
@@ -713,7 +713,7 @@ template: {
 			identityOwner?: "pod" | "operator"
 		}
 		if type == "aws-dynamodb" {
-			// +usage=The table
+			// +usage=The DynamoDB table
 			// +ui:label=Table Name
 			tableName: string & =~"."
 			// +usage=The query's key condition, naming its attributes and values by the placeholders below
@@ -728,10 +728,10 @@ template: {
 			// +ui:label=Expression Attribute Values
 			// +ui:placeholder={":v": {"S": "waiting"}}
 			expressionAttributeValues: string & =~"."
-			// +usage=Items the query matches, per replica
+			// +usage=The value per replica to scale on: for DynamoDB, the items the query matches
 			// +ui:label=Target Value
 			targetValue: int & >=1
-			// +usage=Items above which the workload scales up from zero
+			// +usage=The value above which the workload scales up from zero: for DynamoDB, the items the query matches
 			// +ui:label=Activation Target Value
 			activationTargetValue: *0 | int & >=0
 			// +usage=A secondary index to query rather than the table
@@ -742,7 +742,7 @@ template: {
 			// +ui:advanced
 			// +ui:label=Filter Expression
 			filterExpression?: string
-			// +usage=The region
+			// +usage=The AWS region
 			// +ui:label=AWS Region
 			// +ui:placeholder=eu-west-1
 			awsRegion: string & =~"."
@@ -758,16 +758,16 @@ template: {
 			identityOwner?: "pod" | "operator"
 		}
 		if type == "aws-dynamodb-streams" {
-			// +usage=The table whose stream to read
+			// +usage=The DynamoDB table
 			// +ui:label=Table Name
 			tableName: string & =~"."
-			// +usage=Open shards per replica
+			// +usage=Shards per replica
 			// +ui:label=Shard Count
 			shardCount: *2 | int & >=1
 			// +usage=Shards above which the workload scales up from zero
 			// +ui:label=Activation Shard Count
 			activationShardCount: *0 | int & >=0
-			// +usage=The region
+			// +usage=The AWS region
 			// +ui:label=AWS Region
 			// +ui:placeholder=eu-west-1
 			awsRegion: string & =~"."
@@ -792,7 +792,7 @@ template: {
 			// +usage=Shards above which the workload scales up from zero
 			// +ui:label=Activation Shard Count
 			activationShardCount: *0 | int & >=0
-			// +usage=The region
+			// +usage=The AWS region
 			// +ui:label=AWS Region
 			// +ui:placeholder=eu-west-1
 			awsRegion: string & =~"."
@@ -812,7 +812,7 @@ template: {
 			// +ui:label=Metric ID
 			// +ui:placeholder=requests/count
 			metricId: string & =~"."
-			// +usage=How the metric's points are combined, such as avg, sum, min, max or count
+			// +usage=How the metric's points are combined: avg, sum, min, max or count for Application Insights; Average, Total, Minimum, Maximum or Count for Azure Monitor
 			// +ui:label=Aggregation Type
 			// +ui:placeholder=avg
 			metricAggregationType: string & =~"."
@@ -820,13 +820,13 @@ template: {
 			// +ui:label=Aggregation Timespan
 			// +ui:placeholder=0:5
 			metricAggregationTimespan: =~"^[0-9]+:[0-9]{1,2}$"
-			// +usage=The metric's value per replica
+			// +usage=The value per replica to scale on: for DynamoDB, the items the query matches
 			// +ui:label=Target Value
 			targetValue: number
-			// +usage=The value above which the workload scales up from zero
+			// +usage=The value above which the workload scales up from zero: for DynamoDB, the items the query matches
 			// +ui:label=Activation Target Value
 			activationTargetValue: *0 | number
-			// +usage=An OData filter on the metric's dimensions
+			// +usage=A filter on the metric's dimensions, in OData for Application Insights
 			// +ui:label=Metric Filter
 			// +ui:placeholder=cloud/roleName eq 'shop'
 			metricFilter?: string
@@ -837,14 +837,14 @@ template: {
 			// +ui:advanced
 			// +ui:label=Application Insights ID From Env
 			applicationInsightsIdFromEnv?: string & =~"."
-			// +usage=The Microsoft Entra tenant
+			// +usage=The Microsoft Entra tenant: for Data Explorer and Log Analytics, only with a service principal, so leave it empty with workload identity
 			// +ui:label=Tenant ID
 			tenantId?: string
 			// +usage=The workload's environment variable holding the tenant id, which KEDA reads in its place
 			// +ui:advanced
 			// +ui:label=Tenant ID From Env
 			tenantIdFromEnv?: string & =~"."
-			// +usage=A service principal's client ID, when not signing in with workload identity. Its secret comes through authentication
+			// +usage=A service principal's client ID. Leave empty with workload identity; its secret comes through authentication
 			// +ui:advanced
 			// +ui:label=Client ID
 			clientId?: string
@@ -852,7 +852,7 @@ template: {
 			// +ui:advanced
 			// +ui:label=Client ID From Env
 			clientIdFromEnv?: string & =~"."
-			// +usage=Read no data as 0, rather than an error
+			// +usage=Read an empty result, or no data, as a value rather than an error: 0, or CloudWatch's minMetricValue. On by default, off for Application Insights
 			// +ui:advanced
 			// +ui:label=Ignore Null Values
 			ignoreNullValues: *false | bool
@@ -881,13 +881,13 @@ template: {
 			// +usage=Blobs above which the workload scales up from zero
 			// +ui:label=Activation Blob Count
 			activationBlobCount: *0 | int & >=0
-			// +usage=Count only blobs whose names start with this
+			// +usage=Count only blobs or objects whose names start with this
 			// +ui:label=Prefix
 			blobPrefix?: string
 			// +usage=The storage account, with workload identity. Leave empty when authentication gives a connection string
 			// +ui:label=Account Name
 			accountName?: string
-			// +usage=The folder delimiter in blob names
+			// +usage=The folder delimiter in blob or object names: Azure Blob's defaults to /, and GCP Storage counts only objects up to it after the prefix, as a folder
 			// +ui:advanced
 			// +ui:label=Delimiter
 			blobDelimiter: *"/" | string
@@ -912,7 +912,7 @@ template: {
 			[=~"^(connection)$"]: _
 		}
 		if type == "azure-cosmosdb" {
-			// +usage=The database holding the monitored container
+			// +usage=The database: for Cosmos DB, the one holding the monitored container
 			// +ui:label=Database ID
 			databaseId: string & =~"."
 			// +usage=The monitored container
@@ -933,7 +933,7 @@ template: {
 			// +usage=Unread changes above which the workload scales up from zero
 			// +ui:label=Activation Change Feed Lag Threshold
 			activationChangeFeedLagThreshold: *0 | int & >=0
-			// +usage=The account's endpoint, with workload identity or a service principal. Leave empty when authentication gives a connection string
+			// +usage=The service's endpoint: a Data Explorer cluster's URI, or a Cosmos DB account's, with workload identity or a service principal (leave it empty when authentication gives a connection string)
 			// +ui:label=Endpoint
 			// +ui:placeholder=https://shop.documents.azure.com:443/
 			endpoint?: =~"^https://"
@@ -960,23 +960,23 @@ template: {
 			[=~"^(clientId|clientSecret|connection|cosmosDBKey|leaseConnection|leaseCosmosDBKey|tenantId)$"]: _
 		}
 		if type == "azure-data-explorer" {
-			// +usage=The cluster's URI
+			// +usage=The service's endpoint: a Data Explorer cluster's URI, or a Cosmos DB account's, with workload identity or a service principal (leave it empty when authentication gives a connection string)
 			// +ui:label=Endpoint
 			// +ui:placeholder=https://shop.westeurope.kusto.windows.net
 			endpoint: =~"^https://"
 			// +usage=The database
 			// +ui:label=Database Name
 			databaseName: string & =~"."
-			// +usage=A Kusto query returning one number in its first column
+			// +usage=The query: PromQL returning one number for prometheus; a Datadog metrics query read through Datadog's API for datadog; Kusto returning one number in its first column for Data Explorer, or one row, the value first and an optional threshold second, for Log Analytics; SQL returning one INT64 in its first column for Spanner
 			// +ui:label=Query
 			query: string & =~"."
-			// +usage=The query's value per replica
+			// +usage=The value per replica to scale on, from the query
 			// +ui:label=Threshold
 			threshold: number
 			// +usage=The value above which the workload scales up from zero
 			// +ui:label=Activation Threshold
 			activationThreshold: *0 | number
-			// +usage=The Microsoft Entra tenant, for a service principal. Leave empty with workload identity
+			// +usage=The Microsoft Entra tenant: for Data Explorer and Log Analytics, only with a service principal, so leave it empty with workload identity
 			// +ui:advanced
 			// +ui:label=Tenant ID
 			tenantId?: string
@@ -984,7 +984,7 @@ template: {
 			// +ui:advanced
 			// +ui:label=Tenant ID From Env
 			tenantIdFromEnv?: string & =~"."
-			// +usage=The service principal's client ID. Leave empty with workload identity; its secret comes through authentication
+			// +usage=A service principal's client ID. Leave empty with workload identity; its secret comes through authentication
 			// +ui:advanced
 			// +ui:label=Client ID
 			clientId?: string
@@ -1010,7 +1010,7 @@ template: {
 			// +ui:advanced
 			// +ui:label=Event Hub Name From Env
 			eventHubNameFromEnv?: string & =~"."
-			// +usage=The consumer group whose checkpoints count
+			// +usage=The consumer group: whose lag counts for Kafka; whose pending entries count for Redis Streams, which scales on the stream's length when it's empty; whose checkpoints count for Event Hubs, $Default unless set
 			// +ui:label=Consumer Group
 			consumerGroup: *"$Default" | string
 			// +usage=Unprocessed events per replica
@@ -1052,16 +1052,16 @@ template: {
 			// +ui:advanced
 			// +ui:label=Workspace ID From Env
 			workspaceIdFromEnv?: string & =~"."
-			// +usage=A Kusto query returning one row, its first column the value and an optional second the threshold
+			// +usage=The query: PromQL returning one number for prometheus; a Datadog metrics query read through Datadog's API for datadog; Kusto returning one number in its first column for Data Explorer, or one row, the value first and an optional threshold second, for Log Analytics; SQL returning one INT64 in its first column for Spanner
 			// +ui:label=Query
 			query: string & =~"."
-			// +usage=The query's value per replica
+			// +usage=The value per replica to scale on, from the query
 			// +ui:label=Threshold
 			threshold: number
 			// +usage=The value above which the workload scales up from zero
 			// +ui:label=Activation Threshold
 			activationThreshold: *0 | number
-			// +usage=The Microsoft Entra tenant, for a service principal. Leave empty with workload identity
+			// +usage=The Microsoft Entra tenant: for Data Explorer and Log Analytics, only with a service principal, so leave it empty with workload identity
 			// +ui:advanced
 			// +ui:label=Tenant ID
 			tenantId?: string
@@ -1069,7 +1069,7 @@ template: {
 			// +ui:advanced
 			// +ui:label=Tenant ID From Env
 			tenantIdFromEnv?: string & =~"."
-			// +usage=The service principal's client ID. Leave empty with workload identity; its secret comes through authentication
+			// +usage=A service principal's client ID. Leave empty with workload identity; its secret comes through authentication
 			// +ui:advanced
 			// +ui:label=Client ID
 			clientId?: string
@@ -1089,7 +1089,7 @@ template: {
 			// +ui:advanced
 			// +ui:label=Log Analytics Resource URL
 			logAnalyticsResourceURL?: string
-			// +usage=Skip checking the API's certificate
+			// +usage=Skip checking the server's certificate
 			// +ui:advanced
 			// +ui:label=Unsafe SSL
 			unsafeSsl: *false | bool
@@ -1111,28 +1111,28 @@ template: {
 			// +usage=The resource's resource group
 			// +ui:label=Resource Group
 			resourceGroupName: string & =~"."
-			// +usage=The Microsoft Entra tenant
+			// +usage=The Microsoft Entra tenant: for Data Explorer and Log Analytics, only with a service principal, so leave it empty with workload identity
 			// +ui:label=Tenant ID
 			tenantId: string & =~"."
-			// +usage=The metric
+			// +usage=The metric: for datadog, the DatadogMetric; for CloudWatch, leave it empty when giving expression
 			// +ui:label=Metric Name
 			// +ui:placeholder=kube_pod_status_ready
 			metricName: string & =~"."
-			// +usage=How the metric's points are combined, such as Average, Total, Minimum, Maximum or Count
+			// +usage=How the metric's points are combined: avg, sum, min, max or count for Application Insights; Average, Total, Minimum, Maximum or Count for Azure Monitor
 			// +ui:label=Aggregation Type
 			// +ui:placeholder=Average
 			metricAggregationType: string & =~"."
-			// +usage=The metric's value per replica
+			// +usage=The value per replica to scale on: for DynamoDB, the items the query matches
 			// +ui:label=Target Value
 			targetValue: number
-			// +usage=The value above which the workload scales up from zero
+			// +usage=The value above which the workload scales up from zero: for DynamoDB, the items the query matches
 			// +ui:label=Activation Target Value
 			activationTargetValue: *0 | number
-			// +usage=The metric's namespace, for a custom metric
+			// +usage=The metric's namespace: for datadog, the DatadogMetric's; for Azure Monitor, a custom metric's
 			// +ui:advanced
 			// +ui:label=Metric Namespace
 			metricNamespace?: string
-			// +usage=A filter on the metric's dimensions
+			// +usage=A filter on the metric's dimensions, in OData for Application Insights
 			// +ui:advanced
 			// +ui:label=Metric Filter
 			// +ui:placeholder=namespace eq 'shop'
@@ -1147,7 +1147,7 @@ template: {
 			// +ui:label=Aggregation Interval
 			// +ui:placeholder=0:1:0
 			metricAggregationInterval?: string
-			// +usage=A service principal's client ID, when not signing in with workload identity. Its secret comes through authentication
+			// +usage=A service principal's client ID. Leave empty with workload identity; its secret comes through authentication
 			// +ui:advanced
 			// +ui:label=Client ID
 			clientId?: string
@@ -1207,7 +1207,7 @@ template: {
 			// +ui:advanced
 			// +ui:label=Fetch Unfinished Jobs Only
 			fetchUnfinishedJobsOnly: *false | bool
-			// +usage=Count running jobs, not only queued ones
+			// +usage=Count work in progress too, not only what's waiting: messages being processed for SQS, running jobs for Azure Pipelines
 			// +ui:advanced
 			// +ui:label=Scale On In-Flight
 			scaleOnInFlight: *true | bool
@@ -1231,7 +1231,7 @@ template: {
 			[=~"^(personalAccessToken)$"]: _
 		}
 		if type == "azure-queue" {
-			// +usage=The queue
+			// +usage=The queue; for Service Bus, or give topicName and subscriptionName
 			// +ui:label=Queue Name
 			queueName: string & =~"."
 			// +usage=Messages per replica
@@ -1262,16 +1262,16 @@ template: {
 			[=~"^(connection)$"]: _
 		}
 		if type == "gcp-cloudtasks" {
-			// +usage=The project the queue is in
+			// +usage=The GCP project
 			// +ui:label=Project ID
 			projectId: string & =~"."
-			// +usage=The queue
+			// +usage=The queue; for Service Bus, or give topicName and subscriptionName
 			// +ui:label=Queue Name
 			queueName: string & =~"."
-			// +usage=Tasks waiting per replica
+			// +usage=The value per replica to scale on: messages, or messages a second, for RabbitMQ (20 by default); messages, or seconds, for Pub/Sub (10); pods for kubernetes-workload; tasks waiting for Cloud Tasks (100)
 			// +ui:label=Value
 			value: *100 | number
-			// +usage=Tasks above which the workload scales up from zero
+			// +usage=The value above which the workload scales up from zero: pods for kubernetes-workload, tasks for Cloud Tasks
 			// +ui:label=Activation Value
 			activationValue: *0 | number
 			// +usage=Minutes of data each read covers
@@ -1290,23 +1290,23 @@ template: {
 			[=~"^(credentials)$"]: _
 		}
 		if type == "gcp-spanner" {
-			// +usage=The project the instance is in
+			// +usage=The GCP project
 			// +ui:label=Project ID
 			projectId: string & =~"."
 			// +usage=The Spanner instance
 			// +ui:label=Instance ID
 			instanceId: string & =~"."
-			// +usage=The database
+			// +usage=The database: for Cosmos DB, the one holding the monitored container
 			// +ui:label=Database ID
 			databaseId: string & =~"."
-			// +usage=SQL returning one INT64 in its first column
+			// +usage=The query: PromQL returning one number for prometheus; a Datadog metrics query read through Datadog's API for datadog; Kusto returning one number in its first column for Data Explorer, or one row, the value first and an optional threshold second, for Log Analytics; SQL returning one INT64 in its first column for Spanner
 			// +ui:label=Query
 			// +ui:placeholder=SELECT COUNT(*) FROM jobs WHERE state = 'waiting'
 			query: string & =~"."
-			// +usage=The query's value per replica
+			// +usage=The value per replica to scale on: for DynamoDB, the items the query matches
 			// +ui:label=Target Value
 			targetValue: *5 | number
-			// +usage=The value above which the workload scales up from zero
+			// +usage=The value above which the workload scales up from zero: pods for kubernetes-workload, tasks for Cloud Tasks
 			// +ui:label=Activation Value
 			activationValue: *0 | number
 			// +usage=The workload's environment variable holding credentials, which KEDA reads in its place
@@ -1321,17 +1321,17 @@ template: {
 			[=~"^(credentials)$"]: _
 		}
 		if type == "gcp-stackdriver" {
-			// +usage=The project the metric is in
+			// +usage=The GCP project
 			// +ui:label=Project ID
 			projectId: string & =~"."
 			// +usage=A Cloud Monitoring filter selecting one time series
 			// +ui:label=Filter
 			// +ui:placeholder=metric.type="storage.googleapis.com/network/received_bytes_count"
 			filter: string & =~"."
-			// +usage=The metric's value per replica
+			// +usage=The value per replica to scale on: for DynamoDB, the items the query matches
 			// +ui:label=Target Value
 			targetValue: *5 | number
-			// +usage=The value above which the workload scales up from zero
+			// +usage=The value above which the workload scales up from zero: for DynamoDB, the items the query matches
 			// +ui:label=Activation Target Value
 			activationTargetValue: *0 | number
 			// +usage=The value to read when the series has no data. Leave empty to read no data as an error
@@ -1375,10 +1375,10 @@ template: {
 			// +usage=Objects above which the workload scales up from zero
 			// +ui:label=Activation Target Object Count
 			activationTargetObjectCount: *0 | int & >=0
-			// +usage=Count only objects whose names start with this
+			// +usage=Count only blobs or objects whose names start with this
 			// +ui:label=Prefix
 			blobPrefix?: string
-			// +usage=Count only objects up to this character after the prefix, as a folder
+			// +usage=The folder delimiter in blob or object names: Azure Blob's defaults to /, and GCP Storage counts only objects up to it after the prefix, as a folder
 			// +ui:advanced
 			// +ui:label=Delimiter
 			blobDelimiter?: string

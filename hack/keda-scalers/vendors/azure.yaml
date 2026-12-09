@@ -10,8 +10,6 @@ azure-app-insights:
       usage: The metric, as Application Insights names it
       placeholder: requests/count
     metricAggregationType:
-      label: Aggregation Type
-      usage: How the metric's points are combined, such as avg, sum, min, max or count
       placeholder: avg
     metricAggregationTimespan:
       label: Aggregation Timespan
@@ -19,32 +17,20 @@ azure-app-insights:
       placeholder: "0:5"
       pattern: "^[0-9]+:[0-9]{1,2}$"
     targetValue:
-      label: Target Value
-      usage: The metric's value per replica
       type: number
       required: true
     activationTargetValue:
-      label: Activation Target Value
-      usage: The value above which the workload scales up from zero
       type: number
     metricFilter:
-      label: Metric Filter
-      usage: An OData filter on the metric's dimensions
       placeholder: cloud/roleName eq 'shop'
     applicationInsightsId:
       label: Application Insights ID
       usage: The Application Insights resource's application ID
     tenantId: &tenant
-      label: Tenant ID
-      usage: The Microsoft Entra tenant
     activeDirectoryClientId:
       name: clientId
-      label: Client ID
-      usage: A service principal's client ID, when not signing in with workload identity. Its secret comes through authentication
       advanced: true
     ignoreNullValues:
-      label: Ignore Null Values
-      usage: Read no data as 0, rather than an error
       type: bool
       advanced: true
     cloud: &cloud
@@ -73,14 +59,10 @@ azure-blob:
       type: int
       min: 0
     blobPrefix:
-      label: Prefix
-      usage: Count only blobs whose names start with this
     accountName: &account
       label: Account Name
       usage: The storage account, with workload identity. Leave empty when authentication gives a connection string
     blobDelimiter:
-      label: Delimiter
-      usage: The folder delimiter in blob names
       advanced: true
     recursive:
       label: Recursive
@@ -103,8 +85,6 @@ azure-cosmosdb:
   label: Azure Cosmos DB
   fields:
     databaseId:
-      label: Database ID
-      usage: The database holding the monitored container
     containerId:
       label: Container ID
       usage: The monitored container
@@ -128,8 +108,6 @@ azure-cosmosdb:
       type: int
       min: 0
     endpoint:
-      label: Endpoint
-      usage: The account's endpoint, with workload identity or a service principal. Leave empty when authentication gives a connection string
       placeholder: https://shop.documents.azure.com:443/
       pattern: "^https://"
     leaseEndpoint:
@@ -144,31 +122,21 @@ azure-data-explorer:
   label: Azure Data Explorer
   fields:
     endpoint:
-      label: Endpoint
-      usage: The cluster's URI
       placeholder: https://shop.westeurope.kusto.windows.net
       pattern: "^https://"
     databaseName:
       label: Database Name
       usage: The database
     query:
-      label: Query
-      usage: A Kusto query returning one number in its first column
     threshold:
-      label: Threshold
-      usage: The query's value per replica
       type: number
     activationThreshold:
       label: Activation Threshold
       usage: The value above which the workload scales up from zero
       type: number
     tenantId:
-      label: Tenant ID
-      usage: The Microsoft Entra tenant, for a service principal. Leave empty with workload identity
       advanced: true
     clientId:
-      label: Client ID
-      usage: The service principal's client ID. Leave empty with workload identity; its secret comes through authentication
       advanced: true
 
 azure-eventhub:
@@ -181,8 +149,6 @@ azure-eventhub:
       label: Event Hub Name
       usage: The event hub, unless the connection string names it
     consumerGroup:
-      label: Consumer Group
-      usage: The consumer group whose checkpoints count
     unprocessedEventThreshold:
       label: Unprocessed Event Threshold
       usage: Unprocessed events per replica
@@ -217,23 +183,15 @@ azure-log-analytics:
       label: Workspace ID
       usage: The Log Analytics workspace
     query:
-      label: Query
-      usage: A Kusto query returning one row, its first column the value and an optional second the threshold
     threshold:
-      label: Threshold
-      usage: The query's value per replica
       type: number
     activationThreshold:
       label: Activation Threshold
       usage: The value above which the workload scales up from zero
       type: number
     tenantId:
-      label: Tenant ID
-      usage: The Microsoft Entra tenant, for a service principal. Leave empty with workload identity
       advanced: true
     clientId:
-      label: Client ID
-      usage: The service principal's client ID. Leave empty with workload identity; its secret comes through authentication
       advanced: true
     clientSecret:
       secret: true
@@ -243,8 +201,6 @@ azure-log-analytics:
       usage: The resource URL, for a Private cloud
       advanced: true
     unsafeSsl:
-      label: Unsafe SSL
-      usage: Skip checking the API's certificate
       type: bool
       advanced: true
     timeout:
@@ -267,31 +223,17 @@ azure-monitor:
       label: Resource Group
       usage: The resource's resource group
     tenantId:
-      label: Tenant ID
-      usage: The Microsoft Entra tenant
     metricName:
-      label: Metric Name
-      usage: The metric
       placeholder: kube_pod_status_ready
     metricAggregationType:
-      label: Aggregation Type
-      usage: How the metric's points are combined, such as Average, Total, Minimum, Maximum or Count
       placeholder: Average
     targetValue:
-      label: Target Value
-      usage: The metric's value per replica
       type: number
     activationTargetValue:
-      label: Activation Target Value
-      usage: The value above which the workload scales up from zero
       type: number
     metricNamespace:
-      label: Metric Namespace
-      usage: The metric's namespace, for a custom metric
       advanced: true
     metricFilter:
-      label: Metric Filter
-      usage: A filter on the metric's dimensions
       placeholder: namespace eq 'shop'
       advanced: true
     metricInterval:
@@ -306,8 +248,6 @@ azure-monitor:
       advanced: true
     activeDirectoryClientId:
       name: clientId
-      label: Client ID
-      usage: A service principal's client ID, when not signing in with workload identity. Its secret comes through authentication
       advanced: true
     activeDirectoryClientPassword:
       secret: true
@@ -364,8 +304,6 @@ azure-pipelines:
       type: bool
       advanced: true
     scaleOnInFlight:
-      label: Scale On In-Flight
-      usage: Count running jobs, not only queued ones
       type: bool
       advanced: true
     requireAllDemands:
@@ -391,8 +329,6 @@ azure-queue:
   label: Azure Queue Storage
   fields:
     queueName:
-      label: Queue Name
-      usage: The queue
     queueLength:
       label: Queue Length
       usage: Messages per replica

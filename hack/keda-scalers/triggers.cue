@@ -57,23 +57,23 @@
 		// +ui:placeholder=http://prometheus-server.o11y-system.svc:9090
 		serverAddress: =~"^https?://"
 		// VelaUX draws one Query row for this and datadog's, so it hides with datadog's clusterAgent on.
-		// +usage=The query: PromQL returning one number, or for datadog a Datadog metrics query read through Datadog's API
+		// +usage=The query: PromQL returning one number for prometheus; a Datadog metrics query read through Datadog's API for datadog; Kusto returning one number in its first column for Data Explorer, or one row, the value first and an optional threshold second, for Log Analytics; SQL returning one INT64 in its first column for Spanner
 		// +ui:label=Query
 		// +ui:showWhen=clusterAgent == null
 		query: string & =~"."
-		// +usage=The value per replica to scale on
+		// +usage=The value per replica to scale on, from the query
 		// +ui:label=Threshold
 		threshold: number
 		// +usage=The value above which the workload scales up from zero
 		// +ui:label=Activation Threshold
 		activationThreshold?: number
-		// +usage=Tenant namespace, for a multi-tenant Prometheus such as Thanos
+		// +usage=A namespace: a tenant's, for a multi-tenant Prometheus such as Thanos; the Service Bus namespace, with pod identity (leave it empty when authentication gives a connection string); or the CloudWatch metric's, with metricName and the dimensions (leave it empty when giving expression)
 		// +ui:label=Namespace
 		namespace?: string
-		// +usage=Read an empty result as 0 rather than an error
+		// +usage=Read an empty result, or no data, as a value rather than an error: 0, or CloudWatch's minMetricValue. On by default, off for Application Insights
 		// +ui:label=Ignore Null Values
 		ignoreNullValues: *true | bool
-		// +usage=Skip checking Prometheus' certificate
+		// +usage=Skip checking the server's certificate
 		// +ui:label=Unsafe SSL
 		unsafeSsl: *false | bool
 	}
@@ -93,16 +93,16 @@
 		// +ui:label=Bootstrap Servers
 		// +ui:placeholder=kafka.kafka.svc:9092
 		bootstrapServers: string & =~"."
-		// +usage=The consumer group whose lag counts
+		// +usage=The consumer group: whose lag counts for Kafka; whose pending entries count for Redis Streams, which scales on the stream's length when it's empty; whose checkpoints count for Event Hubs, $Default unless set
 		// +ui:label=Consumer Group
 		consumerGroup: string & =~"."
 		// +usage=The topic. Leave empty for every topic the group consumes
 		// +ui:label=Topic
 		topic?: string
-		// +usage=Lag per replica to scale on
+		// +usage=Lag (Kafka) or pending messages (NATS JetStream) per replica to scale on
 		// +ui:label=Lag Threshold
 		lagThreshold: *10 | int & >=1
-		// +usage=Lag above which the workload scales up from zero
+		// +usage=Lag (Kafka) or pending messages (NATS JetStream) above which the workload scales up from zero
 		// +ui:label=Activation Lag Threshold
 		activationLagThreshold: *0 | int & >=0
 		// +usage=Where a group with no committed offset starts: latest or earliest
@@ -137,13 +137,13 @@
 		// +usage=The broker without credentials, such as amqp://rabbitmq.queues.svc:5672/ or http://rabbitmq.queues.svc:15672/. Leave empty to read the whole host, credentials included, through authentication
 		// +ui:label=Host
 		host?: =~"^(amqps?|https?)://"
-		// +usage=The queue
+		// +usage=The queue; for Service Bus, or give topicName and subscriptionName
 		// +ui:label=Queue Name
 		queueName: string & =~"."
-		// +usage=Messages, or messages a second, per replica
+		// +usage=The value per replica to scale on: messages, or messages a second, for RabbitMQ (20 by default); messages, or seconds, for Pub/Sub (10); pods for kubernetes-workload; tasks waiting for Cloud Tasks (100)
 		// +ui:label=Value
 		value: *20 | number
-		// +usage=The value above which the workload scales up from zero
+		// +usage=The value above which the workload scales up from zero: pods for kubernetes-workload, tasks for Cloud Tasks
 		// +ui:label=Activation Value
 		activationValue?: number
 		// +usage=auto (from the host's scheme), amqp or http
@@ -158,7 +158,7 @@
 		// +ui:label=Queue URL
 		// +ui:placeholder=https://sqs.eu-west-1.amazonaws.com/111122223333/orders
 		queueURL: =~"^https://"
-		// +usage=The queue's region
+		// +usage=The AWS region
 		// +ui:label=AWS Region
 		// +ui:placeholder=eu-west-1
 		awsRegion: string & =~"."
@@ -168,13 +168,13 @@
 		// +usage=Messages above which the workload scales up from zero
 		// +ui:label=Activation Queue Length
 		activationQueueLength: *0 | int & >=0
-		// +usage=Count messages being processed, not only those waiting
+		// +usage=Count work in progress too, not only what's waiting: messages being processed for SQS, running jobs for Azure Pipelines
 		// +ui:label=Scale On In-Flight
 		scaleOnInFlight: *true | bool
 		// +usage=Count delayed messages too
 		// +ui:label=Scale On Delayed
 		scaleOnDelayed: *false | bool
-		// +usage=Whose AWS identity reads the queue: the workload's pods, or KEDA's operator
+		// +usage=Whose AWS identity reads it, the workload's pods or KEDA's operator, when the trigger-auth's podIdentity leaves it open
 		// +ui:label=Identity Owner
 		// +ui:optionLabel=pod:Pod
 		// +ui:optionLabel=operator:KEDA Operator
@@ -211,7 +211,7 @@
 		// +usage=The stream
 		// +ui:label=Stream
 		stream: string & =~"."
-		// +usage=The consumer group: scale on its pending entries. Leave empty to scale on the stream's length
+		// +usage=The consumer group: whose lag counts for Kafka; whose pending entries count for Redis Streams, which scales on the stream's length when it's empty; whose checkpoints count for Event Hubs, $Default unless set
 		// +ui:label=Consumer Group
 		consumerGroup?: string
 		// +usage=Pending entries, or with no consumer group stream entries, per replica
@@ -219,30 +219,30 @@
 		target: *5 | int & >=1
 	}
 	if type == "gcp-pubsub" {
-		// +usage=The subscription; or give topicName
+		// +usage=The subscription: for Pub/Sub, or give topicName; for Service Bus, the topic's
 		// +ui:label=Subscription Name
 		subscriptionName?: string
-		// +usage=The topic, when there's no subscription to name
+		// +usage=The topic: for Pub/Sub, when there's no subscription to name
 		// +ui:label=Topic Name
 		topicName?: string
-		// +usage=Messages, or seconds, per replica
+		// +usage=The value per replica to scale on: messages, or messages a second, for RabbitMQ (20 by default); messages, or seconds, for Pub/Sub (10); pods for kubernetes-workload; tasks waiting for Cloud Tasks (100)
 		// +ui:label=Value
 		value: *10 | number
-		// +usage=The value above which the workload scales up from zero
+		// +usage=The value above which the workload scales up from zero: pods for kubernetes-workload, tasks for Cloud Tasks
 		// +ui:label=Activation Value
 		activationValue?: number
 	}
 	if type == "azure-servicebus" {
-		// +usage=The queue; or give topicName and subscriptionName
+		// +usage=The queue; for Service Bus, or give topicName and subscriptionName
 		// +ui:label=Queue Name
 		queueName?: string
-		// +usage=The topic
+		// +usage=The topic: for Pub/Sub, when there's no subscription to name
 		// +ui:label=Topic Name
 		topicName?: string
-		// +usage=The topic's subscription
+		// +usage=The subscription: for Pub/Sub, or give topicName; for Service Bus, the topic's
 		// +ui:label=Subscription Name
 		subscriptionName?: string
-		// +usage=The Service Bus namespace, with pod identity. Leave empty when authentication gives a connection string
+		// +usage=A namespace: a tenant's, for a multi-tenant Prometheus such as Thanos; the Service Bus namespace, with pod identity (leave it empty when authentication gives a connection string); or the CloudWatch metric's, with metricName and the dimensions (leave it empty when giving expression)
 		// +ui:label=Namespace
 		namespace?: string
 		// +usage=Messages per replica
@@ -266,10 +266,10 @@
 		// +usage=The consumer
 		// +ui:label=Consumer
 		consumer: string & =~"."
-		// +usage=Pending messages per replica
+		// +usage=Lag (Kafka) or pending messages (NATS JetStream) per replica to scale on
 		// +ui:label=Lag Threshold
 		lagThreshold: *10 | int & >=1
-		// +usage=Pending messages above which the workload scales up from zero
+		// +usage=Lag (Kafka) or pending messages (NATS JetStream) above which the workload scales up from zero
 		// +ui:label=Activation Lag Threshold
 		activationLagThreshold?: int & >=0
 		// +usage=Reach the monitoring endpoint over https
@@ -283,10 +283,10 @@
 		// +usage=Where the value is in the response: a GJSON path for json, a path for xml or yaml, the metric's name for prometheus
 		// +ui:label=Value Location
 		valueLocation: string & =~"."
-		// +usage=The value per replica to scale on
+		// +usage=The value per replica to scale on: for DynamoDB, the items the query matches
 		// +ui:label=Target Value
 		targetValue: number
-		// +usage=The value above which the workload scales up from zero
+		// +usage=The value above which the workload scales up from zero: for DynamoDB, the items the query matches
 		// +ui:label=Activation Target Value
 		activationTargetValue?: number
 		// +usage=The response's format
@@ -296,7 +296,7 @@
 		// +ui:optionLabel=yaml:YAML
 		// +ui:optionLabel=prometheus:Prometheus
 		format: *"json" | "xml" | "yaml" | "prometheus"
-		// +usage=Skip checking the API's certificate
+		// +usage=Skip checking the server's certificate
 		// +ui:label=Unsafe SSL
 		unsafeSsl: *false | bool
 	}
@@ -304,15 +304,15 @@
 		// +usage=Label selector of the pods to count, such as app=backend
 		// +ui:label=Pod Selector
 		podSelector: string & =~"."
-		// +usage=Those pods per replica
+		// +usage=The value per replica to scale on: messages, or messages a second, for RabbitMQ (20 by default); messages, or seconds, for Pub/Sub (10); pods for kubernetes-workload; tasks waiting for Cloud Tasks (100)
 		// +ui:label=Value
 		value: number & >0
-		// +usage=Pods above which the workload scales up from zero
+		// +usage=The value above which the workload scales up from zero: pods for kubernetes-workload, tasks for Cloud Tasks
 		// +ui:label=Activation Value
 		activationValue?: number
 	}
 	if type == "datadog" {
-		// +usage=The query: PromQL returning one number, or for datadog a Datadog metrics query read through Datadog's API
+		// +usage=The query: PromQL returning one number for prometheus; a Datadog metrics query read through Datadog's API for datadog; Kusto returning one number in its first column for Data Explorer, or one row, the value first and an optional threshold second, for Log Analytics; SQL returning one INT64 in its first column for Spanner
 		// +ui:label=Query
 		// +ui:showWhen=clusterAgent == null
 		query?: string & =~"."
