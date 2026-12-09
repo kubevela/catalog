@@ -89,22 +89,26 @@ sinks:
 | `console` | nothing | none: it prints each event in the relay's log, for trying things out |
 
 `credentials` names keys of one Secret, `vector-sink-credentials` in the `vector` namespace, on every cluster the relay
-runs on. The addon ships a Config template of that name, so the platform team can keep the credentials as a Config,
-on VelaUX's Configs page or from the CLI, and distribute it to the `vector` namespace of each cluster:
-
-```shell
-vela config create vector-sink-credentials -t vector-sink-credentials \
-  'credentials.archive-key-id=AKIA...' 'credentials.archive-secret=...'
-vela config distribute vector-sink-credentials -t local/vector
-```
-
-Name the Config `vector-sink-credentials`: the relay reads the Secret by that name. Until it lands, the relay's pods
-wait for it, and start on their own once it does. A plain Secret works the same, for a cluster without Configs:
+runs on. Enabling the addon doesn't wait for it, so it can be made before or after, by hand or by GitOps:
 
 ```shell
 kubectl create namespace vector
 kubectl -n vector create secret generic vector-sink-credentials \
   --from-literal=archive-key-id=AKIA... --from-literal=archive-secret=...
+```
+
+Until it holds every key the sinks name, the relay's pods wait for it (`kubectl -n vector get pods` shows
+`CreateContainerConfigError`), and start on their own once it does. The addon reports healthy meanwhile: it can only
+see that the charts installed, so check the relay's pods after enabling with credentials.
+
+Once the addon is enabled, its Vector Sink Credentials Config template is an easier way to write the same Secret, on
+VelaUX's Configs page or from the CLI, distributed to the `vector` namespace of each cluster. Name the Config
+`vector-sink-credentials`, as the relay reads the Secret by that name:
+
+```shell
+vela config create vector-sink-credentials -t vector-sink-credentials \
+  'credentials.archive-key-id=AKIA...' 'credentials.archive-secret=...'
+vela config distribute vector-sink-credentials -t local/vector
 ```
 
 The relay reads the credentials as it starts, so after changing them, restart it:
