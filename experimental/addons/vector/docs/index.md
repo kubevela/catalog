@@ -127,6 +127,31 @@ dropped, not queued. Leave it unset for no limit.
 vela addon enable vector namespaceRateLimit=2000
 ```
 
+### Redaction
+
+`redact` removes what must never reach a log store, at the relay, before any platform sink: whatever a team's VRL does,
+it passes through here. Each match, in any field of the event, becomes `[REDACTED]`.
+
+| Switch | Redacts |
+| --- | --- |
+| `emails` | email addresses |
+| `cards` | card numbers: four groups of four digits, or 16 digits together |
+| `jwts` | JSON Web Tokens |
+| `bearerTokens` | `Bearer` and the token after it |
+| `awsKeys` | AWS access key IDs |
+| `usSsns` | US Social Security numbers, by Vector's own filter |
+
+`redactPatterns` adds regular expressions of your own, in Rust's regex syntax. From the CLI, double each backslash: the
+CLI reads one as an escape, as Helm's `--set` does.
+
+```shell
+vela addon enable vector redact.emails=true redact.cards=true 'redactPatterns[0]=\\bACME-[0-9]{8}\\b'
+```
+
+`cards` also matches any 16 digits together, so an ID that long is redacted too. Events a team sends to sinks of its
+own, from an aggregator, don't pass through the relay and aren't redacted: redact those in the aggregator's
+`transform`.
+
 ## Sending a component's logs
 
 The `vector/v1alpha1/logs` trait sends a component's logs to one or more of the platform's sinks, by the names the addon
@@ -187,6 +212,23 @@ traits:
 `^\S` suits a trace indented under its first line; `^\d{4}-` suits lines that start with a date. Lines join only
 within one container, and an event ends 2 seconds after its last line. The `log-metrics` trait and the `aggregator`
 take `multilineStart` too, and join lines before parsing, so a parser sees the whole event.
+
+### Sampling
+
+`sample` sends one event in every `rate`, after parsing, `keepOnly` and `transform`, to cut a noisy component's volume.
+`keep` is a VRL condition for events that always go, whatever the rate:
+
+```yaml
+traits:
+  - type: vector/v1alpha1/logs
+    properties:
+      parse: {format: json}
+      sample: {rate: 10, keep: .level == "error"}
+      sinks: [platform-loki]
+```
+
+Here every error goes, and about one in ten of the rest. Sampling applies to the `logs` trait alone: the
+`log-metrics` trait still counts every line.
 
 ## Metrics from logs
 
@@ -293,7 +335,18 @@ JSON, for an app that would rather send its events than log them:
 curl -X POST http://logs.team-payments:8080 -d '{"message": "order placed", "order": 1042}'
 ```
 
-Pushed events go through the same steps and sinks.
+`receive.otlp: true` takes logs from OpenTelemetry SDKs and collectors, over gRPC on port 4317 and HTTP (protobuf) on
+4318, so an app already exporting with OpenTelemetry points its logs exporter at the aggregator:
+
+```shell
+OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://logs.team-payments:4317
+```
+
+A log record's body is the event's `message`, its attributes are `attributes`, and its resource's are `resources`
+(`.resources."service.name"`). The aggregator takes OpenTelemetry's logs only; metrics and traces sent to it are
+dropped.
+
+Pushed events go through the same steps and sinks, but not dedupe or `multilineStart`, as they arrive whole.
 
 ### Repeats
 
