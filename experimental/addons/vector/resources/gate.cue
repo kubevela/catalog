@@ -19,6 +19,8 @@ _gateScript: #"""
 	STAGING=${STAGING:-/staging} LIVE=${LIVE:-/etc/vector-routes} BASE=${BASE:-/etc/vector/vector.yaml}
 	PERIOD=${PERIOD:-5} RATE=${RATE:-} SCOPE=${SCOPE:-} PLATFORM_SINKS=${PLATFORM_SINKS:-}
 	WORK=/tmp/gate
+	# The gate is its container's first process, which gets no default handling of SIGTERM.
+	trap 'exit 0' TERM INT
 	mkdir -p "$WORK/refused"
 
 	name_ok() { echo "$1" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'; }
@@ -165,6 +167,7 @@ _gateScript: #"""
 	    case " $want " in *" $n "*) ;; *) rm -f "$l"; echo "removed $n";; esac
 	  done
 	  [ "${ONCE:-}" = 1 ] && exit 0
-	  sleep "$PERIOD"
+	  # In the background, so a SIGTERM is handled at once, not after the sleep.
+	  sleep "$PERIOD" & wait $!
 	done
 	"""#
