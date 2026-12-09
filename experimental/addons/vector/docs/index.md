@@ -88,14 +88,27 @@ sinks:
 | `s3` | `bucket`, `region` | `accessKeyId`, `secretAccessKey`; leave them out to use the node's or the pod's own identity |
 | `console` | nothing | none: it prints each event in the relay's log, for trying things out |
 
-`credentials` names keys of one Secret, `vector-sink-credentials` in the `vector` namespace, which you create before
-enabling the addon:
+`credentials` names keys of one Secret, `vector-sink-credentials` in the `vector` namespace, on every cluster the relay
+runs on. The addon ships a Config template of that name, so the platform team can keep the credentials as a Config,
+on VelaUX's Configs page or from the CLI, and distribute it to the `vector` namespace of each cluster:
+
+```shell
+vela config create vector-sink-credentials -t vector-sink-credentials \
+  'credentials.archive-key-id=AKIA...' 'credentials.archive-secret=...'
+vela config distribute vector-sink-credentials -t local/vector
+```
+
+Name the Config `vector-sink-credentials`: the relay reads the Secret by that name. Until it lands, the relay's pods
+wait for it, and start on their own once it does. A plain Secret works the same, for a cluster without Configs:
 
 ```shell
 kubectl create namespace vector
 kubectl -n vector create secret generic vector-sink-credentials \
   --from-literal=archive-key-id=AKIA... --from-literal=archive-secret=...
 ```
+
+The relay reads the credentials as it starts, so after changing them, restart it:
+`kubectl -n vector rollout restart deploy/vector-relay`.
 
 The relay stamps each Loki stream with `vector_namespace`, the namespace the logs came from, so a Loki query can keep
 teams apart.
@@ -152,6 +165,24 @@ The pods aren't touched, so adding or changing the trait restarts nothing.
 
 The trait's status says it was configured, and nothing more: a trait sees only what it wrote, not what the node agents
 made of it. Whether a pipeline went live is in the agents' [gate log](#how-a-change-goes-live).
+
+### Multiline logs
+
+Kubernetes collects a container's output line by line, so a stack trace arrives as one event per line.
+`multilineStart` joins them: a line matching the regex starts an event, and the lines after it join it until the next
+match.
+
+```yaml
+traits:
+  - type: vector/v1alpha1/logs
+    properties:
+      multilineStart: ^\S
+      sinks: [platform-loki]
+```
+
+`^\S` suits a trace indented under its first line; `^\d{4}-` suits lines that start with a date. Lines join only
+within one container, and an event ends 2 seconds after its last line. The `log-metrics` trait and the `aggregator`
+take `multilineStart` too, and join lines before parsing, so a parser sees the whole event.
 
 ## Metrics from logs
 
@@ -330,6 +361,8 @@ A dedicated agent needs up to 512Mi as it starts, and settles well below that.
 - The `log-metrics` trait's metric names are checked when it is applied, but two components in one namespace naming the
   same metric with different types aren't: the gate accepts both, and Prometheus reads whichever it scrapes. Give each a
   name of its own.
+- When the relay's pods are replaced, by an upgrade or a restart, the node agents can take a few minutes to reach the new
+  ones. They hold 1,000 events each meanwhile and drop newer ones beyond that.
 - The `logs` trait can't check its `sinks` against the platform's when it is applied, since a definition can't read the
   addon's parameters. The gate refuses an unknown one, and says so in its log.
 - Disabling the addon leaves the `vector.dev/collector=dedicated` label on a dedicated agent's namespace, so enabling it
