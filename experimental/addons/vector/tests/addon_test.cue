@@ -24,6 +24,8 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 						type:                           "kubernetes_logs"
 						extra_namespace_label_selector: "vector.dev/collector!=dedicated"
 						extra_label_selector:           "vector.dev/collect!=false"
+						// A new pod's logs, and a new agent's, are read within 5 seconds, not Vector's minute.
+						glob_minimum_cooldown_ms: 5000
 					}
 					// Pipelines are app_*, which must match something.
 					transforms: app__none: {type: "filter", inputs: ["k8s"], condition: "false"}
