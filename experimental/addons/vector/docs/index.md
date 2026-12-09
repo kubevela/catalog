@@ -185,7 +185,8 @@ traits:
 
 Prometheus sees each metric prefixed with its namespace, and labelled with the namespace, app and component, which the
 gate sets itself, so no team can write into another's metrics. The example above, in `team-web`, makes
-`team_web_http_requests_total` and `team_web_http_bytes_sent_total`. The trait's status lists the names.
+`team_web_http_requests` and `team_web_http_bytes_sent`, as written: nothing is added to a counter's name. The trait's
+status lists the names.
 
 The agents carry `prometheus.io/scrape` annotations. For prometheus-operator, `podMonitor=true` makes a PodMonitor for
 them:
@@ -195,8 +196,7 @@ vela addon upgrade vector podMonitor=true
 ```
 
 Every node's agent serves only what it counted on that node, so query the sum across them:
-`sum by (status) (rate(team_web_http_requests_total[5m]))`. A metric no log has fed for five minutes is dropped from the
-agent, as Vector's exporter does.
+`sum by (status) (rate(team_web_http_requests[5m]))`.
 
 ## An aggregator of your own
 
