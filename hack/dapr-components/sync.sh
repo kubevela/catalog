@@ -7,8 +7,9 @@
 #
 #   definitions/<block>.cue   one definition per building block (state-store, pubsub, binding, secret-store,
 #                             config-store), whole, from hack/dapr-components/block.cue: type, a choice of the block's
-#                             stable and beta components, and metadata, each one's fields typed under a CUE if, a
-#                             sensitive field taking only a secret reference
+#                             stable and beta components, and metadata, each one's fields typed under a CUE if and
+#                             labelled from their names (a choice field's choices too), a sensitive field taking only
+#                             a secret reference
 #   definitions/component.cue between its markers: the stable and beta middleware and binary stores, typed the same
 #                             way, and _other, what the schema says of every alpha component, which type other names,
 #                             so its metadata is checked too
@@ -37,7 +38,7 @@ while [ $# -gt 0 ]; do
 		shift
 		;;
 	-h | --help)
-		sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -165,6 +166,36 @@ def ctype(f):
         return " | ".join(q(str(v)) for v in f["allowedValues"])
     return {"bool": "bool", "number": "number"}.get(f.get("type"), "string")
 
+# How a word of a field name or choice is written in a label, by its lower case: acronyms and brand names.
+WORDS = {"acl": "ACL", "ad": "AD", "addr": "Address", "api": "API", "arn": "ARN", "aws": "AWS", "awsiam": "AWS IAM",
+         "azure": "Azure", "bcc": "BCC", "ca": "CA", "cc": "CC", "cf": "Cloudflare", "conn": "Connection",
+         "conns": "Connections", "dapr": "Dapr", "db": "DB", "fifo": "FIFO", "gcp": "GCP", "http": "HTTP",
+         "https": "HTTPS", "iam": "IAM", "id": "ID", "ids": "IDs", "json": "JSON", "jwks": "JWKS", "jwt": "JWT",
+         "kid": "Key ID", "kv": "KV", "len": "Length", "lz4": "LZ4", "mongodb": "MongoDB", "msp": "MSP",
+         "mtls": "mTLS", "nats": "NATS", "oauth": "OAuth", "oauth2": "OAuth2", "ocid": "OCID", "oidc": "OIDC",
+         "opentracing": "OpenTracing", "pem": "PEM", "postgresql": "PostgreSQL", "pubsub": "Pub/Sub", "qos": "QoS",
+         "redis": "Redis", "sasl": "SASL", "sec": "Seconds", "sid": "SID", "sql": "SQL", "sqs": "SQS", "ssl": "SSL",
+         "sts": "STS", "tcp": "TCP", "tls": "TLS", "ttl": "TTL", "uri": "URI", "url": "URL", "uuid": "UUID",
+         "wal": "WAL", "x509": "X509"}
+# Labels for names whose words the case doesn't mark.
+NAMES = {"contenttype": "Content Type", "disableReDelivery": "Disable Redelivery",
+         "errorIfNot2XX": "Error If Not 2XX", "hostaddr": "Host Address", "input,output": "Input and Output",
+         "oauth2TokenCAPEM": "OAuth2 Token CA PEM", "open_ai": "OpenAI", "readconcern": "Read Concern",
+         "requesttimeout": "Request Timeout", "roundrobin": "Round Robin", "writeconcern": "Write Concern",
+         "x-consistent-hash": "Consistent Hash"}
+
+def words(n):
+    """A field name or choice as a label: its camel case, snake case or kebab case words, each capitalised or
+    written as WORDS has it. A choice such as SHA-256 keeps its hyphen."""
+    if n in NAMES:
+        return NAMES[n]
+    if re.match(r"^[A-Z]+-[0-9]+$", n):
+        return n
+    out = []
+    for w in re.findall(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+[0-9]*|[A-Z]+[0-9]*|[0-9]+", n):
+        out.append(WORDS.get(w.lower(), w[0].upper() + w[1:]))
+    return " ".join(out)
+
 def field_lines(f, ind):
     lines = []
     usage = sentence(f.get("description"))
@@ -172,6 +203,14 @@ def field_lines(f, ind):
     if d and not sensitive(f):
         usage = (usage + " " if usage else "") + "Default: %s" % d
     lines.append("%s// +usage=%s" % (ind, usage or f["name"]))
+    if not f["name"].startswith("<"):
+        lines.append("%s// +ui:label=%s" % (ind, words(f["name"])))
+    if f.get("allowedValues") and not sensitive(f):
+        for v in f["allowedValues"]:
+            v = str(v)
+            # The hint splits a choice from its label at the first colon.
+            if ":" not in v and v == v.strip() and words(v) != v:
+                lines.append("%s// +ui:optionLabel=%s:%s" % (ind, v, words(v)))
     ex = short(f.get("example") or "", 60)
     if ex and not sensitive(f) and not f.get("allowedValues") and f.get("type") not in ("bool", "number"):
         lines.append("%s// +ui:placeholder=%s" % (ind, ex))

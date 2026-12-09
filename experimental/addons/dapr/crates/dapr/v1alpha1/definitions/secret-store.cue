@@ -119,114 +119,158 @@ template: {
 		metadata: close({
 			if type == "aws.secretsmanager" {
 				// +usage=The Secrets manager endpoint.
+				// +ui:label=Endpoint
 				// +ui:placeholder=http://localhost:4566
 				endpoint?: string
 				// +usage=A boolean value to indicate if the secrets with multiple key/values should break keys out.
+				// +ui:label=Multiple Key Values Per Secret
 				multipleKeyValuesPerSecret?: bool
 				// +usage=The AWS Region where the AWS resource is deployed to.
+				// +ui:label=Region
 				// +ui:placeholder=us-east-1
 				region?: string
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Region
 				// +ui:placeholder=us-east-1
 				awsRegion?: string
 				// +usage=AWS access key associated with an IAM account
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 				// +usage=The secret key associated with the access key
+				// +ui:label=Secret Key
 				secretKey?: #SecretRef
 				// +usage=AWS session token to use.
+				// +ui:label=Session Token
 				sessionToken?: #SecretRef
 				// +usage=IAM role that has access to AWS resource.
+				// +ui:label=Assume Role ARN
 				// +ui:placeholder=arn:aws:iam::123456789:role/mskRole
 				assumeRoleArn?: string
 				// +usage=The session name for assuming a role. Default: DaprDefaultSession
+				// +ui:label=Session Name
 				// +ui:placeholder=MyAppSession
 				sessionName?: string
 				// +usage=ARN of the AWS Trust Anchor in the AWS account granting trust to the Dapr Certificate Authority.
+				// +ui:label=Trust Anchor ARN
 				trustAnchorArn?: string
 				// +usage=ARN of the AWS IAM Profile in the trusting AWS account.
+				// +ui:label=Trust Profile ARN
 				trustProfileArn?: string
 			}
 			if type == "azure.keyvault" {
 				// +usage=The Azure Key Vault name.
+				// +ui:label=Vault Name
 				// +ui:placeholder=mykeyvault
 				vaultName: string
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "hashicorp.vault" {
 				// +usage=The address of the Vault server. Default: https://127.0.0.1:8200
+				// +ui:label=Vault Address
 				// +ui:placeholder=https://127.0.0.1:8200
 				vaultAddr?: string
 				// +usage=The inlined contents of the CA certificate to use, in PEM format.
+				// +ui:label=CA PEM
 				caPem?: string
 				// +usage=The path to a folder holding the CA certificate file to use, in PEM format.
+				// +ui:label=CA Path
 				// +ui:placeholder=path/to/cacert/holding/folder
 				caPath?: string
 				// +usage=The path to the CA certificate to use, in PEM format.
+				// +ui:label=CA Cert
 				// +ui:placeholder=path/to/cacert.pem
 				caCert?: string
 				// +usage=Skip TLS verification. Default: false
+				// +ui:label=Skip Verify
 				// +ui:placeholder=true
 				skipVerify?: string
 				// +usage=The name of the server requested during TLS handshake in order to support virtual hosting.
+				// +ui:label=TLS Server Name
 				// +ui:placeholder=tls-server
 				tlsServerName?: string
 				// +usage=The prefix in vault. Default: dapr
+				// +ui:label=Vault KV Prefix
 				// +ui:placeholder=myprefix
 				vaultKVPrefix?: string
 				// +usage=If false, vaultKVPrefix is forced to be empty.
+				// +ui:label=Vault KV Use Prefix
 				vaultKVUsePrefix?: bool
 				// +usage=The engine path in vault. Default: secret
+				// +ui:label=Engine Path
 				// +ui:placeholder=kv
 				enginePath?: string
 				// +usage=Vault value type. Default: map
+				// +ui:label=Vault Value Type
 				// +ui:placeholder=map
 				vaultValueType?: string
 				// +usage=Authentication method. Default: token
+				// +ui:label=Vault Auth Method
+				// +ui:optionLabel=token:Token
+				// +ui:optionLabel=kubernetes:Kubernetes
 				vaultAuthMethod?: "token" | "kubernetes"
 				// +usage=Token for authentication within Vault.
+				// +ui:label=Vault Token
 				vaultToken?: #SecretRef
 				// +usage=Path to file containing token.
+				// +ui:label=Vault Token Mount Path
 				// +ui:placeholder=path/to/file
 				vaultTokenMountPath?: string
 				// +usage=The Vault role to authenticate as.
+				// +ui:label=Vault Kubernetes Role
 				// +ui:placeholder=my-app-role
 				vaultKubernetesRole?: string
 				// +usage=The mount path of the Kubernetes auth method in Vault. Default: kubernetes
+				// +ui:label=Vault Kubernetes Mount Path
 				// +ui:placeholder=kubernetes
 				vaultKubernetesMountPath?: string
 				// +usage=Path to the Kubernetes service account token.
+				// +ui:label=Vault Service Account Token Path
 				// +ui:placeholder=/var/run/secrets/kubernetes.io/serviceaccount/token
 				vaultServiceAccountTokenPath?: string
 			}
 			if type == "local.env" {
 				// +usage=If set, limits operations to environmental variables with the given prefix.
+				// +ui:label=Prefix
 				// +ui:placeholder=MYAPP_
 				prefix?: string
 			}
 			if type == "local.file" {
 				// +usage=Path to the JSON file containing secrets.
+				// +ui:label=Secrets File
 				// +ui:placeholder=secrets.json
 				secretsFile: string
 				// +usage=Separator used for nested keys in the JSON file. Default: :
+				// +ui:label=Nested Separator
 				// +ui:placeholder=:
 				nestedSeparator?: string
 				// +usage=If true, enables multiple key-values per secret feature. Default: false
+				// +ui:label=Multi Valued
 				multiValued?: bool
 			}
 		})

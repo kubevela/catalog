@@ -115,205 +115,296 @@ template: {
 		metadata: close({
 			if type == "postgresql" {
 				// +usage=Timeout for all database operations. Default: 20s
+				// +ui:label=Timeout
 				// +ui:placeholder=30s
 				timeout?: string
 				// +usage=The table name for configuration information.
+				// +ui:label=Table
 				// +ui:placeholder=configTable
 				table: string
 				// +usage=The PostgreSQL NOTIFY channel name for configuration change notifications.
+				// +ui:label=Notify Channel
 				// +ui:placeholder=config
 				notifyChannel?: string
 				// +usage=Max idle time before unused connections are automatically closed in the connection pool.
+				// +ui:label=Connection Max Idle Time
 				// +ui:placeholder=5m
 				connectionMaxIdleTime?: string
 				// +usage=Maximum number of connections pooled by this component. Default: 0
+				// +ui:label=Max Connections
 				maxConns?: number
 				// +usage=Controls the default mode for executing queries.
+				// +ui:label=Query Exec Mode
+				// +ui:optionLabel=cache_statement:Cache Statement
+				// +ui:optionLabel=cache_describe:Cache Describe
+				// +ui:optionLabel=describe_exec:Describe Exec
+				// +ui:optionLabel=exec:Exec
+				// +ui:optionLabel=simple_protocol:Simple Protocol
 				queryExecMode?: "cache_statement" | "cache_describe" | "describe_exec" | "exec" | "simple_protocol"
 				// +usage=The host of the PostgreSQL database
+				// +ui:label=Host
 				// +ui:placeholder=localhost
 				host?: string
 				// +usage=The host address of the PostgreSQL database
+				// +ui:label=Host Address
 				// +ui:placeholder=127.0.0.1
 				hostaddr?: string
 				// +usage=The port of the PostgreSQL database
+				// +ui:label=Port
 				// +ui:placeholder=5432
 				port?: string
 				// +usage=The database of the PostgreSQL database
+				// +ui:label=Database
 				// +ui:placeholder=postgres
 				database?: string
 				// +usage=The user of the PostgreSQL database
+				// +ui:label=User
 				// +ui:placeholder=postgres
 				user?: string
 				// +usage=The password of the PostgreSQL database
+				// +ui:label=Password
 				password?: #SecretRef
 				// +usage=The path to the SSL root certificate file
+				// +ui:label=SSL Root Cert
 				// +ui:placeholder=/path/to/ssl/root/cert.pem
 				sslRootCert?: string
 				// +usage=The connection string for the PostgreSQL database
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=Must be set to `true` to enable the component to retrieve access tokens from Azure AD.
+				// +ui:label=Use Azure AD
 				useAzureAD?: bool
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 				// +usage=Must be set to `true` to enable the component to retrieve access tokens from AWS IAM.
+				// +ui:label=Use AWS IAM
 				useAWSIAM?: bool
 				// +usage=Deprecated as of Dapr 1.17.
+				// +ui:label=AWS Access Key
 				// +ui:placeholder=AKIAIOSFODNN7EXAMPLE
 				awsAccessKey?: string
 				// +usage=Deprecated as of Dapr 1.17.
+				// +ui:label=AWS Secret Key
 				awsSecretKey?: #SecretRef
 				// +usage=The AWS Region where the AWS resource is deployed to.
+				// +ui:label=Region
 				// +ui:placeholder=us-east-1
 				region?: string
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Region
 				// +ui:placeholder=us-east-1
 				awsRegion?: string
 				// +usage=AWS access key associated with an IAM account
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 				// +usage=The secret key associated with the access key
+				// +ui:label=Secret Key
 				secretKey?: #SecretRef
 				// +usage=AWS session token to use.
+				// +ui:label=Session Token
 				sessionToken?: #SecretRef
 				// +usage=IAM role that has access to AWS resource.
+				// +ui:label=Assume Role ARN
 				// +ui:placeholder=arn:aws:iam::123456789:role/mskRole
 				assumeRoleArn?: string
 				// +usage=The session name for assuming a role. Default: DaprDefaultSession
+				// +ui:label=Session Name
 				// +ui:placeholder=MyAppSession
 				sessionName?: string
 				// +usage=ARN of the AWS Trust Anchor in the AWS account granting trust to the Dapr Certificate Authority.
+				// +ui:label=Trust Anchor ARN
 				trustAnchorArn?: string
 				// +usage=ARN of the AWS IAM Profile in the trusting AWS account.
+				// +ui:label=Trust Profile ARN
 				trustProfileArn?: string
 			}
 			if type == "redis" {
 				// +usage=Connection-string for the Redis host.
+				// +ui:label=Redis Host
 				// +ui:placeholder=redis-master.default.svc.cluster.local:6379
 				redisHost: string
 				// +usage=The Redis port.
+				// +ui:label=Redis Port
 				// +ui:placeholder=6379
 				redisPort?: string
 				// +usage=If the Redis instance supports TLS; can be configured to be enabled or disabled. Default: false
+				// +ui:label=Enable TLS
 				enableTLS?: bool
 				// +usage=Skip TLS certificate verification (insecure). Default: false
+				// +ui:label=Insecure Skip TLS Verify
 				insecureSkipTLSVerify?: bool
 				// +usage=Client certificate for Redis host.
+				// +ui:label=Client Cert
 				clientCert?: string
 				// +usage=Client key for Redis host.
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 				// +usage=Maximum number of retries before giving up. Default: 3
+				// +ui:label=Redis Max Retries
 				redisMaxRetries?: number
 				// +usage=Minimum backoff for Redis commands between each retry. Default: 8ms
+				// +ui:label=Redis Min Retry Interval
 				// +ui:placeholder=-1
 				redisMinRetryInterval?: string
 				// +usage=Maximum backoff for Redis commands between each retry. Default: 2s
+				// +ui:label=Redis Max Retry Interval
 				// +ui:placeholder=-1
 				redisMaxRetryInterval?: string
 				// +usage=Enables failover configuration. Default: false
+				// +ui:label=Failover
 				failover?: bool
 				// +usage=The Redis sentinel master name.
+				// +ui:label=Sentinel Master Name
 				// +ui:placeholder=mymaster
 				sentinelMasterName?: string
 				// +usage=Database selected after connecting to Redis. Default: 0
+				// +ui:label=Redis DB
 				redisDB?: number
 				// +usage=Redis service type. Default: node
+				// +ui:label=Redis Type
+				// +ui:optionLabel=node:Node
+				// +ui:optionLabel=cluster:Cluster
 				redisType?: "node" | "cluster"
 				// +usage=Dial timeout for establishing new connections. Default: 5s
+				// +ui:label=Dial Timeout
 				// +ui:placeholder=10s
 				dialTimeout?: string
 				// +usage=Timeout for socket reads. Default: 3s
+				// +ui:label=Read Timeout
 				// +ui:placeholder=10s
 				readTimeout?: string
 				// +usage=Timeout for socket writes.
+				// +ui:label=Write Timeout
 				// +ui:placeholder=3s
 				writeTimeout?: string
 				// +usage=Maximum number of socket connections.
+				// +ui:label=Pool Size
 				poolSize?: number
 				// +usage=Amount of time client waits for a connection if all connections are busy before returning an error.
+				// +ui:label=Pool Timeout
 				// +ui:placeholder=5s
 				poolTimeout?: string
 				// +usage=Connection age at which the client retires (closes) the connection.
+				// +ui:label=Max Connection Age
 				// +ui:placeholder=30m
 				maxConnAge?: string
 				// +usage=Minimum number of idle connections to keep open in order to avoid the performance degradation associated with creating new connections. Default: 0
+				// +ui:label=Min Idle Connections
 				minIdleConns?: number
 				// +usage=Frequency of idle checks made by idle connections reaper. Default: 1m
+				// +ui:label=Idle Check Frequency
 				// +ui:placeholder=-1
 				idleCheckFrequency?: string
 				// +usage=Amount of time after which the client closes idle connections. Default: 5m
+				// +ui:label=Idle Timeout
 				// +ui:placeholder=10m
 				idleTimeout?: string
 				// +usage=Username for Redis host.
+				// +ui:label=Redis Username
 				// +ui:placeholder=my-username
 				redisUsername?: string
 				// +usage=Password for Redis host.
+				// +ui:label=Redis Password
 				redisPassword?: #SecretRef
 				// +usage=Username for Redis Sentinel.
+				// +ui:label=Sentinel Username
 				// +ui:placeholder=my-sentinel-username
 				sentinelUsername?: string
 				// +usage=Password for Redis Sentinel.
+				// +ui:label=Sentinel Password
 				sentinelPassword?: #SecretRef
 				// +usage=If set to true, enables OIDC private_key_jwt authentication. Default: false
+				// +ui:label=Use OIDC
 				useOIDC?: bool
 				// +usage=URL of the OAuth2 identity provider access token endpoint.
+				// +ui:label=OIDC Token Endpoint
 				// +ui:placeholder=https://identity.example.com/v1/token
 				oidcTokenEndpoint?: string
 				// +usage=The OAuth2 client ID that has been provisioned in the identity provider.
+				// +ui:label=OIDC Client ID
 				// +ui:placeholder=my-client-id
 				oidcClientID?: string
 				// +usage=PEM-encoded X.509 certificate paired with the client assertion signing key.
+				// +ui:label=OIDC Client Assertion Cert
 				// +ui:placeholder=-----BEGIN CERTIFICATE-----\n...
 				oidcClientAssertionCert?: string
 				// +usage=PEM-encoded RSA private key used to sign the client assertion.
+				// +ui:label=OIDC Client Assertion Key
 				oidcClientAssertionKey?: #SecretRef
 				// +usage=Optional OAuth2 resource parameter to include in the token request when required by the identity provider.
+				// +ui:label=OIDC Resource
 				// +ui:placeholder=URI:RS-12345-API
 				oidcResource?: string
 				// +usage=Overrides the JWT client assertion audience (aud).
+				// +ui:label=OIDC Audience
 				// +ui:placeholder=https://identity.example.com/realms/local
 				oidcAudience?: string
 				// +usage=Comma-delimited list of OAuth2/OIDC scopes to request with the access token. Default: openid
+				// +ui:label=OIDC Scopes
 				// +ui:placeholder=openid,redis-prod
 				oidcScopes?: string
 				// +usage=The JWT key ID (kid) header to use for the client assertion, when required by the identity provider (for example, the thumbprint of the...
+				// +ui:label=OIDC Key ID
 				// +ui:placeholder=1234567890
 				oidcKid?: string
 				// +usage=PEM-encoded CA certificate used to verify the TLS connection to the token endpoint.
+				// +ui:label=OIDC CA Cert
 				// +ui:placeholder=-----BEGIN CERTIFICATE-----\n...
 				oidcCACert?: string
 				// +usage=If set, enables authentication to Azure Cache for Redis using Microsoft EntraID. Default: false
+				// +ui:label=Use Entra ID
 				useEntraID?: bool
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 		})

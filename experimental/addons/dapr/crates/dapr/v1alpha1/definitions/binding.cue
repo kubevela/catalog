@@ -136,1087 +136,1578 @@ template: {
 		metadata: close({
 			if type == "alicloud.tablestore" {
 				// +usage=The Table Store endpoint
+				// +ui:label=Endpoint
 				// +ui:placeholder=https://your-instance.cn-hangzhou.ots.aliyuncs.com
 				endpoint: string
 				// +usage=The Table Store instance name
+				// +ui:label=Instance Name
 				// +ui:placeholder=instance-name
 				instanceName: string
 				// +usage=The table name to write to
+				// +ui:label=Table Name
 				// +ui:placeholder=table-name
 				tableName: string
 				// +usage=The AliCloud access key ID
+				// +ui:label=Access Key ID
 				// +ui:placeholder=access-key-id
 				accessKeyID?: string
 				// +usage=The AliCloud access key secret
+				// +ui:label=Access Key Secret
 				accessKeySecret?: #SecretRef
 				// +usage=The AliCloud access key
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 			}
 			if type == "kafka" {
 				// +usage=A comma-separated list of topics to subscribe to.
+				// +ui:label=Topics
 				// +ui:placeholder=mytopic1,topic2
 				topics?: string
 				// +usage=A comma-separated list of Kafka brokers.
+				// +ui:label=Brokers
 				// +ui:placeholder=localhost:9092,dapr-kafka.myapp.svc.cluster.local:9093
 				brokers: string
 				// +usage=The topic to publish to.
+				// +ui:label=Publish Topic
 				// +ui:placeholder=mytopic
 				publishTopic: string
 				// +usage=A kafka consumer group to listen on.
+				// +ui:label=Consumer Group
 				// +ui:placeholder=group1
 				consumerGroup?: string
 				// +usage=The interval for the client connection's topic metadata to be refreshed with the broker as a Go duration. Default: 9m
+				// +ui:label=Client Connection Topic Metadata Refresh Interval
 				// +ui:placeholder=4m
 				clientConnectionTopicMetadataRefreshInterval?: string
 				// +usage=The max amount of time for the client connection to be kept alive with the broker, as a Go duration, before closing the connection. Default: 0
+				// +ui:label=Client Connection Keep Alive Interval
 				// +ui:placeholder=4m
 				clientConnectionKeepAliveInterval?: string
 				// +usage=A user-provided string sent with every request to the Kafka brokers for logging, debugging, and auditing purposes. Default: sarama
+				// +ui:label=Client ID
 				// +ui:placeholder=my-dapr-app
 				clientID?: string
 				// +usage=The initial offset to use if no offset was previously committed. Default: newest
+				// +ui:label=Initial Offset
+				// +ui:optionLabel=newest:Newest
+				// +ui:optionLabel=oldest:Oldest
 				initialOffset?: "newest" | "oldest"
 				// +usage=The maximum size in bytes allowed for a single Kafka message. Default: 1024
+				// +ui:label=Max Message Bytes
 				maxMessageBytes?: number
 				// +usage=The interval between retries when attempting to consume topics. Default: 100ms
+				// +ui:label=Consume Retry Interval
 				// +ui:placeholder=200ms
 				consumeRetryInterval?: string
 				// +usage=Disables consumer retry by setting this to "false". Default: false
+				// +ui:label=Consume Retry Enabled
 				consumeRetryEnabled?: bool
 				// +usage=The interval between heartbeats to the consumer coordinator. Default: 3s
+				// +ui:label=Heartbeat Interval
 				// +ui:placeholder=5s
 				heartbeatInterval?: string
 				// +usage=The maximum time between heartbeats before the consumer is considered inactive and will timeout. Default: 10s
+				// +ui:label=Session Timeout
 				// +ui:placeholder=20s
 				sessionTimeout?: string
 				// +usage=Kafka cluster version. Default: 2.0.0.0
+				// +ui:label=Version
 				// +ui:placeholder=0.10.2.0
 				version?: string
 				// +usage=Skip TLS verification. Default: false
+				// +ui:label=Skip Verify
 				skipVerify?: bool
 				// +usage=Disable TLS for transport security. Default: false
+				// +ui:label=Disable TLS
 				disableTls?: bool
 				// +usage=The Schema Registry URL.
+				// +ui:label=Schema Registry URL
 				// +ui:placeholder=http://localhost:8081
 				schemaRegistryURL?: string
 				// +usage=The Schema Registry credentials API Key.
+				// +ui:label=Schema Registry API Key
 				schemaRegistryAPIKey?: #SecretRef
 				// +usage=The Schema Registry credentials API Secret.
+				// +ui:label=Schema Registry API Secret
 				schemaRegistryAPISecret?: #SecretRef
 				// +usage=Enables caching for schemas. Default: true
+				// +ui:label=Schema Caching Enabled
 				schemaCachingEnabled?: bool
 				// +usage=The TTL for schema caching when publishing a message with latest schema available. Default: 5m
+				// +ui:label=Schema Latest Version Cache TTL
 				// +ui:placeholder=5m
 				schemaLatestVersionCacheTTL?: string
 				// +usage=Enables URL escaping of the message header values. Default: false
+				// +ui:label=Escape Headers
 				escapeHeaders?: bool
 				// +usage=Enables Avro JSON schema for serialization. Default: false
+				// +ui:label=Use Avro JSON
 				useAvroJSON?: bool
 				// +usage=Enables message compression. Default: none
+				// +ui:label=Compression
 				// +ui:placeholder=gzip
 				compression?: string
 				// +usage=The strategy to use for consumer group rebalancing. Default: range
+				// +ui:label=Consumer Group Rebalance Strategy
+				// +ui:optionLabel=range:Range
+				// +ui:optionLabel=sticky:Sticky
+				// +ui:optionLabel=roundrobin:Round Robin
 				consumerGroupRebalanceStrategy?: "range" | "sticky" | "roundrobin"
 				// +usage=A regular expression to exclude keys from being converted to/from headers from/to metadata to avoid unwanted downstream side effects.
+				// +ui:label=Exclude Header Meta Regex
 				// +ui:placeholder=^rawPayload|valueSchemaType$
 				excludeHeaderMetaRegex?: string
 				// +usage=The maximum duration to wait for the initial TCP connection to a broker to be established. Default: 30s
+				// +ui:label=Dial Timeout
 				// +ui:placeholder=10s
 				dialTimeout?: string
 				// +usage=The maximum duration to wait for a response from a broker after sending a request. Default: 30s
+				// +ui:label=Read Timeout
 				// +ui:placeholder=10s
 				readTimeout?: string
 				// +usage=The maximum duration to wait for a request to be transmitted to a broker. Default: 30s
+				// +ui:label=Write Timeout
 				// +ui:placeholder=10s
 				writeTimeout?: string
 				// +usage=The per-request timeout for metadata refresh operations. Default: 0
+				// +ui:label=Metadata Timeout
 				// +ui:placeholder=5s
 				metadataTimeout?: string
 				// +usage=The number of partition replicas that must acknowledge a produce request before it is considered successful. Default: all
+				// +ui:label=Producer Required Acks
 				// +ui:placeholder=local
 				producerRequiredAcks?: string
 				// +usage=The maximum number of times to retry sending a message before giving up. Default: 5
+				// +ui:label=Producer Retry Max
 				producerRetryMax?: number
 				// +usage=When true, every publish is wrapped in a Kafka transaction on an idempotent producer: an aborted publish is never visible to consumers... Default: false
+				// +ui:label=Producer Transactions Enabled
 				producerTransactionsEnabled?: bool
 				// +usage=Prefix for the producer transactional.id when producerTransactionsEnabled is true.
+				// +ui:label=Transactional ID Prefix
 				// +ui:placeholder=my-app
 				transactionalIdPrefix?: string
 				// +usage=Isolation level for consumers. Default: read_uncommitted
+				// +ui:label=Consumer Isolation Level
+				// +ui:optionLabel=read_uncommitted:Read Uncommitted
+				// +ui:optionLabel=read_committed:Read Committed
 				consumerIsolationLevel?: "read_uncommitted" | "read_committed"
 				// +usage=Not supported for the Kafka binding: setting it to true fails at init. Default: false
+				// +ui:label=Consumer Transactions Enabled
 				consumerTransactionsEnabled?: bool
 				// +usage=Transaction timeout requested from the broker when producerTransactionsEnabled is true. Default: 60s
+				// +ui:label=Transaction Timeout
 				// +ui:placeholder=90s
 				transactionTimeout?: string
 				// +usage=Indicates the direction of the binding component.
+				// +ui:label=Direction
+				// +ui:optionLabel=input:Input
+				// +ui:optionLabel=output:Output
+				// +ui:optionLabel=input,output:Input and Output
 				direction?: "input" | "output" | "input,output"
 				// +usage=Specifies a custom route for incoming events.
+				// +ui:label=Route
 				// +ui:placeholder=/custom-path
 				route?: string
 				// +usage=Authentication type.
+				// +ui:label=Auth Type
+				// +ui:optionLabel=oidc:OIDC
+				// +ui:optionLabel=oidc_private_key_jwt:OIDC Private Key JWT
+				// +ui:optionLabel=password:Password
+				// +ui:optionLabel=mtls:mTLS
+				// +ui:optionLabel=none:None
+				// +ui:optionLabel=awsiam:AWS IAM
 				authType?: "oidc" | "oidc_private_key_jwt" | "password" | "mtls" | "none" | "awsiam"
 				// +usage=URL of the OAuth2 identity provider access token endpoint.
+				// +ui:label=OIDC Token Endpoint
 				// +ui:placeholder=https://identity.example.com/v1/token
 				oidcTokenEndpoint?: string
 				// +usage=The OAuth2 client ID that has been provisioned in the identity provider.
+				// +ui:label=OIDC Client ID
 				// +ui:placeholder=my-client-id
 				oidcClientID?: string
 				// +usage=The OAuth2 client secret that has been provisioned in the identity provider.
+				// +ui:label=OIDC Client Secret
 				oidcClientSecret?: #SecretRef
 				// +usage=Comma-delimited list of OAuth2/OIDC scopes to request with the access token. Default: openid
+				// +ui:label=OIDC Scopes
 				// +ui:placeholder=openid,kafka-prod
 				oidcScopes?: string
 				// +usage=String containing a JSON-encoded dictionary of OAuth2/OIDC extensions to request with the access token.
+				// +ui:label=OIDC Extensions
 				// +ui:placeholder={"cluster":"kafka","poolid":"kafkapool"}
 				oidcExtensions?: string
 				// +usage=PEM-encoded X.509 certificate used to advertise the client certificate in the x5c header.
+				// +ui:label=OIDC Client Assertion Cert
 				// +ui:placeholder=-----BEGIN CERTIFICATE-----\n...
 				oidcClientAssertionCert?: string
 				// +usage=PEM-encoded private key used to sign the client certificate.
+				// +ui:label=OIDC Client Assertion Key
 				oidcClientAssertionKey?: #SecretRef
 				// +usage=Optional OAuth2 resource (audience) parameter to include in the token request when required by the identity provider.
+				// +ui:label=OIDC Resource
 				// +ui:placeholder=api://kafka
 				oidcResource?: string
 				// +usage=Overrides the JWT client assertion audience (aud).
+				// +ui:label=OIDC Audience
 				oidcAudience?: string
 				// +usage=The JWT key ID (kid) to use for the client assertion.
+				// +ui:label=OIDC Key ID
 				// +ui:placeholder=1234567890
 				oidcKid?: string
 				// +usage=The SASL username.
+				// +ui:label=SASL Username
 				// +ui:placeholder=myuser
 				saslUsername?: string
 				// +usage=The SASL password.
+				// +ui:label=SASL Password
 				saslPassword?: #SecretRef
 				// +usage=The SASL authentication mechanism to use. Default: PLAINTEXT
+				// +ui:label=SASL Mechanism
 				saslMechanism?: "SHA-512" | "SHA-256" | "PLAINTEXT"
 				// +usage=Certificate authority certificate.
+				// +ui:label=CA Cert
 				caCert?: string
 				// +usage=Client certificate.
+				// +ui:label=Client Cert
 				clientCert?: string
 				// +usage=Client key.
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Access Key
 				// +ui:placeholder=AKIAIOSFODNN7EXAMPLE
 				awsAccessKey?: string
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Secret Key
 				awsSecretKey?: #SecretRef
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Session Token
 				awsSessionToken?: #SecretRef
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS IAM Role ARN
 				// +ui:placeholder=arn:aws:iam::123456789:role/mskRole
 				awsIamRoleArn?: string
 				// +usage=This maintains backwards compatibility with existing fields. Default: DaprDefaultSession
+				// +ui:label=AWS STS Session Name
 				// +ui:placeholder=MyAppSession
 				awsStsSessionName?: string
 				// +usage=The AWS Region where the AWS resource is deployed to.
+				// +ui:label=Region
 				// +ui:placeholder=us-east-1
 				region?: string
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Region
 				// +ui:placeholder=us-east-1
 				awsRegion?: string
 				// +usage=AWS access key associated with an IAM account
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 				// +usage=The secret key associated with the access key
+				// +ui:label=Secret Key
 				secretKey?: #SecretRef
 				// +usage=AWS session token to use.
+				// +ui:label=Session Token
 				sessionToken?: #SecretRef
 				// +usage=IAM role that has access to AWS resource.
+				// +ui:label=Assume Role ARN
 				// +ui:placeholder=arn:aws:iam::123456789:role/mskRole
 				assumeRoleArn?: string
 				// +usage=The session name for assuming a role. Default: DaprDefaultSession
+				// +ui:label=Session Name
 				// +ui:placeholder=MyAppSession
 				sessionName?: string
 				// +usage=ARN of the AWS Trust Anchor in the AWS account granting trust to the Dapr Certificate Authority.
+				// +ui:label=Trust Anchor ARN
 				trustAnchorArn?: string
 				// +usage=ARN of the AWS IAM Profile in the trusting AWS account.
+				// +ui:label=Trust Profile ARN
 				trustProfileArn?: string
 			}
 			if type == "aws.dynamodb" {
 				// +usage=The DynamoDB table name
+				// +ui:label=Table
 				// +ui:placeholder=my-table
 				table: string
 				// +usage=The DynamoDB endpoint URL
+				// +ui:label=Endpoint
 				// +ui:placeholder=http://localhost:8000
 				endpoint?: string
 				// +usage=The AWS access key
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 				// +usage=The AWS secret key
+				// +ui:label=Secret Key
 				secretKey?: #SecretRef
 				// +usage=The AWS session token
+				// +ui:label=Session Token
 				sessionToken?: #SecretRef
 				// +usage=The AWS region
+				// +ui:label=Region
 				// +ui:placeholder=us-east-1
 				region?: string
 			}
 			if type == "aws.s3" {
 				// +usage=The name of the S3 bucket to write to.
+				// +ui:label=Bucket
 				// +ui:placeholder=bucket
 				bucket: string
 				// +usage=AWS endpoint for the component to use, to connect to S3-compatible services or emulators.
+				// +ui:label=Endpoint
 				// +ui:placeholder=http://localhost:4566
 				endpoint?: string
 				// +usage=Currently Amazon S3 SDK supports virtual-hosted-style and path-style access. Default: false
+				// +ui:label=Force Path Style
 				forcePathStyle?: bool
 				// +usage=Configuration to decode base64 file content before saving to bucket storage. Default: false
+				// +ui:label=Decode Base64
 				decodeBase64?: bool
 				// +usage=Configuration to encode base64 file content before returning the content. Default: false
+				// +ui:label=Encode Base64
 				encodeBase64?: bool
 				// +usage=Allows to connect to non-`https://` endpoints. Default: false
+				// +ui:label=Disable SSL
 				disableSSL?: bool
 				// +usage=When connecting to `https://` endpoints, accepts self-signed or invalid certificates. Default: false
+				// +ui:label=Insecure SSL
 				insecureSSL?: bool
 				// +usage=The AWS Region where the AWS resource is deployed to.
+				// +ui:label=Region
 				// +ui:placeholder=us-east-1
 				region?: string
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Region
 				// +ui:placeholder=us-east-1
 				awsRegion?: string
 				// +usage=AWS access key associated with an IAM account
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 				// +usage=The secret key associated with the access key
+				// +ui:label=Secret Key
 				secretKey?: #SecretRef
 				// +usage=AWS session token to use.
+				// +ui:label=Session Token
 				sessionToken?: #SecretRef
 				// +usage=IAM role that has access to AWS resource.
+				// +ui:label=Assume Role ARN
 				// +ui:placeholder=arn:aws:iam::123456789:role/mskRole
 				assumeRoleArn?: string
 				// +usage=The session name for assuming a role. Default: DaprDefaultSession
+				// +ui:label=Session Name
 				// +ui:placeholder=MyAppSession
 				sessionName?: string
 				// +usage=ARN of the AWS Trust Anchor in the AWS account granting trust to the Dapr Certificate Authority.
+				// +ui:label=Trust Anchor ARN
 				trustAnchorArn?: string
 				// +usage=ARN of the AWS IAM Profile in the trusting AWS account.
+				// +ui:label=Trust Profile ARN
 				trustProfileArn?: string
 			}
 			if type == "aws.ses" {
 				// +usage=The sender email address
+				// +ui:label=Email From
 				// +ui:placeholder=sender@example.com
 				emailFrom: string
 				// +usage=The recipient email address
+				// +ui:label=Email To
 				// +ui:placeholder=recipient@example.com
 				emailTo: string
 				// +usage=The email subject
+				// +ui:label=Subject
 				// +ui:placeholder=Hello from Dapr
 				subject: string
 				// +usage=The email CC address
+				// +ui:label=Email CC
 				// +ui:placeholder=cc@example.com
 				emailCc?: string
 				// +usage=The email BCC address
+				// +ui:label=Email BCC
 				// +ui:placeholder=bcc@example.com
 				emailBcc?: string
 				// +usage=The AWS access key
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 				// +usage=The AWS secret key
+				// +ui:label=Secret Key
 				secretKey?: #SecretRef
 				// +usage=The AWS session token
+				// +ui:label=Session Token
 				sessionToken?: #SecretRef
 				// +usage=The AWS region
+				// +ui:label=Region
 				// +ui:placeholder=us-east-1
 				region?: string
 			}
 			if type == "azure.blobstorage" {
 				// +usage=The name of the container to be used for Dapr state.
+				// +ui:label=Container Name
 				// +ui:placeholder=container
 				containerName: string
 				// +usage=Optional custom endpoint URL.
+				// +ui:label=Endpoint
 				// +ui:placeholder=http://127.0.0.1:10000
 				endpoint?: string
 				// +usage=Indicates whether data in the container may be accessed publicly and the level of access. Default: none
+				// +ui:label=Public Access Level
+				// +ui:optionLabel=none:None
+				// +ui:optionLabel=blob:Blob
+				// +ui:optionLabel=container:Container
 				publicAccessLevel?: "none" | "blob" | "container"
 				// +usage=An optional prefix prepended to all blob names used by this component.
+				// +ui:label=Prefix
 				// +ui:placeholder=myprefix
 				prefix?: string
 				// +usage=Decode the blob in base64. Default: false
+				// +ui:label=Decode Base64
 				decodeBase64?: bool
 				// +usage=Specifies the maximum number of HTTP requests that will be made to retry blob operations. Default: 3
+				// +ui:label=Retry Count
 				retryCount?: number
 				// +usage=Disable entity management. Default: false
+				// +ui:label=Disable Entity Management
 				disableEntityManagement?: bool
 				// +usage=Shared access policy connection string for Blob Storage.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=The key to authenticate to the Storage Account.
+				// +ui:label=Account Key
 				accountKey?: #SecretRef
 				// +usage=The storage account name
+				// +ui:label=Account Name
 				// +ui:placeholder=mystorageaccount
 				accountName?: string
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "azure.cosmosdb" {
 				// +usage=The Cosmos DB url.
+				// +ui:label=URL
 				// +ui:placeholder=https://******.documents.azure.com:443/
 				url: string
 				// +usage=The name of the database.
+				// +ui:label=Database
 				// +ui:placeholder=OrdersDB
 				database: string
 				// +usage=The name of the collection (container).
+				// +ui:label=Collection
 				// +ui:placeholder=Orders
 				collection: string
 				// +usage=The name of the key to extract from the payload (document to be created) that is used as the partition key.
+				// +ui:label=Partition Key
 				// +ui:placeholder=OrderId
 				partitionKey: string
 				// +usage=The key to authenticate to the Cosmos DB account.
+				// +ui:label=Master Key
 				masterKey?: #SecretRef
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "azure.eventgrid" {
 				// +usage=The HTTPS endpoint of the webhook Event Grid sends events (formatted as Cloud Events) to.
+				// +ui:label=Subscriber Endpoint
 				subscriberEndpoint: string
 				// +usage=The container port that the input binding listens on when receiving events on the webhook
+				// +ui:label=Handshake Port
 				handshakePort: number
 				// +usage=The identifier of the resource to which the event subscription needs to be created or updated.
+				// +ui:label=Scope
 				// +ui:placeholder=/subscriptions/{subscriptionId}/
 				scope: string
 				// +usage=The name of the event subscription.
+				// +ui:label=Event Subscription Name
 				// +ui:placeholder=name
 				eventSubscriptionName?: string
 				// +usage=The Access Key to be used for publishing an Event Grid Event to a custom topic
+				// +ui:label=Access Key
 				accessKey: #SecretRef
 				// +usage=The topic endpoint in which this output binding should publish events
+				// +ui:label=Topic Endpoint
 				// +ui:placeholder=topic-endpoint
 				topicEndpoint: string
 				// +usage=Indicates the direction of the binding component.
+				// +ui:label=Direction
+				// +ui:optionLabel=input:Input
+				// +ui:optionLabel=output:Output
+				// +ui:optionLabel=input,output:Input and Output
 				direction?: "input" | "output" | "input,output"
 				// +usage=Specifies a custom route for incoming events.
+				// +ui:label=Route
 				// +ui:placeholder=/custom-path
 				route?: string
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "azure.eventhubs" {
 				// +usage=Enable in order processing of messages within a partition. Default: false
+				// +ui:label=Enable In Order Message Delivery
 				enableInOrderMessageDelivery?: bool
 				// +usage=Maximum number of events per partition that can be received but are not yet covered by the contiguous success checkpoint. Default: 100
+				// +ui:label=Max Concurrent Handlers
 				maxConcurrentHandlers?: number
 				// +usage=The name of the Event Hubs Consumer Group to listen on.
+				// +ui:label=Consumer ID
 				// +ui:placeholder=group1
 				consumerID: string
 				// +usage=Storage account key for the checkpoint store account.
+				// +ui:label=Storage Account Key
 				// +ui:placeholder=112233445566778899
 				storageAccountKey?: string
 				// +usage=Connection string for the checkpoint store, alternative to specifying storageAccountKey.
+				// +ui:label=Storage Connection String
 				storageConnectionString?: #SecretRef
 				// +usage=Storage account name to use for the checkpoint store.
+				// +ui:label=Storage Account Name
 				// +ui:placeholder=myeventhubstorage
 				storageAccountName: string
 				// +usage=Storage container name.
+				// +ui:label=Storage Container Name
 				// +ui:placeholder=myeventhubstoragecontainer
 				storageContainerName: string
 				// +usage=When set to true, will retrieve all message properties and include them in the returned event metadata Default: false
+				// +ui:label=Get All Message Properties
 				getAllMessageProperties?: bool
 				// +usage=Indicates the direction of the binding component.
+				// +ui:label=Direction
+				// +ui:optionLabel=input:Input
+				// +ui:optionLabel=output:Output
+				// +ui:optionLabel=input,output:Input and Output
 				direction?: "input" | "output" | "input,output"
 				// +usage=Specifies a custom route for incoming events.
+				// +ui:label=Route
 				// +ui:placeholder=/custom-path
 				route?: string
 				// +usage=Connection string for the Event Hub or the Event Hub namespace.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=The name of the Event Hubs hub ("topic").
+				// +ui:label=Event Hub
 				// +ui:placeholder=mytopic
 				eventHub?: string
 				// +usage=The Event Hub Namespace name.
+				// +ui:label=Event Hub Namespace
 				// +ui:placeholder=namespace
 				eventHubNamespace?: string
 				// +usage=Allow management of the Event Hub namespace and storage account. Default: false
+				// +ui:label=Enable Entity Management
 				enableEntityManagement?: bool
 				// +usage=Name of the resource group the Event Hub namespace is part of.
+				// +ui:label=Resource Group Name
 				// +ui:placeholder=test-rg
 				resourceGroupName?: string
 				// +usage=Azure subscription ID value.
+				// +ui:label=Subscription ID
 				// +ui:placeholder=00112233-4455-6677-8899-aabbccddeeff
 				subscriptionId?: string
 				// +usage=Number of days to retain messages for in the newly created Event Hub namespace. Default: 1
+				// +ui:label=Message Retention In Days
 				messageRetentionInDays?: number
 				// +usage=Number of partitions for the new Event Hub namespace. Default: 1
+				// +ui:label=Partition Count
 				partitionCount?: number
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "azure.servicebus.queues" {
 				// +usage=The Service Bus queue name.
+				// +ui:label=Queue Name
 				// +ui:placeholder=queuename
 				queueName: string
 				// +usage=Parameter to set the default message time to live.
+				// +ui:label=TTL In Seconds
 				ttlInSeconds?: number
 				// +usage=Maximum number of retriable errors that are processed per second. Default: 10
+				// +ui:label=Max Retriable Errors Per Seconds
 				maxRetriableErrorsPerSec?: number
 				// +usage=Minimum interval (in seconds) to wait before attempting to reconnect to Azure Service Bus in case of a connection failure. Default: 2
+				// +ui:label=Min Connection Recovery In Seconds
 				minConnectionRecoveryInSec?: number
 				// +usage=Maximum interval (in seconds) to wait before attempting to reconnect to Azure Service Bus in case of a connection failure. Default: 300
+				// +ui:label=Max Connection Recovery In Seconds
 				maxConnectionRecoveryInSec?: number
 				// +usage=Defines the maximum number of messages to be processing or in the buffer at once. Default: 1
+				// +ui:label=Max Active Messages
 				maxActiveMessages?: number
 				// +usage=Defines the maximum number of concurrent message handlers; set to `0` for unlimited. Default: 1
+				// +ui:label=Max Concurrent Handlers
 				maxConcurrentHandlers?: number
 				// +usage=Defines the frequency at which buffered message locks will be renewed. Default: 20
+				// +ui:label=Lock Renewal In Seconds
 				lockRenewalInSec?: number
 				// +usage=Timeout for all invocations to the Azure Service Bus endpoint, in seconds. Default: 60
+				// +ui:label=Timeout In Seconds
 				timeoutInSec?: number
 				// +usage=When set to true, queues and subscriptions do not get created automatically. Default: false
+				// +ui:label=Disable Entity Management
 				disableEntityManagement?: bool
 				// +usage=Defines the length in seconds that a message will be locked for before expiring.
+				// +ui:label=Lock Duration In Seconds
 				lockDurationInSec?: number
 				// +usage=Time in seconds to wait before auto deleting idle subscriptions. Default: 0
+				// +ui:label=Auto Delete On Idle In Seconds
 				autoDeleteOnIdleInSec?: number
 				// +usage=Default message time to live, in seconds.
+				// +ui:label=Default Message Time To Live In Seconds
 				defaultMessageTimeToLiveInSec?: number
 				// +usage=Defines the number of attempts the server will make to deliver a message.
+				// +ui:label=Max Delivery Count
 				maxDeliveryCount?: number
 				// +usage=Timeout for invoking the app's handler. Default: 0
+				// +ui:label=Handler Timeout In Seconds
 				handlerTimeoutInSec?: number
 				// +usage=The max number of retries for when Azure Service Bus responds with "too busy" in order to throttle messages. Default: 5
+				// +ui:label=Publish Max Retries
 				publishMaxRetries?: number
 				// +usage=Time in milliseconds for the initial exponential backoff when Azure Service Bus throttle messages. Default: 500
+				// +ui:label=Publish Initial Retry Interval In Ms
 				publishInitialRetryIntervalInMs?: number
 				// +usage=Indicates the direction of the binding component.
+				// +ui:label=Direction
+				// +ui:optionLabel=input:Input
+				// +ui:optionLabel=output:Output
+				// +ui:optionLabel=input,output:Input and Output
 				direction?: "input" | "output" | "input,output"
 				// +usage=Specifies a custom route for incoming events.
+				// +ui:label=Route
 				// +ui:placeholder=/custom-path
 				route?: string
 				// +usage=The Service Bus connection string.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=Parameter to set the address of the Service Bus namespace, as a fully-qualified domain name.
+				// +ui:label=Namespace Name
 				// +ui:placeholder=namespace.servicebus.windows.net
 				namespaceName?: string
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "azure.storagequeues" {
 				// +usage=The storage account name
+				// +ui:label=Account Name
 				// +ui:placeholder=mystorageaccount
 				accountName: string
 				// +usage=The name of the Azure Storage queue.
+				// +ui:label=Queue Name
 				// +ui:placeholder=myqueue
 				queueName: string
 				// +usage=Optional custom endpoint URL.
+				// +ui:label=Queue Endpoint
 				queueEndpoint?: string
 				// +usage=Set the interval to poll Azure Storage Queues for new messages Default: 10s
+				// +ui:label=Polling Interval
 				// +ui:placeholder=30s
 				pollingInterval?: string
 				// +usage=Set the default message Time To Live (TTL). Default: 10m
+				// +ui:label=TTL
 				// +ui:placeholder=30s
 				ttl?: string
 				// +usage=Configuration to decode base64 file content before saving to Storage Queues (e.g. Default: false
+				// +ui:label=Decode Base64
 				decodeBase64?: bool
 				// +usage=When enabled, the data payload is base64-encoded before being sent to Azure Storage Queues. Default: false
+				// +ui:label=Encode Base64
 				encodeBase64?: bool
 				// +usage=Allows setting a custom queue visibility timeout to avoid immediate retrying of recently-failed messages. Default: 30s
+				// +ui:label=Visibility Timeout
 				// +ui:placeholder=1m
 				visibilityTimeout?: string
 				// +usage=Sets a delay before a message becomes visible in the queue after being added.
+				// +ui:label=Initial Visibility Delay
 				// +ui:placeholder=30s
 				initialVisibilityDelay?: string
 				// +usage=Indicates the direction of the binding component.
+				// +ui:label=Direction
+				// +ui:optionLabel=input:Input
+				// +ui:optionLabel=output:Output
+				// +ui:optionLabel=input,output:Input and Output
 				direction?: "input" | "output" | "input,output"
 				// +usage=Specifies a custom route for incoming events.
+				// +ui:label=Route
 				// +ui:placeholder=/custom-path
 				route?: string
 				// +usage=The key to authenticate to the Storage Account.
+				// +ui:label=Account Key
 				accountKey?: #SecretRef
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "cron" {
 				// +usage=The cron schedule to use
+				// +ui:label=Schedule
 				// +ui:placeholder=@every 15m
 				schedule: string
 				// +usage=Indicates the direction of the binding component.
+				// +ui:label=Direction
+				// +ui:optionLabel=input:Input
 				direction?: "input"
 				// +usage=Specifies a custom route for incoming events.
+				// +ui:label=Route
 				// +ui:placeholder=/custom-path
 				route?: string
 			}
 			if type == "http" {
 				// +usage=The base URL of the HTTP endpoint to invoke
+				// +ui:label=URL
 				// +ui:placeholder=http://host:port/path", "http://myservice:8000/customer
 				url: string
 				// +usage=The duration after which HTTP requests should be canceled.
+				// +ui:label=Response Timeout
 				// +ui:placeholder=10s", "5m
 				responseTimeout?: string
 				// +usage=Max amount of data to read from the response body, as a resource quantity. Default: 100Mi
+				// +ui:label=Max Response Body Size
 				// +ui:placeholder=100" (as bytes), "1k", "10Ki", "1M", "1G
 				maxResponseBodySize?: string
 				// +usage=CA certificate: either a PEM-encoded string, or a path to a certificate on disk
+				// +ui:label=mTLS Root CA
 				// +ui:placeholder=/path/to/ca.pem
 				MTLSRootCA?: string
 				// +usage=Client certificate for mTLS: either a PEM-encoded string, or a path to a certificate on disk
+				// +ui:label=mTLS Client Cert
 				// +ui:placeholder=/path/to/client.pem
 				MTLSClientCert?: string
 				// +usage=Client key for mTLS: either a PEM-encoded string, or a path to a certificate on disk
+				// +ui:label=mTLS Client Key
 				MTLSClientKey?: #SecretRef
 				// +usage=Set TLS renegotiation setting
+				// +ui:label=mTLS Renegotiation
+				// +ui:optionLabel=RenegotiateNever:Renegotiate Never
+				// +ui:optionLabel=RenegotiateOnceAsClient:Renegotiate Once As Client
+				// +ui:optionLabel=RenegotiateFreelyAsClient:Renegotiate Freely As Client
 				MTLSRenegotiation?: "RenegotiateNever" | "RenegotiateOnceAsClient" | "RenegotiateFreelyAsClient"
 				// +usage=The security token to include on an outgoing HTTP request as a header
+				// +ui:label=Security Token
 				securityToken?: #SecretRef
 				// +usage=The header name on an outgoing HTTP request for a security token
+				// +ui:label=Security Token Header
 				// +ui:placeholder=X-Security-Token
 				securityTokenHeader?: string
 				// +usage=Create an error if a non-2XX status code is returned Default: true
+				// +ui:label=Error If Not 2XX
 				errorIfNot2XX?: string
 			}
 			if type == "kubemq" {
 				// +usage=The KubeMQ server address in format host:port.
+				// +ui:label=Address
 				// +ui:placeholder=localhost:50000
 				address: string
 				// +usage=The KubeMQ channel name.
+				// +ui:label=Channel
 				// +ui:placeholder=my-channel
 				channel: string
 				// +usage=The maximum number of items to poll. Default: 1
+				// +ui:label=Poll Max Items
 				pollMaxItems?: number
 				// +usage=The timeout in seconds for polling. Default: 3600
+				// +ui:label=Poll Timeout Seconds
 				pollTimeoutSeconds?: number
 				// +usage=Whether to automatically acknowledge messages. Default: false
+				// +ui:label=Auto Acknowledged
 				autoAcknowledged?: bool
 				// +usage=Indicates the direction of the binding component.
+				// +ui:label=Direction
+				// +ui:optionLabel=input:Input
+				// +ui:optionLabel=output:Output
+				// +ui:optionLabel=input,output:Input and Output
 				direction?: "input" | "output" | "input,output"
 				// +usage=Specifies a custom route for incoming events.
+				// +ui:label=Route
 				// +ui:placeholder=/custom-path
 				route?: string
 				// +usage=The authentication token for KubeMQ.
+				// +ui:label=Auth Token
 				authToken?: #SecretRef
 			}
 			if type == "localstorage" {
 				// +usage=The root directory path
+				// +ui:label=Root Path
 				// +ui:placeholder=/tmp/dapr
 				rootPath: string
 				// +usage=The file name to write
+				// +ui:label=File Name
 				// +ui:placeholder=data.txt
 				fileName: string
 			}
 			if type == "mqtt3" {
 				// +usage=The MQTT broker URL
+				// +ui:label=URL
 				// +ui:placeholder=tcp://localhost:1883
 				url: string
 				// +usage=The MQTT topic
+				// +ui:label=Topic
 				// +ui:placeholder=my-topic
 				topic: string
 				// +usage=The MQTT client ID
+				// +ui:label=Consumer ID
 				// +ui:placeholder=my-client
 				consumerID?: string
 				// +usage=Whether to retain messages Default: false
+				// +ui:label=Retain
 				// +ui:placeholder=false
 				retain?: string
 				// +usage=Whether to use clean session Default: true
+				// +ui:label=Clean Session
 				// +ui:placeholder=true
 				cleanSession?: string
 				// +usage=Maximum retries for backoff Default: 3
+				// +ui:label=Back Off Max Retries
 				// +ui:placeholder=3
 				backOffMaxRetries?: string
 				// +usage=Indicates the direction of the binding component.
+				// +ui:label=Direction
+				// +ui:optionLabel=input:Input
+				// +ui:optionLabel=output:Output
+				// +ui:optionLabel=input,output:Input and Output
 				direction?: "input" | "output" | "input,output"
 				// +usage=Specifies a custom route for incoming events.
+				// +ui:label=Route
 				// +ui:placeholder=/custom-path
 				route?: string
 				// +usage=CA certificate for TLS
+				// +ui:label=CA Cert
 				caCert?: string
 				// +usage=Client certificate for TLS
+				// +ui:label=Client Cert
 				clientCert?: string
 				// +usage=Client private key for TLS
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 			}
 			if type == "postgres" {
 				// +usage=Timeout for all database operations. Default: 20s
+				// +ui:label=Timeout
 				// +ui:placeholder=30s
 				timeout?: string
 				// +usage=Maximum number of connections pooled by this component. Default: 0
+				// +ui:label=Max Connections
 				maxConns?: number
 				// +usage=Max idle time before unused connections are automatically closed in the connection pool.
+				// +ui:label=Connection Max Idle Time
 				// +ui:placeholder=5m
 				connectionMaxIdleTime?: string
 				// +usage=Controls the default mode for executing queries.
+				// +ui:label=Query Exec Mode
+				// +ui:optionLabel=cache_statement:Cache Statement
+				// +ui:optionLabel=cache_describe:Cache Describe
+				// +ui:optionLabel=describe_exec:Describe Exec
+				// +ui:optionLabel=exec:Exec
+				// +ui:optionLabel=simple_protocol:Simple Protocol
 				queryExecMode?: "cache_statement" | "cache_describe" | "describe_exec" | "exec" | "simple_protocol"
 				// +usage=The host of the PostgreSQL database
+				// +ui:label=Host
 				// +ui:placeholder=localhost
 				host?: string
 				// +usage=The host address of the PostgreSQL database
+				// +ui:label=Host Address
 				// +ui:placeholder=127.0.0.1
 				hostaddr?: string
 				// +usage=The port of the PostgreSQL database
+				// +ui:label=Port
 				// +ui:placeholder=5432
 				port?: string
 				// +usage=The database of the PostgreSQL database
+				// +ui:label=Database
 				// +ui:placeholder=postgres
 				database?: string
 				// +usage=The user of the PostgreSQL database
+				// +ui:label=User
 				// +ui:placeholder=postgres
 				user?: string
 				// +usage=The password of the PostgreSQL database
+				// +ui:label=Password
 				password?: #SecretRef
 				// +usage=The path to the SSL root certificate file
+				// +ui:label=SSL Root Cert
 				// +ui:placeholder=/path/to/ssl/root/cert.pem
 				sslRootCert?: string
 				// +usage=The connection string for the PostgreSQL database
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=Must be set to `true` to enable the component to retrieve access tokens from Azure AD.
+				// +ui:label=Use Azure AD
 				useAzureAD?: bool
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 				// +usage=Must be set to `true` to enable the component to retrieve access tokens from AWS IAM.
+				// +ui:label=Use AWS IAM
 				useAWSIAM?: bool
 				// +usage=Deprecated as of Dapr 1.17.
+				// +ui:label=AWS Access Key
 				// +ui:placeholder=AKIAIOSFODNN7EXAMPLE
 				awsAccessKey?: string
 				// +usage=Deprecated as of Dapr 1.17.
+				// +ui:label=AWS Secret Key
 				awsSecretKey?: #SecretRef
 				// +usage=The AWS Region where the AWS resource is deployed to.
+				// +ui:label=Region
 				// +ui:placeholder=us-east-1
 				region?: string
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Region
 				// +ui:placeholder=us-east-1
 				awsRegion?: string
 				// +usage=AWS access key associated with an IAM account
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 				// +usage=The secret key associated with the access key
+				// +ui:label=Secret Key
 				secretKey?: #SecretRef
 				// +usage=AWS session token to use.
+				// +ui:label=Session Token
 				sessionToken?: #SecretRef
 				// +usage=IAM role that has access to AWS resource.
+				// +ui:label=Assume Role ARN
 				// +ui:placeholder=arn:aws:iam::123456789:role/mskRole
 				assumeRoleArn?: string
 				// +usage=The session name for assuming a role. Default: DaprDefaultSession
+				// +ui:label=Session Name
 				// +ui:placeholder=MyAppSession
 				sessionName?: string
 				// +usage=ARN of the AWS Trust Anchor in the AWS account granting trust to the Dapr Certificate Authority.
+				// +ui:label=Trust Anchor ARN
 				trustAnchorArn?: string
 				// +usage=ARN of the AWS IAM Profile in the trusting AWS account.
+				// +ui:label=Trust Profile ARN
 				trustProfileArn?: string
 			}
 			if type == "rabbitmq" {
 				// +usage=RabbitMQ queue name.
+				// +ui:label=Queue Name
 				// +ui:placeholder=myqueue
 				queueName: string
 				// +usage=Tells RabbitMQ to persist message in storage. Default: false
+				// +ui:label=Durable
 				durable?: bool
 				// +usage=Enables or disables auto-delete. Default: false
+				// +ui:label=Delete When Unused
 				deleteWhenUnused?: bool
 				// +usage=Set the default message time to live at RabbitMQ queue level.
+				// +ui:label=TTL
 				// +ui:placeholder=60s
 				ttl?: string
 				// +usage=Set the Channel Prefetch Setting (QoS). Default: 0
+				// +ui:label=Prefetch Count
 				prefetchCount?: number
 				// +usage=If true, the topic is treated as exclusive. Default: false
+				// +ui:label=Exclusive
 				exclusive?: bool
 				// +usage=Parameter to set the priority queue. Default: 1
+				// +ui:label=Max Priority
 				maxPriority?: number
 				// +usage=The content type of the message. Default: “text/plain”
+				// +ui:label=Content Type
 				// +ui:placeholder=text/plain", "application/cloudevent+json
 				contentType?: string
 				// +usage=Represents the duration in seconds that the client should wait before attempting to reconnect to the server after a disconnection occurs. Default: 5
+				// +ui:label=Reconnect Wait In Seconds
 				reconnectWaitInSeconds?: number
 				// +usage=Certificate authority certificate, required for using TLS.
+				// +ui:label=CA Cert
 				caCert?: string
 				// +usage=Client certificate, required when "authType" is "mtls".
+				// +ui:label=Client Cert
 				clientCert?: string
 				// +usage=Client key, required when "authType" is "mtls".
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 				// +usage=With TLS, should the username be taken from an additional field (e.g. Default: false
+				// +ui:label=External SASL
 				// +ui:placeholder=true", "false
 				externalSasl?: string
 				// +usage=Indicates the direction of the binding component.
+				// +ui:label=Direction
+				// +ui:optionLabel=input:Input
+				// +ui:optionLabel=output:Output
+				// +ui:optionLabel=input,output:Input and Output
 				direction?: "input" | "output" | "input,output"
 				// +usage=Specifies a custom route for incoming events.
+				// +ui:label=Route
 				// +ui:placeholder=/custom-path
 				route?: string
 				// +usage=RabbitMQ host address.
+				// +ui:label=Host
 				host?: #SecretRef
 			}
 			if type == "redis" {
 				// +usage=Connection-string for the Redis host.
+				// +ui:label=Redis Host
 				// +ui:placeholder=redis-master.default.svc.cluster.local:6379
 				redisHost: string
 				// +usage=The Redis port.
+				// +ui:label=Redis Port
 				// +ui:placeholder=6379
 				redisPort?: string
 				// +usage=If the Redis instance supports TLS; can be configured to be enabled or disabled. Default: false
+				// +ui:label=Enable TLS
 				enableTLS?: bool
 				// +usage=Skip TLS certificate verification (insecure). Default: false
+				// +ui:label=Insecure Skip TLS Verify
 				insecureSkipTLSVerify?: bool
 				// +usage=Client certificate for Redis host.
+				// +ui:label=Client Cert
 				clientCert?: string
 				// +usage=Client key for Redis host.
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 				// +usage=Maximum number of retries before giving up. Default: 3
+				// +ui:label=Redis Max Retries
 				redisMaxRetries?: number
 				// +usage=Minimum backoff for Redis commands between each retry. Default: 8ms
+				// +ui:label=Redis Min Retry Interval
 				// +ui:placeholder=-1
 				redisMinRetryInterval?: string
 				// +usage=Maximum backoff for Redis commands between each retry. Default: 512ms
+				// +ui:label=Redis Max Retry Interval
 				// +ui:placeholder=-1
 				redisMaxRetryInterval?: string
 				// +usage=Enables failover configuration. Default: false
+				// +ui:label=Failover
 				failover?: bool
 				// +usage=The Redis sentinel master name.
+				// +ui:label=Sentinel Master Name
 				// +ui:placeholder=mymaster
 				sentinelMasterName?: string
 				// +usage=Database selected after connecting to Redis. Default: 0
+				// +ui:label=Redis DB
 				redisDB?: number
 				// +usage=Redis service type. Default: node
+				// +ui:label=Redis Type
+				// +ui:optionLabel=node:Node
+				// +ui:optionLabel=cluster:Cluster
 				redisType?: "node" | "cluster"
 				// +usage=Dial timeout for establishing new connections. Default: 5s
+				// +ui:label=Dial Timeout
 				// +ui:placeholder=10s
 				dialTimeout?: string
 				// +usage=Timeout for socket reads. Default: 3s
+				// +ui:label=Read Timeout
 				// +ui:placeholder=10s
 				readTimeout?: string
 				// +usage=Timeout for socket writes.
+				// +ui:label=Write Timeout
 				// +ui:placeholder=3s
 				writeTimeout?: string
 				// +usage=Maximum number of socket connections.
+				// +ui:label=Pool Size
 				poolSize?: number
 				// +usage=Amount of time client waits for a connection if all connections are busy before returning an error.
+				// +ui:label=Pool Timeout
 				// +ui:placeholder=5s
 				poolTimeout?: string
 				// +usage=Connection age at which the client retires (closes) the connection.
+				// +ui:label=Max Connection Age
 				// +ui:placeholder=30m
 				maxConnAge?: string
 				// +usage=Minimum number of idle connections to keep open in order to avoid the performance degradation associated with creating new connections. Default: 0
+				// +ui:label=Min Idle Connections
 				minIdleConns?: number
 				// +usage=Frequency of idle checks made by idle connections reaper. Default: 1m
+				// +ui:label=Idle Check Frequency
 				// +ui:placeholder=-1
 				idleCheckFrequency?: string
 				// +usage=Amount of time after which the client closes idle connections. Default: 5m
+				// +ui:label=Idle Timeout
 				// +ui:placeholder=10m
 				idleTimeout?: string
 				// +usage=Username for Redis host.
+				// +ui:label=Redis Username
 				// +ui:placeholder=my-username
 				redisUsername?: string
 				// +usage=Password for Redis host.
+				// +ui:label=Redis Password
 				redisPassword?: #SecretRef
 				// +usage=Username for Redis Sentinel.
+				// +ui:label=Sentinel Username
 				// +ui:placeholder=my-sentinel-username
 				sentinelUsername?: string
 				// +usage=Password for Redis Sentinel.
+				// +ui:label=Sentinel Password
 				sentinelPassword?: #SecretRef
 				// +usage=If set to true, enables OIDC private_key_jwt authentication. Default: false
+				// +ui:label=Use OIDC
 				useOIDC?: bool
 				// +usage=URL of the OAuth2 identity provider access token endpoint.
+				// +ui:label=OIDC Token Endpoint
 				// +ui:placeholder=https://identity.example.com/v1/token
 				oidcTokenEndpoint?: string
 				// +usage=The OAuth2 client ID that has been provisioned in the identity provider.
+				// +ui:label=OIDC Client ID
 				// +ui:placeholder=my-client-id
 				oidcClientID?: string
 				// +usage=PEM-encoded X.509 certificate paired with the client assertion signing key.
+				// +ui:label=OIDC Client Assertion Cert
 				// +ui:placeholder=-----BEGIN CERTIFICATE-----\n...
 				oidcClientAssertionCert?: string
 				// +usage=PEM-encoded RSA private key used to sign the client assertion.
+				// +ui:label=OIDC Client Assertion Key
 				oidcClientAssertionKey?: #SecretRef
 				// +usage=Optional OAuth2 resource parameter to include in the token request when required by the identity provider.
+				// +ui:label=OIDC Resource
 				// +ui:placeholder=URI:RS-12345-API
 				oidcResource?: string
 				// +usage=Overrides the JWT client assertion audience (aud).
+				// +ui:label=OIDC Audience
 				// +ui:placeholder=https://identity.example.com/realms/local
 				oidcAudience?: string
 				// +usage=Comma-delimited list of OAuth2/OIDC scopes to request with the access token. Default: openid
+				// +ui:label=OIDC Scopes
 				// +ui:placeholder=openid,redis-prod
 				oidcScopes?: string
 				// +usage=The JWT key ID (kid) header to use for the client assertion, when required by the identity provider (for example, the thumbprint of the...
+				// +ui:label=OIDC Key ID
 				// +ui:placeholder=1234567890
 				oidcKid?: string
 				// +usage=PEM-encoded CA certificate used to verify the TLS connection to the token endpoint.
+				// +ui:label=OIDC CA Cert
 				// +ui:placeholder=-----BEGIN CERTIFICATE-----\n...
 				oidcCACert?: string
 				// +usage=If set, enables authentication to Azure Cache for Redis using Microsoft EntraID. Default: false
+				// +ui:label=Use Entra ID
 				useEntraID?: bool
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "rethinkdb.statechange" {
 				// +usage=The table name to store state data. Default: daprstate
+				// +ui:label=Table
 				// +ui:placeholder=daprstate
 				table?: string
 				// +usage=Whether to archive changes to a separate table. Default: false
+				// +ui:label=Archive
 				archive?: bool
 				// +usage=Connection timeout duration.
+				// +ui:label=Timeout
 				// +ui:placeholder=10s
 				timeout?: string
 				// +usage=Whether to use json.Number instead of float64. Default: false
+				// +ui:label=Use JSON Number
 				useJSONNumber?: bool
 				// +usage=Number of times to retry queries on connection errors.
+				// +ui:label=Num Retries
 				numRetries?: number
 				// +usage=Host decay duration for weighted host selection. Default: 5m
+				// +ui:label=Host Decay Duration
 				// +ui:placeholder=5m
 				hostDecayDuration?: string
 				// +usage=Whether to enable opentracing for queries. Default: false
+				// +ui:label=Use OpenTracing
 				useOpentracing?: bool
 				// +usage=Write timeout duration."
+				// +ui:label=Write Timeout
 				// +ui:placeholder=10s
 				writeTimeout?: string
 				// +usage=Read timeout duration."
+				// +ui:label=Read Timeout
 				// +ui:placeholder=10s
 				readTimeout?: string
 				// +usage=Handshake version for RethinkDB."
+				// +ui:label=Handshake Version
 				handshakeVersion?: number
 				// +usage=Keep alive period duration."
+				// +ui:label=Keep Alive Period
 				// +ui:placeholder=30s
 				keepAlivePeriod?: string
 				// +usage=Maximum number of idle connections."
+				// +ui:label=Max Idle
 				maxIdle?: number
 				// +usage=The authentication key for RethinkDB.
+				// +ui:label=Auth Key
 				authKey?: #SecretRef
 				// +usage=Initial connection pool capacity."
+				// +ui:label=Initial Cap
 				initialCap?: number
 				// +usage=Maximum number of open connections."
+				// +ui:label=Max Open
 				maxOpen?: number
 				// +usage=Whether to discover hosts."
+				// +ui:label=Discover Hosts
 				discoverHosts?: bool
 				// +usage=Node refresh interval duration."
+				// +ui:label=Node Refresh Interval
 				// +ui:placeholder=5m
 				nodeRefreshInterval?: string
 				// +usage=Indicates the direction of the binding component.
+				// +ui:label=Direction
+				// +ui:optionLabel=input:Input
 				direction?: "input"
 				// +usage=Specifies a custom route for incoming events.
+				// +ui:label=Route
 				// +ui:placeholder=/custom-path
 				route?: string
 				// +usage=The RethinkDB server address.
+				// +ui:label=Address
 				// +ui:placeholder=localhost:28015
 				address?: string
 				// +usage=Comma-separated list of RethinkDB server addresses.
+				// +ui:label=Addresses
 				// +ui:placeholder=localhost:28015,localhost:28016
 				addresses?: string
 				// +usage=The RethinkDB database name.
+				// +ui:label=Database
 				// +ui:placeholder=dapr
 				database?: string
 				// +usage=The username for authentication.
+				// +ui:label=Username
 				// +ui:placeholder=admin
 				username?: string
 				// +usage=The password for authentication.
+				// +ui:label=Password
 				password?: #SecretRef
 				// +usage=Whether to enable TLS encryption. Default: false
+				// +ui:label=Enable TLS
 				enableTLS?: bool
 				// +usage=The client certificate for TLS authentication.
+				// +ui:label=Client Cert
 				clientCert?: string
 				// +usage=The client key for TLS authentication.
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 			}
 			if type == "twilio.sms" {
 				// +usage=The sender phone number
+				// +ui:label=From Number
 				// +ui:placeholder=+1234567890
 				fromNumber: string
 				// +usage=The recipient phone number
+				// +ui:label=To Number
 				// +ui:placeholder=+0987654321
 				toNumber: string
 				// +usage=The timeout for the SMS request Default: 30s
+				// +ui:label=Timeout
 				// +ui:placeholder=30s
 				timeout?: string
 				// +usage=The Twilio account SID
+				// +ui:label=Account SID
 				// +ui:placeholder=AC1234567890abcdef
 				accountSid?: string
 				// +usage=The Twilio auth token
+				// +ui:label=Auth Token
 				authToken?: #SecretRef
 			}
 			if type == "zeebe.command" {
 				// +usage=Zeebe gateway address
+				// +ui:label=Gateway Address
 				// +ui:placeholder=localhost:26500
 				gatewayAddr: string
 				// +usage=Sets how often keep alive messages should be sent to the gateway. Default: 45s
+				// +ui:label=Gateway Keep Alive
 				// +ui:placeholder=45s
 				gatewayKeepAlive?: string
 				// +usage=Whether to use a plain text connection or not
+				// +ui:label=Use Plain Text Connection
 				usePlainTextConnection?: bool
 				// +usage=The path to the CA cert
+				// +ui:label=CA Certificate Path
 				// +ui:placeholder=/path/to/ca-cert
 				caCertificatePath?: string
 				// +usage=The OAuth client ID used to request an access token.
+				// +ui:label=Client ID
 				// +ui:placeholder=zeebe-client
 				clientId?: string
 				// +usage=The OAuth client secret used to request an access token.
+				// +ui:label=Client Secret
 				clientSecret?: #SecretRef
 				// +usage=The OAuth authorization server URL used to obtain access tokens.
+				// +ui:label=Authorization Server URL
 				// +ui:placeholder=https://issuer.example.com/oauth/token
 				authorizationServerUrl?: string
 				// +usage=The token audience for Zeebe API access.
+				// +ui:label=Token Audience
 				// +ui:placeholder=zeebe-api
 				tokenAudience?: string
 				// +usage=Optional OAuth scope to request in the access token when OAuth is configured.
+				// +ui:label=Token Scope
 				// +ui:placeholder=read write
 				tokenScope?: string
 				// +usage=Optional path to the OAuth credentials cache file when OAuth is configured.
+				// +ui:label=Client Config Path
 				// +ui:placeholder=/tmp/zeebe-credentials.yaml
 				clientConfigPath?: string
 			}
 			if type == "zeebe.jobworker" {
 				// +usage=Zeebe gateway address
+				// +ui:label=Gateway Address
 				// +ui:placeholder=localhost:26500
 				gatewayAddr: string
 				// +usage=Sets how often keep alive messages should be sent to the gateway. Default: 45s
+				// +ui:label=Gateway Keep Alive
 				// +ui:placeholder=45s
 				gatewayKeepAlive?: string
 				// +usage=Whether to use a plain text connection or not
+				// +ui:label=Use Plain Text Connection
 				usePlainTextConnection?: bool
 				// +usage=The path to the CA cert
+				// +ui:label=CA Certificate Path
 				// +ui:placeholder=/path/to/ca-cert
 				caCertificatePath?: string
 				// +usage=The OAuth client ID used to request an access token.
+				// +ui:label=Client ID
 				// +ui:placeholder=zeebe-client
 				clientId?: string
 				// +usage=The OAuth client secret used to request an access token.
+				// +ui:label=Client Secret
 				clientSecret?: #SecretRef
 				// +usage=The OAuth authorization server URL used to obtain access tokens.
+				// +ui:label=Authorization Server URL
 				// +ui:placeholder=https://issuer.example.com/oauth/token
 				authorizationServerUrl?: string
 				// +usage=The token audience for Zeebe API access.
+				// +ui:label=Token Audience
 				// +ui:placeholder=zeebe-api
 				tokenAudience?: string
 				// +usage=Optional OAuth scope to request in the access token when OAuth is configured.
+				// +ui:label=Token Scope
 				// +ui:placeholder=read write
 				tokenScope?: string
 				// +usage=Optional path to the OAuth credentials cache file when OAuth is configured.
+				// +ui:label=Client Config Path
 				// +ui:placeholder=/tmp/zeebe-credentials.yaml
 				clientConfigPath?: string
 				// +usage=The name of the worker activating the jobs, mostly used for logging purposes
+				// +ui:label=Worker Name
 				// +ui:placeholder=products-worker
 				workerName?: string
 				// +usage=A job returned after this call will not be activated by another call until the timeout has been reached.
+				// +ui:label=Worker Timeout
 				// +ui:placeholder=5m
 				workerTimeout?: string
 				// +usage=The request will be completed when at least one job is activated or after the requestTimeout. Default: 10s
+				// +ui:label=Request Timeout
 				// +ui:placeholder=30s
 				requestTimeout?: string
 				// +usage=the job type, as defined in the BPMN process (e.g.
+				// +ui:label=Job Type
 				// +ui:placeholder=fetch-products
 				jobType: string
 				// +usage=Set the maximum number of jobs which will be activated for this worker at the same time. Default: 32
+				// +ui:label=Max Jobs Active
 				maxJobsActive?: number
 				// +usage=The maximum number of concurrent spawned goroutines to complete jobs. Default: 4
+				// +ui:label=Concurrency
 				concurrency?: number
 				// +usage=Set the maximal interval between polling for new jobs. Default: 100ms
+				// +ui:label=Poll Interval
 				// +ui:placeholder=100ms
 				pollInterval?: string
 				// +usage=Set the threshold of buffered activated jobs before polling for new jobs, i.e. Default: 0.3
+				// +ui:label=Poll Threshold
 				pollThreshold?: number
 				// +usage=A list of variables to fetch as the job variables; if empty, all visible variables at the time of activation for the scope of the job...
+				// +ui:label=Fetch Variables
 				// +ui:placeholder=productId, productName, productKey
 				fetchVariables?: string
 				// +usage=Indicates if a job should be autocompleted or not.
+				// +ui:label=Autocomplete
 				autocomplete?: bool
 				// +usage=The backoff timeout for the next retry after a job failed.
+				// +ui:label=Retry Back Off
 				// +ui:placeholder=15s
 				retryBackOff?: string
 				// +usage=Indicates the direction of the binding component.
+				// +ui:label=Direction
+				// +ui:optionLabel=input:Input
 				direction?: "input"
 				// +usage=Specifies a custom route for incoming events.
+				// +ui:label=Route
 				// +ui:placeholder=/custom-path
 				route?: string
 			}

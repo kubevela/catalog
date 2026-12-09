@@ -147,28 +147,35 @@ template: {
 		metadata: close({
 			if type == "binarystore.in-memory" {
 				// +usage=An optional prefix prepended to all file names stored by this component.
+				// +ui:label=Prefix
 				// +ui:placeholder=myprefix
 				prefix?: string
 				// +usage=Maximum size of a single file that can be stored, as a byte size quantity. Default: 4Mi
+				// +ui:label=Max Size
 				// +ui:placeholder=8388608" (as bytes), "1Ki", "8Mi", "1Gi
 				maxSize?: string
 				// +usage=Maximum combined size of all files held by the store, as a byte size quantity. Default: 512Mi
+				// +ui:label=Max Total Size
 				// +ui:placeholder=1073741824" (as bytes), "512Mi", "1Gi
 				maxTotalSize?: string
 			}
 			if type == "middleware.http.bearer" {
 				// +usage=The URL of the JSON Web Key Set (JWKS) endpoint
+				// +ui:label=JWKS URL
 				// +ui:placeholder=https://accounts.google.com/.well-known/jwks.json
 				jwksURL: string
 				// +usage=The expected issuer of the JWT tokens
+				// +ui:label=Issuer
 				// +ui:placeholder=https://accounts.google.com
 				issuer: string
 				// +usage=The expected audience of the JWT tokens
+				// +ui:label=Audience
 				// +ui:placeholder=my-app
 				audience: string
 			}
 			if type == "middleware.http.ratelimit" {
 				// +usage=Maximum number of requests allowed per second
+				// +ui:label=Max Requests Per Second
 				maxRequestsPerSecond: number
 			}
 			if type == "other" {[string]: string | number | bool | #SecretRef}

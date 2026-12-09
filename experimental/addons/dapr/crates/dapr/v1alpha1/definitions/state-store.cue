@@ -130,996 +130,1438 @@ template: {
 		metadata: close({
 			if type == "cassandra" {
 				// +usage=Comma separated list of the hosts.
+				// +ui:label=Hosts
 				hosts: string
 				// +usage=Port for communication. Default: 9042
+				// +ui:label=Port
 				port?: number
 				// +usage=Enables host verification. Default: false
+				// +ui:label=Enable Host Verification
 				enableHostVerification?: bool
 				// +usage=The name of the table to use. Default: items
+				// +ui:label=Table
 				// +ui:placeholder=orders
 				table?: string
 				// +usage=The proto version for the client. Default: 4
+				// +ui:label=Proto Version
 				protoVersion?: number
 				// +usage=The replication factor for the calls. Default: 1
+				// +ui:label=Replication Factor
 				replicationFactor?: number
 				// +usage=The consistency value to use. Default: All
+				// +ui:label=Consistency
+				// +ui:optionLabel=LocalQuorum:Local Quorum
+				// +ui:optionLabel=EachQuorum:Each Quorum
+				// +ui:optionLabel=LocalOne:Local One
 				consistency?: "Any" | "One" | "Two" | "Three" | "Quorum" | "All" | "LocalQuorum" | "EachQuorum" | "LocalOne"
 				// +usage=The Cassandra keyspace to use. Default: dapr
+				// +ui:label=Keyspace
 				// +ui:placeholder=alt
 				keyspace?: string
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The username of the database user.
+				// +ui:label=Username
 				// +ui:placeholder=admin
 				username?: string
 				// +usage=The password of the user.
+				// +ui:label=Password
 				password?: #SecretRef
 			}
 			if type == "aws.dynamodb" {
 				// +usage=The name of the DynamoDB table to use.
+				// +ui:label=Table
 				// +ui:placeholder=Contracts
 				table: string
 				// +usage=AWS endpoint for the component to use.
+				// +ui:label=Endpoint
 				// +ui:placeholder=http://localhost:4566
 				endpoint?: string
 				// +usage=The table attribute name which should be used for TTL.
+				// +ui:label=TTL Attribute Name
 				// +ui:placeholder=expiresAt
 				ttlAttributeName?: string
 				// +usage=The table primary key or partition key attribute name.
+				// +ui:label=Partition Key
 				// +ui:placeholder=ContractID
 				partitionKey?: string
 				// +usage=Use this state store for actors.
+				// +ui:label=Actor State Store
 				actorStateStore?: bool
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Pub/Sub
 				outboxPublishPubsub?: string
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Topic
 				outboxPublishTopic?: string
 				// +usage=For outbox. Default: outboxPublishPubsub
+				// +ui:label=Outbox Pub/Sub
 				outboxPubsub?: string
 				// +usage=By setting outboxDiscardWhenMissingState to true, Dapr discards the transaction if it cannot find the state in the database and does not... Default: false
+				// +ui:label=Outbox Discard When Missing State
 				outboxDiscardWhenMissingState?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The AWS Region where the AWS resource is deployed to.
+				// +ui:label=Region
 				// +ui:placeholder=us-east-1
 				region?: string
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Region
 				// +ui:placeholder=us-east-1
 				awsRegion?: string
 				// +usage=AWS access key associated with an IAM account
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 				// +usage=The secret key associated with the access key
+				// +ui:label=Secret Key
 				secretKey?: #SecretRef
 				// +usage=AWS session token to use.
+				// +ui:label=Session Token
 				sessionToken?: #SecretRef
 				// +usage=IAM role that has access to AWS resource.
+				// +ui:label=Assume Role ARN
 				// +ui:placeholder=arn:aws:iam::123456789:role/mskRole
 				assumeRoleArn?: string
 				// +usage=The session name for assuming a role. Default: DaprDefaultSession
+				// +ui:label=Session Name
 				// +ui:placeholder=MyAppSession
 				sessionName?: string
 				// +usage=ARN of the AWS Trust Anchor in the AWS account granting trust to the Dapr Certificate Authority.
+				// +ui:label=Trust Anchor ARN
 				trustAnchorArn?: string
 				// +usage=ARN of the AWS IAM Profile in the trusting AWS account.
+				// +ui:label=Trust Profile ARN
 				trustProfileArn?: string
 			}
 			if type == "azure.blobstorage" if _version == "v2" {
 				// +usage=The name of the container to be used for Dapr state.
+				// +ui:label=Container Name
 				// +ui:placeholder=container
 				containerName: string
 				// +usage=Indicates whether data in the container may be accessed publicly and the level of access. Default: none
+				// +ui:label=Public Access Level
+				// +ui:optionLabel=none:None
+				// +ui:optionLabel=blob:Blob
+				// +ui:optionLabel=container:Container
 				publicAccessLevel?: "none" | "blob" | "container"
 				// +usage=Optional custom endpoint URL.
+				// +ui:label=Endpoint
 				// +ui:placeholder=http://127.0.0.1:10000
 				endpoint?: string
 				// +usage=An optional prefix prepended to all blob names stored by this component.
+				// +ui:label=Prefix
 				// +ui:placeholder=myprefix
 				prefix?: string
 				// +usage=Specifies the maximum number of HTTP requests that will be made to retry blob operations. Default: 3
+				// +ui:label=Retry Count
 				retryCount?: number
 				// +usage=Disable entity management. Default: false
+				// +ui:label=Disable Entity Management
 				disableEntityManagement?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The storage account name
+				// +ui:label=Account Name
 				// +ui:placeholder=mystorageaccount
 				accountName?: string
 				// +usage=The Azure AD tenant ID
+				// +ui:label=Tenant ID
 				// +ui:placeholder=00000000-0000-0000-0000-000000000000
 				tenantId?: string
 				// +usage=The Azure AD client ID (application ID)
+				// +ui:label=Client ID
 				// +ui:placeholder=00000000-0000-0000-0000-000000000000
 				clientId?: string
 				// +usage=Shared access policy connection string for Blob Storage.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=The key to authenticate to the Storage Account.
+				// +ui:label=Account Key
 				accountKey?: #SecretRef
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "azure.blobstorage" if _version == "v1" {
 				// +usage=The name of the container to be used for Dapr state.
+				// +ui:label=Container Name
 				// +ui:placeholder=container
 				containerName: string
 				// +usage=Indicates whether data in the container may be accessed publicly and the level of access. Default: none
+				// +ui:label=Public Access Level
+				// +ui:optionLabel=none:None
+				// +ui:optionLabel=blob:Blob
+				// +ui:optionLabel=container:Container
 				publicAccessLevel?: "none" | "blob" | "container"
 				// +usage=Optional custom endpoint URL.
+				// +ui:label=Endpoint
 				// +ui:placeholder=http://127.0.0.1:10000
 				endpoint?: string
 				// +usage=An optional prefix prepended to all blob names stored by this component.
+				// +ui:label=Prefix
 				// +ui:placeholder=myprefix
 				prefix?: string
 				// +usage=Specifies the maximum number of HTTP requests that will be made to retry blob operations. Default: 3
+				// +ui:label=Retry Count
 				retryCount?: number
 				// +usage=Disable entity management. Default: false
+				// +ui:label=Disable Entity Management
 				disableEntityManagement?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=Shared access policy connection string for Blob Storage.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=The key to authenticate to the Storage Account.
+				// +ui:label=Account Key
 				accountKey?: #SecretRef
 				// +usage=The storage account name
+				// +ui:label=Account Name
 				// +ui:placeholder=mystorageaccount
 				accountName?: string
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "azure.cosmosdb" {
 				// +usage=The Cosmos DB url.
+				// +ui:label=URL
 				// +ui:placeholder=https://******.documents.azure.com:443/
 				url: string
 				// +usage=The name of the database.
+				// +ui:label=Database
 				// +ui:placeholder=db
 				database: string
 				// +usage=The name of the collection (container).
+				// +ui:label=Collection
 				// +ui:placeholder=collection
 				collection: string
 				// +usage=The default content type of the data. Default: application/json
+				// +ui:label=Content Type
 				// +ui:placeholder=application/json
 				contenttype?: string
 				// +usage=Use this state store for actors.
+				// +ui:label=Actor State Store
 				actorStateStore?: bool
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Pub/Sub
 				outboxPublishPubsub?: string
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Topic
 				outboxPublishTopic?: string
 				// +usage=For outbox. Default: outboxPublishPubsub
+				// +ui:label=Outbox Pub/Sub
 				outboxPubsub?: string
 				// +usage=By setting outboxDiscardWhenMissingState to true, Dapr discards the transaction if it cannot find the state in the database and does not... Default: false
+				// +ui:label=Outbox Discard When Missing State
 				outboxDiscardWhenMissingState?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The key to authenticate to the Cosmos DB account.
+				// +ui:label=Master Key
 				masterKey?: #SecretRef
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "azure.tablestorage" {
 				// +usage=The storage account name.
+				// +ui:label=Account Name
 				// +ui:placeholder=mystorageaccount
 				accountName: string
 				// +usage=The name of the table to be used for Dapr state.
+				// +ui:label=Table Name
 				// +ui:placeholder=table
 				tableName: string
 				// +usage=If enabled, connects to Cosmos DB Table API instead of Azure Tables (Storage Accounts). Default: false
+				// +ui:label=Cosmos DB Mode
 				cosmosDbMode?: bool
 				// +usage=The full storage service endpoint URL.
+				// +ui:label=Service URL
 				// +ui:placeholder=https://mystorageaccount.table.core.windows.net/
 				serviceURL?: string
 				// +usage=Skips the check for and, if necessary, creation of the specified storage table. Default: false
+				// +ui:label=Skip Create Table
 				skipCreateTable?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The key to authenticate to the Storage Account or Cosmos DB Table API.
+				// +ui:label=Account Key
 				accountKey?: #SecretRef
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "cloudflare.workerskv" {
 				// +usage=Key for authenticating calls from Dapr to the Worker.
+				// +ui:label=Key
 				key: #SecretRef
 				// +usage=ID of the pre-created Workers KV namespace.
+				// +ui:label=KV Namespace ID
 				// +ui:placeholder=123456789abcdef8b5588f3d134f74ac
 				kvNamespaceID: string
 				// +usage=Name of the Worker to connect to.
+				// +ui:label=Worker Name
 				// +ui:placeholder=mydaprkv
 				workerName: string
 				// +usage=Timeout for network requests, in seconds. Default: 20
+				// +ui:label=Timeout In Seconds
 				timeoutInSeconds?: number
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=Cloudflare account ID.
+				// +ui:label=Cloudflare Account ID
 				cfAccountID?: #SecretRef
 				// +usage=API token for Cloudflare.
+				// +ui:label=Cloudflare API Token
 				cfAPIToken?: #SecretRef
 				// +usage=URL of the pre-provisioned Worker
+				// +ui:label=Worker URL
 				// +ui:placeholder=https://mydaprkv.mydomain.workers.dev
 				workerUrl?: string
 			}
 			if type == "cockroachdb" {
 				// +usage=Timeout for all database operations. Default: 20s
+				// +ui:label=Timeout
 				// +ui:placeholder=30s
 				timeout?: string
 				// +usage=Name of the table where the data is stored. Default: state
+				// +ui:label=Table Name
 				// +ui:placeholder=state", "public.state
 				tableName?: string
 				// +usage=Name of the table Dapr uses to store a few metadata properties. Default: dapr_metadata
+				// +ui:label=Metadata Table Name
 				// +ui:placeholder=dapr_metadata", "public.dapr_metadata
 				metadataTableName?: string
 				// +usage=Interval to clean up rows with an expired TTL. Default: 1h
+				// +ui:label=Cleanup Interval
 				// +ui:placeholder=10m", "-1
 				cleanupInterval?: string
 				// +usage=Max idle time before unused connections are automatically closed in the connection pool.
+				// +ui:label=Connection Max Idle Time
 				// +ui:placeholder=5m
 				connectionMaxIdleTime?: string
 				// +usage=Use this state store for actors.
+				// +ui:label=Actor State Store
 				actorStateStore?: bool
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Pub/Sub
 				outboxPublishPubsub?: string
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Topic
 				outboxPublishTopic?: string
 				// +usage=For outbox. Default: outboxPublishPubsub
+				// +ui:label=Outbox Pub/Sub
 				outboxPubsub?: string
 				// +usage=By setting outboxDiscardWhenMissingState to true, Dapr discards the transaction if it cannot find the state in the database and does not... Default: false
+				// +ui:label=Outbox Discard When Missing State
 				outboxDiscardWhenMissingState?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The connection string for the CockroachDB database
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 			}
 			if type == "gcp.firestore" {
 				// +usage=The entity kind (collection name) for storing state data. Default: DaprState
+				// +ui:label=Entity Kind
 				// +ui:placeholder=dapr-state
 				"entity_kind"?: string
 				// +usage=The type of service account.
+				// +ui:label=Type
 				// +ui:placeholder=service_account
 				type?: string
 				// +usage=The Firestore connection endpoint.
+				// +ui:label=Connection Endpoint
 				// +ui:placeholder=https://firestore.googleapis.com
 				connectionEndpoint?: string
 				// +usage=Whether to disable indexing for the entity. Default: false
+				// +ui:label=No Index
 				noIndex?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The GCP project ID.
+				// +ui:label=Project ID
 				// +ui:placeholder=my-project
 				"project_id"?: string
 				// +usage=The private key ID from the service account JSON.
+				// +ui:label=Private Key ID
 				// +ui:placeholder=abc123def456
 				"private_key_id"?: string
 				// +usage=The private key from the service account JSON.
+				// +ui:label=Private Key
 				"private_key"?: #SecretRef
 				// +usage=The client email from the service account JSON.
+				// +ui:label=Client Email
 				// +ui:placeholder=firestore@my-project.iam.gserviceaccount.com
 				"client_email"?: string
 				// +usage=The client ID from the service account JSON.
+				// +ui:label=Client ID
 				// +ui:placeholder=123456789012345678901
 				"client_id"?: string
 				// +usage=The authentication URI from the service account JSON.
+				// +ui:label=Auth URI
 				// +ui:placeholder=https://accounts.google.com/o/oauth2/auth
 				"auth_uri"?: string
 				// +usage=The token URI from the service account JSON.
+				// +ui:label=Token URI
 				// +ui:placeholder=https://oauth2.googleapis.com/token
 				"token_uri"?: string
 				// +usage=The auth provider certificate URL from the service account JSON.
+				// +ui:label=Auth Provider X509 Cert URL
 				// +ui:placeholder=https://www.googleapis.com/oauth2/v1/certs
 				"auth_provider_x509_cert_url"?: string
 				// +usage=The client certificate URL from the service account JSON.
+				// +ui:label=Client X509 Cert URL
 				"client_x509_cert_url"?: string
 				// +usage=The Firestore endpoint URL (for custom endpoints or emulator).
+				// +ui:label=Endpoint
 				// +ui:placeholder=https://firestore.googleapis.com
 				endpoint?: string
 			}
 			if type == "in-memory" {
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 			}
 			if type == "memcached" {
 				// +usage=Comma-delimited list of endpoints
+				// +ui:label=Hosts
 				// +ui:placeholder=memcached.default.svc.cluster.local:11211
 				hosts: string
 				// +usage=Max number of idle connections. Default: 2
+				// +ui:label=Max Idle Connections
 				maxIdleConnections?: number
 				// +usage=Timeout for calls to the service. Default: 1s
+				// +ui:label=Timeout
 				// +ui:placeholder=5s
 				timeout?: string
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 			}
 			if type == "mongodb" {
 				// +usage=The name of the database to use. Default: daprStore
+				// +ui:label=Database Name
 				// +ui:placeholder=daprStore
 				databaseName?: string
 				// +usage=The name of the collection to use. Default: daprCollection
+				// +ui:label=Collection Name
 				// +ui:placeholder=daprCollection
 				collectionName?: string
 				// +usage=The write concern to use
+				// +ui:label=Write Concern
 				// +ui:placeholder=majority", "2
 				writeconcern?: string
 				// +usage=The read concern to use
+				// +ui:label=Read Concern
+				// +ui:optionLabel=available:Available
+				// +ui:optionLabel=local:Local
+				// +ui:optionLabel=linearizable:Linearizable
+				// +ui:optionLabel=majority:Majority
+				// +ui:optionLabel=snapshot:Snapshot
 				readconcern?: "available" | "local" | "linearizable" | "majority" | "snapshot"
 				// +usage=The timeout for the operation. Default: 5s
+				// +ui:label=Operation Timeout
 				// +ui:placeholder=10s
 				operationTimeout?: string
 				// +usage=Use this state store for actors.
+				// +ui:label=Actor State Store
 				actorStateStore?: bool
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Pub/Sub
 				outboxPublishPubsub?: string
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Topic
 				outboxPublishTopic?: string
 				// +usage=For outbox. Default: outboxPublishPubsub
+				// +ui:label=Outbox Pub/Sub
 				outboxPubsub?: string
 				// +usage=By setting outboxDiscardWhenMissingState to true, Dapr discards the transaction if it cannot find the state in the database and does not... Default: false
+				// +ui:label=Outbox Discard When Missing State
 				outboxDiscardWhenMissingState?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The connection string to use.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=The username of the user to connect with (applicable in conjunction with `host`)
+				// +ui:label=Username
 				// +ui:placeholder=admin
 				username?: string
 				// +usage=The password of the user (applicable in conjunction with `host`)
+				// +ui:label=Password
 				password?: #SecretRef
 				// +usage=The server to connect to, when using DNS SRV record.
+				// +ui:label=Server
 				// +ui:placeholder=server.example.com
 				server?: string
 				// +usage=The host to connect to.
+				// +ui:label=Host
 				// +ui:placeholder=mongo-mongodb.default.svc.cluster.local:27017
 				host?: string
 				// +usage=Additional parameters to use when connecting.
+				// +ui:label=Params
 				// +ui:placeholder=?authSource=daprStore&ssl=true
 				params?: string
 			}
 			if type == "mysql" {
 				// +usage=Interval at which entries with TTL are cleaned up. Default: 1h
+				// +ui:label=Cleanup Interval
 				// +ui:placeholder=20m
 				cleanupInterval?: string
 				// +usage=Name of the table Dapr uses to store a few metadata properties Default: dapr_metadata
+				// +ui:label=Metadata Table Name
 				// +ui:placeholder=dapr_metadata
 				metadataTableName?: string
 				// +usage=Full path to the PEM file to use for enforced SSL Connection.
+				// +ui:label=PEM Path
 				// +ui:placeholder=/path/to/file.pem
 				pemPath?: string
 				// +usage=The schema name (database) to use. Default: dapr_state_store
+				// +ui:label=Schema Name
 				// +ui:placeholder=custom_schema
 				schemaName?: string
 				// +usage=The table name to use. Default: state
+				// +ui:label=Table Name
 				// +ui:placeholder=table_name
 				tableName?: string
 				// +usage=Timeout for all database operations (in seconds). Default: 20
+				// +ui:label=Timeout In Seconds
 				timeoutInSeconds?: number
 				// +usage=Use this state store for actors.
+				// +ui:label=Actor State Store
 				actorStateStore?: bool
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Pub/Sub
 				outboxPublishPubsub?: string
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Topic
 				outboxPublishTopic?: string
 				// +usage=For outbox. Default: outboxPublishPubsub
+				// +ui:label=Outbox Pub/Sub
 				outboxPubsub?: string
 				// +usage=By setting outboxDiscardWhenMissingState to true, Dapr discards the transaction if it cannot find the state in the database and does not... Default: false
+				// +ui:label=Outbox Discard When Missing State
 				outboxDiscardWhenMissingState?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The connection string to connect to MySQL.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 			}
 			if type == "postgresql" if _version == "v2" {
 				// +usage=Timeout for all database operations. Default: 20s
+				// +ui:label=Timeout
 				// +ui:placeholder=30s
 				timeout?: string
 				// +usage=Prefix for the tables where the data is stored.
+				// +ui:label=Table Prefix
 				// +ui:placeholder=my_" (name prefix) or "public." (schema name)
 				tablePrefix?: string
 				// +usage=Name of the table Dapr uses to store a few metadata properties. Default: dapr_metadata
+				// +ui:label=Metadata Table Name
 				// +ui:placeholder=public.dapr_metadata
 				metadataTableName?: string
 				// +usage=Interval to clean up rows with an expired TTL. Default: 1h
+				// +ui:label=Cleanup Interval
 				// +ui:placeholder=10m", "-1
 				cleanupInterval?: string
 				// +usage=Maximum number of connections pooled by this component. Default: 0
+				// +ui:label=Max Connections
 				maxConns?: number
 				// +usage=Max idle time before unused connections are automatically closed in the connection pool.
+				// +ui:label=Connection Max Idle Time
 				// +ui:placeholder=5m
 				connectionMaxIdleTime?: string
 				// +usage=Controls the default mode for executing queries.
+				// +ui:label=Query Exec Mode
+				// +ui:optionLabel=cache_statement:Cache Statement
+				// +ui:optionLabel=cache_describe:Cache Describe
+				// +ui:optionLabel=describe_exec:Describe Exec
+				// +ui:optionLabel=exec:Exec
+				// +ui:optionLabel=simple_protocol:Simple Protocol
 				queryExecMode?: "cache_statement" | "cache_describe" | "describe_exec" | "exec" | "simple_protocol"
 				// +usage=The host of the PostgreSQL database
+				// +ui:label=Host
 				// +ui:placeholder=localhost
 				host?: string
 				// +usage=The host address of the PostgreSQL database
+				// +ui:label=Host Address
 				// +ui:placeholder=127.0.0.1
 				hostaddr?: string
 				// +usage=The port of the PostgreSQL database
+				// +ui:label=Port
 				// +ui:placeholder=5432
 				port?: string
 				// +usage=The database of the PostgreSQL database
+				// +ui:label=Database
 				// +ui:placeholder=postgres
 				database?: string
 				// +usage=The user of the PostgreSQL database
+				// +ui:label=User
 				// +ui:placeholder=postgres
 				user?: string
 				// +usage=The password of the PostgreSQL database
+				// +ui:label=Password
 				password?: #SecretRef
 				// +usage=The path to the SSL root certificate file
+				// +ui:label=SSL Root Cert
 				// +ui:placeholder=/path/to/ssl/root/cert.pem
 				sslRootCert?: string
 				// +usage=Use this state store for actors.
+				// +ui:label=Actor State Store
 				actorStateStore?: bool
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Pub/Sub
 				outboxPublishPubsub?: string
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Topic
 				outboxPublishTopic?: string
 				// +usage=For outbox. Default: outboxPublishPubsub
+				// +ui:label=Outbox Pub/Sub
 				outboxPubsub?: string
 				// +usage=By setting outboxDiscardWhenMissingState to true, Dapr discards the transaction if it cannot find the state in the database and does not... Default: false
+				// +ui:label=Outbox Discard When Missing State
 				outboxDiscardWhenMissingState?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The connection string for the PostgreSQL database
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=Must be set to `true` to enable the component to retrieve access tokens from Azure AD.
+				// +ui:label=Use Azure AD
 				useAzureAD?: bool
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 				// +usage=Must be set to `true` to enable the component to retrieve access tokens from AWS IAM.
+				// +ui:label=Use AWS IAM
 				useAWSIAM?: bool
 				// +usage=Deprecated as of Dapr 1.17.
+				// +ui:label=AWS Access Key
 				// +ui:placeholder=AKIAIOSFODNN7EXAMPLE
 				awsAccessKey?: string
 				// +usage=Deprecated as of Dapr 1.17.
+				// +ui:label=AWS Secret Key
 				awsSecretKey?: #SecretRef
 				// +usage=The AWS Region where the AWS resource is deployed to.
+				// +ui:label=Region
 				// +ui:placeholder=us-east-1
 				region?: string
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Region
 				// +ui:placeholder=us-east-1
 				awsRegion?: string
 				// +usage=AWS access key associated with an IAM account
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 				// +usage=The secret key associated with the access key
+				// +ui:label=Secret Key
 				secretKey?: #SecretRef
 				// +usage=AWS session token to use.
+				// +ui:label=Session Token
 				sessionToken?: #SecretRef
 				// +usage=IAM role that has access to AWS resource.
+				// +ui:label=Assume Role ARN
 				// +ui:placeholder=arn:aws:iam::123456789:role/mskRole
 				assumeRoleArn?: string
 				// +usage=The session name for assuming a role. Default: DaprDefaultSession
+				// +ui:label=Session Name
 				// +ui:placeholder=MyAppSession
 				sessionName?: string
 				// +usage=ARN of the AWS Trust Anchor in the AWS account granting trust to the Dapr Certificate Authority.
+				// +ui:label=Trust Anchor ARN
 				trustAnchorArn?: string
 				// +usage=ARN of the AWS IAM Profile in the trusting AWS account.
+				// +ui:label=Trust Profile ARN
 				trustProfileArn?: string
 			}
 			if type == "postgresql" if _version == "v1" {
 				// +usage=Timeout for all database operations. Default: 20s
+				// +ui:label=Timeout
 				// +ui:placeholder=30s
 				timeout?: string
 				// +usage=Name of the table where the data is stored. Default: state
+				// +ui:label=Table Name
 				// +ui:placeholder=public.state
 				tableName?: string
 				// +usage=Name of the table Dapr uses to store a few metadata properties. Default: dapr_metadata
+				// +ui:label=Metadata Table Name
 				// +ui:placeholder=public.dapr_metadata
 				metadataTableName?: string
 				// +usage=Interval to clean up rows with an expired TTL. Default: 1h
+				// +ui:label=Cleanup Interval
 				// +ui:placeholder=10m", "-1
 				cleanupInterval?: string
 				// +usage=Maximum number of connections pooled by this component. Default: 0
+				// +ui:label=Max Connections
 				maxConns?: number
 				// +usage=Max idle time before unused connections are automatically closed in the connection pool.
+				// +ui:label=Connection Max Idle Time
 				// +ui:placeholder=5m
 				connectionMaxIdleTime?: string
 				// +usage=Controls the default mode for executing queries.
+				// +ui:label=Query Exec Mode
+				// +ui:optionLabel=cache_statement:Cache Statement
+				// +ui:optionLabel=cache_describe:Cache Describe
+				// +ui:optionLabel=describe_exec:Describe Exec
+				// +ui:optionLabel=exec:Exec
+				// +ui:optionLabel=simple_protocol:Simple Protocol
 				queryExecMode?: "cache_statement" | "cache_describe" | "describe_exec" | "exec" | "simple_protocol"
 				// +usage=The host of the PostgreSQL database
+				// +ui:label=Host
 				// +ui:placeholder=localhost
 				host?: string
 				// +usage=The host address of the PostgreSQL database
+				// +ui:label=Host Address
 				// +ui:placeholder=127.0.0.1
 				hostaddr?: string
 				// +usage=The port of the PostgreSQL database
+				// +ui:label=Port
 				// +ui:placeholder=5432
 				port?: string
 				// +usage=The database of the PostgreSQL database
+				// +ui:label=Database
 				// +ui:placeholder=postgres
 				database?: string
 				// +usage=The user of the PostgreSQL database
+				// +ui:label=User
 				// +ui:placeholder=postgres
 				user?: string
 				// +usage=The password of the PostgreSQL database
+				// +ui:label=Password
 				password?: #SecretRef
 				// +usage=The path to the SSL root certificate file
+				// +ui:label=SSL Root Cert
 				// +ui:placeholder=/path/to/ssl/root/cert.pem
 				sslRootCert?: string
 				// +usage=Use this state store for actors.
+				// +ui:label=Actor State Store
 				actorStateStore?: bool
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Pub/Sub
 				outboxPublishPubsub?: string
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Topic
 				outboxPublishTopic?: string
 				// +usage=For outbox. Default: outboxPublishPubsub
+				// +ui:label=Outbox Pub/Sub
 				outboxPubsub?: string
 				// +usage=By setting outboxDiscardWhenMissingState to true, Dapr discards the transaction if it cannot find the state in the database and does not... Default: false
+				// +ui:label=Outbox Discard When Missing State
 				outboxDiscardWhenMissingState?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The connection string for the PostgreSQL database
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=Must be set to `true` to enable the component to retrieve access tokens from Azure AD.
+				// +ui:label=Use Azure AD
 				useAzureAD?: bool
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 				// +usage=Must be set to `true` to enable the component to retrieve access tokens from AWS IAM.
+				// +ui:label=Use AWS IAM
 				useAWSIAM?: bool
 				// +usage=Deprecated as of Dapr 1.17.
+				// +ui:label=AWS Access Key
 				// +ui:placeholder=AKIAIOSFODNN7EXAMPLE
 				awsAccessKey?: string
 				// +usage=Deprecated as of Dapr 1.17.
+				// +ui:label=AWS Secret Key
 				awsSecretKey?: #SecretRef
 				// +usage=The AWS Region where the AWS resource is deployed to.
+				// +ui:label=Region
 				// +ui:placeholder=us-east-1
 				region?: string
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Region
 				// +ui:placeholder=us-east-1
 				awsRegion?: string
 				// +usage=AWS access key associated with an IAM account
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 				// +usage=The secret key associated with the access key
+				// +ui:label=Secret Key
 				secretKey?: #SecretRef
 				// +usage=AWS session token to use.
+				// +ui:label=Session Token
 				sessionToken?: #SecretRef
 				// +usage=IAM role that has access to AWS resource.
+				// +ui:label=Assume Role ARN
 				// +ui:placeholder=arn:aws:iam::123456789:role/mskRole
 				assumeRoleArn?: string
 				// +usage=The session name for assuming a role. Default: DaprDefaultSession
+				// +ui:label=Session Name
 				// +ui:placeholder=MyAppSession
 				sessionName?: string
 				// +usage=ARN of the AWS Trust Anchor in the AWS account granting trust to the Dapr Certificate Authority.
+				// +ui:label=Trust Anchor ARN
 				trustAnchorArn?: string
 				// +usage=ARN of the AWS IAM Profile in the trusting AWS account.
+				// +ui:label=Trust Profile ARN
 				trustProfileArn?: string
 			}
 			if type == "redis" {
 				// +usage=Connection-string for the redis host.
+				// +ui:label=Redis Host
 				// +ui:placeholder=redis-master.default.svc.cluster.local:6379
 				redisHost: string
 				// +usage=The Redis port.
+				// +ui:label=Redis Port
 				// +ui:placeholder=6379
 				redisPort?: string
 				// +usage=If the Redis instance supports TLS with public certificates, can be configured to be enabled or disabled.
+				// +ui:label=Enable TLS
 				enableTLS?: bool
 				// +usage=Skip TLS certificate verification (insecure). Default: false
+				// +ui:label=Insecure Skip TLS Verify
 				insecureSkipTLSVerify?: bool
 				// +usage=Client certificate for Redis host.
+				// +ui:label=Client Cert
 				clientCert?: string
 				// +usage=Client key for Redis host.
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 				// +usage=Enables failover configuration. Default: false
+				// +ui:label=Failover
 				failover?: bool
 				// +usage=The Redis sentinel master name.
+				// +ui:label=Sentinel Master Name
 				// +ui:placeholder=mymaster
 				sentinelMasterName?: string
 				// +usage=The interval between checking for pending messages to redelivery.
+				// +ui:label=Redeliver Interval
 				// +ui:placeholder=30s
 				redeliverInterval?: string
 				// +usage=The amount time a message must be pending before attempting to redeliver it.
+				// +ui:label=Processing Timeout
 				// +ui:placeholder=30s
 				processingTimeout?: string
 				// +usage=Redis service type. Default: node
+				// +ui:label=Redis Type
+				// +ui:optionLabel=node:Node
+				// +ui:optionLabel=cluster:Cluster
 				redisType?: "node" | "cluster"
 				// +usage=Database selected after connecting to Redis.
+				// +ui:label=Redis DB
 				redisDB?: number
 				// +usage=Maximum number of retries for Redis commands. Default: 3
+				// +ui:label=Redis Max Retries
 				redisMaxRetries?: number
 				// +usage=Minimum backoff for Redis commands between each retry."-1" disables backoff. Default: 2s
+				// +ui:label=Redis Min Retry Interval
 				// +ui:placeholder=8ms
 				redisMinRetryInterval?: string
 				// +usage=Alias for maxRetryBackoff.
+				// +ui:label=Redis Max Retry Interval
 				// +ui:placeholder=5s
 				redisMaxRetryInterval?: string
 				// +usage=Dial timeout for establishing new connections.
+				// +ui:label=Dial Timeout
 				// +ui:placeholder=5s
 				dialTimeout?: string
 				// +usage=Timeout for socket reads.
+				// +ui:label=Read Timeout
 				// +ui:placeholder=3s
 				readTimeout?: string
 				// +usage=Timeout for socket writes.
+				// +ui:label=Write Timeout
 				// +ui:placeholder=3s
 				writeTimeout?: string
 				// +usage=Maximum number of socket connections.
+				// +ui:label=Pool Size
 				poolSize?: number
 				// +usage=Amount of time client waits for a connection if all connections are busy before returning an error.
+				// +ui:label=Pool Timeout
 				// +ui:placeholder=5s
 				poolTimeout?: string
 				// +usage=Connection age at which the client retires (closes) the connection.
+				// +ui:label=Max Connection Age
 				// +ui:placeholder=30m
 				maxConnAge?: string
 				// +usage=Minimum number of idle connections to keep open in order to avoid the performance degradation associated with creating new connections.
+				// +ui:label=Min Idle Connections
 				minIdleConns?: number
 				// +usage=Frequency of idle checks made by idle connections reaper.
+				// +ui:label=Idle Check Frequency
 				// +ui:placeholder=-1
 				idleCheckFrequency?: string
 				// +usage=Amount of time after which the client closes idle connections.
+				// +ui:label=Idle Timeout
 				// +ui:placeholder=10m
 				idleTimeout?: string
 				// +usage=Allows specifying a default Time-to-live (TTL) in seconds that will be applied to every state store request unless TTL is explicitly...
+				// +ui:label=TTL In Seconds
 				ttlInSeconds?: number
 				// +usage=Indexing schemas for querying JSON objects
+				// +ui:label=Query Indexes
 				// +ui:placeholder=see Querying JSON objects
 				queryIndexes?: string
 				// +usage=Use this state store for actors.
+				// +ui:label=Actor State Store
 				actorStateStore?: bool
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Pub/Sub
 				outboxPublishPubsub?: string
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Topic
 				outboxPublishTopic?: string
 				// +usage=For outbox. Default: outboxPublishPubsub
+				// +ui:label=Outbox Pub/Sub
 				outboxPubsub?: string
 				// +usage=By setting outboxDiscardWhenMissingState to true, Dapr discards the transaction if it cannot find the state in the database and does not... Default: false
+				// +ui:label=Outbox Discard When Missing State
 				outboxDiscardWhenMissingState?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=Username for Redis host.
+				// +ui:label=Redis Username
 				// +ui:placeholder=my-username
 				redisUsername?: string
 				// +usage=Password for Redis host.
+				// +ui:label=Redis Password
 				redisPassword?: #SecretRef
 				// +usage=Username for Redis Sentinel.
+				// +ui:label=Sentinel Username
 				// +ui:placeholder=my-sentinel-username
 				sentinelUsername?: string
 				// +usage=Password for Redis Sentinel.
+				// +ui:label=Sentinel Password
 				sentinelPassword?: #SecretRef
 				// +usage=If set to true, enables OIDC private_key_jwt authentication. Default: false
+				// +ui:label=Use OIDC
 				useOIDC?: bool
 				// +usage=URL of the OAuth2 identity provider access token endpoint.
+				// +ui:label=OIDC Token Endpoint
 				// +ui:placeholder=https://identity.example.com/v1/token
 				oidcTokenEndpoint?: string
 				// +usage=The OAuth2 client ID that has been provisioned in the identity provider.
+				// +ui:label=OIDC Client ID
 				// +ui:placeholder=my-client-id
 				oidcClientID?: string
 				// +usage=PEM-encoded X.509 certificate paired with the client assertion signing key.
+				// +ui:label=OIDC Client Assertion Cert
 				// +ui:placeholder=-----BEGIN CERTIFICATE-----\n...
 				oidcClientAssertionCert?: string
 				// +usage=PEM-encoded RSA private key used to sign the client assertion.
+				// +ui:label=OIDC Client Assertion Key
 				oidcClientAssertionKey?: #SecretRef
 				// +usage=Optional OAuth2 resource parameter to include in the token request when required by the identity provider.
+				// +ui:label=OIDC Resource
 				// +ui:placeholder=URI:RS-12345-API
 				oidcResource?: string
 				// +usage=Overrides the JWT client assertion audience (aud).
+				// +ui:label=OIDC Audience
 				// +ui:placeholder=https://identity.example.com/realms/local
 				oidcAudience?: string
 				// +usage=Comma-delimited list of OAuth2/OIDC scopes to request with the access token. Default: openid
+				// +ui:label=OIDC Scopes
 				// +ui:placeholder=openid,redis-prod
 				oidcScopes?: string
 				// +usage=The JWT key ID (kid) header to use for the client assertion, when required by the identity provider (for example, the thumbprint of the...
+				// +ui:label=OIDC Key ID
 				// +ui:placeholder=1234567890
 				oidcKid?: string
 				// +usage=PEM-encoded CA certificate used to verify the TLS connection to the token endpoint.
+				// +ui:label=OIDC CA Cert
 				// +ui:placeholder=-----BEGIN CERTIFICATE-----\n...
 				oidcCACert?: string
 				// +usage=If set, enables authentication to Azure Cache for Redis using Microsoft EntraID. Default: false
+				// +ui:label=Use Entra ID
 				useEntraID?: bool
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "rethinkdb" {
 				// +usage=The table name to store state data. Default: daprstate
+				// +ui:label=Table
 				// +ui:placeholder=daprstate
 				table?: string
 				// +usage=Whether to archive changes to a separate table. Default: false
+				// +ui:label=Archive
 				archive?: bool
 				// +usage=Connection timeout duration.
+				// +ui:label=Timeout
 				// +ui:placeholder=10s
 				timeout?: string
 				// +usage=Whether to use json.Number instead of float64. Default: false
+				// +ui:label=Use JSON Number
 				useJSONNumber?: bool
 				// +usage=Number of times to retry queries on connection errors.
+				// +ui:label=Num Retries
 				numRetries?: number
 				// +usage=Host decay duration for weighted host selection. Default: 5m
+				// +ui:label=Host Decay Duration
 				// +ui:placeholder=5m
 				hostDecayDuration?: string
 				// +usage=Whether to enable opentracing for queries. Default: false
+				// +ui:label=Use OpenTracing
 				useOpentracing?: bool
 				// +usage=Write timeout duration."
+				// +ui:label=Write Timeout
 				// +ui:placeholder=10s
 				writeTimeout?: string
 				// +usage=Read timeout duration."
+				// +ui:label=Read Timeout
 				// +ui:placeholder=10s
 				readTimeout?: string
 				// +usage=Handshake version for RethinkDB."
+				// +ui:label=Handshake Version
 				handshakeVersion?: number
 				// +usage=Keep alive period duration."
+				// +ui:label=Keep Alive Period
 				// +ui:placeholder=30s
 				keepAlivePeriod?: string
 				// +usage=Maximum number of idle connections."
+				// +ui:label=Max Idle
 				maxIdle?: number
 				// +usage=The authentication key for RethinkDB."
+				// +ui:label=Auth Key
 				authKey?: #SecretRef
 				// +usage=Initial connection pool capacity."
+				// +ui:label=Initial Cap
 				initialCap?: number
 				// +usage=Maximum number of open connections."
+				// +ui:label=Max Open
 				maxOpen?: number
 				// +usage=Whether to discover hosts."
+				// +ui:label=Discover Hosts
 				discoverHosts?: bool
 				// +usage=Node refresh interval duration."
+				// +ui:label=Node Refresh Interval
 				// +ui:placeholder=5m
 				nodeRefreshInterval?: string
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The RethinkDB server address.
+				// +ui:label=Address
 				// +ui:placeholder=localhost:28015
 				address?: string
 				// +usage=Comma-separated list of RethinkDB server addresses.
+				// +ui:label=Addresses
 				// +ui:placeholder=localhost:28015,localhost:28016
 				addresses?: string
 				// +usage=The RethinkDB database name.
+				// +ui:label=Database
 				// +ui:placeholder=dapr
 				database?: string
 				// +usage=The username for authentication.
+				// +ui:label=Username
 				// +ui:placeholder=admin
 				username?: string
 				// +usage=The password for authentication.
+				// +ui:label=Password
 				password?: #SecretRef
 				// +usage=Whether to enable TLS encryption. Default: false
+				// +ui:label=Enable TLS
 				enableTLS?: bool
 				// +usage=The client certificate for TLS authentication.
+				// +ui:label=Client Cert
 				clientCert?: string
 				// +usage=The client key for TLS authentication.
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 			}
 			if type == "sqlserver" if _version == "v2" {
 				// +usage=The name of the table to use. Default: state
+				// +ui:label=Table Name
 				// +ui:placeholder=table_name
 				tableName?: string
 				// +usage=Name of the table Dapr uses to store metadata properties. Default: dapr_metadata
+				// +ui:label=Metadata Table Name
 				// +ui:placeholder=dapr_metadata
 				metadataTableName?: string
 				// +usage=The schema to use. Default: dbo
+				// +ui:label=Schema Name
 				// +ui:placeholder=dapr
 				schemaName?: string
 				// +usage=The type of key used Default: string
+				// +ui:label=Key Type
+				// +ui:optionLabel=string:String
+				// +ui:optionLabel=uuid:UUID
+				// +ui:optionLabel=integer:Integer
 				keyType?: "string" | "uuid" | "integer"
 				// +usage=The max length of key. Default: 200
+				// +ui:label=Key Length
 				keyLength?: number
 				// +usage=List of indexed properties, as a string containing a JSON document.
+				// +ui:label=Indexed Properties
 				indexedProperties?: string
 				// +usage=Interval, in seconds, to clean up rows with an expired TTL. Default: 3600
+				// +ui:label=Cleanup Interval
 				cleanupInterval?: number
 				// +usage=Maximum number of keys included in each internal SQL query issued by BulkGet. Default: 1000
+				// +ui:label=Bulk Get Chunk Size
 				bulkGetChunkSize?: number
 				// +usage=Use this state store for actors.
+				// +ui:label=Actor State Store
 				actorStateStore?: bool
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Pub/Sub
 				outboxPublishPubsub?: string
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Topic
 				outboxPublishTopic?: string
 				// +usage=For outbox. Default: outboxPublishPubsub
+				// +ui:label=Outbox Pub/Sub
 				outboxPubsub?: string
 				// +usage=By setting outboxDiscardWhenMissingState to true, Dapr discards the transaction if it cannot find the state in the database and does not... Default: false
+				// +ui:label=Outbox Discard When Missing State
 				outboxDiscardWhenMissingState?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The connection string used to connect.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=Must be set to `true` to enable the component to retrieve access tokens from Azure AD.
+				// +ui:label=Use Azure AD
 				useAzureAD?: bool
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "sqlserver" if _version == "v1" {
 				// +usage=The name of the table to use. Default: state
+				// +ui:label=Table Name
 				// +ui:placeholder=table_name
 				tableName?: string
 				// +usage=Name of the table Dapr uses to store metadata properties. Default: dapr_metadata
+				// +ui:label=Metadata Table Name
 				// +ui:placeholder=dapr_metadata
 				metadataTableName?: string
 				// +usage=The schema to use. Default: dbo
+				// +ui:label=Schema Name
 				// +ui:placeholder=dapr
 				schemaName?: string
 				// +usage=The type of key used Default: string
+				// +ui:label=Key Type
+				// +ui:optionLabel=string:String
+				// +ui:optionLabel=uuid:UUID
+				// +ui:optionLabel=integer:Integer
 				keyType?: "string" | "uuid" | "integer"
 				// +usage=The max length of key. Default: 200
+				// +ui:label=Key Length
 				keyLength?: number
 				// +usage=List of indexed properties, as a string containing a JSON document.
+				// +ui:label=Indexed Properties
 				indexedProperties?: string
 				// +usage=Interval, in seconds, to clean up rows with an expired TTL. Default: 3600
+				// +ui:label=Cleanup Interval
 				cleanupInterval?: number
 				// +usage=Use this state store for actors.
+				// +ui:label=Actor State Store
 				actorStateStore?: bool
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Pub/Sub
 				outboxPublishPubsub?: string
 				// +usage=For outbox.
+				// +ui:label=Outbox Publish Topic
 				outboxPublishTopic?: string
 				// +usage=For outbox. Default: outboxPublishPubsub
+				// +ui:label=Outbox Pub/Sub
 				outboxPubsub?: string
 				// +usage=By setting outboxDiscardWhenMissingState to true, Dapr discards the transaction if it cannot find the state in the database and does not... Default: false
+				// +ui:label=Outbox Discard When Missing State
 				outboxDiscardWhenMissingState?: bool
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The connection string used to connect.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=Must be set to `true` to enable the component to retrieve access tokens from Azure AD.
+				// +ui:label=Use Azure AD
 				useAzureAD?: bool
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "sqlite" {
 				// +usage=Timeout for database requests in seconds. Default: 20s
+				// +ui:label=Timeout
 				// +ui:placeholder=20s
 				timeout?: string
 				// +usage=Busy timeout for database operations in seconds. Default: 2s
+				// +ui:label=Busy Timeout
 				// +ui:placeholder=2s
 				busyTimeout?: string
 				// +usage=Disable WAL journaling. Default: false
+				// +ui:label=Disable WAL
 				disableWAL?: bool
 				// +usage=The name of the table to store state data.
+				// +ui:label=Table Name
 				// +ui:placeholder=state
 				tableName?: string
 				// +usage=The name of the table to store metadata.
+				// +ui:label=Metadata Table Name
 				// +ui:placeholder=metadata
 				metadataTableName?: string
 				// +usage=Interval for cleanup operations in seconds. Default: 0s
+				// +ui:label=Cleanup Interval
 				// +ui:placeholder=0s
 				cleanupInterval?: string
 				// +usage=Prefix added to keys in the state store. Default: appid
+				// +ui:label=Key Prefix
 				// +ui:placeholder=appid
 				keyPrefix?: string
 				// +usage=The SQLite database connection string.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 			}
 		})

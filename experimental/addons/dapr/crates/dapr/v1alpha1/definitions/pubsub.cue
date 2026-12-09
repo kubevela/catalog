@@ -127,290 +127,422 @@ template: {
 		metadata: close({
 			if type == "amqp" {
 				// +usage=Address of the AMQP broker.
+				// +ui:label=URL
 				url: #SecretRef
 				// +usage=Certificate Authority (CA) certificate in PEM format for verifying server TLS certificates.
+				// +ui:label=CA Cert
 				caCert?: string
 				// +usage=TLS client certificate in PEM format, for using TLS.
+				// +ui:label=Client Cert
 				clientCert?: string
 				// +usage=TLS client key in PEM format, for using TLS.
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 				// +usage=Prefix prepended to the AMQP address of a topic, which is used for a bare topic name and for topics named `topic:name`.
+				// +ui:label=Topic Address Prefix
 				// +ui:placeholder=multicast://
 				topicAddressPrefix?: string
 				// +usage=Prefix prepended to the AMQP address of a queue, which is used for topics named `queue:name`.
+				// +ui:label=Queue Address Prefix
 				// +ui:placeholder=anycast://
 				queueAddressPrefix?: string
 				// +usage=AMQP container ID of the connections that carry named subscriptions, which are subscriptions that set `subscriptionName`.
+				// +ui:label=Container ID
 				// +ui:placeholder=orders-service
 				containerID?: string
 				// +usage=Mark every published message as durable, so that the broker keeps it across a broker restart. Default: false
+				// +ui:label=Durable Messages
 				durableMessages?: bool
 				// +usage=Copy the metadata of each publish request onto the message, so that a broker-side filter, for example an Apache ActiveMQ Artemis... Default: false
+				// +ui:label=Application Properties From Metadata
 				applicationPropertiesFromMetadata?: bool
 				// +usage=Retry policy used between attempts to re-open a subscription after the broker connection drops. Default: constant
+				// +ui:label=Back Off Policy
 				// +ui:placeholder=constant
 				backOffPolicy?: string
 				// +usage=Delay between attempts to re-open a subscription, when `backOffPolicy` is `constant`. Default: 5s
+				// +ui:label=Back Off Duration
 				// +ui:placeholder=1s
 				backOffDuration?: string
 				// +usage=First delay between attempts to re-open a subscription, when `backOffPolicy` is `exponential`. Default: 500ms
+				// +ui:label=Back Off Initial Interval
 				// +ui:placeholder=100ms
 				backOffInitialInterval?: string
 				// +usage=Longest delay between attempts to re-open a subscription, when `backOffPolicy` is `exponential`. Default: 60s
+				// +ui:label=Back Off Max Interval
 				// +ui:placeholder=30s
 				backOffMaxInterval?: string
 				// +usage=Set the consumer ID to control namespacing.
+				// +ui:label=Consumer ID
 				// +ui:placeholder={namespace}
 				consumerID?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=The username to connect to the broker
+				// +ui:label=Username
 				// +ui:placeholder=default
 				username?: string
 				// +usage=The password to connect to the broker
+				// +ui:label=Password
 				password?: #SecretRef
 				// +usage=Connect to the broker without credential validation; only works if enabled on the broker.
+				// +ui:label=Anonymous
 				anonymous?: bool
 			}
 			if type == "kafka" {
 				// +usage=A comma-separated list of Kafka brokers.
+				// +ui:label=Brokers
 				// +ui:placeholder=localhost:9092,dapr-kafka.myapp.svc.cluster.local:9093
 				brokers: string
 				// +usage=A kafka consumer group to listen on.
+				// +ui:label=Consumer Group
 				// +ui:placeholder=group1
 				consumerGroup?: string
 				// +usage=A user-provided string sent with every request to the Kafka brokers for logging, debugging, and auditing purposes. Default: sarama
+				// +ui:label=Client ID
 				// +ui:placeholder=my-dapr-app
 				clientID?: string
 				// +usage=The initial offset to use if no offset was previously committed. Default: newest
+				// +ui:label=Initial Offset
+				// +ui:optionLabel=newest:Newest
+				// +ui:optionLabel=oldest:Oldest
 				initialOffset?: "newest" | "oldest"
 				// +usage=The maximum size in bytes allowed for a single Kafka message. Default: 1024
+				// +ui:label=Max Message Bytes
 				maxMessageBytes?: number
 				// +usage=The interval between retries when attempting to consume topics. Default: 100ms
+				// +ui:label=Consume Retry Interval
 				// +ui:placeholder=200ms
 				consumeRetryInterval?: string
 				// +usage=Disables consumer retry by setting this to "false". Default: false
+				// +ui:label=Consume Retry Enabled
 				consumeRetryEnabled?: bool
 				// +usage=The interval between heartbeats to the consumer coordinator. Default: 3s
+				// +ui:label=Heartbeat Interval
 				// +ui:placeholder=5s
 				heartbeatInterval?: string
 				// +usage=The maximum time between heartbeats before the consumer is considered inactive and will timeout. Default: 10s
+				// +ui:label=Session Timeout
 				// +ui:placeholder=20s
 				sessionTimeout?: string
 				// +usage=Kafka cluster version. Default: 2.0.0.0
+				// +ui:label=Version
 				// +ui:placeholder=0.10.2.0
 				version?: string
 				// +usage=Skip TLS verification. Default: false
+				// +ui:label=Skip Verify
 				skipVerify?: bool
 				// +usage=Disable TLS for transport security. Default: false
+				// +ui:label=Disable TLS
 				disableTls?: bool
 				// +usage=The number of events to buffer in internal and external channels. Default: 256
+				// +ui:label=Channel Buffer Size
 				channelBufferSize?: number
 				// +usage=The minimum number of message bytes to fetch in a request. Default: 1
+				// +ui:label=Consumer Fetch Min
 				consumerFetchMin?: number
 				// +usage=The interval for the client connection's topic metadata to be refreshed with the broker as a Go duration. Default: 9m
+				// +ui:label=Client Connection Topic Metadata Refresh Interval
 				// +ui:placeholder=4m
 				clientConnectionTopicMetadataRefreshInterval?: string
 				// +usage=The max amount of time for the client connection to be kept alive with the broker, as a Go duration, before closing the connection. Default: 0
+				// +ui:label=Client Connection Keep Alive Interval
 				// +ui:placeholder=4m
 				clientConnectionKeepAliveInterval?: string
 				// +usage=The maximum duration to wait for the initial TCP connection to a broker to be established. Default: 30s
+				// +ui:label=Dial Timeout
 				// +ui:placeholder=10s
 				dialTimeout?: string
 				// +usage=The maximum duration to wait for a response from a broker after sending a request. Default: 30s
+				// +ui:label=Read Timeout
 				// +ui:placeholder=10s
 				readTimeout?: string
 				// +usage=The maximum duration to wait for a request to be transmitted to a broker. Default: 30s
+				// +ui:label=Write Timeout
 				// +ui:placeholder=10s
 				writeTimeout?: string
 				// +usage=The per-request timeout for metadata refresh operations. Default: 0
+				// +ui:label=Metadata Timeout
 				// +ui:placeholder=5s
 				metadataTimeout?: string
 				// +usage=The number of partition replicas that must acknowledge a produce request before it is considered successful. Default: all
+				// +ui:label=Producer Required Acks
 				// +ui:placeholder=local
 				producerRequiredAcks?: string
 				// +usage=The maximum number of times to retry sending a message before giving up. Default: 5
+				// +ui:label=Producer Retry Max
 				producerRetryMax?: number
 				// +usage=When true, every publish (single or bulk) is wrapped in a Kafka transaction on an idempotent producer: an aborted publish is never... Default: false
+				// +ui:label=Producer Transactions Enabled
 				producerTransactionsEnabled?: bool
 				// +usage=Prefix for the transactional.ids this component registers with the broker.
+				// +ui:label=Transactional ID Prefix
 				// +ui:placeholder=my-app
 				transactionalIdPrefix?: string
 				// +usage=Isolation level for consumers. Default: read_uncommitted
+				// +ui:label=Consumer Isolation Level
+				// +ui:optionLabel=read_uncommitted:Read Uncommitted
+				// +ui:optionLabel=read_committed:Read Committed
 				consumerIsolationLevel?: "read_uncommitted" | "read_committed"
 				// +usage=When true, every delivery is processed inside a Kafka transaction (consume-transform-produce). Default: false
+				// +ui:label=Consumer Transactions Enabled
 				consumerTransactionsEnabled?: bool
 				// +usage=Transaction timeout requested from the broker when transactions are enabled. Default: 60s
+				// +ui:label=Transaction Timeout
 				// +ui:placeholder=90s
 				transactionTimeout?: string
 				// +usage=The default number of message bytes to fetch from the broker in each request. Default: 1048576
+				// +ui:label=Consumer Fetch Default
 				consumerFetchDefault?: number
 				// +usage=The Schema Registry URL.
+				// +ui:label=Schema Registry URL
 				// +ui:placeholder=http://localhost:8081
 				schemaRegistryURL?: string
 				// +usage=The Schema Registry credentials API Key.
+				// +ui:label=Schema Registry API Key
 				schemaRegistryAPIKey?: #SecretRef
 				// +usage=The Schema Registry credentials API Secret.
+				// +ui:label=Schema Registry API Secret
 				schemaRegistryAPISecret?: #SecretRef
 				// +usage=Enables caching for schemas. Default: true
+				// +ui:label=Schema Caching Enabled
 				schemaCachingEnabled?: bool
 				// +usage=The TTL for schema caching when publishing a message with latest schema available. Default: 5m
+				// +ui:label=Schema Latest Version Cache TTL
 				// +ui:placeholder=5m
 				schemaLatestVersionCacheTTL?: string
 				// +usage=Enables URL escaping of the message header values. Default: false
+				// +ui:label=Escape Headers
 				escapeHeaders?: bool
 				// +usage=Enables Avro JSON schema for serialization. Default: false
+				// +ui:label=Use Avro JSON
 				useAvroJSON?: bool
 				// +usage=Enables message compression. Default: none
+				// +ui:label=Compression
 				// +ui:placeholder=gzip
 				compression?: string
 				// +usage=The strategy to use for consumer group rebalancing. Default: range
+				// +ui:label=Consumer Group Rebalance Strategy
+				// +ui:optionLabel=range:Range
+				// +ui:optionLabel=sticky:Sticky
+				// +ui:optionLabel=roundrobin:Round Robin
 				consumerGroupRebalanceStrategy?: "range" | "sticky" | "roundrobin"
 				// +usage=A regular expression to exclude keys from being converted to/from headers from/to metadata to avoid unwanted downstream side effects.
+				// +ui:label=Exclude Header Meta Regex
 				// +ui:placeholder=^rawPayload|valueSchemaType$
 				excludeHeaderMetaRegex?: string
 				// +usage=Set the consumer ID to control namespacing.
+				// +ui:label=Consumer ID
 				// +ui:placeholder={namespace}
 				consumerID?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=Authentication type.
+				// +ui:label=Auth Type
+				// +ui:optionLabel=oidc:OIDC
+				// +ui:optionLabel=oidc_private_key_jwt:OIDC Private Key JWT
+				// +ui:optionLabel=password:Password
+				// +ui:optionLabel=mtls:mTLS
+				// +ui:optionLabel=none:None
+				// +ui:optionLabel=awsiam:AWS IAM
 				authType?: "oidc" | "oidc_private_key_jwt" | "password" | "mtls" | "none" | "awsiam"
 				// +usage=URL of the OAuth2 identity provider access token endpoint.
+				// +ui:label=OIDC Token Endpoint
 				// +ui:placeholder=https://identity.example.com/v1/token
 				oidcTokenEndpoint?: string
 				// +usage=The OAuth2 client ID that has been provisioned in the identity provider.
+				// +ui:label=OIDC Client ID
 				// +ui:placeholder=my-client-id
 				oidcClientID?: string
 				// +usage=The OAuth2 client secret that has been provisioned in the identity provider.
+				// +ui:label=OIDC Client Secret
 				oidcClientSecret?: #SecretRef
 				// +usage=Comma-delimited list of OAuth2/OIDC scopes to request with the access token. Default: openid
+				// +ui:label=OIDC Scopes
 				// +ui:placeholder=openid,kafka-prod
 				oidcScopes?: string
 				// +usage=String containing a JSON-encoded dictionary of OAuth2/OIDC extensions to request with the access token.
+				// +ui:label=OIDC Extensions
 				// +ui:placeholder={"cluster":"kafka","poolid":"kafkapool"}
 				oidcExtensions?: string
 				// +usage=PEM-encoded X.509 certificate used to advertise the client certificate in the x5c header.
+				// +ui:label=OIDC Client Assertion Cert
 				// +ui:placeholder=-----BEGIN CERTIFICATE-----\n...
 				oidcClientAssertionCert?: string
 				// +usage=PEM-encoded private key used to sign the client certificate.
+				// +ui:label=OIDC Client Assertion Key
 				oidcClientAssertionKey?: #SecretRef
 				// +usage=Optional OAuth2 resource (audience) parameter to include in the token request when required by the identity provider.
+				// +ui:label=OIDC Resource
 				// +ui:placeholder=api://kafka
 				oidcResource?: string
 				// +usage=Overrides the JWT client assertion audience (aud).
+				// +ui:label=OIDC Audience
 				oidcAudience?: string
 				// +usage=The JWT key ID (kid) to use for the client assertion.
+				// +ui:label=OIDC Key ID
 				// +ui:placeholder=1234567890
 				oidcKid?: string
 				// +usage=The SASL username.
+				// +ui:label=SASL Username
 				// +ui:placeholder=myuser
 				saslUsername?: string
 				// +usage=The SASL password.
+				// +ui:label=SASL Password
 				saslPassword?: #SecretRef
 				// +usage=The SASL authentication mechanism to use. Default: PLAINTEXT
+				// +ui:label=SASL Mechanism
 				saslMechanism?: "SHA-512" | "SHA-256" | "PLAINTEXT"
 				// +usage=Certificate authority certificate.
+				// +ui:label=CA Cert
 				caCert?: string
 				// +usage=Client certificate.
+				// +ui:label=Client Cert
 				clientCert?: string
 				// +usage=Client key.
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Access Key
 				// +ui:placeholder=AKIAIOSFODNN7EXAMPLE
 				awsAccessKey?: string
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Secret Key
 				awsSecretKey?: #SecretRef
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Session Token
 				awsSessionToken?: #SecretRef
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS IAM Role ARN
 				// +ui:placeholder=arn:aws:iam::123456789:role/mskRole
 				awsIamRoleArn?: string
 				// +usage=This maintains backwards compatibility with existing fields. Default: DaprDefaultSession
+				// +ui:label=AWS STS Session Name
 				// +ui:placeholder=MyAppSession
 				awsStsSessionName?: string
 				// +usage=The AWS Region where the AWS resource is deployed to.
+				// +ui:label=Region
 				// +ui:placeholder=us-east-1
 				region?: string
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Region
 				// +ui:placeholder=us-east-1
 				awsRegion?: string
 				// +usage=AWS access key associated with an IAM account
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 				// +usage=The secret key associated with the access key
+				// +ui:label=Secret Key
 				secretKey?: #SecretRef
 				// +usage=AWS session token to use.
+				// +ui:label=Session Token
 				sessionToken?: #SecretRef
 				// +usage=IAM role that has access to AWS resource.
+				// +ui:label=Assume Role ARN
 				// +ui:placeholder=arn:aws:iam::123456789:role/mskRole
 				assumeRoleArn?: string
 				// +usage=The session name for assuming a role. Default: DaprDefaultSession
+				// +ui:label=Session Name
 				// +ui:placeholder=MyAppSession
 				sessionName?: string
 				// +usage=ARN of the AWS Trust Anchor in the AWS account granting trust to the Dapr Certificate Authority.
+				// +ui:label=Trust Anchor ARN
 				trustAnchorArn?: string
 				// +usage=ARN of the AWS IAM Profile in the trusting AWS account.
+				// +ui:label=Trust Profile ARN
 				trustProfileArn?: string
 			}
 			if type == "pulsar" {
 				// +usage=Address of the Pulsar broker.
+				// +ui:label=Host
 				host: #SecretRef
 				// +usage=Configures the listener name the Pulsar client sends to the broker for connection redirects.
+				// +ui:label=Listener Name
 				// +ui:placeholder=external
 				listenerName?: string
 				// +usage=Used to set the subscription name or consumer ID.
+				// +ui:label=Consumer ID
 				// +ui:placeholder=channel1
 				consumerID?: string
 				// +usage=The administrative unit of the topic, which acts as a grouping mechanism for related topics. Default: default
+				// +ui:label=Namespace
 				// +ui:placeholder=default
 				namespace?: string
 				// +usage=Enable TLS. Default: false
+				// +ui:label=Enable TLS
 				enableTLS?: bool
 				// +usage=The topic tenant within the instance. Default: public
+				// +ui:label=Tenant
 				// +ui:placeholder=public
 				tenant?: string
 				// +usage=When enabled, the producer will send messages in a batch. Default: false
+				// +ui:label=Disable Batching
 				disableBatching?: bool
 				// +usage=If batching is enabled, this sets the time window within messages are batched. Default: 10ms
+				// +ui:label=Batching Max Publish Delay
 				// +ui:placeholder=10ms
 				batchingMaxPublishDelay?: string
 				// +usage=Sets the maximum number of messages permitted in a batch. Default: 1000
+				// +ui:label=Batching Max Messages
 				batchingMaxMessages?: number
 				// +usage=Sets the maximum number of bytes permitted in a batch If set to a value greater than 1, messages will be queued until this threshold is... Default: 131072" (128 KB)
+				// +ui:label=Batching Max Size
 				batchingMaxSize?: number
 				// +usage=Sets the compression type for messages sent by the producer. Default: none
+				// +ui:label=Compression Type
+				// +ui:optionLabel=none:None
+				// +ui:optionLabel=lz4:LZ4
+				// +ui:optionLabel=zlib:Zlib
+				// +ui:optionLabel=zstd:Zstd
 				compressionType?: "none" | "lz4" | "zlib" | "zstd"
 				// +usage=Sets the compression level when compressionType is enabled. Default: default
+				// +ui:label=Compression Level
+				// +ui:optionLabel=default:Default
+				// +ui:optionLabel=faster:Faster
+				// +ui:optionLabel=better:Better
 				compressionLevel?: "default" | "faster" | "better"
 				// +usage=A public key to be used for publisher and consumer encryption.
+				// +ui:label=Public Key
 				publicKey?: string
 				// +usage=A private key to be used for consumer encryption.
+				// +ui:label=Private Key
 				privateKey?: #SecretRef
 				// +usage=A comma delimited string containing names of Pulsar session keys.
+				// +ui:label=Keys
 				keys?: string
 				// +usage=Pulsar supports two kinds of topics: persistent and non-persistent. Default: true
+				// +ui:label=Persistent
 				persistent?: bool
 				// +usage=Specifies the delay after which to redeliver the messages that failed to be processed. Default: 30s
+				// +ui:label=Redelivery Delay
 				// +ui:placeholder=30s
 				redeliveryDelay?: string
 				// +usage=Enforces Avro schema validation for the configured topic.
@@ -420,803 +552,1148 @@ template: {
 				// +usage=Enforces JSON schema validation for the configured topic.
 				[=~"^.+\\.jsonschema$"]: string
 				// +usage=Controls whether messages are processed synchronously or asynchronously. Default: async
+				// +ui:label=Process Mode
+				// +ui:optionLabel=sync:Sync
+				// +ui:optionLabel=async:Async
 				processMode?: "sync" | "async"
 				// +usage=Sets the maximum number of concurrent messages sent to the application. Default: 100
+				// +ui:label=Max Concurrent Handlers
 				maxConcurrentHandlers?: number
 				// +usage=Sets the size of the consumer receive queue. Default: 1000
+				// +ui:label=Receiver Queue Size
 				receiverQueueSize?: number
 				// +usage=Pulsar supports four subscription types:"shared", "exclusive", "failover", "key_shared". Default: shared
+				// +ui:label=Subscribe Type
 				// +ui:placeholder=exclusive
 				subscribeType?: string
 				// +usage=Subscription position is the initial position which the cursor is set when start consuming: "latest", "earliest". Default: latest
+				// +ui:label=Subscribe Initial Position
 				// +ui:placeholder=earliest
 				subscribeInitialPosition?: string
 				// +usage=Enable replication of subscription state across geo-replicated Pulsar clusters. Default: false
+				// +ui:label=Replicate Subscription State
 				replicateSubscriptionState?: bool
 				// +usage=Subscription mode indicates the cursor belongs to "durable" type or "non_durable" type, durable subscription retains messages and... Default: durable
+				// +ui:label=Subscribe Mode
 				// +ui:placeholder=durable
 				subscribeMode?: string
 				// +usage=A regular expression used to subscribe to all topics whose name matches the pattern within the configured tenant and namespace, instead...
+				// +ui:label=Topics Pattern
 				// +ui:placeholder=orders-.*", "event-.+-v2
 				topicsPattern?: string
 				// +usage=When topicsPattern is set, controls how often Pulsar re-evaluates the pattern to pick up newly created (or removed) matching topics. Default: 0
+				// +ui:label=Auto Discovery Period
 				// +ui:placeholder=30s", "5m
 				autoDiscoveryPeriod?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=Shared JWT token for authentication
+				// +ui:label=Token
 				token?: #SecretRef
 				// +usage=The OAuth 2.0 "resource server" identifier for a Pulsar cluster.
+				// +ui:label=OAuth2 Audiences
 				oauth2Audiences?: string
 				// +usage=The OAuth Client Secret.
+				// +ui:label=OAuth2 Client Secret
 				oauth2ClientSecret?: #SecretRef
 				// +usage=The path to a plain text file containing the OAuth Client Secret.
+				// +ui:label=OAuth2 Client Secret Path
 				// +ui:placeholder=/path/to/oauth2/client_secret.txt
 				oauth2ClientSecretPath?: string
 				// +usage=The path to a JSON file containing both client_id and client_secret.
+				// +ui:label=OAuth2 Credentials File
 				// +ui:placeholder=/path/to/oauth2/credentials.json
 				oauth2CredentialsFile?: string
 				// +usage=The OAuth Token Certificate Authority PEM.
+				// +ui:label=OAuth2 Token CA PEM
 				oauth2TokenCAPEM?: string
 				// +usage=The OAuth Client ID.
+				// +ui:label=OAuth2 Client ID
 				oauth2ClientID?: string
 				// +usage=The OAuth Client URL.
+				// +ui:label=OAuth2 Token URL
 				oauth2TokenURL?: string
 				// +usage=The scope of an access request.
+				// +ui:label=OAuth2 Scopes
 				oauth2Scopes?: string
 			}
 			if type == "aws.snssqs" {
 				// +usage=AWS endpoint for the component to use, to connect to emulators.
+				// +ui:label=Endpoint
 				// +ui:placeholder=http://localhost:4566
 				endpoint?: string
 				// +usage=Amount of time in seconds that a message is hidden from receive requests after it is sent to a subscriber. Default: 10
+				// +ui:label=Message Visibility Timeout
 				messageVisibilityTimeout?: number
 				// +usage=Maximun number of attempts the message will be re-delivered after processing failures. Default: 10
+				// +ui:label=Message Receive Limit
 				messageReceiveLimit?: number
 				// +usage=Number of times to resend a message after processing of that message fails before removing that message from the queue. Default: 10
+				// +ui:label=Message Retry Limit
 				messageRetryLimit?: number
 				// +usage=Name of the dead letters queue for this application.
+				// +ui:label=SQS Dead Letters Queue Name
 				// +ui:placeholder=myapp-dlq
 				sqsDeadLettersQueueName?: string
 				// +usage=The duration (in seconds) for which the call waits for a message to arrive in the queue before returning. Default: 1
+				// +ui:label=Message Wait Time Seconds
 				messageWaitTimeSeconds?: number
 				// +usage=Maximum number of messages to receive from the queue at a time. Default: 10
+				// +ui:label=Message Max Number
 				messageMaxNumber?: number
 				// +usage=Use SQS FIFO queue to provide message ordering and deduplication. Default: false
+				// +ui:label=FIFO
 				fifo?: bool
 				// +usage=If fifo is enabled, instructs Dapr to use a custom Message Group ID for the pubsub deployment.
+				// +ui:label=FIFO Message Group ID
 				// +ui:placeholder=app1-mgi
 				fifoMessageGroupID?: string
 				// +usage=When set to true, SNS topics, SQS queues and the SQS subscriptions to SNS do not get created automatically. Default: false
+				// +ui:label=Disable Entity Management
 				disableEntityManagement?: bool
 				// +usage=When set to true, after retrying and failing of messageRetryLimit times processing a message, reset the message visibility timeout so... Default: false
+				// +ui:label=Disable Delete On Retry Limit
 				disableDeleteOnRetryLimit?: bool
 				// +usage=Amount of time in seconds, for an AWS asset management operation, before it times out and cancelled. Default: 1
+				// +ui:label=Assets Management Timeout Seconds
 				assetsManagementTimeoutSeconds?: number
 				// +usage=When messages are received in bulk from SQS, call the subscriber sequentially (“single” message at a time), or concurrently (in “parallel”). Default: parallel
+				// +ui:label=Concurrency Mode
 				// +ui:placeholder=single", "parallel
 				concurrencyMode?: string
 				// +usage=Defines the maximum number of concurrent workers handling messages. Default: 0
+				// +ui:label=Concurrency Limit
 				concurrencyLimit?: number
 				// +usage=The AWS account ID.
+				// +ui:label=Account ID
 				accountId?: string
 				// +usage=Set the consumer ID to control namespacing.
+				// +ui:label=Consumer ID
 				// +ui:placeholder={namespace}
 				consumerID?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=The AWS Region where the AWS resource is deployed to.
+				// +ui:label=Region
 				// +ui:placeholder=us-east-1
 				region?: string
 				// +usage=This maintains backwards compatibility with existing fields.
+				// +ui:label=AWS Region
 				// +ui:placeholder=us-east-1
 				awsRegion?: string
 				// +usage=AWS access key associated with an IAM account
+				// +ui:label=Access Key
 				accessKey?: #SecretRef
 				// +usage=The secret key associated with the access key
+				// +ui:label=Secret Key
 				secretKey?: #SecretRef
 				// +usage=AWS session token to use.
+				// +ui:label=Session Token
 				sessionToken?: #SecretRef
 				// +usage=IAM role that has access to AWS resource.
+				// +ui:label=Assume Role ARN
 				// +ui:placeholder=arn:aws:iam::123456789:role/mskRole
 				assumeRoleArn?: string
 				// +usage=The session name for assuming a role. Default: DaprDefaultSession
+				// +ui:label=Session Name
 				// +ui:placeholder=MyAppSession
 				sessionName?: string
 				// +usage=ARN of the AWS Trust Anchor in the AWS account granting trust to the Dapr Certificate Authority.
+				// +ui:label=Trust Anchor ARN
 				trustAnchorArn?: string
 				// +usage=ARN of the AWS IAM Profile in the trusting AWS account.
+				// +ui:label=Trust Profile ARN
 				trustProfileArn?: string
 			}
 			if type == "azure.eventhubs" {
 				// +usage=Enable in order processing of messages within a partition. Default: false
+				// +ui:label=Enable In Order Message Delivery
 				enableInOrderMessageDelivery?: bool
 				// +usage=Maximum number of batches per partition that can be received but are not yet included in the in-memory contiguous-success prefix. Default: 100
+				// +ui:label=Max Concurrent Handlers
 				maxConcurrentHandlers?: number
 				// +usage=Storage account key for the checkpoint store account.
+				// +ui:label=Storage Account Key
 				// +ui:placeholder=112233445566778899
 				storageAccountKey?: string
 				// +usage=Connection string for the checkpoint store, alternative to specifying storageAccountKey.
+				// +ui:label=Storage Connection String
 				storageConnectionString?: #SecretRef
 				// +usage=Storage account name to use for the checkpoint store.
+				// +ui:label=Storage Account Name
 				// +ui:placeholder=myeventhubstorage
 				storageAccountName: string
 				// +usage=Storage container name.
+				// +ui:label=Storage Container Name
 				// +ui:placeholder=myeventhubstoragecontainer
 				storageContainerName: string
 				// +usage=The name of the Event Hubs Consumer Group to listen on.
+				// +ui:label=Consumer ID
 				// +ui:placeholder=group1
 				consumerID: string
 				// +usage=Subscription metadata only. Default: 1
+				// +ui:label=Check Point Frequency Per Partition
 				checkPointFrequencyPerPartition?: number
 				// +usage=When set to true, will retrieve all message properties and include them in the returned event metadata Default: false
+				// +ui:label=Get All Message Properties
 				// +ui:placeholder=false
 				getAllMessageProperties?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=Connection string for the Event Hub or the Event Hub namespace.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=The Event Hub Namespace name.
+				// +ui:label=Event Hub Namespace
 				// +ui:placeholder=namespace
 				eventHubNamespace?: string
 				// +usage=Allow management of the Event Hub namespace and storage account. Default: false
+				// +ui:label=Enable Entity Management
 				enableEntityManagement?: bool
 				// +usage=Name of the resource group the Event Hub namespace is part of.
+				// +ui:label=Resource Group Name
 				// +ui:placeholder=test-rg
 				resourceGroupName?: string
 				// +usage=Azure subscription ID value.
+				// +ui:label=Subscription ID
 				// +ui:placeholder=00112233-4455-6677-8899-aabbccddeeff
 				subscriptionId?: string
 				// +usage=Number of days to retain messages for in the newly created Event Hub namespace. Default: 1
+				// +ui:label=Message Retention In Days
 				messageRetentionInDays?: number
 				// +usage=Number of partitions for the new Event Hub namespace. Default: 1
+				// +ui:label=Partition Count
 				partitionCount?: number
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "azure.servicebus.queues" {
 				// +usage=Maximum number of retriable errors that are processed per second. Default: 10
+				// +ui:label=Max Retriable Errors Per Seconds
 				maxRetriableErrorsPerSec?: number
 				// +usage=Minimum interval (in seconds) to wait before attempting to reconnect to Azure Service Bus in case of a connection failure. Default: 2
+				// +ui:label=Min Connection Recovery In Seconds
 				minConnectionRecoveryInSec?: number
 				// +usage=Maximum interval (in seconds) to wait before attempting to reconnect to Azure Service Bus in case of a connection failure. Default: 300
+				// +ui:label=Max Connection Recovery In Seconds
 				maxConnectionRecoveryInSec?: number
 				// +usage=Defines the maximum number of messages to be processing or in the buffer at once. Default: 1000
+				// +ui:label=Max Active Messages
 				maxActiveMessages?: number
 				// +usage=Defines the maximum number of concurrent message handlers. Default: 0
+				// +ui:label=Max Concurrent Handlers
 				maxConcurrentHandlers?: number
 				// +usage=Defines the frequency at which buffered message locks will be renewed. Default: 20
+				// +ui:label=Lock Renewal In Seconds
 				lockRenewalInSec?: number
 				// +usage=Timeout for sending messages and for management operations. Default: 60
+				// +ui:label=Timeout In Seconds
 				timeoutInSec?: number
 				// +usage=When set to true, queues and subscriptions do not get created automatically. Default: false
+				// +ui:label=Disable Entity Management
 				disableEntityManagement?: bool
 				// +usage=Defines the length in seconds that a message will be locked for before expiring.
+				// +ui:label=Lock Duration In Seconds
 				lockDurationInSec?: number
 				// +usage=Time in seconds to wait before auto deleting idle subscriptions. Default: 0
+				// +ui:label=Auto Delete On Idle In Seconds
 				autoDeleteOnIdleInSec?: number
 				// +usage=Default message time to live, in seconds.
+				// +ui:label=Default Message Time To Live In Seconds
 				defaultMessageTimeToLiveInSec?: number
 				// +usage=Defines the number of attempts the server will make to deliver a message.
+				// +ui:label=Max Delivery Count
 				maxDeliveryCount?: number
 				// +usage=Timeout for invoking the app’s handler. Default: 60
+				// +ui:label=Handler Timeout In Seconds
 				handlerTimeoutInSec?: number
 				// +usage=The max number of retries for when Azure Service Bus responds with "too busy" in order to throttle messages. Default: 5
+				// +ui:label=Publish Max Retries
 				publishMaxRetries?: number
 				// +usage=Time in milliseconds for the initial exponential backoff when Azure Service Bus throttle messages. Default: 500
+				// +ui:label=Publish Initial Retry Interval In Ms
 				publishInitialRetryIntervalInMs?: number
 				// +usage=Set the consumer ID to control namespacing.
+				// +ui:label=Consumer ID
 				// +ui:placeholder={namespace}
 				consumerID?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=Shared access policy connection string for the Service Bus.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=Parameter to set the address of the Service Bus namespace, as a fully-qualified domain name.
+				// +ui:label=Namespace Name
 				// +ui:placeholder=namespace.servicebus.windows.net
 				namespaceName?: string
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "azure.servicebus.topics" {
 				// +usage=Consumer ID (a.k.a consumer tag) organizes one or more consumers into a group. Default: The ID of the app
+				// +ui:label=Consumer ID
 				// +ui:placeholder=myconsumer
 				consumerID?: string
 				// +usage=Maximum number of retriable errors that are processed per second. Default: 10
+				// +ui:label=Max Retriable Errors Per Seconds
 				maxRetriableErrorsPerSec?: number
 				// +usage=Minimum interval (in seconds) to wait before attempting to reconnect to Azure Service Bus in case of a connection failure. Default: 2
+				// +ui:label=Min Connection Recovery In Seconds
 				minConnectionRecoveryInSec?: number
 				// +usage=Maximum interval (in seconds) to wait before attempting to reconnect to Azure Service Bus in case of a connection failure. Default: 300
+				// +ui:label=Max Connection Recovery In Seconds
 				maxConnectionRecoveryInSec?: number
 				// +usage=Defines the maximum number of messages to be processing or in the buffer at once. Default: 1000
+				// +ui:label=Max Active Messages
 				maxActiveMessages?: number
 				// +usage=Defines the maximum number of concurrent message handlers. Default: 0
+				// +ui:label=Max Concurrent Handlers
 				maxConcurrentHandlers?: number
 				// +usage=Defines the frequency at which buffered message locks will be renewed. Default: 20
+				// +ui:label=Lock Renewal In Seconds
 				lockRenewalInSec?: number
 				// +usage=Timeout for sending messages and for management operations. Default: 60
+				// +ui:label=Timeout In Seconds
 				timeoutInSec?: number
 				// +usage=When set to true, queues and subscriptions do not get created automatically. Default: false
+				// +ui:label=Disable Entity Management
 				disableEntityManagement?: bool
 				// +usage=Defines the length in seconds that a message will be locked for before expiring.
+				// +ui:label=Lock Duration In Seconds
 				lockDurationInSec?: number
 				// +usage=Time in seconds to wait before auto deleting idle subscriptions. Default: 0
+				// +ui:label=Auto Delete On Idle In Seconds
 				autoDeleteOnIdleInSec?: number
 				// +usage=Default message time to live, in seconds.
+				// +ui:label=Default Message Time To Live In Seconds
 				defaultMessageTimeToLiveInSec?: number
 				// +usage=Defines the number of attempts the server will make to deliver a message.
+				// +ui:label=Max Delivery Count
 				maxDeliveryCount?: number
 				// +usage=Timeout for invoking the app’s handler. Default: 60
+				// +ui:label=Handler Timeout In Seconds
 				handlerTimeoutInSec?: number
 				// +usage=The max number of retries for when Azure Service Bus responds with "too busy" in order to throttle messages. Default: 5
+				// +ui:label=Publish Max Retries
 				publishMaxRetries?: number
 				// +usage=Time in milliseconds for the initial exponential backoff when Azure Service Bus throttle messages. Default: 500
+				// +ui:label=Publish Initial Retry Interval In Ms
 				publishInitialRetryIntervalInMs?: number
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=Shared access policy connection string for the Service Bus.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=Parameter to set the address of the Service Bus namespace, as a fully-qualified domain name.
+				// +ui:label=Namespace Name
 				// +ui:placeholder=namespace.servicebus.windows.net
 				namespaceName?: string
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 			if type == "gcp.pubsub" {
 				// +usage=When set to "true", subscribed messages will be received in order, depending on publishing and permissions configuration. Default: false
+				// +ui:label=Enable Message Ordering
 				enableMessageOrdering?: bool
 				// +usage=The key provided in the request.
+				// +ui:label=Ordering Key
 				// +ui:placeholder=my-orderingkey
 				orderingKey?: string
 				// +usage=When set to true, topics and subscriptions do not get created automatically. Default: false
+				// +ui:label=Disable Entity Management
 				disableEntityManagement?: bool
 				// +usage=Defines the maximum number of reconnect attempts. Default: 30
+				// +ui:label=Max Reconnection Attempts
 				maxReconnectionAttempts?: number
 				// +usage=Time in seconds to wait between connection recovery attempts. Default: 2
+				// +ui:label=Connection Recovery In Seconds
 				connectionRecoveryInSec?: number
 				// +usage=Name of the GCP Pub/Sub Topic.
+				// +ui:label=Dead Letter Topic
 				// +ui:placeholder=myapp-dlq
 				deadLetterTopic?: string
 				// +usage=GCP endpoint for the component to use.
+				// +ui:label=Endpoint
 				// +ui:placeholder=http://localhost:8085
 				endpoint?: string
 				// +usage=Maximum number of attempts to deliver the message. Default: 5
+				// +ui:label=Max Delivery Attempts
 				maxDeliveryAttempts?: number
 				// +usage=Maximum number of messages a GCP streaming-pull connection is allowed to have outstanding
+				// +ui:label=Max Outstanding Messages
 				maxOutstandingMessages?: number
 				// +usage=Maximum number of bytes a GCP streaming-pull connection is allowed to have outstanding
+				// +ui:label=Max Outstanding Bytes
 				maxOutstandingBytes?: number
 				// +usage=Max number of concurrent streaming-pull connections to maintain
+				// +ui:label=Max Concurrent Connections
 				maxConcurrentConnections?: number
 				// +usage=Message acknowledgement duration deadline. Default: 20s
+				// +ui:label=Ack Deadline
 				// +ui:placeholder=1m
 				ackDeadline?: string
 				// +usage=Set the consumer ID to control namespacing.
+				// +ui:label=Consumer ID
 				// +ui:placeholder={namespace}
 				consumerID?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=The GCP private key id.
+				// +ui:label=Private Key ID
 				privateKeyID?: #SecretRef
 				// +usage=The GCP credentials private key.
+				// +ui:label=Private Key
 				privateKey?: #SecretRef
 				// +usage=The GCP credentials type.
+				// +ui:label=Type
+				// +ui:optionLabel=service_account:Service Account
 				type?: "service_account"
 				// +usage=GCP project id.
+				// +ui:label=Project ID
 				// +ui:placeholder=projectID
 				projectID?: string
 				// +usage=GCP client email.
+				// +ui:label=Client Email
 				// +ui:placeholder=client@email.com
 				clientEmail?: string
 				// +usage=The GCP client ID.
+				// +ui:label=Client ID
 				// +ui:placeholder=0123456789-0123456789
 				clientID?: string
 				// +usage=The GCP account OAuth2 authorization server endpoint URI.
+				// +ui:label=Auth URI
 				// +ui:placeholder=https://accounts.google.com/o/oauth2/auth
 				authURI?: string
 				// +usage=The GCP account token server endpoint URI.
+				// +ui:label=Token URI
 				// +ui:placeholder=https://oauth2.googleapis.com/token
 				tokenURI?: string
 				// +usage=The GCP URL of the public x509 certificate, used to verify the signature on JWTs, such as ID tokens, signed by the authentication provider.
+				// +ui:label=Auth Provider X509 Cert URL
 				// +ui:placeholder=https://www.googleapis.com/oauth2/v1/certs
 				authProviderX509CertURL?: string
 				// +usage=The GCP URL of the public x509 certificate, used to verify JWTs signed by the client.
+				// +ui:label=Client X509 Cert URL
 				clientX509CertURL?: string
 			}
 			if type == "in-memory" {
 				// +usage=Set the consumer ID to control namespacing.
+				// +ui:label=Consumer ID
 				// +ui:placeholder={namespace}
 				consumerID?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 			}
 			if type == "jetstream" {
 				// +usage=The name of the JetStream connection. Default: dapr.io - pubsub.jetstream
+				// +ui:label=Name
 				// +ui:placeholder=dapr-jetstream
 				name?: string
 				// +usage=The name of the JetStream stream.
+				// +ui:label=Stream Name
 				// +ui:placeholder=my-stream
 				streamName?: string
 				// +usage=The durable name for the consumer.
+				// +ui:label=Durable Name
 				// +ui:placeholder=my-durable
 				durableName?: string
 				// +usage=The queue group name for load balancing.
+				// +ui:label=Queue Group Name
 				// +ui:placeholder=my-queue-group
 				queueGroupName?: string
 				// +usage=The starting sequence number for message delivery.
+				// +ui:label=Start Sequence
 				startSequence?: number
 				// +usage=The starting time (Unix timestamp) for message delivery. Default: 0
+				// +ui:label=Start Time
 				startTime?: number
 				// +usage=Enable flow control for the consumer. Default: false
+				// +ui:label=Flow Control
 				flowControl?: bool
 				// +usage=The acknowledgment wait time.
+				// +ui:label=Ack Wait
 				// +ui:placeholder=30s
 				ackWait?: string
 				// +usage=The maximum number of message deliveries.
+				// +ui:label=Max Deliver
 				maxDeliver?: number
 				// +usage=The maximum number of unacknowledged messages.
+				// +ui:label=Max Ack Pending
 				maxAckPending?: number
 				// +usage=The number of stream replicas.
+				// +ui:label=Replicas
 				replicas?: number
 				// +usage=Use memory storage for the stream. Default: false
+				// +ui:label=Memory Storage
 				memoryStorage?: bool
 				// +usage=The rate limit for message consumption.
+				// +ui:label=Rate Limit
 				rateLimit?: number
 				// +usage=The heartbeat interval.
+				// +ui:label=Heartbeat
 				// +ui:placeholder=30s
 				heartbeat?: string
 				// +usage=The delivery policy (all, last, new, sequence, time).
+				// +ui:label=Deliver Policy
+				// +ui:optionLabel=all:All
+				// +ui:optionLabel=last:Last
+				// +ui:optionLabel=new:New
+				// +ui:optionLabel=sequence:Sequence
+				// +ui:optionLabel=time:Time
 				deliverPolicy: "all" | "last" | "new" | "sequence" | "time"
 				// +usage=The acknowledgment policy. Default: explicit
+				// +ui:label=Ack Policy
+				// +ui:optionLabel=explicit:Explicit
+				// +ui:optionLabel=all:All
+				// +ui:optionLabel=none:None
 				ackPolicy?: "explicit" | "all" | "none"
 				// +usage=The JetStream domain.
+				// +ui:label=Domain
 				// +ui:placeholder=my-domain
 				domain?: string
 				// +usage=The API prefix for JetStream.
+				// +ui:label=API Prefix
 				// +ui:placeholder=$JS.API
 				apiPrefix?: string
 				// +usage=The concurrency mode (single, parallel). Default: single
+				// +ui:label=Concurrency
 				// +ui:placeholder=single
 				concurrency?: string
 				// +usage=The backoff configuration for message delivery for the consumer.
+				// +ui:label=Back Off
 				// +ui:placeholder=[1s, 2s, 4s]
 				backOff?: string
 				// +usage=Set the consumer ID to control namespacing.
+				// +ui:label=Consumer ID
 				// +ui:placeholder={namespace}
 				consumerID?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=The NATS server URL.
+				// +ui:label=NATS URL
 				// +ui:placeholder=nats://localhost:4222
 				natsURL?: string
 				// +usage=The NATS authentication token.
+				// +ui:label=Token
 				token?: #SecretRef
 				// +usage=The JWT token for authentication.
+				// +ui:label=JWT
 				// +ui:placeholder=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 				jwt?: string
 				// +usage=The seed key for JWT authentication.
+				// +ui:label=Seed Key
 				// +ui:placeholder=SUAELX7XZIRRCNOQKCXQWFN6M3EBKUTBWK6YQKL4QFLKCUQJSEZL7ZCL7KQ
 				seedKey?: string
 				// +usage=The TLS client certificate.
+				// +ui:label=TLS Client Cert
 				"tls_client_cert"?: string
 				// +usage=The TLS client private key.
+				// +ui:label=TLS Client Key
 				"tls_client_key"?: #SecretRef
 			}
 			if type == "kubemq" {
 				// +usage=The KubeMQ server address in format host:port.
+				// +ui:label=Address
 				// +ui:placeholder=localhost:50000
 				address: string
 				// +usage=The client ID for the KubeMQ connection.
+				// +ui:label=Client ID
 				// +ui:placeholder=dapr-client
 				clientID?: string
 				// +usage=The consumer group name.
+				// +ui:label=Group
 				// +ui:placeholder=my-group
 				group?: string
 				// +usage=Whether to use KubeMQ Event Store (true) or Events (false). Default: true
+				// +ui:label=Store
 				store?: bool
 				// +usage=Disable message re-delivery on error. Default: false
+				// +ui:label=Disable Redelivery
 				disableReDelivery?: bool
 				// +usage=Set the consumer ID to control namespacing.
+				// +ui:label=Consumer ID
 				// +ui:placeholder={namespace}
 				consumerID?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=The authentication token for KubeMQ.
+				// +ui:label=Auth Token
 				authToken?: #SecretRef
 			}
 			if type == "mqtt3" {
 				// +usage=Defines whether the message is saved by the broker as the last known good value for a specified topic. Default: false
+				// +ui:label=Retain
 				retain?: bool
 				// +usage=When the value is set to "true", sets the clean_session flag in the connection message to the MQTT broker. Default: false
+				// +ui:label=Clean Session
 				cleanSession?: bool
 				// +usage=Indicates the Quality of Service Level (QoS) of the message. Default: 1
+				// +ui:label=QoS
 				qos?: "0" | "1" | "2"
 				// +usage=Set the consumer ID to control namespacing.
+				// +ui:label=Consumer ID
 				// +ui:placeholder={namespace}
 				consumerID?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=Address of the MQTT broker.
+				// +ui:label=URL
 				url?: #SecretRef
 				// +usage=Certificate authority certificate, required for using TLS.
+				// +ui:label=CA Cert
 				caCert?: string
 				// +usage=Client certificate, required for using TLS.
+				// +ui:label=Client Cert
 				clientCert?: string
 				// +usage=Client key, required for using TLS.
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 			}
 			if type == "rabbitmq" {
 				// +usage=Whether or not to use durable queues. Default: false
+				// +ui:label=Durable
 				durable?: bool
 				// +usage=If enabled, client waits for publisher confirmation after publishing a message. Default: false
+				// +ui:label=Publisher Confirm
 				publisherConfirm?: bool
 				// +usage=The maximum number of messages of a queue and its dead letter queue (if dead letter enabled by `enableDeadLetter`).
+				// +ui:label=Max Length
 				maxLen?: number
 				// +usage=Maximum length in bytes of a queue and its dead letter queue (if dead letter enabled by `enableDeadLetter`).
+				// +ui:label=Max Length Bytes
 				maxLenBytes?: number
 				// +usage=Allows processing multiple messages in parallel (limited by the app-max-concurrency annotation, if configured). Default: parallel
+				// +ui:label=Concurrency
+				// +ui:optionLabel=parallel:Parallel
+				// +ui:optionLabel=single:Single
 				concurrency?: "parallel" | "single"
 				// +usage=Enable forwarding messages that cannot be handled to a dead-letter topic. Default: false
+				// +ui:label=Enable Dead Letter
 				enableDeadLetter?: bool
 				// +usage=Number of messages to prefetch. Default: 0
+				// +ui:label=Prefetch Count
 				prefetchCount?: number
 				// +usage=Exchange kind of the rabbitmq exchange. Default: fanout
+				// +ui:label=Exchange Kind
+				// +ui:optionLabel=fanout:Fanout
+				// +ui:optionLabel=topic:Topic
+				// +ui:optionLabel=direct:Direct
+				// +ui:optionLabel=headers:Headers
+				// +ui:optionLabel=x-consistent-hash:Consistent Hash
 				exchangeKind?: "fanout" | "topic" | "direct" | "headers" | "x-consistent-hash"
 				// +usage=How the component obtains the exchange for a topic. Default: declare
+				// +ui:label=Exchange Declare Mode
+				// +ui:optionLabel=declare:Declare
+				// +ui:optionLabel=passive:Passive
 				exchangeDeclareMode?: "declare" | "passive"
 				// +usage=How the component obtains the queue for a subscription. Default: declare
+				// +ui:label=Queue Declare Mode
+				// +ui:optionLabel=declare:Declare
+				// +ui:optionLabel=passive:Passive
 				queueDeclareMode?: "declare" | "passive"
 				// +usage=Persistence mode when publishing messages. Default: 0
+				// +ui:label=Delivery Mode
 				deliveryMode?: number
 				// +usage=Whether or not the queue consumer should auto-ack messages. Default: false
+				// +ui:label=Auto Ack
 				autoAck?: bool
 				// +usage=Whether or not the queue should be configured to auto-delete. Default: true
+				// +ui:label=Deleted When Unused
 				deletedWhenUnused?: bool
 				// +usage=Whether or not to requeue when sending a negative acknowledgement in case of a failure. Default: false
+				// +ui:label=Requeue In Failure
 				requeueInFailure?: bool
 				// +usage=Reconnect wait in Seconds. Default: 3s
+				// +ui:label=Reconnect Wait Seconds
 				// +ui:placeholder=10s
 				reconnectWaitSeconds?: string
 				// +usage=Default Queue TTL.
+				// +ui:label=TTL In Seconds
 				// +ui:placeholder=10
 				ttlInSeconds?: string
 				// +usage=The client/connection name.
+				// +ui:label=Client Name
 				// +ui:placeholder=my_client_name
 				clientName?: string
 				// +usage=The heartbeat used for the connection. Default: 10s
+				// +ui:label=Heart Beat
 				// +ui:placeholder=30s
 				heartBeat?: string
 				// +usage=Whether to publish AMQP message properties (headers, message ID, etc.) to the metadata. Default: false
+				// +ui:label=Publish Message Properties To Metadata
 				publishMessagePropertiesToMetadata?: bool
 				// +usage=Set the consumer ID to control namespacing.
+				// +ui:label=Consumer ID
 				// +ui:placeholder={namespace}
 				consumerID?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=The RabbitMQ host address.
+				// +ui:label=Connection String
 				connectionString?: #SecretRef
 				// +usage=The RabbitMQ hostname.
+				// +ui:label=Hostname
 				// +ui:placeholder=localhost
 				hostname?: string
 				// +usage=The RabbitMQ protocol.
+				// +ui:label=Protocol
 				// +ui:placeholder=amqp", "amqps
 				protocol?: string
 				// +usage=The RabbitMQ username.
+				// +ui:label=Username
 				// +ui:placeholder=username
 				username?: string
 				// +usage=The RabbitMQ password.
+				// +ui:label=Password
 				password?: #SecretRef
 				// +usage=Certificate authority certificate, required for using TLS.
+				// +ui:label=CA Cert
 				caCert?: string
 				// +usage=Client certificate, Required for using TLS.
+				// +ui:label=Client Cert
 				clientCert?: #SecretRef
 				// +usage=Client key, required for using TLS.
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 				// +usage=With TLS, should the username be taken from an additional field (e.g. Default: false
+				// +ui:label=SASL External
 				saslExternal?: bool
 			}
 			if type == "redis" {
 				// +usage=Connection-string for the redis host.
+				// +ui:label=Redis Host
 				// +ui:placeholder=redis-master.default.svc.cluster.local:6379
 				redisHost: string
 				// +usage=The Redis port.
+				// +ui:label=Redis Port
 				// +ui:placeholder=6379
 				redisPort?: string
 				// +usage=The consumer group ID
+				// +ui:label=Consumer ID
 				// +ui:placeholder=myGroup
 				consumerID?: string
 				// +usage=If the Redis instance supports TLS, can be configured to be enabled or disabled. Default: false
+				// +ui:label=Enable TLS
 				enableTLS?: bool
 				// +usage=Skip TLS certificate verification (insecure). Default: false
+				// +ui:label=Insecure Skip TLS Verify
 				insecureSkipTLSVerify?: bool
 				// +usage=Client certificate for Redis host.
+				// +ui:label=Client Cert
 				clientCert?: string
 				// +usage=Client key for Redis host.
+				// +ui:label=Client Key
 				clientKey?: #SecretRef
 				// +usage=The interval between checking for pending messages to redelivery. Default: 15s
+				// +ui:label=Redeliver Interval
 				// +ui:placeholder=30s
 				redeliverInterval?: string
 				// +usage=The amount time a message must be pending before attempting to redeliver it. Default: 60s
+				// +ui:label=Processing Timeout
 				// +ui:placeholder=30s
 				processingTimeout?: string
 				// +usage=The interval at which the component resets the idle time of the pending messages it is holding, so that messages still buffered or being... Default: processingTimeout / 2
+				// +ui:label=Entry Keep Alive Interval
 				// +ui:placeholder=30s
 				entryKeepAliveInterval?: string
 				// +usage=The size of the message queue for processing. Default: 100
+				// +ui:label=Queue Depth
 				queueDepth?: number
 				// +usage=The number of concurrent workers that are processing messages. Default: 10
+				// +ui:label=Concurrency
 				concurrency?: number
 				// +usage=The type of redis. Default: node
+				// +ui:label=Redis Type
 				// +ui:placeholder=cluster
 				redisType?: string
 				// +usage=Database selected after connecting to redis. Default: 0
+				// +ui:label=Redis DB
 				redisDB?: number
 				// +usage=Maximum number of times to retry commands before giving up.
+				// +ui:label=Redis Max Retries
 				redisMaxRetries?: number
 				// +usage=Minimum backoff for redis commands between each retry. Default: 8ms
+				// +ui:label=Redis Min Retry Interval
 				// +ui:placeholder=8ms
 				redisMinRetryInterval?: string
 				// +usage=Maximum backoff for redis commands between each retry. Default: 512ms
+				// +ui:label=Redis Max Retry Interval
 				// +ui:placeholder=5s
 				redisMaxRetryInterval?: string
 				// +usage=Dial timeout for establishing new connections. Default: 5s
+				// +ui:label=Dial Timeout
 				// +ui:placeholder=5s
 				dialTimeout?: string
 				// +usage=Timeout for socket reads. Default: 3
+				// +ui:label=Read Timeout
 				// +ui:placeholder=3s
 				readTimeout?: string
 				// +usage=Timeout for socket writes.
+				// +ui:label=Write Timeout
 				// +ui:placeholder=3s
 				writeTimeout?: string
 				// +usage=Maximum number of socket connections.
+				// +ui:label=Pool Size
 				poolSize?: number
 				// +usage=Amount of time client waits for a connection if all connections are busy before returning an error.
+				// +ui:label=Pool Timeout
 				// +ui:placeholder=5s
 				poolTimeout?: string
 				// +usage=Connection age at which the client retires (closes) the connection.
+				// +ui:label=Max Connection Age
 				// +ui:placeholder=30m
 				maxConnAge?: string
 				// +usage=Minimum number of idle connections to keep open in order to avoid the performance degradation associated with creating new connections. Default: 0
+				// +ui:label=Min Idle Connections
 				minIdleConns?: number
 				// +usage=Frequency of idle checks made by idle connections reaper. Default: 1m
+				// +ui:label=Idle Check Frequency
 				// +ui:placeholder=-1
 				idleCheckFrequency?: string
 				// +usage=Amount of time after which the client closes idle connections. Default: 5m
+				// +ui:label=Idle Timeout
 				// +ui:placeholder=10m
 				idleTimeout?: string
 				// +usage=Property to enabled failover configuration. Default: false
+				// +ui:label=Failover
 				failover?: bool
 				// +usage=The sentinel master name.
+				// +ui:label=Sentinel Master Name
 				// +ui:placeholder=mymaster
 				sentinelMasterName?: string
 				// +usage=Maximum number of items inside a stream.
+				// +ui:label=Max Length Approx
 				maxLenApprox?: number
 				// +usage=TTL duration for stream entries.
+				// +ui:label=Stream TTL
 				// +ui:placeholder=30d
 				streamTTL?: string
 				// +usage=A comma-separated list of allowed topics for all applications.
+				// +ui:label=Allowed Topics
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				allowedTopics?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to publish to that list of topics.
+				// +ui:label=Publishing Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3;app3=
 				publishingScopes?: string
 				// +usage=A semicolon-separated list of applications and comma-separated topic lists, allowing that app to subscribe to that list of topics.
+				// +ui:label=Subscription Scopes
 				// +ui:placeholder=app1=topic1;app2=topic2,topic3
 				subscriptionScopes?: string
 				// +usage=A comma-separated list of topics marked as "protected" for all applications.
+				// +ui:label=Protected Topics
 				// +ui:placeholder=topic1,topic2
 				protectedTopics?: string
 				// +usage=Username for Redis host.
+				// +ui:label=Redis Username
 				// +ui:placeholder=my-username
 				redisUsername?: string
 				// +usage=Password for Redis host.
+				// +ui:label=Redis Password
 				redisPassword?: #SecretRef
 				// +usage=Username for Redis Sentinel.
+				// +ui:label=Sentinel Username
 				// +ui:placeholder=my-sentinel-username
 				sentinelUsername?: string
 				// +usage=Password for Redis Sentinel.
+				// +ui:label=Sentinel Password
 				sentinelPassword?: #SecretRef
 				// +usage=If set to true, enables OIDC private_key_jwt authentication. Default: false
+				// +ui:label=Use OIDC
 				useOIDC?: bool
 				// +usage=URL of the OAuth2 identity provider access token endpoint.
+				// +ui:label=OIDC Token Endpoint
 				// +ui:placeholder=https://identity.example.com/v1/token
 				oidcTokenEndpoint?: string
 				// +usage=The OAuth2 client ID that has been provisioned in the identity provider.
+				// +ui:label=OIDC Client ID
 				// +ui:placeholder=my-client-id
 				oidcClientID?: string
 				// +usage=PEM-encoded X.509 certificate paired with the client assertion signing key.
+				// +ui:label=OIDC Client Assertion Cert
 				// +ui:placeholder=-----BEGIN CERTIFICATE-----\n...
 				oidcClientAssertionCert?: string
 				// +usage=PEM-encoded RSA private key used to sign the client assertion.
+				// +ui:label=OIDC Client Assertion Key
 				oidcClientAssertionKey?: #SecretRef
 				// +usage=Optional OAuth2 resource parameter to include in the token request when required by the identity provider.
+				// +ui:label=OIDC Resource
 				// +ui:placeholder=URI:RS-12345-API
 				oidcResource?: string
 				// +usage=Overrides the JWT client assertion audience (aud).
+				// +ui:label=OIDC Audience
 				// +ui:placeholder=https://identity.example.com/realms/local
 				oidcAudience?: string
 				// +usage=Comma-delimited list of OAuth2/OIDC scopes to request with the access token. Default: openid
+				// +ui:label=OIDC Scopes
 				// +ui:placeholder=openid,redis-prod
 				oidcScopes?: string
 				// +usage=The JWT key ID (kid) header to use for the client assertion, when required by the identity provider (for example, the thumbprint of the...
+				// +ui:label=OIDC Key ID
 				// +ui:placeholder=1234567890
 				oidcKid?: string
 				// +usage=PEM-encoded CA certificate used to verify the TLS connection to the token endpoint.
+				// +ui:label=OIDC CA Cert
 				// +ui:placeholder=-----BEGIN CERTIFICATE-----\n...
 				oidcCACert?: string
 				// +usage=If set, enables authentication to Azure Cache for Redis using Microsoft EntraID. Default: false
+				// +ui:label=Use Entra ID
 				useEntraID?: bool
 				// +usage=Client ID (application ID).
+				// +ui:label=Azure Client ID
 				// +ui:placeholder=c7dd251f-811f-4ba2-a905-acd4d3f8f08b
 				azureClientId?: string
 				// +usage=Optional name for the Azure environment if using a different Azure cloud Default: AzurePublicCloud
+				// +ui:label=Azure Environment
+				// +ui:optionLabel=AzurePublicCloud:Azure Public Cloud
+				// +ui:optionLabel=AzureChinaCloud:Azure China Cloud
+				// +ui:optionLabel=AzureUSGovernmentCloud:Azure US Government Cloud
 				azureEnvironment?: "AzurePublicCloud" | "AzureChinaCloud" | "AzureUSGovernmentCloud"
 				// +usage=ID of the Azure AD tenant
+				// +ui:label=Azure Tenant ID
 				// +ui:placeholder=cd4b2887-304c-47e1-b4d5-65447fdd542a
 				azureTenantId?: string
 				// +usage=Client secret (application password)
+				// +ui:label=Azure Client Secret
 				azureClientSecret?: #SecretRef
 				// +usage=Certificate and private key (in either a PEM file containing both the certificate and key, or in PFX/PKCS#12 format)
+				// +ui:label=Azure Certificate
 				azureCertificate?: #SecretRef
 				// +usage=Path to PEM or PFX/PKCS#12 file on disk, containing the certificate and private key.
+				// +ui:label=Azure Certificate File
 				// +ui:placeholder=/path/to/file.pem
 				azureCertificateFile?: string
 				// +usage=Password for the certificate if encrypted.
+				// +ui:label=Azure Certificate Password
 				azureCertificatePassword?: #SecretRef
 			}
 		})
