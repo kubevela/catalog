@@ -13,7 +13,7 @@ parameter: {
 	// +ui:label=Platform Sinks
 	// +ui:rowKey=name
 	// +ui:itemLabel=name
-	sinks: *[] | [...#Sink]
+	sinks?: [...#Sink]
 
 	// +usage=Most events a second each namespace may send, at the node agent and again at the relay. A ceiling for a noisy namespace, not a quota: what passes it is dropped. Leave empty for no limit
 	// +ui:label=Namespace Rate Limit
@@ -38,7 +38,7 @@ parameter: {
 	// +ui:section=Isolation
 	// +ui:label=Dedicated Agents
 	// +ui:type=SwitchMap
-	dedicatedAgents: *{} | {[=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,49}$"]: bool}
+	dedicatedAgents?: [string]: bool
 
 	// +usage=Refuse writes to the ConfigMaps the node agents read, other than KubeVela's, so a team can only change its logs through its Application. Needs Kubernetes 1.30 or later
 	// +ui:advanced
@@ -51,7 +51,7 @@ parameter: {
 		// +usage=Users and service accounts allowed to write them, besides KubeVela's controller
 		// +ui:label=Also Allowed
 		// +ui:placeholder=system:serviceaccount:flux-system:kustomize-controller
-		allowed: *[] | [...string]
+		allowed?: [...string]
 	}
 
 	// +usage=CPU and memory for the node agent on each node. Default: 50m and 64Mi requested, 512Mi at most, since Vector peaks well above its working size as it starts
@@ -299,12 +299,18 @@ parameter: {
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Priority Class
+	priorityClassName?: string
 	// +usage=Registry to pull Vector's images from, such as a mirror
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Image Registry
 	// +ui:placeholder=registry.example.com/timberio
 	imageRegistry?: string
+	// +usage=Secrets in the vector namespace for pulling Vector's images from a private registry
+	// +ui:advanced
+	// +ui:section=Pods
+	// +ui:label=Image Pull Secrets
+	imagePullSecrets?: [...string]
 
 	// --- shared install parameters: synced from hack/addon-install/parameter.cue, do not edit ---
 // +usage=Install the chart. Set false for the definitions alone, beside a tool you already run another way
