@@ -1,0 +1,112 @@
+# GCP's scalers, typed in keda's triggers beside the hand-written gcp-pubsub. The format is in hack/keda-scalers/sync.sh.
+# Credentials are GCP Workload Identity (a trigger-auth's podIdentity gcp), or a service account key from a
+# keda-credentials Config of type gcp-service-account; KEDA deprecated Cloud Tasks and Stackdriver, which read MQL, for
+# its prometheus scaler on Google Cloud Managed Service for Prometheus, but still runs them.
+
+gcp-cloudtasks:
+  label: GCP Cloud Tasks (deprecated by KEDA)
+  fields:
+    projectID:
+      name: projectId
+    queueName:
+    value:
+      type: number
+    activationValue:
+      type: number
+    filterDuration:
+      label: Filter Duration
+      usage: Minutes of data each read covers
+      type: int
+      min: 1
+      advanced: true
+    credentials: &credentials
+      secret: true
+    credentialsFromEnvFile: &envfile
+      label: Credentials From Env File
+      usage: The workload's environment variable holding the path to a service account's JSON key file
+      advanced: true
+
+gcp-spanner:
+  label: GCP Spanner
+  fields:
+    projectId:
+    instanceId:
+      label: Instance ID
+      usage: The Spanner instance
+    databaseId:
+    query:
+      placeholder: SELECT COUNT(*) FROM jobs WHERE state = 'waiting'
+    targetValue:
+      type: number
+    activationValue:
+      type: number
+    credentials: *credentials
+    credentialsFromEnvFile: *envfile
+
+gcp-stackdriver:
+  label: GCP Stackdriver (deprecated by KEDA)
+  fields:
+    projectId:
+    filter:
+      label: Filter
+      usage: A Cloud Monitoring filter selecting one time series
+      placeholder: metric.type="storage.googleapis.com/network/received_bytes_count"
+    targetValue:
+      type: number
+    activationTargetValue:
+      type: number
+    valueIfNull:
+      label: Value If Null
+      usage: The value to read when the series has no data. Leave empty to read no data as an error
+      type: number
+      advanced: true
+    filterDuration:
+      label: Filter Duration
+      usage: Minutes of data each read covers
+      type: int
+      min: 1
+      advanced: true
+    alignmentPeriodSeconds:
+      label: Alignment Period Seconds
+      usage: Seconds each aligned point covers, 60 or more
+      type: int
+      min: 60
+      advanced: true
+    alignmentAligner:
+      label: Alignment Aligner
+      usage: How points are aligned in each period, such as mean, max or sum
+      advanced: true
+    alignmentReducer:
+      label: Alignment Reducer
+      usage: How series are combined, such as mean, max or sum
+      advanced: true
+    credentials: *credentials
+    credentialsFromEnvFile: *envfile
+
+gcp-storage:
+  label: GCP Storage
+  fields:
+    bucketName:
+      label: Bucket Name
+      usage: The bucket
+    targetObjectCount:
+      label: Target Object Count
+      usage: Objects per replica
+      type: int
+      min: 1
+    activationTargetObjectCount:
+      label: Activation Target Object Count
+      usage: Objects above which the workload scales up from zero
+      type: int
+      min: 0
+    blobPrefix:
+    blobDelimiter:
+      advanced: true
+    maxBucketItemsToScan:
+      label: Max Bucket Items To Scan
+      usage: Objects to count at most, which caps each read's cost
+      type: int
+      min: 1
+      advanced: true
+    credentials: *credentials
+    credentialsFromEnvFile: *envfile

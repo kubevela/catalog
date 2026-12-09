@@ -1,0 +1,349 @@
+# Azure's scalers, typed in keda's triggers beside the hand-written azure-servicebus. The format is in
+# hack/keda-scalers/sync.sh. Credentials are Azure Workload Identity (a trigger-auth's podIdentity azure-workload), or a
+# keda-credentials Config: azure-storage, azure-eventhub, azure-cosmosdb, azure-service-principal or azure-pipelines.
+
+azure-app-insights:
+  label: Azure Application Insights
+  fields:
+    metricId:
+      label: Metric ID
+      usage: The metric, as Application Insights names it
+      placeholder: requests/count
+    metricAggregationType:
+      placeholder: avg
+    metricAggregationTimespan:
+      label: Aggregation Timespan
+      usage: The window each read combines, hours:minutes
+      placeholder: "0:5"
+      pattern: "^[0-9]+:[0-9]{1,2}$"
+    targetValue:
+      type: number
+      required: true
+    activationTargetValue:
+      type: number
+    metricFilter:
+      placeholder: cloud/roleName eq 'shop'
+    applicationInsightsId:
+      label: Application Insights ID
+      usage: The Application Insights resource's application ID
+    tenantId: &tenant
+    activeDirectoryClientId:
+      name: clientId
+      advanced: true
+    ignoreNullValues:
+      type: bool
+      advanced: true
+    cloud: &cloud
+      label: Cloud
+      usage: The Azure cloud, such as AzurePublicCloud, AzureChinaCloud, AzureUSGovernmentCloud, or Private with its endpoint below
+      advanced: true
+    appInsightsResourceURL:
+      label: App Insights Resource URL
+      usage: The resource URL, for a Private cloud
+      advanced: true
+
+azure-blob:
+  label: Azure Blob Storage
+  fields:
+    blobContainerName:
+      label: Container Name
+      usage: The blob container
+    blobCount:
+      label: Blob Count
+      usage: Blobs per replica
+      type: int
+      min: 1
+    activationBlobCount:
+      label: Activation Blob Count
+      usage: Blobs above which the workload scales up from zero
+      type: int
+      min: 0
+    blobPrefix:
+    accountName: &account
+      label: Account Name
+      usage: The storage account, with workload identity. Leave empty when authentication gives a connection string
+    blobDelimiter:
+      advanced: true
+    recursive:
+      label: Recursive
+      usage: Count blobs in folders below the prefix too
+      type: bool
+      advanced: true
+    globPattern:
+      label: Glob Pattern
+      usage: Count only blobs whose names match this glob, in place of prefix and delimiter
+      advanced: true
+    endpointSuffix: &suffix
+      label: Endpoint Suffix
+      usage: The storage endpoint suffix, outside Azure's public cloud
+      placeholder: core.chinacloudapi.cn
+      advanced: true
+    connection: &connection
+      secret: true
+
+azure-cosmosdb:
+  label: Azure Cosmos DB
+  fields:
+    databaseId:
+    containerId:
+      label: Container ID
+      usage: The monitored container
+    leaseDatabaseId:
+      label: Lease Database ID
+      usage: The database holding the change feed processor's lease container
+    leaseContainerId:
+      label: Lease Container ID
+      usage: The lease container
+    processorName:
+      label: Processor Name
+      usage: The change feed processor's name, as the workload starts it
+    changeFeedLagThreshold:
+      label: Change Feed Lag Threshold
+      usage: Unread changes per replica
+      type: int
+      min: 1
+    activationChangeFeedLagThreshold:
+      label: Activation Change Feed Lag Threshold
+      usage: Unread changes above which the workload scales up from zero
+      type: int
+      min: 0
+    endpoint:
+      placeholder: https://shop.documents.azure.com:443/
+      pattern: "^https://"
+    leaseEndpoint:
+      label: Lease Endpoint
+      usage: The lease account's endpoint, the same as endpoint when the lease container is in that account
+      pattern: "^https://"
+    connection: *connection
+    leaseConnection:
+      secret: true
+
+azure-data-explorer:
+  label: Azure Data Explorer
+  fields:
+    endpoint:
+      placeholder: https://shop.westeurope.kusto.windows.net
+      pattern: "^https://"
+    databaseName:
+      label: Database Name
+      usage: The database
+    query:
+    threshold:
+      type: number
+    activationThreshold:
+      label: Activation Threshold
+      usage: The value above which the workload scales up from zero
+      type: number
+    tenantId:
+      advanced: true
+    clientId:
+      advanced: true
+
+azure-eventhub:
+  label: Azure Event Hubs
+  fields:
+    eventHubNamespace:
+      label: Event Hub Namespace
+      usage: The Event Hubs namespace, with workload identity. Leave empty when authentication gives a connection string
+    eventHubName:
+      label: Event Hub Name
+      usage: The event hub, unless the connection string names it
+    consumerGroup:
+    unprocessedEventThreshold:
+      label: Unprocessed Event Threshold
+      usage: Unprocessed events per replica
+      type: int
+      min: 1
+    activationUnprocessedEventThreshold:
+      label: Activation Unprocessed Event Threshold
+      usage: Unprocessed events above which the workload scales up from zero
+      type: int
+      min: 0
+    storageAccountName:
+      label: Storage Account Name
+      usage: The checkpoint storage account, with workload identity
+    blobContainer:
+      label: Blob Container
+      usage: The checkpoint container, when the SDK the workload uses doesn't name it from the consumer group
+    checkpointStrategy:
+      label: Checkpoint Strategy
+      usage: How the workload's SDK stores checkpoints, such as azureFunction, blobMetadata, goSdk or dapr. Leave empty for the legacy layout
+      advanced: true
+    stalePartitionInfoThreshold:
+      label: Stale Partition Info Threshold
+      usage: Unprocessed events above which a partition's checkpoint counts as stale
+      type: int
+      min: 1
+      advanced: true
+
+azure-log-analytics:
+  label: Azure Log Analytics
+  fields:
+    workspaceId:
+      label: Workspace ID
+      usage: The Log Analytics workspace
+    query:
+    threshold:
+      type: number
+    activationThreshold:
+      label: Activation Threshold
+      usage: The value above which the workload scales up from zero
+      type: number
+    tenantId:
+      advanced: true
+    clientId:
+      advanced: true
+    clientSecret:
+      secret: true
+    cloud: *cloud
+    logAnalyticsResourceURL:
+      label: Log Analytics Resource URL
+      usage: The resource URL, for a Private cloud
+      advanced: true
+    unsafeSsl:
+      type: bool
+      advanced: true
+    timeout:
+      label: Timeout
+      usage: How long a query may take, as a duration such as 30s
+      pattern: "^[0-9]+(ms|s|m|h)$"
+      advanced: true
+
+azure-monitor:
+  label: Azure Monitor
+  fields:
+    resourceURI:
+      label: Resource URI
+      usage: The resource, provider/type/name
+      placeholder: Microsoft.ContainerService/managedClusters/shop
+    subscriptionId:
+      label: Subscription ID
+      usage: The resource's subscription
+    resourceGroupName:
+      label: Resource Group
+      usage: The resource's resource group
+    tenantId:
+    metricName:
+      placeholder: kube_pod_status_ready
+    metricAggregationType:
+      placeholder: Average
+    targetValue:
+      type: number
+    activationTargetValue:
+      type: number
+    metricNamespace:
+      advanced: true
+    metricFilter:
+      placeholder: namespace eq 'shop'
+      advanced: true
+    metricInterval:
+      label: Metric Interval
+      usage: The window each read covers, hours:minutes:seconds
+      placeholder: "0:5:0"
+      advanced: true
+    metricAggregationInterval:
+      label: Aggregation Interval
+      usage: The interval points are combined over, hours:minutes:seconds
+      placeholder: "0:1:0"
+      advanced: true
+    activeDirectoryClientId:
+      name: clientId
+      advanced: true
+    activeDirectoryClientPassword:
+      secret: true
+    cloud: *cloud
+    azureResourceManagerEndpoint:
+      label: Resource Manager Endpoint
+      usage: The Azure Resource Manager endpoint, for a Private cloud
+      advanced: true
+
+azure-pipelines:
+  label: Azure Pipelines
+  fields:
+    organizationURL:
+      label: Organization URL
+      usage: The Azure DevOps organization
+      placeholder: https://dev.azure.com/shop
+      pattern: "^https://"
+    poolName:
+      label: Pool Name
+      usage: The agent pool; or give poolId
+    poolID:
+      name: poolId
+      label: Pool ID
+      usage: The agent pool's ID, in place of poolName
+      type: int
+      min: 1
+    targetPipelinesQueueLength:
+      label: Target Queue Length
+      usage: Queued jobs per replica
+      type: int
+      min: 1
+    activationTargetPipelinesQueueLength:
+      label: Activation Target Queue Length
+      usage: Queued jobs above which the workload scales up from zero
+      type: int
+      min: 0
+    demands:
+      label: Demands
+      usage: Capabilities these agents have, comma-separated, to count only the jobs that demand them
+      advanced: true
+    parent:
+      label: Parent
+      usage: The template agent's name, to count only jobs that would run on this template's agents
+      advanced: true
+    jobsToFetch:
+      label: Jobs To Fetch
+      usage: Jobs to read from the pool's queue at most
+      type: int
+      min: 1
+      advanced: true
+    fetchUnfinishedJobsOnly:
+      label: Fetch Unfinished Jobs Only
+      usage: Read only the jobs not yet finished, which is quicker on a busy pool
+      type: bool
+      advanced: true
+    scaleOnInFlight:
+      type: bool
+      advanced: true
+    requireAllDemands:
+      label: Require All Demands
+      usage: Count a job only when these agents meet all its demands
+      type: bool
+      advanced: true
+    requireAllDemandsAndIgnoreOthers:
+      label: Require All Demands And Ignore Others
+      usage: Count a job only when its demands match these agents' exactly
+      type: bool
+      advanced: true
+    caseInsensitiveDemandsProcessing:
+      label: Case Insensitive Demands
+      usage: Compare demands without regard to case
+      type: bool
+      advanced: true
+  rules:
+    exactlyOne:
+      - [poolName, poolId]
+
+azure-queue:
+  label: Azure Queue Storage
+  fields:
+    queueName:
+    queueLength:
+      label: Queue Length
+      usage: Messages per replica
+      type: int
+      min: 1
+    activationQueueLength:
+      label: Activation Queue Length
+      usage: Messages above which the workload scales up from zero
+      type: int
+      min: 0
+    queueLengthStrategy:
+      label: Queue Length Strategy
+      usage: Count all messages, or only those visible now
+      optionLabels: {all: All, visibleonly: Visible Only}
+      advanced: true
+    accountName: *account
+    endpointSuffix: *suffix
+    connection: *connection
