@@ -1,0 +1,4 @@
+kind: guard
+description: Refuses a switch to the Flux Operator when the install doesn't look as the addon's flux2 chart made it, or a FluxInstance named flux that isn't the addon's is in the way, naming each problem
+from: {major: 2}
+to: {major: 0}

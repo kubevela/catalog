@@ -1,0 +1,4 @@
+kind: migration
+description: Turns off the FluxInstance's reconciliation and deletes it, which then uninstalls nothing, and waits for it to go, so Flux keeps running until the flux2 chart adopts it
+from: {major: 0}
+to: {major: 2}
