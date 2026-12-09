@@ -15,9 +15,9 @@ vela addon enable vector 'sinks[0].name=platform-loki' 'sinks[0].type=loki' 'sin
 
 | Definition | Type | What it is |
 | --- | --- | --- |
-| `vector/v1alpha1/logs` | Trait | Sends a component's logs to the platform's sinks, parsed, filtered and transformed on the way |
+| `vector/v1alpha1/logs` | Trait | Sends a component's logs to the platform's sinks, parsed, filtered, transformed and sampled on the way |
 | `vector/v1alpha1/log-metrics` | Trait | Turns a component's logs into Prometheus metrics, served by the node agents |
-| `vector/v1alpha1/aggregator` | Component | A Vector of the team's own, fed every log of its namespace, with sinks of its own |
+| `vector/v1alpha1/aggregator` | Component | A Vector of the team's own, fed every log of its namespace and what its pods push (JSON over HTTP, or OpenTelemetry), with sinks of its own |
 
 The definitions are the `v1alpha1` API line of the `vector` crate, so an Application names them in full, as
 `type: vector/v1alpha1/logs`; a bare `logs` is refused.
