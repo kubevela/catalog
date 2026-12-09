@@ -312,3 +312,18 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 		policies: [{type: "topology", name: "deploy-vector", properties: clusterLabelSelector: {}}, ...] @contains()
 	}
 }
+
+"refuses a dedicated agent for a name that is no namespace": test.#AddonRender & {
+	addon: ".."
+	parameter: dedicatedAgents: "Team_Bank": true
+	expect: error: =~"dedicatedAgents: Team_Bank is not a namespace name"
+}
+
+"runs every agent at the priority and from the registry it is given": test.#AddonRender & {
+	addon: ".."
+	parameter: {priorityClassName: "system-node-critical", imageRegistry: "mirror.example.com/timberio", imagePullSecrets: ["mirror"], dedicatedAgents: "team-bank": true}
+	expect: components: {
+		vector: properties: values: {priorityClassName: "system-node-critical", image: {repository: "mirror.example.com/timberio/vector", pullSecrets: [{name: "mirror"}]}}
+		"vector-team-bank": properties: values: priorityClassName: "system-node-critical"
+	}
+}

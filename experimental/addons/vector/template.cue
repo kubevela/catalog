@@ -24,7 +24,7 @@ _install: {
 	charts: [
 		// Every release is of Vector's one chart.
 		{name: "vector", values: _agent},
-		if len(parameter.sinks) > 0 {name: "vector-relay", source: "vector", values: _relay},
+		if len(_sinks) > 0 {name: "vector-relay", source: "vector", values: _relay},
 		for n in _dedicated {name: "vector-\(n)", source: "vector", values: (#Dedicated & {_ns: n}).out},
 	]
 	// Vector has no CRDs.
@@ -32,14 +32,17 @@ _install: {
 }
 
 // _dedicated are the namespaces with an agent of their own, sorted, so the handover Job's name follows the set alone.
-_dedicated: list.SortStrings([for n, on in parameter.dedicatedAgents if on {n}])
+_dedicatedAgents: *parameter.dedicatedAgents | {}
+_dedicated: list.SortStrings([for n, on in _dedicatedAgents if on {n}])
 
 // Each namespace's feed, pipelines and routes are generated under these prefixes, which a team's names never take.
-_sinkNames: [for s in parameter.sinks {s.name}]
+_sinks: *parameter.sinks | []
+_sinkNames: [for s in _sinks {s.name}]
 _problems: [
-	for i, s in parameter.sinks if list.Contains(list.Slice(_sinkNames, 0, i), s.name) {"sinks names \(s.name) more than once"},
-	for s in parameter.sinks if s.type != "s3" && s.type != "console" && s.endpoint == _|_ {"sink \(s.name) needs an endpoint"},
-	for s in parameter.sinks if s.type == "s3" && (s.bucket == _|_ || s.region == _|_) {"sink \(s.name) needs a bucket and a region"},
+	for i, s in _sinks if list.Contains(list.Slice(_sinkNames, 0, i), s.name) {"sinks names \(s.name) more than once"},
+	for s in _sinks if s.type != "s3" && s.type != "console" && s.endpoint == _|_ {"sink \(s.name) needs an endpoint"},
+	for n, _ in _dedicatedAgents if !(n =~ "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") || len(n) > 49 {"dedicatedAgents: \(n) is not a namespace name of 49 characters or fewer"},
+	for s in _sinks if s.type == "s3" && (s.bucket == _|_ || s.region == _|_) {"sink \(s.name) needs a bucket and a region"},
 ]
 if len(_problems) > 0 {
 	_refuse: "\(_problems[0])": true & false
@@ -62,7 +65,7 @@ _pods: {
 	serviceHeadless: enabled:        false
 }
 
-let Relay = len(parameter.sinks) > 0
+let Relay = len(_sinks) > 0
 
 // #AgentConfig is an agent's base config: its source, and the sinks the gate's generated config feeds.
 #AgentConfig: {
@@ -203,7 +206,7 @@ _admission: [{
 			objectSelector: matchExpressions: [{key: "vector.addons.oam.dev/kind", operator: "Exists"}]
 		}
 		validations: [{
-			expression: "request.userInfo.username in \(json.Marshal(["system:serviceaccount:vela-system:kubevela-vela-core", for a in parameter.admissionPolicy.allowed {a}]))"
+			expression: "request.userInfo.username in \(json.Marshal(["system:serviceaccount:vela-system:kubevela-vela-core", if parameter.admissionPolicy.allowed != _|_ for a in parameter.admissionPolicy.allowed {a}]))"
 			message:    "only KubeVela writes the ConfigMaps Vector's agents read: change the Application instead"
 		}]
 	}
@@ -234,7 +237,7 @@ _relay: {
 	if parameter.imageRegistry != _|_ {image: repository: *"\(parameter.imageRegistry)/vector" | _}
 	if parameter.imagePullSecrets != _|_ {image: pullSecrets: *[for n in parameter.imagePullSecrets {name: n}] | _}
 	service: ports: [{name: "vector", port: 6000, protocol: "TCP"}]
-	let Creds = [for s in parameter.sinks if s.credentials != _|_ for k, secretKey in s.credentials {
+	let Creds = [for s in _sinks if s.credentials != _|_ for k, secretKey in s.credentials {
 		let Env = [
 			if k == "user" {"USER"},
 			if k == "password" {"PASSWORD"},
@@ -254,10 +257,10 @@ _relay: {
 			vector_pick: {
 				type: "route"
 				inputs: [[if parameter.namespaceRateLimit != _|_ {"vector_limit"}, "vector_in"][0]]
-				route: {for s in parameter.sinks {(s.name): "includes(array(.vector_platform_sinks) ?? [], \"\(s.name)\")"}}
+				route: {for s in _sinks {(s.name): "includes(array(.vector_platform_sinks) ?? [], \"\(s.name)\")"}}
 			}
 		}
-		sinks: {for s in parameter.sinks {(s.name): (#RelaySink & {_s: s}).out}}
+		sinks: {for s in _sinks {(s.name): (#RelaySink & {_s: s}).out}}
 	}
 	extraObjects: [{
 		apiVersion: "networking.k8s.io/v1"
