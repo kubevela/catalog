@@ -54,7 +54,8 @@ _gateScript: #"""
 	    printf '        name: %s\n        namespace: %s\n        field: %s\n' "$m" "$n" "$f"
 	    [ "$t" = sum ] && printf '        increment_by_value: true\n'
 	    printf '        tags:\n          namespace: "%s"\n          app: "%s"\n          component: "%s"\n' "$ns" "$app" "$comp"
-	    for kv in $rest; do printf '          %s: "{{ %s }}"\n' "${kv%%=*}" "${kv#*=}"; done
+	    # The braces are printed apart: the chart reads this script through Helm's tpl.
+	    for kv in $rest; do printf '          %s: "%s%s %s }}"\n' "${kv%%=*}" { { "${kv#*=}"; done
 	  done
 	}
 
