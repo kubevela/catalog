@@ -6,6 +6,7 @@ sources:
     extra_label_selector: "vector.dev/collect!=false"
 transforms:
   app__none: {type: filter, inputs: [k8s], condition: 'false'}
+  mtr__none: {type: log_to_metric, inputs: [app__none], metrics: [{type: counter, field: message, name: none}]}
 sinks:
   none: {type: blackhole, inputs: [k8s], print_interval_secs: 0}
   to_relay:
@@ -13,3 +14,4 @@ sinks:
     inputs: ["app_*"]
     address: http://vector-relay.vector.svc:6000
     healthcheck: {enabled: false}
+  prom_exporter: {type: prometheus_exporter, inputs: ["mtr_*"], address: "0.0.0.0:9598"}

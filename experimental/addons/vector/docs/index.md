@@ -10,6 +10,7 @@ runs for everyone; an app team picks how much of that it wants, from its own App
 | --- | --- | --- |
 | Its logs in the platform's sinks, parsed and filtered | The [`logs` trait](#sending-a-components-logs) on a component | The shared node agent, then the relay |
 | Sinks of its own, with credentials in its own namespace | An [`aggregator` component](#an-aggregator-of-your-own) | The shared node agent, then its own aggregator |
+| Metrics counted from its logs, for Prometheus | The [`log-metrics` trait](#metrics-from-logs) on a component | The shared node agent, which serves the metrics |
 | Its logs never on the shared agent at all | A [dedicated agent](#dedicated-agents), which the platform team adds | Its own node agent, then its own aggregator |
 
 The definitions are the `v1alpha1` API line of the `vector` crate, so an Application names each one in full, as
@@ -131,7 +132,7 @@ spec:
           properties:
             parse:
               format: nginx
-            keepOnly: .status >= 400
+            keepOnly: (to_int(.status) ?? 0) >= 400
             sinks: [platform-loki]
 ```
 
@@ -143,11 +144,59 @@ Each event goes through three steps, all optional, in this order:
 | `keepOnly` | A [VRL](https://vector.dev/docs/reference/vrl/) condition | Drops every event it doesn't hold for |
 | `transform` | VRL | Changes each event kept, such as `del(.card_number)` |
 
+Vector refuses a condition that can fail, and comparing a parsed field can, since Vector can't know its type: convert it
+first, as `to_int(.status) ?? 0` does above. The gate's log names the error when it refuses one.
+
 The trait writes the steps into a ConfigMap beside the component, which the node agents pick up within a few seconds.
 The pods aren't touched, so adding or changing the trait restarts nothing.
 
 The trait's status says it was configured, and nothing more: a trait sees only what it wrote, not what the node agents
 made of it. Whether a pipeline went live is in the agents' [gate log](#how-a-change-goes-live).
+
+## Metrics from logs
+
+The `vector/v1alpha1/log-metrics` trait counts a component's log lines into Prometheus metrics, so an app that logs its
+requests needs no exporter of its own. The node agents make the metrics and serve them on port 9598:
+
+```yaml
+traits:
+  - type: vector/v1alpha1/log-metrics
+    properties:
+      parse:
+        format: nginx
+      metrics:
+        - name: http_requests
+          tags:
+            status: status
+        - name: http_bytes_sent
+          type: sum
+          field: size
+```
+
+| `type` | Makes | `field` |
+| --- | --- | --- |
+| `count` (the default) | a counter of the events | not used |
+| `sum` | a counter that adds up the field | needed |
+| `gauge` | the field's latest value | needed |
+| `histogram` | the field's values, in buckets | needed |
+
+`tags` adds labels, each read from an event field. `parse` and `keepOnly` work as they do in the
+[`logs` trait](#sending-a-components-logs), and only the events `keepOnly` holds for are counted.
+
+Prometheus sees each metric prefixed with its namespace, and labelled with the namespace, app and component, which the
+gate sets itself, so no team can write into another's metrics. The example above, in `team-web`, makes
+`team_web_http_requests_total` and `team_web_http_bytes_sent_total`. The trait's status lists the names.
+
+The agents carry `prometheus.io/scrape` annotations. For prometheus-operator, `podMonitor=true` makes a PodMonitor for
+them:
+
+```shell
+vela addon upgrade vector podMonitor=true
+```
+
+Every node's agent serves only what it counted on that node, so query the sum across them:
+`sum by (status) (rate(team_web_http_requests_total[5m]))`. A metric no log has fed for five minutes is dropped from the
+agent, as Vector's exporter does.
 
 ## An aggregator of your own
 
@@ -278,6 +327,9 @@ A dedicated agent needs up to 512Mi as it starts, and settles well below that.
 
 ## Known limitations
 
+- The `log-metrics` trait's metric names are checked when it is applied, but two components in one namespace naming the
+  same metric with different types aren't: the gate accepts both, and Prometheus reads whichever it scrapes. Give each a
+  name of its own.
 - The `logs` trait can't check its `sinks` against the platform's when it is applied, since a definition can't read the
   addon's parameters. The gate refuses an unknown one, and says so in its log.
 - Disabling the addon leaves the `vector.dev/collector=dedicated` label on a dedicated agent's namespace, so enabling it

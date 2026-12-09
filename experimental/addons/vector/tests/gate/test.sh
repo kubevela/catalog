@@ -22,6 +22,7 @@ run() { # run <name> <expect regex in output> <live file expectation: present|ab
 }
 stage() { rm -rf stage; mkdir -p stage live; }
 put() { printf '%s' "$4" > "stage/namespace_$1.configmap_$2.$3"; }
+metrics() { put team-a vector-metrics-shop-web app shop; put team-a vector-metrics-shop-web component web; put team-a vector-metrics-shop-web vrl "$1"; put team-a vector-metrics-shop-web metrics "$2"; }
 pipeline() { put team-a vector-logs-shop-web app shop; put team-a vector-logs-shop-web component web; put team-a vector-logs-shop-web vrl "$1"; put team-a vector-logs-shop-web sinks "$2"; }
 
 rm -rf live; stage; pipeline '.x = 1' 'platform-loki'
@@ -51,6 +52,29 @@ sinks:
 run "VRL can't break out of its block into the config" '^refused team-a' present
 grep -q 'steal' live/team-a.yaml && { echo "FAIL breakout went live"; fail=$((fail+1)); }
 RATE=50 run "a rate limit throttles the namespace feed" '^accepted team-a$|^refused' present
+stage; metrics '. = merge(., object!(parse_json!(string!(.message))))
+if !((to_int(.status) ?? 0) >= 400) { abort }' 'count http_errors - status=status
+sum bytes_sent size
+gauge queue_depth queue.depth
+histogram request_seconds duration'
+run "a metrics pipeline goes live" '^accepted team-a$' present
+grep -q 'type: log_to_metric' live/team-a.yaml && grep -q 'namespace: team_a' live/team-a.yaml && grep -q 'status: "{{ status }}"' live/team-a.yaml \
+  && grep -q 'increment_by_value: true' live/team-a.yaml || { echo "FAIL metrics render"; fail=$((fail+1)); }
+stage; metrics '' 'count log_lines -'
+run "a metrics pipeline with no steps goes live" '^accepted team-a$' present
+stage; pipeline '.x = 1' 'platform-loki'; metrics '' 'count log_lines -'
+run "a logs and a metrics pipeline on one component live side by side" '^accepted team-a$' present
+stage; metrics '' 'count log_lines -
+max x y'
+run "an unknown metric type is refused" 'metrics vector-metrics-shop-web: "max x y" is not a metric' present
+stage; metrics '' 'count hits - namespace=x'
+run "a label the gate sets is refused" 'the gate sets the label namespace' present
+stage; metrics '' 'sum x size}}{{evil'
+run "a field that isn't a path is refused" 'is not a metric' present
+stage; metrics '' 'count hits - a=b
+  steal: {type: console, inputs: [k8s]}'
+run "a metrics line can't break out into the config" 'is not a metric' present
+grep -q 'steal' live/team-a.yaml && { echo "FAIL metrics breakout went live"; fail=$((fail+1)); }
 stage
 run "a namespace with nothing staged is removed" '^removed team-a$' absent
 echo "$pass passed, $fail failed"
