@@ -61,3 +61,18 @@ _pipeline: {
 	observed: outputs: "vector-logs": _pipeline
 	expect: {healthy: true, message: "Configured: to platform-loki. The vector agents' gate logs say whether it was accepted."}
 }
+
+"joins a stack trace into one event, from a line matching multilineStart": test.#TraitRender & _logs & {
+	parameter: {multilineStart: "^\\d{4}-\\d{2}-\\d{2}", sinks: ["platform-loki"]}
+	expect: outputs: "vector-logs": data: multiline: "^\\d{4}-\\d{2}-\\d{2}"
+}
+
+"writes no multiline key when lines stand alone": test.#TraitRender & _logs & {
+	parameter: sinks: ["platform-loki"]
+	expect: outputs: "vector-logs": data: multiline?: _|_
+}
+
+"refuses a multilineStart with a quote, which would end the gate's regex": test.#TraitRender & _logs & {
+	parameter: {multilineStart: "^a'b", sinks: ["platform-loki"]}
+	expect: error: =~"multilineStart"
+}

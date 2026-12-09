@@ -55,7 +55,8 @@ template: {
 			app:       context.appName
 			component: context.name
 			sinks:     strings.Join(parameter.sinks, "\n")
-			vrl:       strings.Join(_steps, "\n")
+			if parameter.multilineStart != _|_ {multiline: parameter.multilineStart}
+			vrl: strings.Join(_steps, "\n")
 		}
 	}
 
@@ -75,6 +76,10 @@ template: {
 		// +ui:label=Transform
 		// +ui:type=TextArea
 		transform?: string
+		// +usage=Join lines into one event: a line matching this regex starts an event, and the lines after it join it until the next match, so a stack trace stays with its message. Such as ^\S for a trace indented under its first line, or ^\d{4}- for lines that start with a date. Lines of one container only, and no more than 2 seconds apart
+		// +ui:label=Multiline Start
+		// +ui:placeholder=^\S
+		multilineStart?: =~"^[^'\n]+$"
 		// +usage=Platform sinks to send to, by the names the vector addon was enabled with
 		// +ui:label=Sinks
 		// +ui:placeholder=platform-loki
