@@ -64,7 +64,7 @@ query:
   usage: "The query: PromQL returning one number for prometheus; a Datadog metrics query read through Datadog's API for datadog; Kusto returning one number in its first column for Data Explorer, or one row, the value first and an optional threshold second, for Log Analytics; SQL returning one INT64 in its first column for Spanner"
 queueName:
   label: Queue Name
-  usage: The queue; for Service Bus, or give topicName and subscriptionName
+  usage: The queue. For Service Bus, give this or topicName and subscriptionName
 scaleOnInFlight:
   label: Scale On In-Flight
   usage: "Count work in progress too, not only what's waiting: messages being processed for SQS, running jobs for Azure Pipelines"

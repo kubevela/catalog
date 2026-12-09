@@ -411,7 +411,7 @@ template: {
 			// +usage=The broker without credentials, such as amqp://rabbitmq.queues.svc:5672/ or http://rabbitmq.queues.svc:15672/. Leave empty to read the whole host, credentials included, through authentication
 			// +ui:label=Host
 			host?: =~"^(amqps?|https?)://"
-			// +usage=The queue; for Service Bus, or give topicName and subscriptionName
+			// +usage=The queue. For Service Bus, give this or topicName and subscriptionName
 			// +ui:label=Queue Name
 			queueName: string & =~"."
 			// +usage=The value per replica to scale on: messages, or messages a second, for RabbitMQ (20 by default); messages, or seconds, for Pub/Sub (10); pods for kubernetes-workload; tasks waiting for Cloud Tasks (100)
@@ -507,7 +507,7 @@ template: {
 			activationValue?: number
 		}
 		if type == "azure-servicebus" {
-			// +usage=The queue; for Service Bus, or give topicName and subscriptionName
+			// +usage=The queue. For Service Bus, give this or topicName and subscriptionName
 			// +ui:label=Queue Name
 			queueName?: string
 			// +usage=The topic: for Pub/Sub, when there's no subscription to name
@@ -1231,7 +1231,7 @@ template: {
 			[=~"^(personalAccessToken)$"]: _
 		}
 		if type == "azure-queue" {
-			// +usage=The queue; for Service Bus, or give topicName and subscriptionName
+			// +usage=The queue. For Service Bus, give this or topicName and subscriptionName
 			// +ui:label=Queue Name
 			queueName: string & =~"."
 			// +usage=Messages per replica
@@ -1265,7 +1265,7 @@ template: {
 			// +usage=The GCP project
 			// +ui:label=Project ID
 			projectId: string & =~"."
-			// +usage=The queue; for Service Bus, or give topicName and subscriptionName
+			// +usage=The queue. For Service Bus, give this or topicName and subscriptionName
 			// +ui:label=Queue Name
 			queueName: string & =~"."
 			// +usage=The value per replica to scale on: messages, or messages a second, for RabbitMQ (20 by default); messages, or seconds, for Pub/Sub (10); pods for kubernetes-workload; tasks waiting for Cloud Tasks (100)

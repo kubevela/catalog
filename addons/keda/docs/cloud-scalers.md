@@ -68,7 +68,8 @@ KEDA reads from the environment, such as `connection`, takes `connectionFromEnv`
 
 Every AWS trigger takes `awsEndpoint`, so it can point at LocalStack, with access keys from an `aws-access-key`
 Config (LocalStack takes any). An `azure-storage` Config can hold Azurite's connection string, with its
-`BlobEndpoint` and `QueueEndpoint` pointing at the Azurite Service.
+`BlobEndpoint` and `QueueEndpoint` pointing at the Azurite Service; run Azurite with `--disableProductStyleUrl` when
+that Service's name has a dot in it, or Azurite reads the account from the host name.
 
 ## Scaling on CPU and a Kinesis stream
 
