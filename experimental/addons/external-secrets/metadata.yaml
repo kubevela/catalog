@@ -1,0 +1,12 @@
+name: external-secrets
+version: 1.0.0
+description: Sync secrets from AWS, Azure, Google Cloud, Vault and 40 other stores into Kubernetes Secrets with External Secrets Operator, without the values passing through your Applications.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/external-secrets-operator/icon/color/eso-icon-color.svg
+url: https://github.com/external-secrets/external-secrets
+
+tags:
+  - Sandbox
+  - Security & Compliance
+
+system:
+  vela: ">=1.12.0"
