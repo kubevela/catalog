@@ -74,3 +74,46 @@ import ( "vela/test"
 	parameter: {type: "redis", metadata: redisHost: "redis:6379"}
 	expect: output: spec: {type: "configuration.redis", metadata: [{name: "redisHost", value: "redis:6379"}]}
 }
+
+// Each block's type has a default, which VelaUX needs to draw the metadata of the type chosen.
+"a state store's type defaults to redis": test.#ComponentRender & {
+	definition: "../crates/dapr/v1alpha1/definitions/state-store"
+	context: name: "s"
+	parameter: metadata: redisHost: "redis:6379"
+	expect: output: spec: type: "state.redis"
+}
+
+"a pub/sub's type defaults to redis": test.#ComponentRender & {
+	definition: "../crates/dapr/v1alpha1/definitions/pubsub"
+	context: name: "p"
+	parameter: metadata: redisHost: "redis:6379"
+	expect: output: spec: type: "pubsub.redis"
+}
+
+"a binding's type defaults to http": test.#ComponentRender & {
+	definition: "../crates/dapr/v1alpha1/definitions/binding"
+	context: name: "b"
+	parameter: metadata: url: "https://example.com/hook"
+	expect: output: spec: type: "bindings.http"
+}
+
+"a secret store's type defaults to kubernetes": test.#ComponentRender & {
+	definition: "../crates/dapr/v1alpha1/definitions/secret-store"
+	context: name: "k"
+	parameter: {}
+	expect: output: spec: type: "secretstores.kubernetes"
+}
+
+"a configuration store's type defaults to redis": test.#ComponentRender & {
+	definition: "../crates/dapr/v1alpha1/definitions/config-store"
+	context: name: "c"
+	parameter: metadata: redisHost: "redis:6379"
+	expect: output: spec: type: "configuration.redis"
+}
+
+"a component's type defaults to other, which then needs otherType": test.#ComponentRender & {
+	definition: "../crates/dapr/v1alpha1/definitions/component"
+	context: name: "o"
+	parameter: {}
+	expect: error: =~"type other needs otherType"
+}

@@ -103,7 +103,7 @@ template: {
 		// +ui:label=Type
 		// +ui:optionLabel=postgresql:PostgreSQL
 		// +ui:optionLabel=redis:Redis
-		type: "postgresql" | "redis"
+		type: *"redis" | "postgresql"
 		// +usage=The component's version, where it has more than one. Default: its newest
 		// +ui:advanced
 		// +ui:label=Version

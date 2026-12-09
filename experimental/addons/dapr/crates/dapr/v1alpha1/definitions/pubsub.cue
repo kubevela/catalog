@@ -115,7 +115,7 @@ template: {
 		// +ui:optionLabel=mqtt3:MQTT3
 		// +ui:optionLabel=rabbitmq:RabbitMQ
 		// +ui:optionLabel=redis:Redis
-		type: "amqp" | "kafka" | "pulsar" | "aws.snssqs" | "azure.eventhubs" | "azure.servicebus.queues" | "azure.servicebus.topics" | "gcp.pubsub" | "in-memory" | "jetstream" | "kubemq" | "mqtt3" | "rabbitmq" | "redis"
+		type: *"redis" | "amqp" | "kafka" | "pulsar" | "aws.snssqs" | "azure.eventhubs" | "azure.servicebus.queues" | "azure.servicebus.topics" | "gcp.pubsub" | "in-memory" | "jetstream" | "kubemq" | "mqtt3" | "rabbitmq"
 		// +usage=The component's version, where it has more than one. Default: its newest
 		// +ui:advanced
 		// +ui:label=Version

@@ -124,7 +124,7 @@ template: {
 		// +ui:optionLabel=twilio.sms:Twilio SMS
 		// +ui:optionLabel=zeebe.command:Zeebe Command
 		// +ui:optionLabel=zeebe.jobworker:Zeebe JobWorker
-		type: "alicloud.tablestore" | "kafka" | "aws.dynamodb" | "aws.s3" | "aws.ses" | "azure.blobstorage" | "azure.cosmosdb" | "azure.eventgrid" | "azure.eventhubs" | "azure.servicebus.queues" | "azure.storagequeues" | "cron" | "http" | "kubemq" | "localstorage" | "mqtt3" | "postgres" | "rabbitmq" | "redis" | "rethinkdb.statechange" | "twilio.sms" | "zeebe.command" | "zeebe.jobworker"
+		type: *"http" | "alicloud.tablestore" | "kafka" | "aws.dynamodb" | "aws.s3" | "aws.ses" | "azure.blobstorage" | "azure.cosmosdb" | "azure.eventgrid" | "azure.eventhubs" | "azure.servicebus.queues" | "azure.storagequeues" | "cron" | "kubemq" | "localstorage" | "mqtt3" | "postgres" | "rabbitmq" | "redis" | "rethinkdb.statechange" | "twilio.sms" | "zeebe.command" | "zeebe.jobworker"
 		// +usage=The component's version, where it has more than one. Default: its newest
 		// +ui:advanced
 		// +ui:label=Version

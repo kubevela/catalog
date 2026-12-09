@@ -183,6 +183,11 @@ def field_lines(f, ind):
         lines.append("%s%s%s: %s" % (ind, label(name), "" if f.get("required") else "?", ctype(f)))
     return lines
 
+# The type each definition defaults to. VelaUX draws a field declared under an if on type only when type has a
+# default, so every definition needs one.
+DEFAULTS = {"state": "redis", "pubsub": "redis", "bindings": "http", "secretstores": "kubernetes", "configuration": "redis", "": "other"}
+
+
 def typed(members, strip, usage, extra_type=""):
     """The parameter block for members, stable and beta components: type, version and metadata. strip is the
     prefix the type's values leave off; extra_type is one more choice, with its label."""
@@ -201,7 +206,9 @@ def typed(members, strip, usage, extra_type=""):
     if extra_type:
         p.append("// +ui:optionLabel=%s" % extra_type)
         choices.append(q(extra_type.split(":", 1)[0]))
-    p.append("type: " + " | ".join(choices))
+    default = q(DEFAULTS[strip.rstrip(".")])
+    assert default in choices, "the default type %s is not among the choices" % default
+    p.append("type: *" + " | ".join([default] + [c for c in choices if c != default]))
     p += ["// +usage=The component's version, where it has more than one. Default: its newest", "// +ui:advanced",
           "// +ui:label=Version", 'version?: =~"^v[0-9]+$"', "// _version is the version the component is written at."]
     if extra_type:

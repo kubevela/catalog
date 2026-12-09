@@ -118,7 +118,7 @@ template: {
 		// +ui:optionLabel=rethinkdb:RethinkDB
 		// +ui:optionLabel=sqlserver:SQL Server
 		// +ui:optionLabel=sqlite:SQLite
-		type: "cassandra" | "aws.dynamodb" | "azure.blobstorage" | "azure.cosmosdb" | "azure.tablestorage" | "cloudflare.workerskv" | "cockroachdb" | "gcp.firestore" | "in-memory" | "memcached" | "mongodb" | "mysql" | "postgresql" | "redis" | "rethinkdb" | "sqlserver" | "sqlite"
+		type: *"redis" | "cassandra" | "aws.dynamodb" | "azure.blobstorage" | "azure.cosmosdb" | "azure.tablestorage" | "cloudflare.workerskv" | "cockroachdb" | "gcp.firestore" | "in-memory" | "memcached" | "mongodb" | "mysql" | "postgresql" | "rethinkdb" | "sqlserver" | "sqlite"
 		// +usage=The component's version, where it has more than one. Default: its newest
 		// +ui:advanced
 		// +ui:label=Version

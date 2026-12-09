@@ -135,7 +135,7 @@ template: {
 		// +ui:optionLabel=middleware.http.bearer:Middleware: Bearer Token Authentication
 		// +ui:optionLabel=middleware.http.ratelimit:Middleware: Rate Limiting
 		// +ui:optionLabel=other:Other (an alpha component)
-		type: "binarystore.in-memory" | "middleware.http.bearer" | "middleware.http.ratelimit" | "other"
+		type: *"other" | "binarystore.in-memory" | "middleware.http.bearer" | "middleware.http.ratelimit"
 		// +usage=The component's version, where it has more than one. Default: its newest
 		// +ui:advanced
 		// +ui:label=Version

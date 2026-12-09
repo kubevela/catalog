@@ -107,7 +107,7 @@ template: {
 		// +ui:optionLabel=kubernetes:Kubernetes
 		// +ui:optionLabel=local.env:Local environment variables
 		// +ui:optionLabel=local.file:Local File Secret Store
-		type: "aws.secretsmanager" | "azure.keyvault" | "hashicorp.vault" | "kubernetes" | "local.env" | "local.file"
+		type: *"kubernetes" | "aws.secretsmanager" | "azure.keyvault" | "hashicorp.vault" | "local.env" | "local.file"
 		// +usage=The component's version, where it has more than one. Default: its newest
 		// +ui:advanced
 		// +ui:label=Version
