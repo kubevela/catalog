@@ -1,0 +1,7 @@
+name: crd-job
+version: 1.0.0
+description: A test fixture for the shared chart install's CRDs Job, which applies a chart's CRDs from manifests ahead of it
+url: https://widgets.example.com
+
+system:
+  vela: ">=1.12.0"

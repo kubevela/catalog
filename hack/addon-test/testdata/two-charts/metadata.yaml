@@ -1,0 +1,7 @@
+name: two-charts
+version: 1.0.0
+description: A test fixture for the shared chart install, installing a CRDs chart and then the chart that uses them
+url: https://charts.example.com
+
+system:
+  vela: ">=1.12.0"

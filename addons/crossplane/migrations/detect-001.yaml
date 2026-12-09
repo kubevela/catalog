@@ -1,0 +1,2 @@
+kind: detect
+description: The Crossplane version the 0.0.1 addon's HelmRelease installed, while it still manages the release
