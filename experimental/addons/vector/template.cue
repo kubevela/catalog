@@ -251,10 +251,11 @@ _redactRegexes: {
 	awsKeys:      #"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"#
 }
 _redact: [
-	for k in ["emails", "cards", "jwts", "bearerTokens", "awsKeys"] if parameter.redact[k] {"r'\(_redactRegexes[k])'"},
-	if parameter.redact.usSsns {"\"us_social_security_number\""},
+	for k in ["emails", "cards", "jwts", "bearerTokens", "awsKeys"] if list.Contains(_redactOn, k) {"r'\(_redactRegexes[k])'"},
+	if list.Contains(_redactOn, "usSsns") {"\"us_social_security_number\""},
 	if parameter.redactPatterns != _|_ for r in parameter.redactPatterns {"r'\(r)'"},
 ]
+let _redactOn = [if parameter.redact != _|_ for k, on in parameter.redact if on {k}]
 let _limited = [if parameter.namespaceRateLimit != _|_ {"vector_limit"}, "vector_in"][0]
 
 _relay: {

@@ -2,7 +2,7 @@ import "strings"
 
 logs: {
 	type:        "trait"
-	description: "Sends the component's logs to the platform's sinks, through the vector addon's node agents: parsed, filtered and transformed on the way."
+	description: "Sends the component's logs to the platform's sinks, through the vector addon's node agents: parsed, filtered, transformed and sampled on the way."
 	attributes: {
 		appliesToWorkloads: ["deployments.apps", "statefulsets.apps", "daemonsets.apps", "jobs.batch", "cronjobs.batch"]
 		// A ConfigMap beside the workload: the pods are untouched.
