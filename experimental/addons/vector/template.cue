@@ -72,7 +72,9 @@ let Relay = len(_sinks) > 0
 	_source: {...}
 	out: {
 		data_dir: "/vector-data-dir"
-		sources: k8s: {type: "kubernetes_logs"} & _source
+		// Vector looks for new log files once a minute by default, so a new pod's logs, or all of them after an agent
+		// restarts, would wait that long.
+		sources: k8s: {type: "kubernetes_logs", glob_minimum_cooldown_ms: 5000} & _source
 		// Pipelines are app_* and metrics pipelines mtr_*, which must match something.
 		transforms: {
 			app__none: {type: "filter", inputs: ["k8s"], condition: "false"}
@@ -184,8 +186,7 @@ _gateMap: {
 			extra_field_selector: "metadata.namespace=\(_ns)"
 			extra_label_selector: "vector.dev/collect!=false"
 			// It starts after the shared agent has read the namespace: what came before is the shared agent's.
-			read_from:                "end"
-			glob_minimum_cooldown_ms: 5000
+			read_from: "end"
 		}}).out
 		extraContainers: Side.out
 		extraVolumes:    Side.volumes
