@@ -25,7 +25,7 @@ spec:
                       operator: In
                       values:
                         - cluster-manager
-                topologyKey: failure-domain.beta.kubernetes.io/zone
+                topologyKey: "topology.kubernetes.io/zone"
               weight: 70
             - podAffinityTerm:
                 labelSelector:
