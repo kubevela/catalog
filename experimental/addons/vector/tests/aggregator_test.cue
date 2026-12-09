@@ -213,3 +213,18 @@ _grafana: {name: "team-loki", type: "loki", endpoint: "https://logs-prod-eu.graf
 	parameter: {multilineStart: "a'b", sinks: [_grafana]}
 	expect: error: =~"multilineStart"
 }
+
+"takes OpenTelemetry logs pushed by the namespace's own pods, over gRPC and HTTP": test.#ComponentRender & _agg & {
+	parameter: {sinks: [_grafana], receive: otlp: true}
+	expect: outputs: {
+		service: spec: ports: [{port: 6000}, {name: "otlp-grpc", port: 4317}, {name: "otlp-http", port: 4318}]
+		"network-policy": spec: ingress: [_, {from: [{podSelector: {}}], ports: [{port: 4317}, {port: 4318}]}]
+		// The source's logs output alone: its metrics and traces go nowhere.
+		config: data: "vector.yaml": =~"vector_otlp:\n    type: opentelemetry\n    grpc:\n      address: \"0.0.0.0:4317\"\n    http:\n      address: \"0.0.0.0:4318\"(.|\n)*vector_otlp_unread:\n    type: blackhole\n    inputs:\n      - vector_otlp.metrics\n      - vector_otlp.traces\n(.|\n)*team-loki:\n    type: loki\n    inputs:\n      - vector_dedupe\n      - vector_otlp.logs\n"
+	}
+}
+
+"takes HTTP and OpenTelemetry pushes together, through the team's steps": test.#ComponentRender & _agg & {
+	parameter: {sinks: [_grafana], receive: {http: true, otlp: true}, transform: ".team = \"pay\""}
+	expect: outputs: config: data: "vector.yaml": =~"vector_steps:\n    type: remap\n    inputs:\n      - vector_dedupe\n      - vector_push\n      - vector_otlp.logs\n"
+}

@@ -76,3 +76,27 @@ _pipeline: {
 	parameter: {multilineStart: "^a'b", sinks: ["platform-loki"]}
 	expect: error: =~"multilineStart"
 }
+
+"samples a noisy component's events, keeping errors whole": test.#TraitRender & _logs & {
+	parameter: {
+		parse: format: "json"
+		sample: {rate: 10, keep: ".level == \"error\""}
+		sinks: ["platform-loki"]
+	}
+	expect: outputs: "vector-logs": _pipeline & {data: {sample: "10", samplekeep: ".level == \"error\""}}
+}
+
+"samples with nothing kept whole": test.#TraitRender & _logs & {
+	parameter: {sample: rate: 5, sinks: ["platform-loki"]}
+	expect: outputs: "vector-logs": data: {sample: "5", samplekeep?: _|_}
+}
+
+"writes no sample keys unless asked": test.#TraitRender & _logs & {
+	parameter: sinks: ["platform-loki"]
+	expect: outputs: "vector-logs": data: {sample?: _|_, samplekeep?: _|_}
+}
+
+"refuses a sample rate below 2, which keeps everything": test.#TraitRender & _logs & {
+	parameter: {sample: rate: 1, sinks: ["platform-loki"]}
+	expect: error: =~"sample.rate"
+}
