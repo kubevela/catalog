@@ -73,11 +73,16 @@ let Relay = len(_sinks) > 0
 	out: {
 		data_dir: "/vector-data-dir"
 		sources: k8s: {type: "kubernetes_logs"} & _source
-		// Pipelines are app_*, which must match something.
-		transforms: app__none: {type: "filter", inputs: ["k8s"], condition: "false"}
+		// Pipelines are app_* and metrics pipelines mtr_*, which must match something.
+		transforms: {
+			app__none: {type: "filter", inputs: ["k8s"], condition: "false"}
+			mtr__none: {type: "log_to_metric", inputs: ["app__none"], metrics: [{type: "counter", field: "message", name: "none"}]}
+		}
 		sinks: {
 			// Something must read the source while no route does.
 			none: {type: "blackhole", inputs: ["k8s", if !Relay {"app_*"}], print_interval_secs: 0}
+			// The log-metrics trait's metrics; the chart names its port prom-exporter, which its PodMonitor scrapes.
+			prom_exporter: {type: "prometheus_exporter", inputs: ["mtr_*"], address: "0.0.0.0:9598"}
 			if Relay {
 				to_relay: {
 					type: "vector"
@@ -89,6 +94,12 @@ let Relay = len(_sinks) > 0
 			}
 		}
 	}
+}
+
+// _scraped is how Prometheus finds an agent's metrics.
+_scraped: {
+	podAnnotations: {"prometheus.io/scrape": "true", "prometheus.io/port": "9598"}
+	if parameter.podMonitor {podMonitor: enabled: true}
 }
 
 // #Sidecars are the gate and the sidecar that copies the ConfigMaps it reads, for an agent reading scope ("ALL" for
@@ -138,7 +149,7 @@ let Relay = len(_sinks) > 0
 
 let Shared = #Sidecars & {_scope: "ALL", _gateMap: "vector-gate"}
 
-_agent: _pods & {
+_agent: _pods & _scraped & {
 	role: "Agent"
 	// The gate's routes are a second config directory, watched.
 	args: ["--config-dir", "/etc/vector/", "--config-dir", "/etc/vector-routes/", "--watch-config"]
@@ -165,7 +176,7 @@ _gateMap: {
 	_ns: string
 	let Name = "vector-\(_ns)"
 	let Side = #Sidecars & {_scope: _ns, _gateMap: "\(Name)-gate"}
-	out: _pods & {
+	out: _pods & _scraped & {
 		role: "Agent"
 		args: ["--config-dir", "/etc/vector/", "--config-dir", "/etc/vector-routes/", "--watch-config"]
 		persistence: hostPath: path: "/var/lib/\(Name)"

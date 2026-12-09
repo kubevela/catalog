@@ -10,7 +10,9 @@ _gateScript: #"""
 	#
 	# Per namespace: its feed (ns_<ns>, throttled to $RATE events a second when set); a route to each aggregator that
 	# left a marker (key "service"); and each logs pipeline (keys app, component, vrl, sinks), whose events go to the
-	# relay stamped with the platform sinks they name. Teams never write Vector config: only VRL, inside a remap.
+	# relay stamped with the platform sinks they name; and each metrics pipeline (keys app, component, vrl, metrics),
+	# whose metrics the agent serves for Prometheus. Teams never write Vector config: only VRL, inside a remap, and
+	# metric lines the gate checks word by word.
 	#
 	# Vector reloads on any write in $LIVE, so a file there is written only when it changes.
 	set -u
@@ -23,6 +25,38 @@ _gateScript: #"""
 	# id turns a Kubernetes name into a Vector component id part.
 	id() { echo "$1" | tr '-' '_'; }
 	val() { cat "$STAGING/namespace_$1.configmap_$2.$3" 2>/dev/null; }
+
+	# A metrics line: type, name, the field (- for none), then label=field pairs. Nothing else reaches the config.
+	PATHRE='[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*'
+	METRICRE="^(count [a-z_][a-z0-9_]* (-|$PATHRE)|(sum|gauge|histogram) [a-z_][a-z0-9_]* $PATHRE)( [a-z_][a-z0-9_]*=$PATHRE)*\$"
+
+	# metrics_pipeline <ns> <ns id> <configmap> <lines> writes a log-metrics pipeline: the component's events, its
+	# steps, then log_to_metric, named mtr_* for the agent's prometheus_exporter. Each metric is prefixed with the
+	# namespace and labelled with the namespace, app and component, so no namespace can pass as another.
+	metrics_pipeline() {
+	  local ns=$1 n=$2 cm=$3 mets=$4 app comp vrl bad p
+	  app=$(val "$ns" "$cm" app) comp=$(val "$ns" "$cm" component) vrl=$(val "$ns" "$cm" vrl)
+	  name_ok "$app" && name_ok "$comp" || { echo "metrics $cm: app \"$app\" or component \"$comp\" is not a name" >&2; return 1; }
+	  bad=$(echo "$mets" | grep -Ev "$METRICRE" | head -1)
+	  [ -z "$bad" ] || { echo "metrics $cm: \"$bad\" is not a metric" >&2; return 1; }
+	  bad=$(echo "$mets" | grep -Eo ' (namespace|app|component)=' | head -1 | tr -d ' =')
+	  [ -z "$bad" ] || { echo "metrics $cm: the gate sets the label $bad itself" >&2; return 1; }
+	  if echo "$vrl" | grep -q 'get_env_var'; then echo "metrics $cm: get_env_var is not allowed" >&2; return 1; fi
+	  p="${n}_$(id "$app")_$(id "$comp")"
+	  printf '  msel_%s:\n    type: filter\n    inputs: [ns_%s]\n    condition: %s\n' "$p" "$n" \
+	    "'.kubernetes.pod_labels.\"app.oam.dev/name\" == \"$app\" && .kubernetes.pod_labels.\"app.oam.dev/component\" == \"$comp\"'"
+	  printf '  mpre_%s:\n    type: remap\n    inputs: [msel_%s]\n    drop_on_abort: true\n    source: |-\n' "$p" "$p"
+	  if [ -n "$vrl" ]; then echo "$vrl" | sed 's/^/      /'; else echo '      .'; fi
+	  printf '  mtr_%s:\n    type: log_to_metric\n    inputs: [mpre_%s]\n    metrics:\n' "$p" "$p"
+	  echo "$mets" | while read -r t m f rest; do
+	    case $t in count|sum) printf '      - type: counter\n';; *) printf '      - type: %s\n' "$t";; esac
+	    [ "$f" = - ] && f=message
+	    printf '        name: %s\n        namespace: %s\n        field: %s\n' "$m" "$n" "$f"
+	    [ "$t" = sum ] && printf '        increment_by_value: true\n'
+	    printf '        tags:\n          namespace: "%s"\n          app: "%s"\n          component: "%s"\n' "$ns" "$app" "$comp"
+	    for kv in $rest; do printf '          %s: "{{ %s }}"\n' "${kv%%=*}" "${kv#*=}"; done
+	  done
+	}
 
 	# render <ns> writes the namespace's config to stdout, or fails with the reason on stderr.
 	render() {
@@ -48,6 +82,11 @@ _gateScript: #"""
 	    address: http://$svc.$ns.svc:6000
 	    healthcheck: {enabled: false}
 	    buffer: {type: memory, max_events: 500, when_full: drop_newest}"
+	      continue
+	    fi
+	    mets=$(val "$ns" "$cm" metrics)
+	    if [ -n "$mets" ]; then
+	      metrics_pipeline "$ns" "$n" "$cm" "$mets" || return 1
 	      continue
 	    fi
 	    vrl=$(val "$ns" "$cm" vrl) || continue

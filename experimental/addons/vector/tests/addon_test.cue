@@ -327,3 +327,30 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 		"vector-team-bank": properties: values: priorityClassName: "system-node-critical"
 	}
 }
+
+"serves the log-metrics trait's metrics from every agent, on port 9598": test.#AddonRender & {
+	addon: ".."
+	parameter: dedicatedAgents: "team-bank": true
+	expect: components: {
+		vector: properties: values: {
+			customConfig: {
+				// Metrics pipelines are mtr_*, which must match something.
+				transforms: mtr__none: {type: "log_to_metric", inputs: ["app__none"], metrics: [{type: "counter", field: "message", name: "none"}]}
+				sinks: prom_exporter: {type: "prometheus_exporter", inputs: ["mtr_*"], address: "0.0.0.0:9598"}
+			}
+			podAnnotations: {"prometheus.io/scrape": "true", "prometheus.io/port": "9598"}
+			podMonitor?: _|_
+		}
+		"vector-team-bank": properties: values: customConfig: sinks: prom_exporter: address: "0.0.0.0:9598"
+	}
+}
+
+"makes a PodMonitor for each agent when asked": test.#AddonRender & {
+	addon: ".."
+	parameter: {podMonitor: true, dedicatedAgents: "team-bank": true}
+	expect: components: {
+		vector: properties: values: podMonitor: enabled:             true
+		"vector-team-bank": properties: values: podMonitor: enabled: true
+		"vector-relay"?: _|_
+	}
+}
