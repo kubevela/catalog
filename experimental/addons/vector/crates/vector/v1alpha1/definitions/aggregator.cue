@@ -63,10 +63,13 @@ template: {
 	]
 	let Push = parameter.receive.http
 
+	// The agents' feed, joined into multiline events when asked; pushed events are whole already.
+	let Feed = [if parameter.multilineStart != _|_ {"vector_multiline"}, "vector_dedupe"][0]
+
 	// What the sinks read: the team's steps, or the feed itself.
 	let Out = [
 		if len(_steps) > 0 {"vector_steps"},
-		if len(_steps) == 0 {"vector_dedupe"},
+		if len(_steps) == 0 {Feed},
 		if len(_steps) == 0 if Push {"vector_push"},
 	]
 
@@ -173,10 +176,20 @@ template: {
 				fields: match: ["kubernetes.pod_uid", "kubernetes.container_name", "timestamp", "message"]
 				cache: num_events: parameter.dedupeCache
 			}
+			if parameter.multilineStart != _|_ {
+				vector_multiline: {
+					type: "reduce"
+					inputs: ["vector_dedupe"]
+					group_by: ["kubernetes.pod_uid", "kubernetes.container_name"]
+					starts_when: "match(string(.message) ?? \"\", r'\(parameter.multilineStart)')"
+					merge_strategies: message: "concat_newline"
+					expire_after_ms: 2000
+				}
+			}
 			if len(_steps) > 0 {
 				vector_steps: {
 					type: "remap"
-					inputs: ["vector_dedupe", if Push {"vector_push"}]
+					inputs: [Feed, if Push {"vector_push"}]
 					drop_on_abort: true
 					source:        strings.Join(_steps, "\n")
 				}
@@ -276,6 +289,10 @@ template: {
 	}
 
 	parameter: {
+		// +usage=Join lines into one event: a line matching this regex starts an event, and the lines after it join it until the next match, so a stack trace stays with its message. Such as ^\S for a trace indented under its first line, or ^\d{4}- for lines that start with a date. Lines of one container only, and no more than 2 seconds apart
+		// +ui:label=Multiline Start
+		// +ui:placeholder=^\S
+		multilineStart?: =~"^[^'\n]+$"
 		// +usage=Parse each line as this format, merging its fields into the event
 		// +ui:label=Parse
 		parse?: {

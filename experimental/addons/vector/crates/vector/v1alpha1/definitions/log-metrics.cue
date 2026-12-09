@@ -70,6 +70,7 @@ template: {
 			component: context.name
 			vrl:       strings.Join(_steps, "\n")
 			metrics:   strings.Join(_lines, "\n")
+			if parameter.multilineStart != _|_ {multiline: parameter.multilineStart}
 		}
 	}
 
@@ -87,6 +88,10 @@ template: {
 		// +ui:label=Keep Only
 		// +ui:placeholder=.level == "error"
 		keepOnly?: string
+		// +usage=Join lines into one event: a line matching this regex starts an event, and the lines after it join it until the next match, so a stack trace stays with its message. Such as ^\S for a trace indented under its first line, or ^\d{4}- for lines that start with a date. Lines of one container only, and no more than 2 seconds apart
+		// +ui:label=Multiline Start
+		// +ui:placeholder=^\S
+		multilineStart?: =~"^[^'\n]+$"
 		// +usage=The metrics to make. Prometheus sees each prefixed with the namespace, as team_web_http_errors, and labelled with the namespace, app and component
 		// +ui:label=Metrics
 		// +ui:rowKey=name

@@ -82,3 +82,8 @@ _metricsMap: {
 	observed: outputs: "vector-metrics": _metricsMap
 	expect: {healthy: true, message: "Configured: team_web_http_errors, team_web_bytes_sent, on the vector agents' port 9598. The vector agents' gate logs say whether it was accepted."}
 }
+
+"counts a stack trace once, joined from a line matching multilineStart": test.#TraitRender & _metrics & {
+	parameter: {multilineStart: "^\\S", metrics: [{name: "errors"}]}
+	expect: outputs: "vector-metrics": data: multiline: "^\\S"
+}

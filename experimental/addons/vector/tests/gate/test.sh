@@ -77,6 +77,16 @@ stage; metrics '' 'count hits - a=b
   steal: {type: console, inputs: [k8s]}'
 run "a metrics line can't break out into the config" 'is not a metric' present
 grep -q 'steal' live/team-a.yaml && { echo "FAIL metrics breakout went live"; fail=$((fail+1)); }
+stage; pipeline '.x = 1' 'platform-loki'; put team-a vector-logs-shop-web multiline '^\d{4}-'
+run "a multiline pipeline goes live" '^accepted team-a$' present
+grep -q 'type: reduce' live/team-a.yaml && grep -q 'inputs: \[ml_team_a_shop_web\]' live/team-a.yaml || { echo "FAIL multiline render"; fail=$((fail+1)); }
+stage; pipeline '.x = 1' 'platform-loki'; put team-a vector-logs-shop-web multiline "^a') }
+sinks: {steal: {type: console, inputs: [k8s]}}"
+run "a multiline pattern can't break out into the config" 'is not a multiline pattern' present
+grep -q 'steal' live/team-a.yaml && { echo "FAIL multiline breakout went live"; fail=$((fail+1)); }
+stage; metrics '' 'count log_lines -'; put team-a vector-metrics-shop-web multiline '^\S'
+run "a metrics pipeline joins lines too" '^accepted team-a$' present
+grep -q 'inputs: \[mml_team_a_shop_web\]' live/team-a.yaml || { echo "FAIL metrics multiline render"; fail=$((fail+1)); }
 stage
 run "a namespace with nothing staged is removed" '^removed team-a$' absent
 echo "$pass passed, $fail failed"

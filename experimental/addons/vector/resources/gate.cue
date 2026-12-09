@@ -9,7 +9,7 @@ _gateScript: #"""
 	# config and every other namespace's. A namespace whose new config is refused keeps its last good one.
 	#
 	# Per namespace: its feed (ns_<ns>, throttled to $RATE events a second when set); a route to each aggregator that
-	# left a marker (key "service"); and each logs pipeline (keys app, component, vrl, sinks), whose events go to the
+	# left a marker (key "service"); and each logs pipeline (keys app, component, vrl, sinks, multiline), whose events go to the
 	# relay stamped with the platform sinks they name; and each metrics pipeline (keys app, component, vrl, metrics),
 	# whose metrics the agent serves for Prometheus. Teams never write Vector config: only VRL, inside a remap, and
 	# metric lines the gate checks word by word.
@@ -30,11 +30,21 @@ _gateScript: #"""
 	PATHRE='[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*'
 	METRICRE="^(count [a-z_][a-z0-9_]* (-|$PATHRE)|(sum|gauge|histogram) [a-z_][a-z0-9_]* $PATHRE)( [a-z_][a-z0-9_]*=$PATHRE)*\$"
 
+	# multiline <id> <input> <regex> <configmap> writes a reduce joining one container's lines from each line the
+	# regex matches, or fails when the regex could end its raw string or its line.
+	multiline() {
+	  case "$3" in *"'"*) echo "pipeline $4: \"$3\" is not a multiline pattern: no quotes" >&2; return 1;; esac
+	  [ "$(printf '%s' "$3" | wc -l)" -eq 0 ] || { echo "pipeline $4: \"$3\" is not a multiline pattern: one line" >&2; return 1; }
+	  printf '  %s:\n    type: reduce\n    inputs: [%s]\n    group_by: [file]\n    starts_when: |-\n' "$1" "$2"
+	  printf '      match(string(.message) ?? "", r%s%s%s)\n' "'" "$3" "'"
+	  printf '    merge_strategies: {message: concat_newline}\n    expire_after_ms: 2000\n'
+	}
+
 	# metrics_pipeline <ns> <ns id> <configmap> <lines> writes a log-metrics pipeline: the component's events, its
 	# steps, then log_to_metric, named mtr_* for the agent's prometheus_exporter. Each metric is prefixed with the
 	# namespace and labelled with the namespace, app and component, so no namespace can pass as another.
 	metrics_pipeline() {
-	  local ns=$1 n=$2 cm=$3 mets=$4 app comp vrl bad p
+	  local ns=$1 n=$2 cm=$3 mets=$4 app comp vrl bad p in ml
 	  app=$(val "$ns" "$cm" app) comp=$(val "$ns" "$cm" component) vrl=$(val "$ns" "$cm" vrl)
 	  name_ok "$app" && name_ok "$comp" || { echo "metrics $cm: app \"$app\" or component \"$comp\" is not a name" >&2; return 1; }
 	  bad=$(echo "$mets" | grep -Ev "$METRICRE" | head -1)
@@ -45,7 +55,9 @@ _gateScript: #"""
 	  p="${n}_$(id "$app")_$(id "$comp")"
 	  printf '  msel_%s:\n    type: filter\n    inputs: [ns_%s]\n    condition: %s\n' "$p" "$n" \
 	    "'.kubernetes.pod_labels.\"app.oam.dev/name\" == \"$app\" && .kubernetes.pod_labels.\"app.oam.dev/component\" == \"$comp\"'"
-	  printf '  mpre_%s:\n    type: remap\n    inputs: [msel_%s]\n    drop_on_abort: true\n    source: |-\n' "$p" "$p"
+	  in="msel_$p" ml=$(val "$ns" "$cm" multiline)
+	  if [ -n "$ml" ]; then multiline "mml_$p" "$in" "$ml" "$cm" || return 1; in="mml_$p"; fi
+	  printf '  mpre_%s:\n    type: remap\n    inputs: [%s]\n    drop_on_abort: true\n    source: |-\n' "$p" "$in"
 	  if [ -n "$vrl" ]; then echo "$vrl" | sed 's/^/      /'; else echo '      .'; fi
 	  printf '  mtr_%s:\n    type: log_to_metric\n    inputs: [mpre_%s]\n    metrics:\n' "$p" "$p"
 	  echo "$mets" | while read -r t m f rest; do
@@ -61,7 +73,7 @@ _gateScript: #"""
 
 	# render <ns> writes the namespace's config to stdout, or fails with the reason on stderr.
 	render() {
-	  local ns=$1 n cms cm svc vrl app comp named list s p sinks
+	  local ns=$1 n cms cm svc vrl app comp named list s p sinks in ml
 	  n=$(id "$1")
 	  cms=$(ls "$STAGING" | sed -n "s/^namespace_$ns\.configmap_\([a-z0-9.-]*\)\.[a-z]*\$/\1/p" | sort -u)
 	  printf 'transforms:\n'
@@ -104,7 +116,9 @@ _gateScript: #"""
 	    p="${n}_$(id "$app")_$(id "$comp")"
 	    printf '  sel_%s:\n    type: filter\n    inputs: [ns_%s]\n    condition: %s\n' "$p" "$n" \
 	      "'.kubernetes.pod_labels.\"app.oam.dev/name\" == \"$app\" && .kubernetes.pod_labels.\"app.oam.dev/component\" == \"$comp\"'"
-	    printf '  app_%s:\n    type: remap\n    inputs: [sel_%s]\n    drop_on_abort: true\n    source: |-\n' "$p" "$p"
+	    in="sel_$p" ml=$(val "$ns" "$cm" multiline)
+	    if [ -n "$ml" ]; then multiline "ml_$p" "$in" "$ml" "$cm" || return 1; in="ml_$p"; fi
+	    printf '  app_%s:\n    type: remap\n    inputs: [%s]\n    drop_on_abort: true\n    source: |-\n' "$p" "$in"
 	    echo "$vrl" | sed 's/^/      /'
 	    printf '      .vector_platform_sinks = [%s]\n      .vector_namespace = "%s"\n' "$list" "$ns"
 	  done
