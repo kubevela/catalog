@@ -22,24 +22,22 @@ _install: {
 		minVersion: "0.63.0"
 	}
 	charts: [
+		// Every release is of Vector's one chart.
 		{name: "vector", values: _agent},
-		if len(parameter.sinks) > 0 {name: "vector-relay", values: _relay},
-		// One chart per namespace, however often it is listed: _problems names the repeat.
-		for i, d in parameter.dedicatedAgents if !list.Contains([for x in list.Slice(parameter.dedicatedAgents, 0, i) {x.namespace}], d.namespace) {
-			name: "vector-\(d.namespace)", values: (#Dedicated & {_ns: d.namespace}).out
-		},
+		if len(parameter.sinks) > 0 {name: "vector-relay", source: "vector", values: _relay},
+		for n in _dedicated {name: "vector-\(n)", source: "vector", values: (#Dedicated & {_ns: n}).out},
 	]
 	// Vector has no CRDs.
 	keepCRDs: false
 }
 
+// _dedicated are the namespaces with an agent of their own, sorted, so the handover Job's name follows the set alone.
+_dedicated: list.SortStrings([for n, on in parameter.dedicatedAgents if on {n}])
+
 // Each namespace's feed, pipelines and routes are generated under these prefixes, which a team's names never take.
 _sinkNames: [for s in parameter.sinks {s.name}]
 _problems: [
 	for i, s in parameter.sinks if list.Contains(list.Slice(_sinkNames, 0, i), s.name) {"sinks names \(s.name) more than once"},
-	for i, d in parameter.dedicatedAgents if list.Contains([for x in list.Slice(parameter.dedicatedAgents, 0, i) {x.namespace}], d.namespace) {
-		"dedicatedAgents names \(d.namespace) more than once"
-	},
 	for s in parameter.sinks if s.type != "s3" && s.type != "console" && s.endpoint == _|_ {"sink \(s.name) needs an endpoint"},
 	for s in parameter.sinks if s.type == "s3" && (s.bucket == _|_ || s.region == _|_) {"sink \(s.name) needs a bucket and a region"},
 ]
@@ -216,6 +214,13 @@ _admission: [{
 	spec: {policyName: "vector-configmaps", validationActions: ["Deny"]}
 }]
 
+// _field is a Vector template reading an event's field. The chart runs its config through Helm's tpl, so the braces are
+// written for Helm to print.
+_field: {
+	_f:  string
+	out: "{{ \"{{\" }} \(_f) }}"
+}
+
 // The relay runs the platform's sinks, so their credentials stay in the vector namespace.
 #EnvName: {
 	sink: string
@@ -244,7 +249,7 @@ _relay: {
 		sources: vector_in: {type: "vector", address: "0.0.0.0:6000"}
 		transforms: {
 			if parameter.namespaceRateLimit != _|_ {
-				vector_limit: {type: "throttle", inputs: ["vector_in"], threshold: parameter.namespaceRateLimit, window_secs: 1, key_field: "{{ vector_namespace }}"}
+				vector_limit: {type: "throttle", inputs: ["vector_in"], threshold: parameter.namespaceRateLimit, window_secs: 1, key_field: (_field & {_f: "vector_namespace"}).out}
 			}
 			vector_pick: {
 				type: "route"
@@ -264,7 +269,7 @@ _relay: {
 			ingress: [{
 				from: [
 					// Every agent's release is vector or vector-<namespace>.
-					{podSelector: matchExpressions: [{key: "app.kubernetes.io/instance", operator: "In", values: ["vector", for d in parameter.dedicatedAgents {"vector-\(d.namespace)"}]}]},
+					{podSelector: matchExpressions: [{key: "app.kubernetes.io/instance", operator: "In", values: ["vector", for n in _dedicated {"vector-\(n)"}]}]},
 					if parameter.relay.fromAggregators {{namespaceSelector: {}, podSelector: matchLabels: "app.kubernetes.io/name": "vector-aggregator"}},
 				]
 				ports: [{port: 6000}]
@@ -291,8 +296,8 @@ _relay: {
 			type:     "loki"
 			inputs:   In
 			endpoint: _s.endpoint
-			encoding: codec:          "json"
-			labels: vector_namespace: "{{ vector_namespace }}"
+			encoding: codec: "json"
+			labels: vector_namespace: (_field & {_f: "vector_namespace"}).out
 		}
 		if _s.type == "elasticsearch" {
 			Basic
@@ -332,10 +337,10 @@ _relay: {
 // seconds without a restart, and unlabel one leaving, then wait SWITCHBACK seconds before the workflow ends and
 // KubeVela removes that agent, so its last batches reach the shared agent's buffers first.
 let Previous = [if context.addon.previousParameters != _|_ if context.addon.previousParameters.dedicatedAgents != _|_ {
-	[for d in context.addon.previousParameters.dedicatedAgents {d.namespace}]
+	[for n, on in context.addon.previousParameters.dedicatedAgents if on {n}]
 }, []][0]
-let Joining = [for d in parameter.dedicatedAgents {d.namespace}]
-let Leaving = [for n in Previous if !list.Contains(Joining, n) {n}]
+let Joining = _dedicated
+let Leaving = list.SortStrings([for n in Previous if !list.Contains(Joining, n) {n}])
 _handover: {
 	let Spec = {
 		type: "task"
