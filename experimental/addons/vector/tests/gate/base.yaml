@@ -1,0 +1,15 @@
+data_dir: /tmp
+sources:
+  k8s:
+    type: kubernetes_logs
+    extra_namespace_label_selector: "vector.dev/collector!=dedicated"
+    extra_label_selector: "vector.dev/collect!=false"
+transforms:
+  app__none: {type: filter, inputs: [k8s], condition: 'false'}
+sinks:
+  none: {type: blackhole, inputs: [k8s], print_interval_secs: 0}
+  to_relay:
+    type: vector
+    inputs: ["app_*"]
+    address: http://vector-relay.vector.svc:6000
+    healthcheck: {enabled: false}
