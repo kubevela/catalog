@@ -182,3 +182,34 @@ _grafana: {name: "team-loki", type: "loki", endpoint: "https://logs-prod-eu.graf
 	}
 	expect: {healthy: false, message: "0/1 ready. If Vector refused its config: kubectl -n team-payments logs deploy/logs"}
 }
+
+"joins a stack trace into one event before the steps, per container": test.#ComponentRender & _agg & {
+	parameter: {multilineStart: "^\\S", parse: format: "json", sinks: [_grafana]}
+	expect: outputs: config: data: "vector.yaml": =~"""
+		  vector_multiline:
+		    type: reduce
+		    inputs:
+		      - vector_dedupe
+		    group_by:
+		      - kubernetes.pod_uid
+		      - kubernetes.container_name
+		    starts_when: match\\(string\\(.message\\) \\?\\? "", r'\\^\\\\S'\\)
+		    merge_strategies:
+		      message: concat_newline
+		    expire_after_ms: 2000
+		  vector_steps:
+		    type: remap
+		    inputs:
+		      - vector_multiline
+		"""
+}
+
+"sends joined events straight to the sinks when there are no steps": test.#ComponentRender & _agg & {
+	parameter: {multilineStart: "^\\S", sinks: [_grafana]}
+	expect: outputs: config: data: "vector.yaml": =~"team-loki:\n    type: loki\n    inputs:\n      - vector_multiline\n"
+}
+
+"refuses a multilineStart with a quote": test.#ComponentRender & _agg & {
+	parameter: {multilineStart: "a'b", sinks: [_grafana]}
+	expect: error: =~"multilineStart"
+}
