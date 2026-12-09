@@ -1,0 +1,295 @@
+---
+title: Vector
+---
+
+The Vector addon installs [Vector](https://vector.dev)'s node agent on every node, so every pod's logs are collected in
+one place, and then leaves it to each team where its own logs go. A platform team enables the addon with the sinks it
+runs for everyone; an app team picks how much of that it wants, from its own Application:
+
+| A team wants | It uses | Its logs pass through |
+| --- | --- | --- |
+| Its logs in the platform's sinks, parsed and filtered | The [`logs` trait](#sending-a-components-logs) on a component | The shared node agent, then the relay |
+| Sinks of its own, with credentials in its own namespace | An [`aggregator` component](#an-aggregator-of-your-own) | The shared node agent, then its own aggregator |
+| Its logs never on the shared agent at all | A [dedicated agent](#dedicated-agents), which the platform team adds | Its own node agent, then its own aggregator |
+
+The definitions are the `v1alpha1` API line of the `vector` crate, so an Application names each one in full, as
+`vector/v1alpha1/logs`, which stays on that line when a later one ships beside it. A bare `logs` is refused, naming the
+full type to use; the installed definition is `vector-v1alpha1-logs`. See
+[Type rules](/docs/platform-engineers/crate/crate-install#type-rules) for how a crate's definitions are named.
+
+## Install
+
+The addon is in the catalog's experimental registry, which the first command below adds.
+
+```shell
+vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
+vela addon enable vector
+```
+
+This installs Vector's chart `0.63.0` from `https://helm.vector.dev` into the `vector` namespace, on every cluster, or
+the ones `clusters` names, as a DaemonSet called `vector`. With no `sinks` it collects every log and sends none of them
+anywhere: teams can still run [aggregators of their own](#an-aggregator-of-your-own). Check it is running:
+
+```shell
+vela status addon-vector -n vela-system
+```
+
+The addon needs KubeVela 1.12 or later, and Kubernetes 1.30 or later, for its
+[admission policy](#who-can-change-a-pipeline). Everything it installs goes in the `vector` namespace, which can't be
+changed: teams' aggregators reach the relay there by name.
+
+### Parameters
+
+Every parameter, with its default, is on the addon's [Parameters](/addons/catalog/vector/parameters) page. For a chart
+setting with no parameter, the hidden `values` parameter passes the
+[chart values](https://github.com/vectordotdev/helm-charts/blob/develop/charts/vector/values.yaml) as they are, keyed by
+release (`vector`, `vector-relay`, or `vector-<namespace>` for a dedicated agent), and overrides what the parameters set.
+Nothing checks them, so use it at your own risk.
+
+### Chart version
+
+`version` takes an exact chart version, `0.63.0` by default, at `0.63.0` or later, or a range within one minor such as
+`~0.63.0`. A range takes the newest chart in it each time the addon's Application reconciles, so Vector upgrades in
+place when a new chart is published, without an addon upgrade. That is why the default is an exact version.
+
+### Installing with Flux or Argo CD
+
+`installWith=flux` installs the charts through Flux `HelmRelease`s (Flux 2.3 or later), and `installWith=argo` through
+Argo CD `Application`s. The releases keep their names and namespace whichever installer you pick. Choosing `flux` makes
+the addon depend on the fluxcd addon 4.0.0 or later, and `argo` on the argocd addon 1.0.0 or later (both in the
+experimental registry for now), which `vela addon enable` installs first if they are missing.
+
+## Platform sinks
+
+`sinks` lists where the platform sends logs for every team that asks. They run in the relay, a Deployment called
+`vector-relay` in the `vector` namespace, which only appears once there is a sink. The node agents never hold a sink's
+credentials, and neither does any team's namespace, so a team's own VRL has nothing to read them from.
+
+```yaml
+sinks:
+  - name: platform-loki
+    type: loki
+    endpoint: http://loki.o11y:3100
+  - name: archive
+    type: s3
+    bucket: acme-logs
+    region: eu-west-1
+    credentials:
+      accessKeyId: archive-key-id
+      secretAccessKey: archive-secret
+```
+
+| `type` | Needs | Credentials (keys of the Secret) |
+| --- | --- | --- |
+| `loki` | `endpoint` | `user`, `password`, for basic auth |
+| `elasticsearch` | `endpoint` | `user`, `password` |
+| `http` | `endpoint` | `user`, `password` |
+| `s3` | `bucket`, `region` | `accessKeyId`, `secretAccessKey`; leave them out to use the node's or the pod's own identity |
+| `console` | nothing | none: it prints each event in the relay's log, for trying things out |
+
+`credentials` names keys of one Secret, `vector-sink-credentials` in the `vector` namespace, which you create before
+enabling the addon:
+
+```shell
+kubectl create namespace vector
+kubectl -n vector create secret generic vector-sink-credentials \
+  --from-literal=archive-key-id=AKIA... --from-literal=archive-secret=...
+```
+
+The relay stamps each Loki stream with `vector_namespace`, the namespace the logs came from, so a Loki query can keep
+teams apart.
+
+### Rate limits
+
+`namespaceRateLimit` caps the events a second any one namespace may send, at each node agent and again at the relay,
+so one noisy namespace can't crowd the rest out of the platform's sinks. It is a ceiling, not a quota: what passes it is
+dropped, not queued. Leave it unset for no limit.
+
+```shell
+vela addon enable vector namespaceRateLimit=2000
+```
+
+## Sending a component's logs
+
+The `vector/v1alpha1/logs` trait sends a component's logs to one or more of the platform's sinks, by the names the addon
+was enabled with:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: storefront
+  namespace: team-web
+spec:
+  components:
+    - name: web
+      type: webservice
+      properties:
+        image: nginx:1.29
+      traits:
+        - type: vector/v1alpha1/logs
+          properties:
+            parse:
+              format: nginx
+            keepOnly: .status >= 400
+            sinks: [platform-loki]
+```
+
+Each event goes through three steps, all optional, in this order:
+
+| Step | Takes | Does |
+| --- | --- | --- |
+| `parse.format` | `json`, `logfmt`, `klog`, `syslog`, `nginx` or `apache` | Parses the line and merges its fields into the event |
+| `keepOnly` | A [VRL](https://vector.dev/docs/reference/vrl/) condition | Drops every event it doesn't hold for |
+| `transform` | VRL | Changes each event kept, such as `del(.card_number)` |
+
+The trait writes the steps into a ConfigMap beside the component, which the node agents pick up within a few seconds.
+The pods aren't touched, so adding or changing the trait restarts nothing.
+
+The trait's status says it was configured, and nothing more: a trait sees only what it wrote, not what the node agents
+made of it. Whether a pipeline went live is in the agents' [gate log](#how-a-change-goes-live).
+
+## An aggregator of your own
+
+The `vector/v1alpha1/aggregator` component runs a Vector of the team's own in its namespace. Every node agent sends it
+every log of that namespace, and it sends them on to sinks the team names, with credentials from Secrets the team keeps
+in its own namespace:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: payments
+  namespace: team-payments
+spec:
+  components:
+    - name: logs
+      type: vector/v1alpha1/aggregator
+      properties:
+        parse:
+          format: json
+        keepOnly: .level != "debug"
+        transform: del(.card_number)
+        sinks:
+          - name: team-loki
+            type: loki
+            endpoint: https://logs-prod-eu.grafana.net
+            credentials:
+              secret: grafana-cloud
+```
+
+```shell
+kubectl -n team-payments create secret generic grafana-cloud \
+  --from-literal=username=123456 --from-literal=password=glc_...
+```
+
+The aggregator takes the same `loki`, `elasticsearch`, `http`, `s3` and `console` sinks as the platform, plus
+`datadog_logs`, and `platform`, which sends through the relay to the platform's own sinks:
+
+```yaml
+sinks:
+  - name: to-platform
+    type: platform
+    platformSinks: [platform-loki]
+```
+
+A sink's `credentials.secret` names a Secret in the namespace. Its keys are `username` and `password` (Loki,
+Elasticsearch, HTTP), `api-key` (Datadog) or `access-key-id` and `secret-access-key` (S3); name others with the same
+keys, such as `password: token`. A sink's own `only` keeps only the events its VRL condition holds for, at that sink
+alone.
+
+Sink names can't start with `vector_`, which the aggregator keeps for its own steps.
+
+### Pushing events
+
+`receive.http: true` also takes events that pods in the namespace POST to the aggregator's Service on port 8080 as
+JSON, for an app that would rather send its events than log them:
+
+```shell
+curl -X POST http://logs.team-payments:8080 -d '{"message": "order placed", "order": 1042}'
+```
+
+Pushed events go through the same steps and sinks.
+
+### Repeats
+
+The node agents resend what they can't confirm was received, and a namespace moving to or from a
+[dedicated agent](#dedicated-agents) is read by both agents for a moment, so the aggregator drops an event it has
+already seen: the same pod, container, timestamp and message. It remembers the last 20,000 events; raise `dedupeCache`
+for a busy namespace, whose repeats can come further apart than that.
+
+### Health
+
+The aggregator is healthy once its pods are ready. A config Vector refuses keeps the new pod from becoming ready while
+the old one carries on, and the status says where to look:
+
+```shell
+vela status payments -n team-payments
+kubectl -n team-payments logs deploy/logs
+```
+
+Only the node agents and, with `receive.http`, the namespace's own pods can reach the aggregator: a NetworkPolicy
+refuses the rest.
+
+## How a change goes live
+
+Teams never write Vector's config directly. Each node agent runs a gate beside it, which builds that agent's config for
+each namespace from the ConfigMaps the trait and the aggregator write, checks it with Vector's own validator, and only
+then makes it live. A change Vector refuses never reaches the agent: the namespace keeps its last good config, and the
+gate says why in its log:
+
+```shell
+kubectl -n vector logs ds/vector -c gate
+```
+
+```
+accepted team-web
+refused team-ci: Transform errors x Transform "app_team_ci_build":  error[E203]: syntax error (last good config still live)
+refused team-x: pipeline vector-logs-x-y: "s3-mine" is not one of the platform's sinks: platform-loki archive (last good config still live)
+```
+
+The gate refuses a trait naming a sink the platform doesn't have, and VRL that calls `get_env_var`.
+
+### Who can change a pipeline
+
+The ConfigMaps the gates read carry the label `vector.addons.oam.dev/kind`. With `admissionPolicy.enabled` (the
+default), a ValidatingAdmissionPolicy refuses any write to them except KubeVela's, so a team changes its logs through
+its Application and nothing else. `admissionPolicy.allowed` names anyone else who may, such as a GitOps controller.
+
+## Dedicated agents
+
+For a team whose logs must never pass through the shared agent, `dedicatedAgents` gives its namespace a node agent of
+its own, `vector-<namespace>`, which reads that namespace alone and keeps its place on each node apart, in
+`/var/lib/vector-<namespace>`. The team runs an [aggregator](#an-aggregator-of-your-own) of its own to receive them.
+
+```shell
+vela addon enable vector 'dedicatedAgents[0].namespace=team-bank'
+```
+
+The shared agent lets go of the namespace once the dedicated one has run for two minutes without a restart, through a
+short Job in `vela-system` that labels the namespace `vector.dev/collector=dedicated`. Until then both agents read it,
+and the aggregator drops the [repeats](#repeats). A dedicated agent that restarts in those two minutes leaves the
+namespace with the shared agent, and the Job tries again.
+
+Removing a namespace from the list hands it back the same way: the Job takes the label off, waits two and a half
+minutes for the shared agent to catch up, and only then does the addon remove the dedicated agent.
+
+A dedicated agent needs up to 512Mi as it starts, and settles well below that.
+
+## Known limitations
+
+- The `logs` trait can't check its `sinks` against the platform's when it is applied, since a definition can't read the
+  addon's parameters. The gate refuses an unknown one, and says so in its log.
+- Disabling the addon leaves the `vector.dev/collector=dedicated` label on a dedicated agent's namespace, so enabling it
+  again would skip that namespace. Take the label off first:
+  `kubectl label namespace team-bank vector.dev/collector-`.
+- A dedicated agent's `/var/lib/vector-<namespace>` stays on each node after the agent is removed. It holds only
+  Vector's read positions.
+
+## Uninstall
+
+```shell
+vela addon disable vector
+```
+
+This removes the agents, the relay and their ConfigMaps. Teams' aggregators are their own Applications' and stay.
