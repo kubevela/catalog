@@ -1,0 +1,4 @@
+kind: migration
+description: Deletes 0.1.0's application controller StatefulSet and repo server Deployment, whose selectors the chart changes, so the chart creates them again; syncing pauses until it has
+from: {major: 0}
+after: takeover-0x
