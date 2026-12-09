@@ -9,7 +9,7 @@ _gateScript: #"""
 	# config and every other namespace's. A namespace whose new config is refused keeps its last good one.
 	#
 	# Per namespace: its feed (ns_<ns>, throttled to $RATE events a second when set); a route to each aggregator that
-	# left a marker (key "service"); and each logs pipeline (keys app, component, vrl, sinks, multiline), whose events go to the
+	# left a marker (key "service"); and each logs pipeline (keys app, component, vrl, sinks, multiline, sample, samplekeep), whose events go to the
 	# relay stamped with the platform sinks they name; and each metrics pipeline (keys app, component, vrl, metrics),
 	# whose metrics the agent serves for Prometheus. Teams never write Vector config: only VRL, inside a remap, and
 	# metric lines the gate checks word by word.
@@ -73,7 +73,7 @@ _gateScript: #"""
 
 	# render <ns> writes the namespace's config to stdout, or fails with the reason on stderr.
 	render() {
-	  local ns=$1 n cms cm svc vrl app comp named list s p sinks in ml
+	  local ns=$1 n cms cm svc vrl app comp named list s p sinks in ml rate keep step
 	  n=$(id "$1")
 	  cms=$(ls "$STAGING" | sed -n "s/^namespace_$ns\.configmap_\([a-z0-9.-]*\)\.[a-z]*\$/\1/p" | sort -u)
 	  printf 'transforms:\n'
@@ -118,9 +118,20 @@ _gateScript: #"""
 	      "'.kubernetes.pod_labels.\"app.oam.dev/name\" == \"$app\" && .kubernetes.pod_labels.\"app.oam.dev/component\" == \"$comp\"'"
 	    in="sel_$p" ml=$(val "$ns" "$cm" multiline)
 	    if [ -n "$ml" ]; then multiline "ml_$p" "$in" "$ml" "$cm" || return 1; in="ml_$p"; fi
-	    printf '  app_%s:\n    type: remap\n    inputs: [%s]\n    drop_on_abort: true\n    source: |-\n' "$p" "$in"
+	    rate=$(val "$ns" "$cm" sample) keep=$(val "$ns" "$cm" samplekeep)
+	    if [ -n "$rate" ] && ! { [ "$(printf '%s' "$rate" | wc -l)" -eq 0 ] && echo "$rate" | grep -Eq '^([2-9]|[1-9][0-9]+)$'; }; then
+	      echo "pipeline $cm: sample \"$rate\" is not a rate of 2 or more" >&2; return 1
+	    fi
+	    if echo "$keep" | grep -q 'get_env_var'; then echo "pipeline $cm: get_env_var is not allowed" >&2; return 1; fi
+	    # The relay reads app_*: a sampled pipeline's remap is pre_, and its sample is app_.
+	    step="app_$p"; [ -z "$rate" ] || step="pre_$p"
+	    printf '  %s:\n    type: remap\n    inputs: [%s]\n    drop_on_abort: true\n    source: |-\n' "$step" "$in"
 	    echo "$vrl" | sed 's/^/      /'
 	    printf '      .vector_platform_sinks = [%s]\n      .vector_namespace = "%s"\n' "$list" "$ns"
+	    if [ -n "$rate" ]; then
+	      printf '  app_%s:\n    type: sample\n    inputs: [pre_%s]\n    rate: %s\n' "$p" "$p" "$rate"
+	      if [ -n "$keep" ]; then printf '    exclude: |-\n'; echo "$keep" | sed 's/^/      /'; fi
+	    fi
 	  done
 	  if [ -n "$sinks" ]; then printf 'sinks:%s\n' "$sinks"; fi
 	}

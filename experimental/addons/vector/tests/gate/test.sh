@@ -87,6 +87,18 @@ grep -q 'steal' live/team-a.yaml && { echo "FAIL multiline breakout went live"; 
 stage; metrics '' 'count log_lines -'; put team-a vector-metrics-shop-web multiline '^\S'
 run "a metrics pipeline joins lines too" '^accepted team-a$' present
 grep -q 'inputs: \[mml_team_a_shop_web\]' live/team-a.yaml || { echo "FAIL metrics multiline render"; fail=$((fail+1)); }
+stage; pipeline '. = merge(., object!(parse_json!(string!(.message))))' 'platform-loki'; put team-a vector-logs-shop-web sample 10; put team-a vector-logs-shop-web samplekeep '.level == "error"'
+run "a sampled pipeline goes live" '^accepted team-a$' present
+grep -q 'pre_team_a_shop_web:' live/team-a.yaml && grep -A3 'app_team_a_shop_web:' live/team-a.yaml | grep -q 'type: sample' && grep -q 'exclude: |-' live/team-a.yaml || { echo "FAIL sample render"; fail=$((fail+1)); }
+stage; pipeline '.x = 1' 'platform-loki'; put team-a vector-logs-shop-web sample 1
+run "a sample rate below 2 is refused" 'is not a rate of 2 or more' present
+stage; pipeline '.x = 1' 'platform-loki'; put team-a vector-logs-shop-web sample '10
+sinks:'
+run "a sample rate can't break out into the config" 'is not a rate of 2 or more' present
+stage; pipeline '.x = 1' 'platform-loki'; put team-a vector-logs-shop-web sample 5; put team-a vector-logs-shop-web samplekeep 'get_env_var!("HOME") != ""'
+run "get_env_var is refused in a sample's keep" 'get_env_var is not allowed' present
+stage; pipeline '.x = 1' 'platform-loki'; put team-a vector-logs-shop-web sample 5; put team-a vector-logs-shop-web samplekeep '.level ==== 1'
+run "a bad keep condition is refused" '^refused team-a' present
 stage
 run "a namespace with nothing staged is removed" '^removed team-a$' absent
 echo "$pass passed, $fail failed"

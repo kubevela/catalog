@@ -20,6 +20,32 @@ parameter: {
 	// +ui:placeholder=2000
 	namespaceRateLimit?: int & >=1
 
+	// +usage=Redact these from every event at the relay, before it reaches any platform sink, whatever a team's VRL does. Each match, in any field, becomes [REDACTED]. Events teams send to sinks of their own, from an aggregator, aren't redacted
+	// +ui:advanced
+	// +ui:section=Redaction
+	// +ui:label=Redact
+	// +ui:type=SwitchMap
+	redact: {
+		// +ui:label=Email Addresses
+		emails: *false | bool
+		// +ui:label=Card Numbers
+		cards: *false | bool
+		// +ui:label=JWTs
+		jwts: *false | bool
+		// +ui:label=Bearer Tokens
+		bearerTokens: *false | bool
+		// +ui:label=AWS Access Keys
+		awsKeys: *false | bool
+		// +ui:label=US Social Security Numbers
+		usSsns: *false | bool
+	}
+	// +usage=More regular expressions to redact at the relay, in Rust's regex syntax, such as \bACME-[0-9]{8}\b
+	// +ui:advanced
+	// +ui:section=Redaction
+	// +ui:label=Redact Patterns
+	// +ui:placeholder=\bACME-[0-9]{8}\b
+	redactPatterns?: [...=~"^[^'\n]+$" & !~"\\{\\{"]
+
 	// +usage=Make a PodMonitor for the node agents, so Prometheus scrapes the metrics the log-metrics trait makes from their port 9598. Needs prometheus-operator's CRDs. The agents also carry prometheus.io/scrape annotations, for a Prometheus that reads those
 	// +ui:advanced
 	// +ui:label=Pod Monitor

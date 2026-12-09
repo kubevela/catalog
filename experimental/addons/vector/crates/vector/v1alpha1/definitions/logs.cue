@@ -56,6 +56,10 @@ template: {
 			component: context.name
 			sinks:     strings.Join(parameter.sinks, "\n")
 			if parameter.multilineStart != _|_ {multiline: parameter.multilineStart}
+			if parameter.sample != _|_ {
+				sample: "\(parameter.sample.rate)"
+				if parameter.sample.keep != _|_ {samplekeep: parameter.sample.keep}
+			}
 			vrl: strings.Join(_steps, "\n")
 		}
 	}
@@ -80,6 +84,19 @@ template: {
 		// +ui:label=Multiline Start
 		// +ui:placeholder=^\S
 		multilineStart?: =~"^[^'\n]+$"
+		// +usage=Send one event in every rate, after the steps above, to cut a noisy component's volume. The log-metrics trait still counts every line
+		// +ui:advanced
+		// +ui:label=Sample
+		sample?: {
+			// +usage=Send one event in this many
+			// +ui:label=Rate
+			// +ui:placeholder=10
+			rate: int & >=2
+			// +usage=Send every event this VRL condition holds for, whatever the rate, such as .level == "error"
+			// +ui:label=Always Keep
+			// +ui:placeholder=.level == "error"
+			keep?: string
+		}
 		// +usage=Platform sinks to send to, by the names the vector addon was enabled with
 		// +ui:label=Sinks
 		// +ui:placeholder=platform-loki
