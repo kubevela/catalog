@@ -90,6 +90,8 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 		"vector-relay": {
 			type: "helmchart"
 			properties: {
+				// Every release is of Vector's one chart.
+				chart: {source: "vector", repoURL: "https://helm.vector.dev", version: "0.63.0"}
 				release: {name: "vector-relay", namespace: "vector"}
 				values: {
 					role:     "Stateless-Aggregator"
@@ -110,7 +112,7 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 							}
 						}
 						sinks: {
-							"platform-loki": {type: "loki", inputs: ["vector_pick.platform-loki"], endpoint: "http://loki.o11y:3100", labels: vector_namespace: "{{ vector_namespace }}"}
+							"platform-loki": {type: "loki", inputs: ["vector_pick.platform-loki"], endpoint: "http://loki.o11y:3100", labels: vector_namespace: "{{ \"{{\" }} vector_namespace }}"}
 							archive: {
 								type: "aws_s3"
 								inputs: ["vector_pick.archive"]
@@ -132,7 +134,7 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 	expect: components: {
 		vector: properties: values: extraContainers: [_, {env: [_, _, _, _, {name: "RATE", value: "2000"}]}]
 		"vector-relay": properties: values: customConfig: transforms: {
-			vector_limit: {type: "throttle", inputs: ["vector_in"], threshold: 2000, window_secs: 1, key_field: "{{ vector_namespace }}"}
+			vector_limit: {type: "throttle", inputs: ["vector_in"], threshold: 2000, window_secs: 1, key_field: "{{ \"{{\" }} vector_namespace }}"}
 			vector_pick: inputs: ["vector_limit"]
 		}
 	}
@@ -207,10 +209,11 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 
 "a dedicated agent reads its namespace alone, keeping its place on disk apart": test.#AddonRender & {
 	addon: ".."
-	parameter: dedicatedAgents: [{namespace: "team-bank"}]
+	parameter: dedicatedAgents: "team-bank": true
 	expect: components: "vector-team-bank": {
 		type: "helmchart"
 		properties: {
+			chart: source: "vector"
 			release: {name: "vector-team-bank", namespace: "vector"}
 			values: {
 				role: "Agent"
@@ -232,7 +235,7 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 
 "a dedicated agent's sidecar reads its namespace's ConfigMaps only": test.#AddonRender & {
 	addon: ".."
-	parameter: dedicatedAgents: [{namespace: "team-bank"}]
+	parameter: dedicatedAgents: "team-bank": true
 	expect: components: "vector-team-bank": properties: values: {
 		extraObjects: [{
 			kind: "Role"
@@ -249,7 +252,7 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 
 "hands a namespace to its dedicated agent once it has run two minutes without a restart": test.#AddonRender & {
 	addon: ".."
-	parameter: dedicatedAgents: [{namespace: "team-bank"}]
+	parameter: dedicatedAgents: "team-bank": true
 	expect: application: spec: {
 		components: [{
 			// A Job's pod template can't change, so another set of namespaces is another Job.
@@ -267,8 +270,9 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 "hands a namespace back to the shared agent, which KubeVela removes the dedicated one after": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "1.0.0"
-	previousParameters: dedicatedAgents: [{namespace: "team-bank"}, {namespace: "team-api"}]
-	parameter: dedicatedAgents: [{namespace: "team-api"}]
+	previousParameters: dedicatedAgents: {"team-bank": true, "team-api": true}
+	// Set false, as the CLI can: it never removes a stored parameter.
+	parameter: dedicatedAgents: {"team-bank": false, "team-api": true}
 	expect: application: spec: {
 		components: [{
 			name: =~"^vector-handover-[0-9a-f]{10}$"
@@ -280,11 +284,11 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 
 "the handover may label only the namespaces it moves": test.#AddonRender & {
 	addon: ".."
-	parameter: dedicatedAgents: [{namespace: "team-bank"}, {namespace: "team-api"}]
+	parameter: dedicatedAgents: {"team-bank": true, "team-api": true}
 	expect: components: "vector-handover-access": properties: {
 		objects: [{
 			kind: "ClusterRole"
-			rules: [{apiGroups: [""], resources: ["namespaces"], resourceNames: ["team-bank", "team-api"], verbs: ["get", "patch"]}]
+			rules: [{apiGroups: [""], resources: ["namespaces"], resourceNames: ["team-api", "team-bank"], verbs: ["get", "patch"]}]
 		}, ...] @contains()
 	}
 }
@@ -294,12 +298,6 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 	expect: application: spec: {
 		components: [{type: "task"}] @contains() @not()
 	}
-}
-
-"refuses a dedicated agent twice for one namespace": test.#AddonRender & {
-	addon: ".."
-	parameter: dedicatedAgents: [{namespace: "team-bank"}, {namespace: "team-bank"}]
-	expect: error: =~"dedicatedAgents names team-bank more than once"
 }
 
 "refuses a sink name twice": test.#AddonRender & {

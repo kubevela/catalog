@@ -33,18 +33,12 @@ parameter: {
 		fromAggregators: *true | bool
 	}
 
-	// +usage=Namespaces whose logs a node agent of their own collects, apart from every other namespace's: for a team whose logs must never pass through the shared agent. Its own agent starts first; the shared agent lets go once it has run two minutes without a restart. Removing one hands the namespace back the same way
+	// +usage=Namespaces whose logs a node agent of their own collects, apart from every other namespace's: for a team whose logs must never pass through the shared agent. Its own agent starts first; the shared agent lets go once it has run two minutes without a restart. Set a namespace false to hand it back the same way
 	// +ui:advanced
 	// +ui:section=Isolation
 	// +ui:label=Dedicated Agents
-	// +ui:rowKey=namespace
-	// +ui:itemLabel=namespace
-	dedicatedAgents: *[] | [...{
-		// +usage=Namespace the agent collects alone
-		// +ui:label=Namespace
-		// +ui:placeholder=team-bank
-		namespace: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,49}$"
-	}]
+	// +ui:type=SwitchMap
+	dedicatedAgents: *{} | {[=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,49}$"]: bool}
 
 	// +usage=Refuse writes to the ConfigMaps the node agents read, other than KubeVela's, so a team can only change its logs through its Application. Needs Kubernetes 1.30 or later
 	// +ui:advanced

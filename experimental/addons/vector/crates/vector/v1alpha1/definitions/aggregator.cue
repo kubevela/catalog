@@ -1,6 +1,7 @@
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"encoding/yaml"
 	"list"
 	"strings"
@@ -187,7 +188,7 @@ template: {
 				"vector_platform_\(s.name)": {
 					type: "remap"
 					inputs: [if s.only != _|_ {["vector_only_\(s.name)"]}, Out][0]
-					source: ".vector_platform_sinks = \(yaml.Marshal(s.platformSinks))\n.vector_namespace = \"\(NS)\""
+					source: ".vector_platform_sinks = \(json.Marshal(s.platformSinks))\n.vector_namespace = \"\(NS)\""
 				}
 			}
 		}
