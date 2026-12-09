@@ -120,6 +120,19 @@ _grafana: {name: "team-loki", type: "loki", endpoint: "https://logs-prod-eu.graf
 		"""
 }
 
+"stamps what goes to the relay with the platform sinks it names and its namespace": test.#ComponentRender & _agg & {
+	parameter: sinks: [{name: "to-platform", type: "platform", platformSinks: ["platform-loki", "archive"]}]
+	expect: outputs: config: data: "vector.yaml": =~"""
+		  vector_platform_to-platform:
+		    type: remap
+		    inputs:
+		      - vector_dedupe
+		    source: |-
+		      .vector_platform_sinks = \\["platform-loki","archive"\\]
+		      .vector_namespace = "team-payments"
+		"""
+}
+
 "a sink keeps only the events it says": test.#ComponentRender & _agg & {
 	parameter: sinks: [_grafana & {only: ".level == \"error\""}]
 	expect: outputs: config: data: "vector.yaml": =~"vector_only_team-loki:\n    type: filter\n    inputs:\n      - vector_dedupe\n    condition: .level == \"error\"\nsinks:\n  team-loki:\n    type: loki\n    inputs:\n      - vector_only_team-loki\n"

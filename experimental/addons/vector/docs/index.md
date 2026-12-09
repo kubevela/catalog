@@ -263,7 +263,7 @@ its own, `vector-<namespace>`, which reads that namespace alone and keeps its pl
 `/var/lib/vector-<namespace>`. The team runs an [aggregator](#an-aggregator-of-your-own) of its own to receive them.
 
 ```shell
-vela addon enable vector 'dedicatedAgents[0].namespace=team-bank'
+vela addon upgrade vector dedicatedAgents.team-bank=true
 ```
 
 The shared agent lets go of the namespace once the dedicated one has run for two minutes without a restart, through a
@@ -271,7 +271,7 @@ short Job in `vela-system` that labels the namespace `vector.dev/collector=dedic
 and the aggregator drops the [repeats](#repeats). A dedicated agent that restarts in those two minutes leaves the
 namespace with the shared agent, and the Job tries again.
 
-Removing a namespace from the list hands it back the same way: the Job takes the label off, waits two and a half
+Setting it false, `dedicatedAgents.team-bank=false`, hands it back the same way: the Job takes the label off, waits two and a half
 minutes for the shared agent to catch up, and only then does the addon remove the dedicated agent.
 
 A dedicated agent needs up to 512Mi as it starts, and settles well below that.
