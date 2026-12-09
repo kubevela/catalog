@@ -1,0 +1,2 @@
+kind: guard
+description: Refuses while the 0.0.1 addon's HelmRelease still manages the release and nothing takes it over, since the chart would clash with it
