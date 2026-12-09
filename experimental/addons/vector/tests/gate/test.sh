@@ -11,6 +11,8 @@ cue export -e _gateScript --out text ../../resources/gate.cue > "$work/gate.sh" 
 cp base.yaml "$work/"
 cd "$work"
 pass=0 fail=0
+# The chart runs extraObjects through Helm's tpl, which reads any {{ in the script as a template.
+if grep -q '{{' gate.sh; then echo "FAIL the gate script holds {{, which Helm's tpl reads"; fail=1; else pass=1; fi
 run() { # run <name> <expect regex in output> <live file expectation: present|absent> ; files from stage dir
   local name=$1 expect=$2 live=$3
   out=$(docker run --rm -e ONCE=1 -e PLATFORM_SINKS="platform-loki archive" -e RATE="${RATE:-}" -e BASE=/g/base.yaml -e STAGING=/stage -e LIVE=/live \
