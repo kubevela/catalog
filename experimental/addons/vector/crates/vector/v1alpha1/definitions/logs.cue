@@ -67,7 +67,7 @@ template: {
 			// +ui:label=Format
 			format: "json" | "logfmt" | "klog" | "syslog" | "nginx" | "apache"
 		}
-		// +usage=Keep only the events this VRL condition holds for, such as .status >= 400. Read after parsing
+		// +usage=Keep only the events this VRL condition holds for, such as (to_int(.status) ?? 0) >= 400. Read after parsing. Vector refuses a condition that can fail, so convert a parsed field first, as to_int does here
 		// +ui:label=Keep Only
 		// +ui:placeholder=.level != "debug"
 		keepOnly?: string

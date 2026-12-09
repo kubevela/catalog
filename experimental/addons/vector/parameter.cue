@@ -20,6 +20,11 @@ parameter: {
 	// +ui:placeholder=2000
 	namespaceRateLimit?: int & >=1
 
+	// +usage=Make a PodMonitor for the node agents, so Prometheus scrapes the metrics the log-metrics trait makes from their port 9598. Needs prometheus-operator's CRDs. The agents also carry prometheus.io/scrape annotations, for a Prometheus that reads those
+	// +ui:advanced
+	// +ui:label=Pod Monitor
+	podMonitor: *false | bool
+
 	// +usage=The relay that runs the platform's sinks
 	// +ui:advanced
 	// +ui:section=Relay
