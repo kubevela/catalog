@@ -25,7 +25,7 @@ parameter: {
 	// +ui:section=Redaction
 	// +ui:label=Redact
 	// +ui:type=SwitchMap
-	redact: {
+	redact?: {
 		// +ui:label=Email Addresses
 		emails: *false | bool
 		// +ui:label=Card Numbers
