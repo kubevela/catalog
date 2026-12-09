@@ -1,0 +1,71 @@
+# Stand-ins for Kargo's own CRDs, for the step and source cases: they keep any fields, and status is a subresource,
+# as in Kargo's, so a write to it through the main resource is dropped as on a real cluster.
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: stages.kargo.akuity.io
+spec:
+  group: kargo.akuity.io
+  scope: Namespaced
+  names:
+    kind: Stage
+    listKind: StageList
+    plural: stages
+    singular: stage
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          x-kubernetes-preserve-unknown-fields: true
+      subresources:
+        status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: warehouses.kargo.akuity.io
+spec:
+  group: kargo.akuity.io
+  scope: Namespaced
+  names:
+    kind: Warehouse
+    listKind: WarehouseList
+    plural: warehouses
+    singular: warehouse
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          x-kubernetes-preserve-unknown-fields: true
+      subresources:
+        status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: freights.kargo.akuity.io
+spec:
+  group: kargo.akuity.io
+  scope: Namespaced
+  names:
+    kind: Freight
+    listKind: FreightList
+    plural: freights
+    singular: freight
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          x-kubernetes-preserve-unknown-fields: true
+      subresources:
+        status: {}
