@@ -241,6 +241,22 @@ _field: {
 	key:  string
 	out:  "VECTOR_SINK_\(strings.ToUpper(strings.Replace(sink, "-", "_", -1)))_\(key)"
 }
+
+// _redact are the relay's redact filters: regexes for each kind asked, Vector's own for US SSNs, then the platform's.
+_redactRegexes: {
+	emails:       #"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#
+	cards:        #"\b(?:\d{4}[ -]){3}\d{4}\b|\b\d{16}\b"#
+	jwts:         #"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"#
+	bearerTokens: #"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+"#
+	awsKeys:      #"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"#
+}
+_redact: [
+	for k in ["emails", "cards", "jwts", "bearerTokens", "awsKeys"] if parameter.redact[k] {"r'\(_redactRegexes[k])'"},
+	if parameter.redact.usSsns {"\"us_social_security_number\""},
+	if parameter.redactPatterns != _|_ for r in parameter.redactPatterns {"r'\(r)'"},
+]
+let _limited = [if parameter.namespaceRateLimit != _|_ {"vector_limit"}, "vector_in"][0]
+
 _relay: {
 	role:     "Stateless-Aggregator"
 	replicas: parameter.relay.replicas
@@ -265,9 +281,16 @@ _relay: {
 			if parameter.namespaceRateLimit != _|_ {
 				vector_limit: {type: "throttle", inputs: ["vector_in"], threshold: parameter.namespaceRateLimit, window_secs: 1, key_field: (_field & {_f: "vector_namespace"}).out}
 			}
+			if len(_redact) > 0 {
+				vector_redact: {
+					type: "remap"
+					inputs: [_limited]
+					source: ". = redact(., filters: [\(strings.Join(_redact, ", "))])"
+				}
+			}
 			vector_pick: {
 				type: "route"
-				inputs: [[if parameter.namespaceRateLimit != _|_ {"vector_limit"}, "vector_in"][0]]
+				inputs: [[if len(_redact) > 0 {"vector_redact"}, _limited][0]]
 				route: {for s in _sinks {(s.name): "includes(array(.vector_platform_sinks) ?? [], \"\(s.name)\")"}}
 			}
 		}

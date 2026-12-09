@@ -62,6 +62,13 @@ template: {
 		if parameter.transform != _|_ {parameter.transform},
 	]
 	let Push = parameter.receive.http
+	let Otlp = parameter.receive.otlp
+
+	// What pods push: HTTP's events, and OpenTelemetry's logs (its metrics and traces go nowhere).
+	let Pushed = [if Push {"vector_push"}, if Otlp {"vector_otlp.logs"}]
+
+	// The ports pods push to, each with its name.
+	let PushPorts = [if Push {{name: "http", port: 8080}}, if Otlp {{name: "otlp-grpc", port: 4317}}, if Otlp {{name: "otlp-http", port: 4318}}]
 
 	// The agents' feed, joined into multiline events when asked; pushed events are whole already.
 	let Feed = [if parameter.multilineStart != _|_ {"vector_multiline"}, "vector_dedupe"][0]
@@ -70,7 +77,7 @@ template: {
 	let Out = [
 		if len(_steps) > 0 {"vector_steps"},
 		if len(_steps) == 0 {Feed},
-		if len(_steps) == 0 if Push {"vector_push"},
+		if len(_steps) == 0 for p in Pushed {p},
 	]
 
 	// #Env names a credential's environment variable, and #Var reads it in the config.
@@ -100,65 +107,71 @@ template: {
 		out: "${\((#Env & {sink: S, key: K}).out)}"
 	}
 
-	_sinks: {for s in parameter.sinks {
-		let In = [if s.type == "platform" {["vector_platform_\(s.name)"]}, if s.only != _|_ {["vector_only_\(s.name)"]}, Out][0]
-		let Basic = {
-			if s.credentials != _|_ {
-				auth: {strategy: "basic", user: (#Var & {sink: s.name, key: "USER"}).out, password: (#Var & {sink: s.name, key: "PASSWORD"}).out}
-			}
+	_sinks: {
+		// OpenTelemetry's metrics and traces, which nothing reads: Vector warns of an output with no consumer.
+		if Otlp {
+			vector_otlp_unread: {type: "blackhole", inputs: ["vector_otlp.metrics", "vector_otlp.traces"], print_interval_secs: 0}
 		}
-		(s.name): {
-			if s.type == "loki" {
-				type:     "loki"
-				inputs:   In
-				endpoint: s.endpoint
-				encoding: codec: "json"
-				labels: {namespace: "{{ kubernetes.pod_namespace }}", app: "{{ kubernetes.pod_labels.\"app.oam.dev/name\" }}"}
-				Basic
-			}
-			if s.type == "elasticsearch" {
-				type:   "elasticsearch"
-				inputs: In
-				endpoints: [s.endpoint]
-				Basic
-			}
-			if s.type == "http" {
-				type:   "http"
-				inputs: In
-				uri:    s.endpoint
-				encoding: codec: "json"
-				Basic
-			}
-			if s.type == "datadog_logs" {
-				type:   "datadog_logs"
-				inputs: In
-				if s.site != _|_ {site: s.site}
-				default_api_key: (#Var & {sink: s.name, key: "API_KEY"}).out
-			}
-			if s.type == "s3" {
-				type:   "aws_s3"
-				inputs: In
-				bucket: s.bucket
-				region: s.region
-				encoding: codec: "json"
+		for s in parameter.sinks {
+			let In = [if s.type == "platform" {["vector_platform_\(s.name)"]}, if s.only != _|_ {["vector_only_\(s.name)"]}, Out][0]
+			let Basic = {
 				if s.credentials != _|_ {
-					auth: {access_key_id: (#Var & {sink: s.name, key: "ACCESS_KEY_ID"}).out, secret_access_key: (#Var & {sink: s.name, key: "SECRET_ACCESS_KEY"}).out}
+					auth: {strategy: "basic", user: (#Var & {sink: s.name, key: "USER"}).out, password: (#Var & {sink: s.name, key: "PASSWORD"}).out}
 				}
 			}
-			if s.type == "console" {
-				type:   "console"
-				inputs: In
-				encoding: codec: "json"
-			}
-			if s.type == "platform" {
-				type:    "vector"
-				inputs:  In
-				address: "http://vector-relay.vector.svc:6000"
-				healthcheck: enabled: false
-				buffer: {type: "memory", max_events: 1000, when_full: "drop_newest"}
+			(s.name): {
+				if s.type == "loki" {
+					type:     "loki"
+					inputs:   In
+					endpoint: s.endpoint
+					encoding: codec: "json"
+					labels: {namespace: "{{ kubernetes.pod_namespace }}", app: "{{ kubernetes.pod_labels.\"app.oam.dev/name\" }}"}
+					Basic
+				}
+				if s.type == "elasticsearch" {
+					type:   "elasticsearch"
+					inputs: In
+					endpoints: [s.endpoint]
+					Basic
+				}
+				if s.type == "http" {
+					type:   "http"
+					inputs: In
+					uri:    s.endpoint
+					encoding: codec: "json"
+					Basic
+				}
+				if s.type == "datadog_logs" {
+					type:   "datadog_logs"
+					inputs: In
+					if s.site != _|_ {site: s.site}
+					default_api_key: (#Var & {sink: s.name, key: "API_KEY"}).out
+				}
+				if s.type == "s3" {
+					type:   "aws_s3"
+					inputs: In
+					bucket: s.bucket
+					region: s.region
+					encoding: codec: "json"
+					if s.credentials != _|_ {
+						auth: {access_key_id: (#Var & {sink: s.name, key: "ACCESS_KEY_ID"}).out, secret_access_key: (#Var & {sink: s.name, key: "SECRET_ACCESS_KEY"}).out}
+					}
+				}
+				if s.type == "console" {
+					type:   "console"
+					inputs: In
+					encoding: codec: "json"
+				}
+				if s.type == "platform" {
+					type:    "vector"
+					inputs:  In
+					address: "http://vector-relay.vector.svc:6000"
+					healthcheck: enabled: false
+					buffer: {type: "memory", max_events: 1000, when_full: "drop_newest"}
+				}
 			}
 		}
-	}}
+	}
 
 	_config: {
 		data_dir: "/vector-data-dir"
@@ -166,6 +179,9 @@ template: {
 			vector_in: {type: "vector", address: "0.0.0.0:6000"}
 			if Push {
 				vector_push: {type: "http_server", address: "0.0.0.0:8080", decoding: codec: "json"}
+			}
+			if Otlp {
+				vector_otlp: {type: "opentelemetry", grpc: address: "0.0.0.0:4317", http: address: "0.0.0.0:4318"}
 			}
 		}
 		transforms: {
@@ -189,7 +205,7 @@ template: {
 			if len(_steps) > 0 {
 				vector_steps: {
 					type: "remap"
-					inputs: [Feed, if Push {"vector_push"}]
+					inputs: [Feed, for p in Pushed {p}]
 					drop_on_abort: true
 					source:        strings.Join(_steps, "\n")
 				}
@@ -238,7 +254,7 @@ template: {
 						image: parameter.image
 						args: ["--config", "/etc/vector/vector.yaml"]
 						if len(Env) > 0 {env: Env}
-						ports: [{name: "vector", containerPort: 6000}, if Push {{name: "http", containerPort: 8080}}]
+						ports: [{name: "vector", containerPort: 6000}, for p in PushPorts {{name: p.name, containerPort: p.port}}]
 						if parameter.resources != _|_ {resources: parameter.resources}
 						volumeMounts: [{name: "config", mountPath: "/etc/vector", readOnly: true}, {name: "data", mountPath: "/vector-data-dir"}]
 						securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}
@@ -263,7 +279,7 @@ template: {
 			metadata: name: Name
 			spec: {
 				selector: {"app.oam.dev/name": context.appName, "app.oam.dev/component": Name}
-				ports: [{name: "vector", port: 6000}, if Push {{name: "http", port: 8080}}]
+				ports: [{name: "vector", port: 6000}, for p in PushPorts {p}]
 			}
 		}
 		// The marker the agents' gate routes this namespace's logs by.
@@ -283,7 +299,7 @@ template: {
 				ingress: [{
 					from: [{namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "vector", podSelector: matchLabels: "app.kubernetes.io/name": "vector"}]
 					ports: [{port: 6000}]
-				}, if Push {{from: [{podSelector: {}}], ports: [{port: 8080}]}}]
+				}, if len(PushPorts) > 0 {{from: [{podSelector: {}}], ports: [for p in PushPorts {port: p.port}]}}]
 			}
 		}
 	}
@@ -352,13 +368,16 @@ template: {
 				[=~"^(username|password|api-key|access-key-id|secret-access-key)$"]: string
 			}
 		}]
-		// +usage=Take events pushed over HTTP as JSON from pods in the namespace, on port 8080, as well as their logs
+		// +usage=Take events pushed by pods in the namespace, as well as their logs
 		// +ui:advanced
 		// +ui:label=Receive
 		receive: {
-			// +usage=Listen for HTTP pushes
+			// +usage=Take events pushed over HTTP as JSON, on port 8080
 			// +ui:label=HTTP
 			http: *false | bool
+			// +usage=Take logs pushed by OpenTelemetry SDKs and collectors, over gRPC on port 4317 and HTTP on 4318
+			// +ui:label=OpenTelemetry
+			otlp: *false | bool
 		}
 		// +usage=Events remembered to drop a repeat. Raise it for a busy namespace, whose repeats come further apart
 		// +ui:advanced

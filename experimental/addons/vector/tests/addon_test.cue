@@ -354,3 +354,31 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 		"vector-relay"?: _|_
 	}
 }
+
+"redacts what the platform asks at the relay, before any platform sink": test.#AddonRender & {
+	addon: ".."
+	parameter: {sinks: [_loki], namespaceRateLimit: 2000, redact: {emails: true, usSsns: true}, redactPatterns: ["\\bACME-[0-9]{8}\\b"]}
+	expect: components: "vector-relay": properties: values: customConfig: transforms: {
+		vector_redact: {
+			type: "remap"
+			inputs: ["vector_limit"]
+			source: ". = redact(., filters: [r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}', \"us_social_security_number\", r'\\bACME-[0-9]{8}\\b'])"
+		}
+		vector_pick: inputs: ["vector_redact"]
+	}
+}
+
+"redacts nothing unless asked": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [_loki]
+	expect: components: "vector-relay": properties: values: customConfig: transforms: {
+		vector_redact?: _|_
+		vector_pick: inputs: ["vector_in"]
+	}
+}
+
+"refuses a redact pattern with a quote, which would end its regex": test.#AddonRender & {
+	addon: ".."
+	parameter: {sinks: [_loki], redactPatterns: ["a'b"]}
+	expect: error: =~"redactPatterns"
+}
