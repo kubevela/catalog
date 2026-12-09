@@ -1,190 +1,37 @@
-# volcano
+# Volcano (experimental)
 
-Volcano is a cloud native system for high-performance workloads, which has been accepted by Cloud Native Computing Foundation (CNCF) as its first and only official container batch scheduling project. Volcano supports popular computing frameworks such as Spark, TensorFlow, PyTorch, Flink, Argo, MindSpore, and PaddlePaddle. Volcano also supports scheduling of computing resources on different architecture, such as x86, Arm, and Kunpeng.
+Installs [Volcano](https://volcano.sh), a batch scheduler that starts a job's pods as a gang, all or none, in queues
+that share the cluster between teams, from its chart into `volcano-system`, on every cluster, or the ones `clusters`
+names.
 
-## Install
-
-Add experimental registry
-```
-vela addon registry add experimental --type=helm --endpoint=https://addons.kubevela.net/experimental/
-```
-
-Enable this addon
-```
-vela addon enable volcano
-```
+It's in the catalog's experimental registry, which the first line adds.
 
 ```shell
-$ vela ls -A | grep volcano
-vela-system     addon-volcano   ns-volcano-system                       k8s-objects                                     running healthy                 2023-03-11
-vela-system     └─              volcano-resources                       k8s-objects                                     running healthy                 2023-03-11
+vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
+vela addon enable volcano                    # Volcano 1.16.1
+vela addon enable volcano installWith=flux   # through a Flux HelmRelease; needs the fluxcd addon 4.0.0 or later
 ```
 
-Disable this addon
-```
-vela addon disable volcano
-```
+| Definition | Type | What it is |
+| --- | --- | --- |
+| `volcano/v1alpha1/job` | Component | A Volcano Job: tasks of pods started together or not at all, in a queue, with the MPI, PyTorch and TensorFlow plugins |
+| `volcano/v1alpha1/cron-job` | Component | A Volcano Job on a schedule |
+| `volcano/v1alpha1/queue` | Component | A queue: a team's share of the cluster, by weight, with a cap and a guarantee |
+| `volcano/v1alpha1/scheduling` | Trait | Hands a Deployment's, StatefulSet's or Job's pods to Volcano, in a queue, as a gang |
+| `volcano-job`, `volcano-queue`, `volcano-pod-group` | Component | 1.0.0's, as released: Volcano's own fields, unchecked |
 
-## Use volcano
+The crate's definitions are the `v1alpha1` API line of the `volcano` crate, so an Application names each in full, as
+`type: volcano/v1alpha1/job`.
 
-Here is a simple example of how to use Volcano with CRD resources.
+This replaces the experimental volcano 1.0.0, which applied Volcano's manifests as raw resources, its images at
+`:latest`. An upgrade from 1.0.0 takes its install over in place with `migration.enabled=true`, keeping the CRDs and
+every Volcano Job and Queue: see Upgrading from 1.0.0 in `docs/upgrading.md`.
 
-**step 1:**
+Needs KubeVela 1.12 or later and Kubernetes 1.24 or later. `version` is a Volcano version at `1.14.0` or later, or a
+range within 1. The chart's CRDs upgrade with it; disabling the addon leaves them, with every Volcano Job and Queue.
 
-- Apply the below yaml to create a queue named `test`.
-
-```yaml
-apiVersion: core.oam.dev/v1beta1
-kind: Application
-metadata:
-  name: volcano-queue-sample
-spec:
-  components:
-    - type: volcano-queue
-      name: test
-      properties:
-        weight: 1
-        reclaimable: false
-        capability:
-          cpu: 1
-```
-
-**step 2:**
-
-- Apply the below yaml to create a VolcanoJob named `job-1`.
-
-```yaml
-apiVersion: core.oam.dev/v1beta1
-kind: Application
-metadata:
-  name: volcano-job-sample
-spec:
-  components:
-    - type: volcano-job
-      name: job-1
-      properties:
-        minAvailable: 1
-        schedulerName: volcano
-        queue: test
-        policies:
-          - event: PodEvicted
-            action: RestartJob
-        tasks:
-          - replicas: 1
-            name: nginx
-            policies:
-            - event: TaskCompleted
-              action: CompleteJob
-            template:
-              spec:
-                containers:
-                  - command:
-                    - sleep
-                    - 10m
-                    image: nginx:latest
-                    name: nginx
-                    resources:
-                      requests:
-                        cpu: 1
-                      limits:
-                        cpu: 1
-                restartPolicy: Never
-```
-
-**step 3:**
-
-- Now, Check the status of custom job and Queue.
+## Tests
 
 ```shell
-$ kubectl get vcjob -n prod job-1
-NAME    STATUS    MINAVAILABLE   RUNNINGS   AGE
-job-1   Running   1              1          6m12s
-
-# Now, Check queue status
-$ kubectl get queue test -oyaml
-apiVersion: scheduling.volcano.sh/v1beta1
-kind: Queue
-metadata:
-  annotations:
-    app.oam.dev/last-applied-configuration: >-
-      {"apiVersion":"scheduling.volcano.sh/v1beta1","kind":"Queue","metadata":{"annotations":{"app.oam.dev/last-applied-time":"2023-03-11T18:33:54+05:30","oam.dev/kubevela-version":"v1.8.0-alpha.1"},"labels":{"app.oam.dev/app-revision-hash":"8b9252450c24948a","app.oam.dev/appRevision":"volcano-queue-sample-v1","app.oam.dev/cluster":"","app.oam.dev/component":"test","app.oam.dev/name":"volcano-queue-sample","app.oam.dev/namespace":"prod","app.oam.dev/resourceType":"WORKLOAD","app.oam.dev/revision":"","oam.dev/render-hash":"8f25d162409bb498","workload.oam.dev/type":"volcano-queue"},"name":"test"},"spec":{"capability":{"cpu":1},"reclaimable":false,"weight":1}}
-    app.oam.dev/last-applied-time: '2023-03-11T18:33:54+05:30'
-    oam.dev/kubevela-version: v1.8.0-alpha.1
-  creationTimestamp: '2023-03-11T13:03:54Z'
-  generation: 1
-  labels:
-    app.oam.dev/app-revision-hash: 8b9252450c24948a
-    app.oam.dev/appRevision: volcano-queue-sample-v1
-    app.oam.dev/cluster: ''
-    app.oam.dev/component: test
-    app.oam.dev/name: volcano-queue-sample
-    app.oam.dev/namespace: prod
-    app.oam.dev/resourceType: WORKLOAD
-    app.oam.dev/revision: ''
-    oam.dev/render-hash: 8f25d162409bb498
-    workload.oam.dev/type: volcano-queue
-  managedFields:
-    - apiVersion: scheduling.volcano.sh/v1beta1
-      fieldsType: FieldsV1
-      fieldsV1:
-        f:metadata:
-          f:annotations:
-            .: {}
-            f:app.oam.dev/last-applied-configuration: {}
-            f:app.oam.dev/last-applied-time: {}
-            f:oam.dev/kubevela-version: {}
-          f:labels:
-            .: {}
-            f:app.oam.dev/app-revision-hash: {}
-            f:app.oam.dev/appRevision: {}
-            f:app.oam.dev/cluster: {}
-            f:app.oam.dev/component: {}
-            f:app.oam.dev/name: {}
-            f:app.oam.dev/namespace: {}
-            f:app.oam.dev/resourceType: {}
-            f:app.oam.dev/revision: {}
-            f:oam.dev/render-hash: {}
-            f:workload.oam.dev/type: {}
-        f:spec:
-          .: {}
-          f:capability:
-            .: {}
-            f:cpu: {}
-          f:reclaimable: {}
-          f:weight: {}
-      manager: kubevela
-      operation: Update
-      time: '2023-03-11T13:03:54Z'
-    - apiVersion: scheduling.volcano.sh/v1beta1
-      fieldsType: FieldsV1
-      fieldsV1:
-        f:status:
-          .: {}
-          f:allocated:
-            .: {}
-            f:cpu: {}
-            f:memory: {}
-          f:reservation: {}
-          f:state: {}
-      manager: Go-http-client
-      operation: Update
-      subresource: status
-      time: '2023-03-11T13:06:46Z'
-  name: test
-  resourceVersion: '875230'
-  uid: 6850a334-db4b-4d66-ae2c-acbea1db0849
-  selfLink: /apis/scheduling.volcano.sh/v1beta1/queues/test
-status:
-  allocated:
-    cpu: '0'
-    memory: '0'
-  reservation: {}
-  state: Open
-spec:
-  capability:
-    cpu: 1
-  reclaimable: false
-  weight: 1
+vela def test experimental/addons/volcano/tests
 ```
-
-For more visit on the volcano official website https://volcano.sh/.

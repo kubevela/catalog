@@ -1,0 +1,2 @@
+kind: detect
+description: Reports 1.0.0 while the volcano-scheduler-configmap ConfigMap is still the 1.0.0 addon's, as 1.0.0 installed no chart to read a version from

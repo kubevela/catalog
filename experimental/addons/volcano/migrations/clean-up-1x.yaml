@@ -1,0 +1,4 @@
+kind: migration
+phase: post
+description: Deletes what 1.0.0 applied that the chart has no use for and that holds no state, its admission Job and its empty volcano-monitoring namespace. Leaves the CRDs and volcano-system
+from: {major: 1, minor: 0}
