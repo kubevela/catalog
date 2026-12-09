@@ -108,31 +108,30 @@ _scraped: {
 // the shared one).
 #Sidecars: {
 	_scope: string
-	out: [{
-		name:  "configmaps"
+	let CMEnv = [
+		{name: "LABEL", value: "vector.addons.oam.dev/kind"},
+		{name: "FOLDER", value: "/staging"},
+		{name: "RESOURCE", value: "configmap"},
+		{name: "NAMESPACE", value: _scope},
+		{name: "UNIQUE_FILENAMES", value: "true"},
+	]
+	let CM = {
 		image: "kiwigrid/k8s-sidecar:2.14.3"
-		env: [
-			{name: "LABEL", value: "vector.addons.oam.dev/kind"},
-			{name: "FOLDER", value: "/staging"},
-			{name: "RESOURCE", value: "configmap"},
-			{name: "NAMESPACE", value: _scope},
-			{name: "UNIQUE_FILENAMES", value: "true"},
-		]
 		resources: {requests: {cpu: "10m", memory: "64Mi"}, limits: memory: "128Mi"}
 		volumeMounts: [{name: "staging", mountPath: "/staging"}]
-	}, {
-		name: "gate"
+	}
+	let GateEnv = [
+		{name: "STAGING", value: "/staging"},
+		{name: "LIVE", value: "/etc/vector-routes"},
+		{name: "BASE", value: "/etc/vector/vector.yaml"},
+		{name: "PLATFORM_SINKS", value: strings.Join(_sinkNames, " ")},
+		if parameter.namespaceRateLimit != _|_ {{name: "RATE", value: "\(parameter.namespaceRateLimit)"}},
+		if _scope != "ALL" {{name: "SCOPE", value: _scope}},
+	]
+	let Gate = {
 		// The debian image has a shell, and validates as the agent would load it.
 		image: "timberio/vector:0.63.0-debian"
 		command: ["/gate/gate.sh"]
-		env: [
-			{name: "STAGING", value: "/staging"},
-			{name: "LIVE", value: "/etc/vector-routes"},
-			{name: "BASE", value: "/etc/vector/vector.yaml"},
-			{name: "PLATFORM_SINKS", value: strings.Join(_sinkNames, " ")},
-			if parameter.namespaceRateLimit != _|_ {{name: "RATE", value: "\(parameter.namespaceRateLimit)"}},
-			if _scope != "ALL" {{name: "SCOPE", value: _scope}},
-		]
 		resources: {requests: {cpu: "10m", memory: "64Mi"}, limits: memory: "256Mi"}
 		volumeMounts: [
 			{name: "staging", mountPath: "/staging", readOnly: true},
@@ -140,7 +139,17 @@ _scraped: {
 			{name: "config", mountPath: "/etc/vector", readOnly: true},
 			{name: "gate", mountPath: "/gate"},
 		]
-	}]
+	}
+	out: [
+		{name: "configmaps", env: CMEnv} & CM,
+		{name: "gate", env: GateEnv} & Gate,
+	]
+	// init runs both once before the agent starts, so its teams' pipelines are live before Vector reads a line: a line
+	// read with no pipeline for it goes to the blackhole, and is never read again.
+	init: [
+		{name: "configmaps-init", env: [for e in CMEnv {e}, {name: "METHOD", value: "LIST"}]} & CM,
+		{name: "gate-init", env: [for e in GateEnv {e}, {name: "ONCE", value: "1"}]} & Gate,
+	]
 	_gateMap: string
 	volumes: [
 		{name: "routes", emptyDir: {}},
@@ -161,6 +170,7 @@ _agent: _pods & _scraped & {
 		extra_label_selector:           "vector.dev/collect!=false"
 	}}).out
 	extraContainers: Shared.out
+	initContainers:  Shared.init
 	extraVolumes:    Shared.volumes
 	extraVolumeMounts: [{name: "routes", mountPath: "/etc/vector-routes", readOnly: true}]
 	extraObjects: [_gateMap & {metadata: name: "vector-gate"}, if parameter.admissionPolicy.enabled for o in _admission {o}]
@@ -189,6 +199,7 @@ _gateMap: {
 			read_from: "end"
 		}}).out
 		extraContainers: Side.out
+		initContainers:  Side.init
 		extraVolumes:    Side.volumes
 		extraVolumeMounts: [{name: "routes", mountPath: "/etc/vector-routes", readOnly: true}]
 		extraObjects: [_gateMap & {metadata: name: "\(Name)-gate"}, {

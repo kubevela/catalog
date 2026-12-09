@@ -384,3 +384,20 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 	parameter: {sinks: [_loki], redactPatterns: ["a'b"]}
 	expect: error: =~"redactPatterns"
 }
+
+"a new agent has its teams' pipelines live before Vector reads a line, so a restart drops nothing": test.#AddonRender & {
+	addon: ".."
+	parameter: {sinks: [_loki], dedicatedAgents: "team-bank": true}
+	expect: components: {
+		vector: properties: values: initContainers: [{
+			name:  "configmaps-init"
+			image: "kiwigrid/k8s-sidecar:2.14.3"
+			// Lists the ConfigMaps once and exits.
+			env: [{name: "METHOD", value: "LIST"}] @contains()
+		}, {
+			name: "gate-init"
+			env: [{name: "ONCE", value: "1"}] @contains()
+		}]
+		"vector-team-bank": properties: values: initContainers: [{name: "configmaps-init", env: [{name: "NAMESPACE", value: "team-bank"}] @contains()}, {name: "gate-init", env: [{name: "SCOPE", value: "team-bank"}] @contains()}]
+	}
+}
