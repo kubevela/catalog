@@ -56,10 +56,8 @@
 		// +ui:label=Server Address
 		// +ui:placeholder=http://prometheus-server.o11y-system.svc:9090
 		serverAddress: =~"^https?://"
-		// VelaUX draws one Query row for this and datadog's, so it hides with datadog's clusterAgent on.
 		// +usage=The query: PromQL returning one number for prometheus; a Datadog metrics query read through Datadog's API for datadog; Kusto returning one number in its first column for Data Explorer, or one row, the value first and an optional threshold second, for Log Analytics; SQL returning one INT64 in its first column for Spanner
 		// +ui:label=Query
-		// +ui:showWhen=clusterAgent == null
 		query: string & =~"."
 		// +usage=The value per replica to scale on, from the query
 		// +ui:label=Threshold
