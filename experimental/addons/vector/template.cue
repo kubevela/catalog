@@ -84,6 +84,7 @@ let Relay = len(_sinks) > 0
 			sources: k8s: {type: "kubernetes_logs", glob_minimum_cooldown_ms: 5000} & _source
 		}
 		if _collector {_collectorFeed}
+
 		// Pipelines are app_* and metrics pipelines mtr_*, which must match something.
 		transforms: {
 			app__none: {type: "filter", inputs: ["k8s"], condition: "false"}
@@ -304,11 +305,13 @@ _field: {
 	out: "{{ \"{{\" }} \(_f) }}"
 }
 
-// The relay runs the platform's sinks, so their credentials stay in the vector namespace.
-#EnvName: {
+// The relay runs the platform's sinks, so their credentials stay in the vector namespace. Vector leaves ${VAR} in a
+// config unexpanded, so each credential is a file the config reads through the credentials secret backend.
+#Credential: {
 	sink: string
 	key:  string
-	out:  "VECTOR_SINK_\(strings.ToUpper(strings.Replace(sink, "-", "_", -1)))_\(key)"
+	file: "VECTOR_SINK_\(strings.ToUpper(strings.Replace(sink, "-", "_", -1)))_\(key)"
+	out:  "SECRET[credentials.\(file)]"
 }
 
 // _redact are the relay's redact filters: regexes for each kind asked, Vector's own for US SSNs, then the platform's.
@@ -336,18 +339,22 @@ _relay: {
 	if parameter.imagePullSecrets != _|_ {image: pullSecrets: *[for n in parameter.imagePullSecrets {name: n}] | _}
 	service: ports: [{name: "vector", port: 6000, protocol: "TCP"}]
 	let Creds = [for s in _sinks if s.credentials != _|_ for k, secretKey in s.credentials {
-		let Env = [
+		let Key = [
 			if k == "user" {"USER"},
 			if k == "password" {"PASSWORD"},
 			if k == "accessKeyId" {"ACCESS_KEY_ID"},
 			if k == "secretAccessKey" {"SECRET_ACCESS_KEY"},
 			if k == "apiKey" {"API_KEY"},
 		][0]
-		{name: (#EnvName & {sink: s.name, key: Env}).out, valueFrom: secretKeyRef: {name: "vector-sink-credentials", key: secretKey}}
+		{key: secretKey, path: (#Credential & {sink: s.name, key: Key}).file}
 	}]
-	if len(Creds) > 0 {env: Creds}
+	if len(Creds) > 0 {
+		extraVolumes: [{name: "sink-credentials", projected: sources: [{secret: {name: "vector-sink-credentials", items: Creds}}]}]
+		extraVolumeMounts: [{name: "sink-credentials", mountPath: "/etc/vector-credentials", readOnly: true}]
+	}
 	customConfig: {
 		data_dir: "/vector-data-dir"
+		if len(Creds) > 0 {secret: credentials: {type: "directory", path: "/etc/vector-credentials"}}
 		sources: vector_in: {type: "vector", address: "0.0.0.0:6000"}
 		transforms: {
 			if parameter.namespaceRateLimit != _|_ {
@@ -394,8 +401,8 @@ _relay: {
 		if _s.credentials != _|_ if _s.credentials.user != _|_ {
 			auth: {
 				strategy: "basic"
-				user:     "${\((#EnvName & {sink: _s.name, key: "USER"}).out)}"
-				password: "${\((#EnvName & {sink: _s.name, key: "PASSWORD"}).out)}"
+				user: (#Credential & {sink: _s.name, key: "USER"}).out
+				password: (#Credential & {sink: _s.name, key: "PASSWORD"}).out
 			}
 		}
 	}
@@ -429,8 +436,8 @@ _relay: {
 			encoding: codec: "json"
 			if _s.credentials != _|_ if _s.credentials.accessKeyId != _|_ {
 				auth: {
-					access_key_id:     "${\((#EnvName & {sink: _s.name, key: "ACCESS_KEY_ID"}).out)}"
-					secret_access_key: "${\((#EnvName & {sink: _s.name, key: "SECRET_ACCESS_KEY"}).out)}"
+					access_key_id: (#Credential & {sink: _s.name, key: "ACCESS_KEY_ID"}).out
+					secret_access_key: (#Credential & {sink: _s.name, key: "SECRET_ACCESS_KEY"}).out
 				}
 			}
 		}
@@ -438,7 +445,7 @@ _relay: {
 			type:   "datadog_logs"
 			inputs: In
 			if _s.site != _|_ {site: _s.site}
-			default_api_key: "${\((#EnvName & {sink: _s.name, key: "API_KEY"}).out)}"
+			default_api_key: (#Credential & {sink: _s.name, key: "API_KEY"}).out
 		}
 		if _s.type == "console" {
 			type:   "console"
