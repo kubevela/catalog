@@ -99,11 +99,15 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 					role:     "Stateless-Aggregator"
 					replicas: 2
 					podLabels: "vector.dev/collect": "false"
-					env: [
-						{name: "VECTOR_SINK_ARCHIVE_ACCESS_KEY_ID", valueFrom: secretKeyRef: {name: "vector-sink-credentials", key: "archive-key-id"}},
-						{name: "VECTOR_SINK_ARCHIVE_SECRET_ACCESS_KEY", valueFrom: secretKeyRef: {name: "vector-sink-credentials", key: "archive-secret"}},
-					]
+					// Vector reads its sinks' credentials from files: it leaves ${VAR} in a config unexpanded.
+					env?: _|_
+					extraVolumes: [{name: "sink-credentials", projected: sources: [{secret: {name: "vector-sink-credentials", items: [
+						{key: "archive-key-id", path: "VECTOR_SINK_ARCHIVE_ACCESS_KEY_ID"},
+						{key: "archive-secret", path: "VECTOR_SINK_ARCHIVE_SECRET_ACCESS_KEY"},
+					]}}]}]
+					extraVolumeMounts: [{name: "sink-credentials", mountPath: "/etc/vector-credentials", readOnly: true}]
 					customConfig: {
+						secret: credentials: {type: "directory", path: "/etc/vector-credentials"}
 						sources: vector_in: {type: "vector", address: "0.0.0.0:6000"}
 						transforms: vector_pick: {
 							type: "route"
@@ -120,7 +124,7 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 								inputs: ["vector_pick.archive"]
 								bucket: "acme-logs"
 								region: "eu-west-1"
-								auth: {access_key_id: "${VECTOR_SINK_ARCHIVE_ACCESS_KEY_ID}", secret_access_key: "${VECTOR_SINK_ARCHIVE_SECRET_ACCESS_KEY}"}
+								auth: {access_key_id: "SECRET[credentials.VECTOR_SINK_ARCHIVE_ACCESS_KEY_ID]", secret_access_key: "SECRET[credentials.VECTOR_SINK_ARCHIVE_SECRET_ACCESS_KEY]"}
 							}
 						}
 					}
@@ -441,27 +445,31 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 "the collector takes logs from the Datadog Operator's agent pods unless told other labels": test.#AddonRender & {
 	addon: ".."
 	parameter: source: "datadog-agent"
-	expect: components: vector: properties: values: extraObjects: [{
-		kind: "NetworkPolicy"
-		spec: ingress: [{from: [{namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "datadog", podSelector: matchLabels: "agent.datadoghq.com/component": "agent"}]}]
-	}, ...] @contains()
+	expect: components: vector: properties: values: {
+		extraObjects: [{
+			kind: "NetworkPolicy"
+			spec: ingress: [{from: [{namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "datadog", podSelector: matchLabels: "agent.datadoghq.com/component": "agent"}]}]
+		}, ...] @contains()
+	}
 }
 
 "the collector takes logs from the Datadog Agent's pods alone": test.#AddonRender & {
 	addon: ".."
 	parameter: {source: "datadog-agent", datadogAgent: {namespace: "monitoring", podLabels: app: "datadog"}}
-	expect: components: vector: properties: values: extraObjects: [{
-		kind: "NetworkPolicy"
-		metadata: {name: "vector-collector", namespace: "vector"}
-		spec: {
-			podSelector: matchLabels: "app.kubernetes.io/instance": "vector"
-			policyTypes: ["Ingress"]
-			ingress: [{
-				from: [{namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "monitoring", podSelector: matchLabels: app: "datadog"}]
-				ports: [{port: 8282}]
-			}]
-		}
-	}, ...] @contains()
+	expect: components: vector: properties: values: {
+		extraObjects: [{
+			kind: "NetworkPolicy"
+			metadata: {name: "vector-collector", namespace: "vector"}
+			spec: {
+				podSelector: matchLabels: "app.kubernetes.io/instance": "vector"
+				policyTypes: ["Ingress"]
+				ingress: [{
+					from: [{namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "monitoring", podSelector: matchLabels: app: "datadog"}]
+					ports: [{port: 8282}]
+				}]
+			}
+		}, ...] @contains()
+	}
 }
 
 "the collector's sidecar may read the ConfigMaps the gate builds from": test.#AddonRender & {
@@ -501,12 +509,12 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 	addon: ".."
 	parameter: sinks: [{name: "datadog", type: "datadog", site: "datadoghq.eu", credentials: apiKey: "dd-api-key"}]
 	expect: components: "vector-relay": properties: values: {
-		env: [{name: "VECTOR_SINK_DATADOG_API_KEY", valueFrom: secretKeyRef: {name: "vector-sink-credentials", key: "dd-api-key"}}]
+		extraVolumes: [{name: "sink-credentials", projected: sources: [{secret: {name: "vector-sink-credentials", items: [{key: "dd-api-key", path: "VECTOR_SINK_DATADOG_API_KEY"}]}}]}]
 		customConfig: sinks: datadog: {
 			type: "datadog_logs"
 			inputs: ["vector_pick.datadog"]
 			site:            "datadoghq.eu"
-			default_api_key: "${VECTOR_SINK_DATADOG_API_KEY}"
+			default_api_key: "SECRET[credentials.VECTOR_SINK_DATADOG_API_KEY]"
 		}
 	}
 }
