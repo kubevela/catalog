@@ -14,6 +14,11 @@ spec:
         type: apply-component
         properties:
           component: crd-cluster-manager-hub
+      # The addon's resources/*.yaml are rendered into this component when the addon is enabled.
+      - name: apply-resources
+        type: apply-component
+        properties:
+          component: ocm-hub-control-plane-resources
   components:
     - name: ns-open-cluster-management
       type: k8s-objects

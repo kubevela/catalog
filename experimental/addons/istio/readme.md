@@ -42,13 +42,13 @@ Workflow:
   Terminated: false
   Steps
   - id:b6ctrnvrid
-    name:deploy-control-plane
-    type:deploy
+    name:apply-ns
+    type:apply-component
     phase:succeeded
     message:
   - id:x38n3krvj5
-    name:deploy-runtime
-    type:deploy
+    name:apply-istio
+    type:apply-component
     phase:succeeded
     message:
 
