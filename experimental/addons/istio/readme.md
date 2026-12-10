@@ -42,13 +42,13 @@ Workflow:
   Terminated: false
   Steps
   - id:b6ctrnvrid
-    name:deploy-control-plane
-    type:apply-application
+    name:apply-ns
+    type:apply-component
     phase:succeeded
     message:
   - id:x38n3krvj5
-    name:deploy-runtime
-    type:deploy2runtime
+    name:apply-istio
+    type:apply-component
     phase:succeeded
     message:
 
@@ -56,7 +56,7 @@ Services:
 
   - Name: ns-istio-system
     Cluster: local  Namespace: vela-system
-    Type: raw
+    Type: k8s-objects
     Healthy
     No trait applied
 
@@ -74,7 +74,7 @@ You can also view application list by using the following command:
 ```shell
 $ ls -n vela-system                                                                                                                                                                                                                                           
 APP         	COMPONENT            	TYPE       	TRAITS	PHASE  	HEALTHY	STATUS                                                      	CREATED-TIME
-addon-istio 	ns-istio-system      	raw        	      	running	healthy	                                                            	2022-05-18 16:57:20 +0800 CST
+addon-istio 	ns-istio-system      	k8s-objects	      	running	healthy	                                                            	2022-05-18 16:57:20 +0800 CST
 └─          	istio                	helm       	      	running	healthy	Fetch repository successfully, Create helm release          	2022-05-18 16:57:20 +0800 CST
             	                     	           	      	       	       	successfully
 ```
