@@ -80,8 +80,9 @@ template: {
 		if len(_steps) == 0 for p in Pushed {p},
 	]
 
-	// #Env names a credential's environment variable, and #Var reads it in the config.
-	#Env: {
+	// #File names a credential's file, and #Var reads it in the config. Vector leaves ${VAR} in a config unexpanded,
+	// so the team's Secrets are mounted as files and read through the credentials secret backend.
+	#File: {
 		sink: string
 		key:  string
 		out:  "VECTOR_SINK_\(strings.ToUpper(strings.Replace(sink, "-", "_", -1)))_\(key)"
@@ -95,16 +96,18 @@ template: {
 		datadog_logs: API_KEY: "api-key"
 		s3: {ACCESS_KEY_ID: "access-key-id", SECRET_ACCESS_KEY: "secret-access-key"}
 	}
-	let Env = [for s in parameter.sinks if s.credentials != _|_ if _keys[s.type] != _|_ for k, dflt in _keys[s.type] {
-		name: (#Env & {sink: s.name, key: k}).out
-		valueFrom: secretKeyRef: {name: s.credentials.secret, key: [if s.credentials[dflt] != _|_ {s.credentials[dflt]}, dflt][0]}
+	let Creds = [for s in parameter.sinks if s.credentials != _|_ if _keys[s.type] != _|_ {
+		secret: {name: s.credentials.secret, items: [for k, dflt in _keys[s.type] {
+			key: [if s.credentials[dflt] != _|_ {s.credentials[dflt]}, dflt][0]
+			path: (#File & {sink: s.name, key: k}).out
+		}]}
 	}]
 	#Var: {
 		sink: string
 		key:  string
 		let S = sink
 		let K = key
-		out: "${\((#Env & {sink: S, key: K}).out)}"
+		out: "SECRET[credentials.\((#File & {sink: S, key: K}).out)]"
 	}
 
 	_sinks: {
@@ -175,6 +178,7 @@ template: {
 
 	_config: {
 		data_dir: "/vector-data-dir"
+		if len(Creds) > 0 {secret: credentials: {type: "directory", path: "/etc/vector-credentials"}}
 		sources: {
 			vector_in: {type: "vector", address: "0.0.0.0:6000"}
 			if Push {
@@ -253,14 +257,21 @@ template: {
 						name:  "vector"
 						image: parameter.image
 						args: ["--config", "/etc/vector/vector.yaml"]
-						if len(Env) > 0 {env: Env}
 						ports: [{name: "vector", containerPort: 6000}, for p in PushPorts {{name: p.name, containerPort: p.port}}]
 						if parameter.resources != _|_ {resources: parameter.resources}
-						volumeMounts: [{name: "config", mountPath: "/etc/vector", readOnly: true}, {name: "data", mountPath: "/vector-data-dir"}]
+						volumeMounts: [
+							{name: "config", mountPath: "/etc/vector", readOnly: true},
+							{name: "data", mountPath: "/vector-data-dir"},
+							if len(Creds) > 0 {{name: "sink-credentials", mountPath: "/etc/vector-credentials", readOnly: true}},
+						]
 						securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}
 					}]
 					securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}
-					volumes: [{name: "config", configMap: name: "\(Name)-vector"}, {name: "data", emptyDir: {}}]
+					volumes: [
+						{name: "config", configMap: name: "\(Name)-vector"},
+						{name: "data", emptyDir: {}},
+						if len(Creds) > 0 {{name: "sink-credentials", projected: sources: Creds}},
+					]
 				}
 			}
 		}

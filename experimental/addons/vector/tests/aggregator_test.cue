@@ -24,8 +24,14 @@ _grafana: {name: "team-loki", type: "loki", endpoint: "https://logs-prod-eu.graf
 						name:  "vector"
 						image: "timberio/vector:0.63.0-distroless-libc"
 						args: ["--config", "/etc/vector/vector.yaml"]
-						env: [{name: "VECTOR_SINK_TEAM_LOKI_USER", valueFrom: secretKeyRef: {name: "grafana-cloud", key: "username"}}, {name: "VECTOR_SINK_TEAM_LOKI_PASSWORD", valueFrom: secretKeyRef: {name: "grafana-cloud", key: "password"}}]
+						// Vector reads its sinks' credentials from files: it leaves ${VAR} in a config unexpanded.
+						env?: _|_
+						volumeMounts: [_, _, {name: "sink-credentials", mountPath: "/etc/vector-credentials", readOnly: true}]
 					}]
+					spec: volumes: [_, _, {name: "sink-credentials", projected: sources: [{secret: {name: "grafana-cloud", items: [
+						{key: "username", path: "VECTOR_SINK_TEAM_LOKI_USER"},
+						{key: "password", path: "VECTOR_SINK_TEAM_LOKI_PASSWORD"},
+					]}}]}]
 				}
 			}
 		}
@@ -62,6 +68,10 @@ _grafana: {name: "team-loki", type: "loki", endpoint: "https://logs-prod-eu.graf
 		kind: "ConfigMap"
 		metadata: name: "logs-vector"
 		data: "vector.yaml": """
+			secret:
+			  credentials:
+			    type: directory
+			    path: /etc/vector-credentials
 			data_dir: /vector-data-dir
 			sources:
 			  vector_in:
@@ -102,8 +112,8 @@ _grafana: {name: "team-loki", type: "loki", endpoint: "https://logs-prod-eu.graf
 			      app: '{{ kubernetes.pod_labels."app.oam.dev/name" }}'
 			    auth:
 			      strategy: basic
-			      user: ${VECTOR_SINK_TEAM_LOKI_USER}
-			      password: ${VECTOR_SINK_TEAM_LOKI_PASSWORD}
+			      user: SECRET[credentials.VECTOR_SINK_TEAM_LOKI_USER]
+			      password: SECRET[credentials.VECTOR_SINK_TEAM_LOKI_PASSWORD]
 
 			"""
 	}
