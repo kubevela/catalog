@@ -9,11 +9,11 @@ import (
 )
 
 // The relay's address is fixed, so the aggregators' definitions, which can't read the addon's parameters, can name it.
-_namespace: "vector"
+_namespace: _install.namespace
 
 _install: {
 	name:      "vector"
-	namespace: _namespace
+	namespace: "vector"
 	chart: {
 		source:  "vector"
 		repoURL: "https://helm.vector.dev"
