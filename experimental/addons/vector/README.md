@@ -2,7 +2,8 @@
 
 Installs [Vector](https://vector.dev)'s node agent on every node, so every pod's logs are collected, and lets each team
 decide where its own logs go from its Applications. The chart installs with the built-in `helmchart` component on every
-cluster, or the ones `clusters` names, or through Flux or Argo CD.
+cluster, or the ones `clusters` names, or through Flux or Argo CD. Where the Datadog Agent already reads every pod's
+logs, `source=datadog-agent` takes them from it instead, into a Vector collector.
 
 It's in the catalog's experimental registry, which the first line adds.
 
@@ -30,4 +31,5 @@ fixed: teams' aggregators reach the relay there by name.
 ```shell
 vela def test experimental/addons/vector/tests
 experimental/addons/vector/tests/gate/test.sh    # the gate, against Vector's own validator (docker)
+experimental/addons/vector/tests/datadog/test.sh # the collector's namespace check, with vector test (docker)
 ```
