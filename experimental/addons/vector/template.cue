@@ -213,7 +213,7 @@ _collectorObjects: [{
 		ingress: [{
 			from: [{
 				namespaceSelector: matchLabels: "kubernetes.io/metadata.name": parameter.datadogAgent.namespace
-				podSelector: matchLabels: parameter.datadogAgent.podLabels
+				podSelector: matchLabels: [if parameter.datadogAgent.podLabels != _|_ {parameter.datadogAgent.podLabels}, {"agent.datadoghq.com/component": "agent"}][0]
 			}]
 			ports: [{port: 8282}]
 		}]

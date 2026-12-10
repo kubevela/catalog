@@ -438,6 +438,15 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 	expect: components: "vector-relay": properties: values: podAnnotations: "ad.datadoghq.com/logs_exclude": "true"
 }
 
+"the collector takes logs from the Datadog Operator's agent pods unless told other labels": test.#AddonRender & {
+	addon: ".."
+	parameter: source: "datadog-agent"
+	expect: components: vector: properties: values: extraObjects: [{
+		kind: "NetworkPolicy"
+		spec: ingress: [{from: [{namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "datadog", podSelector: matchLabels: "agent.datadoghq.com/component": "agent"}]}]
+	}, ...] @contains()
+}
+
 "the collector takes logs from the Datadog Agent's pods alone": test.#AddonRender & {
 	addon: ".."
 	parameter: {source: "datadog-agent", datadogAgent: {namespace: "monitoring", podLabels: app: "datadog"}}
