@@ -432,6 +432,12 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 	}
 }
 
+"the Datadog Agent leaves the relay's logs out too, so its console sink isn't read back": test.#AddonRender & {
+	addon: ".."
+	parameter: {source: "datadog-agent", sinks: [_loki]}
+	expect: components: "vector-relay": properties: values: podAnnotations: "ad.datadoghq.com/logs_exclude": "true"
+}
+
 "the collector takes logs from the Datadog Agent's pods alone": test.#AddonRender & {
 	addon: ".."
 	parameter: {source: "datadog-agent", datadogAgent: {namespace: "monitoring", podLabels: app: "datadog"}}

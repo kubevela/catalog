@@ -331,6 +331,7 @@ _relay: {
 	role:     "Stateless-Aggregator"
 	replicas: parameter.relay.replicas
 	podLabels: "vector.dev/collect": "false"
+	if _datadog {podAnnotations: "ad.datadoghq.com/logs_exclude": "true"}
 	if parameter.imageRegistry != _|_ {image: repository: *"\(parameter.imageRegistry)/vector" | _}
 	if parameter.imagePullSecrets != _|_ {image: pullSecrets: *[for n in parameter.imagePullSecrets {name: n}] | _}
 	service: ports: [{name: "vector", port: 6000, protocol: "TCP"}]
