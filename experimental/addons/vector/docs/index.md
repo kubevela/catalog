@@ -13,6 +13,10 @@ runs for everyone; an app team picks how much of that it wants, from its own App
 | Metrics counted from its logs, for Prometheus | The [`log-metrics` trait](#metrics-from-logs) on a component | The shared node agent, which serves the metrics |
 | Its logs never on the shared agent at all | A [dedicated agent](#dedicated-agents), which the platform team adds | Its own node agent, then its own aggregator |
 
+Where the platform already runs the Datadog Agent on every node, the addon can
+[take the logs from it](#taking-logs-from-the-datadog-agent) instead of running a node agent of its own. Everything in
+the table works the same way, apart from dedicated agents.
+
 The definitions are the `v1alpha1` API line of the `vector` crate, so an Application names each one in full, as
 `vector/v1alpha1/logs`, which stays on that line when a later one ships beside it. A bare `logs` is refused, naming the
 full type to use; the installed definition is `vector-v1alpha1-logs`. See
@@ -28,7 +32,8 @@ vela addon enable vector
 ```
 
 This installs Vector's chart `0.63.0` from `https://helm.vector.dev` into the `vector` namespace, on every cluster, or
-the ones `clusters` names, as a DaemonSet called `vector`. With no `sinks` it collects every log and sends none of them
+the ones `clusters` names, as a DaemonSet called `vector` (or a Deployment, with
+[`source=datadog-agent`](#taking-logs-from-the-datadog-agent)). With no `sinks` it collects every log and sends none of them
 anywhere: teams can still run [aggregators of their own](#an-aggregator-of-your-own). Check it is running:
 
 ```shell
@@ -86,6 +91,7 @@ sinks:
 | `elasticsearch` | `endpoint` | `user`, `password` |
 | `http` | `endpoint` | `user`, `password` |
 | `s3` | `bucket`, `region` | `accessKeyId`, `secretAccessKey`; leave them out to use the node's or the pod's own identity |
+| `datadog` | nothing; `site` for a Datadog site other than `datadoghq.com`, such as `datadoghq.eu` | `apiKey`, required |
 | `console` | nothing | none: it prints each event in the relay's log, for trying things out |
 
 `credentials` names keys of one Secret, `vector-sink-credentials` in the `vector` namespace, on every cluster the relay
@@ -412,6 +418,119 @@ Setting it false, `dedicatedAgents.team-bank=false`, hands it back the same way:
 minutes for the shared agent to catch up, and only then does the addon remove the dedicated agent.
 
 A dedicated agent needs up to 512Mi as it starts, and settles well below that.
+
+## Taking logs from the Datadog Agent
+
+Where the Datadog Agent already reads every pod's logs, `source=datadog-agent` uses it in place of Vector's node agent.
+The Datadog Agent sends every log to a collector, a Deployment called `vector` in the `vector` namespace, which does
+what the node agent would: teams' `logs` and `log-metrics` traits, their aggregators and the relay all work as
+described above.
+
+```shell
+vela addon enable vector source=datadog-agent
+```
+
+The Datadog Agent then sends its logs to Vector and not to Datadog. To keep them in Datadog as well, add a
+[`datadog` platform sink](#platform-sinks) and send to it from the teams' `logs` traits.
+
+### Setting up the Datadog Agent
+
+The Datadog Agent needs three settings, which the addon can't make for it:
+
+| Setting | Why |
+| --- | --- |
+| Logs sent to `http://vector.vector.svc:8282`, as an Observability Pipelines Worker | So the collector receives them |
+| The pod labels `app.oam.dev/name`, `app.oam.dev/component` and `vector.dev/collect` as the tags `oam_app`, `oam_component` and `vector_collect` | Teams' traits pick their component's logs by the first two; the third lets a pod [opt out](#opting-a-pod-out) |
+| Container logs read from their files under `/var/log/pods` | The collector checks each line's namespace against its file's path. It is the Datadog Agent's default on Kubernetes |
+
+With the [datadog-operator addon](/addons/catalog/datadog-operator), or any `DatadogAgent`, in its `agentSpec`
+parameter or the `DatadogAgent`'s spec:
+
+```yaml
+global:
+  podLabelsAsTags:
+    app.oam.dev/name: oam_app
+    app.oam.dev/component: oam_component
+    vector.dev/collect: vector_collect
+override:
+  nodeAgent:
+    env:
+      - name: DD_OBSERVABILITY_PIPELINES_WORKER_LOGS_ENABLED
+        value: "true"
+      - name: DD_OBSERVABILITY_PIPELINES_WORKER_LOGS_URL
+        value: http://vector.vector.svc:8282
+```
+
+With Datadog's Helm chart, in its values:
+
+```yaml
+datadog:
+  logs:
+    enabled: true
+    containerCollectAll: true
+  podLabelsAsTags:
+    app.oam.dev/name: oam_app
+    app.oam.dev/component: oam_component
+    vector.dev/collect: vector_collect
+agents:
+  containers:
+    agent:
+      env:
+        - name: DD_OBSERVABILITY_PIPELINES_WORKER_LOGS_ENABLED
+          value: "true"
+        - name: DD_OBSERVABILITY_PIPELINES_WORKER_LOGS_URL
+          value: http://vector.vector.svc:8282
+```
+
+Only the Datadog Agent's pods may send to the collector: a NetworkPolicy lets in pods in the `datadogAgent.namespace`
+namespace (`datadog` by default) with the `datadogAgent.podLabels` labels (the Datadog Operator's
+`agent.datadoghq.com/component: agent` by default). For an agent installed another way, check its pods' labels with
+`kubectl -n datadog get pods --show-labels` and set `datadogAgent.podLabels` to match. The policy needs a network
+plugin that enforces NetworkPolicy; on EKS, that is the VPC CNI's network policy agent.
+
+### What keeps a team to its own logs
+
+The Datadog Agent tags each line with its pod's namespace, but a pod's annotations can add tags of their own, and
+can have the agent read any file it can see, another namespace's logs included, tagged as the pod that asked:
+
+```yaml
+annotations:
+  ad.datadoghq.com/app.logs: '[{"type": "file", "path": "/var/log/pods/team-web_*/*/*.log"}]'
+```
+
+What a pod can't change is the file a line came from. So the collector counts a line for a namespace only when it has
+exactly one namespace tag, exactly one `/var/log/pods/<namespace>_<pod>_<uid>/<container>` path, and the two name the
+same namespace. It takes the pod, its UID and the container from that path too. Any other line is dropped, and counted
+in the collector's `quarantined_events_total` metric on port 9598, which the [PodMonitor](#metrics-from-logs) scrapes:
+
+| `reason` | The line had |
+| --- | --- |
+| `namespace tags` | no namespace tag, or more than one: a pod adding its own |
+| `path tags` | more than one path |
+| `path` | a path outside `/var/log/pods`: a file a pod asked the agent to read |
+| `path namespace` | a path in another namespace than its tag: another namespace's logs, read at a pod's asking |
+
+`claimed_namespace` is the namespace the line was tagged with, so the count shows who asked. The same annotations work
+in Datadog itself, whatever reads the agent's logs, so the count is worth an alert.
+
+### Opting a pod out
+
+A pod labelled `vector.dev/collect=false` is left out, as with Vector's own agent. The Datadog Agent still reads it; to
+stop that too, annotate the pod `ad.datadoghq.com/logs_exclude: "true"`.
+
+### What else is different
+
+- **No dedicated agents.** The Datadog Agent reads every node's logs, so `dedicatedAgents` is refused. A team that wants
+  its logs on no shared agent [pushes them](#pushing-events) to its own aggregator instead.
+- **The collector does every node's work.** It runs `datadogAgent.replicas` pods (2 by default), with the `resources`
+  parameter for each. A namespace sending a flood costs the collector, not each node: in a test, one namespace writing
+  as fast as it could took the collector to 6 cores. `namespaceRateLimit` caps what each namespace sends on, and the
+  collector's resources cap the rest.
+- **Multiline is best effort.** The Datadog Agent spreads its connections across the collector's pods, so a message
+  split over several lines can arrive on two pods when the agent reconnects, and `multilineStart` then joins each part
+  on its own. With one replica it always arrives whole; the Datadog Agent's own
+  [multiline rules](https://docs.datadoghq.com/agent/logs/advanced_log_collection/) are the other
+  way.
 
 ## Known limitations
 
