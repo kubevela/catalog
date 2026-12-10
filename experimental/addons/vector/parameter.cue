@@ -405,7 +405,7 @@ values?: {...}
 	name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	// +usage=Kind of sink
 	// +ui:label=Type
-	type: "loki" | "elasticsearch" | "http" | "s3" | "console"
+	type: "loki" | "elasticsearch" | "http" | "s3" | "datadog" | "console"
 	// +usage=Where to send: the Loki, Elasticsearch or HTTP endpoint
 	// +ui:label=Endpoint
 	// +ui:placeholder=http://loki.o11y:3100
@@ -419,6 +419,11 @@ values?: {...}
 	// +ui:label=Region
 	// +ui:showWhen=type == "s3"
 	region?: string
+	// +usage=Datadog site to send to, such as datadoghq.eu. Default: datadoghq.com
+	// +ui:label=Site
+	// +ui:placeholder=datadoghq.com
+	// +ui:showWhen=type == "datadog"
+	site?: string
 	// +usage=Keys of the Secret vector-sink-credentials in the vector namespace holding the sink's credentials
 	// +ui:label=Credentials
 	credentials?: {
@@ -434,5 +439,8 @@ values?: {...}
 		// +usage=Key holding the secret access key, for S3
 		// +ui:label=Secret Access Key Key
 		secretAccessKey?: string
+		// +usage=Key holding the API key, for Datadog
+		// +ui:label=API Key Key
+		apiKey?: string
 	}
 }

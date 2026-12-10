@@ -481,3 +481,23 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 	parameter: {source: "datadog-agent", dedicatedAgents: "team-bank": true}
 	expect: error: =~"dedicatedAgents needs source vector"
 }
+
+"sends to Datadog from the relay, with the API key from the credentials Secret": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [{name: "datadog", type: "datadog", site: "datadoghq.eu", credentials: apiKey: "dd-api-key"}]
+	expect: components: "vector-relay": properties: values: {
+		env: [{name: "VECTOR_SINK_DATADOG_API_KEY", valueFrom: secretKeyRef: {name: "vector-sink-credentials", key: "dd-api-key"}}]
+		customConfig: sinks: datadog: {
+			type: "datadog_logs"
+			inputs: ["vector_pick.datadog"]
+			site:            "datadoghq.eu"
+			default_api_key: "${VECTOR_SINK_DATADOG_API_KEY}"
+		}
+	}
+}
+
+"refuses a Datadog sink with no API key": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [{name: "datadog", type: "datadog"}]
+	expect: error: =~"sink datadog needs credentials.apiKey"
+}

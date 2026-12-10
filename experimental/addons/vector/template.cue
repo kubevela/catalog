@@ -40,9 +40,10 @@ _sinks: *parameter.sinks | []
 _sinkNames: [for s in _sinks {s.name}]
 _problems: [
 	for i, s in _sinks if list.Contains(list.Slice(_sinkNames, 0, i), s.name) {"sinks names \(s.name) more than once"},
-	for s in _sinks if s.type != "s3" && s.type != "console" && s.endpoint == _|_ {"sink \(s.name) needs an endpoint"},
+	for s in _sinks if s.type != "s3" && s.type != "datadog" && s.type != "console" && s.endpoint == _|_ {"sink \(s.name) needs an endpoint"},
 	for n, _ in _dedicatedAgents if !(n =~ "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") || len(n) > 49 {"dedicatedAgents: \(n) is not a namespace name of 49 characters or fewer"},
 	for s in _sinks if s.type == "s3" && (s.bucket == _|_ || s.region == _|_) {"sink \(s.name) needs a bucket and a region"},
+	for s in _sinks if s.type == "datadog" && (s.credentials == _|_ || s.credentials.apiKey == _|_) {"sink \(s.name) needs credentials.apiKey, a key of the Secret vector-sink-credentials holding its API key"},
 	if _datadog && len(_dedicated) > 0 {"dedicatedAgents needs source vector: with datadog-agent the Datadog Agent reads every node's logs"},
 ]
 if len(_problems) > 0 {
@@ -339,6 +340,7 @@ _relay: {
 			if k == "password" {"PASSWORD"},
 			if k == "accessKeyId" {"ACCESS_KEY_ID"},
 			if k == "secretAccessKey" {"SECRET_ACCESS_KEY"},
+			if k == "apiKey" {"API_KEY"},
 		][0]
 		{name: (#EnvName & {sink: s.name, key: Env}).out, valueFrom: secretKeyRef: {name: "vector-sink-credentials", key: secretKey}}
 	}]
@@ -430,6 +432,12 @@ _relay: {
 					secret_access_key: "${\((#EnvName & {sink: _s.name, key: "SECRET_ACCESS_KEY"}).out)}"
 				}
 			}
+		}
+		if _s.type == "datadog" {
+			type:   "datadog_logs"
+			inputs: In
+			if _s.site != _|_ {site: _s.site}
+			default_api_key: "${\((#EnvName & {sink: _s.name, key: "API_KEY"}).out)}"
 		}
 		if _s.type == "console" {
 			type:   "console"
