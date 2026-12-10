@@ -401,3 +401,83 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 		"vector-team-bank": properties: values: initContainers: [{name: "configmaps-init", env: [{name: "NAMESPACE", value: "team-bank"}] @contains()}, {name: "gate-init", env: [{name: "SCOPE", value: "team-bank"}] @contains()}]
 	}
 }
+
+"with the Datadog Agent as the source, a collector Deployment takes its logs in place of the node agent": test.#AddonRender & {
+	addon: ".."
+	parameter: source: "datadog-agent"
+	expect: components: vector: properties: values: {
+		role:     "Stateless-Aggregator"
+		replicas: 2
+		service: {enabled: true, ports: [{name: "datadog", port: 8282, protocol: "TCP"}]}
+		// The Datadog Agent leaves the collector's own logs out, so nothing it prints loops back to it.
+		podAnnotations: "ad.datadoghq.com/logs_exclude": "true"
+		persistence?: _|_
+		customConfig: {
+			sources: {
+				dd: {type: "datadog_agent", address: "0.0.0.0:8282", disable_metrics: true, disable_traces: true, store_api_key: false}
+				k8s?: _|_
+			}
+			transforms: {
+				dd_checked: {type: "remap", inputs: ["dd"], source: =~"kube_namespace:"}
+				// The gate's per-namespace feeds read k8s, as they do from the node agent.
+				k8s: {type: "filter", inputs: ["dd_checked"], condition: "!exists(.vector_quarantine) && !exists(.vector_skip)"}
+				dd_quarantine: {type: "filter", inputs: ["dd_checked"], condition: "exists(.vector_quarantine)"}
+				mtr__quarantine: {
+					type: "log_to_metric"
+					inputs: ["dd_quarantine"]
+					metrics: [{type: "counter", field: "vector_quarantine", name: "quarantined_events_total", tags: {claimed_namespace: =~"vector_claimed_namespace", reason: =~"vector_quarantine"}}]
+				}
+			}
+		}
+	}
+}
+
+"the collector takes logs from the Datadog Agent's pods alone": test.#AddonRender & {
+	addon: ".."
+	parameter: {source: "datadog-agent", datadogAgent: {namespace: "monitoring", podLabels: app: "datadog"}}
+	expect: components: vector: properties: values: extraObjects: [{
+		kind: "NetworkPolicy"
+		metadata: {name: "vector-collector", namespace: "vector"}
+		spec: {
+			podSelector: matchLabels: "app.kubernetes.io/instance": "vector"
+			policyTypes: ["Ingress"]
+			ingress: [{
+				from: [{namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "monitoring", podSelector: matchLabels: app: "datadog"}]
+				ports: [{port: 8282}]
+			}]
+		}
+	}, ...] @contains()
+}
+
+"the collector's sidecar may read the ConfigMaps the gate builds from": test.#AddonRender & {
+	addon: ".."
+	parameter: {source: "datadog-agent", datadogAgent: replicas: 3}
+	expect: components: vector: properties: values: {
+		replicas: 3
+		extraObjects: [{
+			kind: "ClusterRole"
+			metadata: name: "vector-collector-configmaps"
+			rules: [{apiGroups: [""], resources: ["configmaps"], verbs: ["get", "list", "watch"]}]
+		}, {
+			kind: "ClusterRoleBinding"
+			metadata: name: "vector-collector-configmaps"
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: "vector-collector-configmaps"}
+			subjects: [{kind: "ServiceAccount", name: "vector", namespace: "vector"}]
+		}, ...] @contains()
+	}
+}
+
+"the node agent keeps reading node logs itself by default": test.#AddonRender & {
+	addon: ".."
+	expect: components: vector: properties: values: {
+		role: "Agent"
+		customConfig: {sources: dd?: _|_, transforms: dd_checked?: _|_}
+		extraObjects: [...{metadata: name: !="vector-collector"}]
+	}
+}
+
+"refuses dedicated agents with the Datadog Agent as the source": test.#AddonRender & {
+	addon: ".."
+	parameter: {source: "datadog-agent", dedicatedAgents: "team-bank": true}
+	expect: error: =~"dedicatedAgents needs source vector"
+}
