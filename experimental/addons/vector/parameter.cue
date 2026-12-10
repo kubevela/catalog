@@ -17,13 +17,14 @@ parameter: {
 	// +ui:advanced
 	// +ui:section=Datadog Agent
 	// +ui:label=Datadog Agent
+	// +ui:showWhen=source == "datadog-agent"
 	datadogAgent: {
 		// +usage=Namespace the Datadog Agent runs in. Only its pods may send logs to the collector
 		// +ui:label=Namespace
 		namespace: *"datadog" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-		// +usage=Labels on the Datadog Agent's node agent pods. The default is what the Datadog Operator sets; check the pods for a Datadog Agent installed another way
+		// +usage=Labels on the Datadog Agent's node agent pods. Leave empty for what the Datadog Operator sets, agent.datadoghq.com/component: agent; check the pods for a Datadog Agent installed another way
 		// +ui:label=Pod Labels
-		podLabels: *{"agent.datadoghq.com/component": "agent"} | {[string]: string}
+		podLabels?: [string]: string
 		// +usage=Collector replicas. The Datadog Agent spreads its connections across them, so a multi-line message may arrive split when it reconnects
 		// +ui:label=Replicas
 		replicas: *2 | int & >=1
