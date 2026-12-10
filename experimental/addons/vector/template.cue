@@ -43,10 +43,15 @@ _problems: [
 	for s in _sinks if s.type != "s3" && s.type != "console" && s.endpoint == _|_ {"sink \(s.name) needs an endpoint"},
 	for n, _ in _dedicatedAgents if !(n =~ "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") || len(n) > 49 {"dedicatedAgents: \(n) is not a namespace name of 49 characters or fewer"},
 	for s in _sinks if s.type == "s3" && (s.bucket == _|_ || s.region == _|_) {"sink \(s.name) needs a bucket and a region"},
+	if _datadog && len(_dedicated) > 0 {"dedicatedAgents needs source vector: with datadog-agent the Datadog Agent reads every node's logs"},
 ]
 if len(_problems) > 0 {
 	_refuse: "\(_problems[0])": true & false
 }
+
+// With source datadog-agent the Datadog Agent reads the nodes' logs and a collector Deployment takes them, in place of
+// the node agent, under the same release, so the relay's NetworkPolicy and the PodMonitor find it.
+_datadog: parameter.source == "datadog-agent"
 
 // _pods are the pod settings every agent shares.
 _pods: {
@@ -61,20 +66,23 @@ _pods: {
 
 	// The agent's own logs are never collected, so nothing it prints can loop back to it.
 	podLabels: "vector.dev/collect": "false"
-	service: enabled:                false
-	serviceHeadless: enabled:        false
 }
 
 let Relay = len(_sinks) > 0
 
-// #AgentConfig is an agent's base config: its source, and the sinks the gate's generated config feeds.
+// #AgentConfig is an agent's base config: its source, and the sinks the gate's generated config feeds. The gate's
+// per-namespace feeds read k8s: the kubernetes_logs source, or the collector's checked feed from the Datadog Agent.
 #AgentConfig: {
 	_source: {...}
+	_collector: *false | bool
 	out: {
 		data_dir: "/vector-data-dir"
-		// Vector looks for new log files once a minute by default, so a new pod's logs, or all of them after an agent
-		// restarts, would wait that long.
-		sources: k8s: {type: "kubernetes_logs", glob_minimum_cooldown_ms: 5000} & _source
+		if !_collector {
+			// Vector looks for new log files once a minute by default, so a new pod's logs, or all of them after an
+			// agent restarts, would wait that long.
+			sources: k8s: {type: "kubernetes_logs", glob_minimum_cooldown_ms: 5000} & _source
+		}
+		if _collector {_collectorFeed}
 		// Pipelines are app_* and metrics pipelines mtr_*, which must match something.
 		transforms: {
 			app__none: {type: "filter", inputs: ["k8s"], condition: "false"}
@@ -161,20 +169,66 @@ _scraped: {
 let Shared = #Sidecars & {_scope: "ALL", _gateMap: "vector-gate"}
 
 _agent: _pods & _scraped & {
-	role: "Agent"
 	// The gate's routes are a second config directory, watched.
 	args: ["--config-dir", "/etc/vector/", "--config-dir", "/etc/vector-routes/", "--watch-config"]
-	rbac: extraRules: [{apiGroups: [""], resources: ["configmaps"], verbs: ["get", "list", "watch"]}]
-	customConfig: (#AgentConfig & {_source: {
-		extra_namespace_label_selector: "vector.dev/collector!=dedicated"
-		extra_label_selector:           "vector.dev/collect!=false"
-	}}).out
 	extraContainers: Shared.out
 	initContainers:  Shared.init
 	extraVolumes:    Shared.volumes
 	extraVolumeMounts: [{name: "routes", mountPath: "/etc/vector-routes", readOnly: true}]
-	extraObjects: [_gateMap & {metadata: name: "vector-gate"}, if parameter.admissionPolicy.enabled for o in _admission {o}]
+	extraObjects: [
+		_gateMap & {metadata: name: "vector-gate"},
+		if parameter.admissionPolicy.enabled for o in _admission {o},
+		if _datadog for o in _collectorObjects {o},
+	]
+	if !_datadog {
+		role: "Agent"
+		rbac: extraRules: [{apiGroups: [""], resources: ["configmaps"], verbs: ["get", "list", "watch"]}]
+		service: enabled:         false
+		serviceHeadless: enabled: false
+		customConfig: (#AgentConfig & {_source: {
+			extra_namespace_label_selector: "vector.dev/collector!=dedicated"
+			extra_label_selector:           "vector.dev/collect!=false"
+		}}).out
+	}
+	if _datadog {
+		role:     "Stateless-Aggregator"
+		replicas: parameter.datadogAgent.replicas
+		service: {enabled: true, ports: [{name: "datadog", port: 8282, protocol: "TCP"}]}
+		// The Datadog Agent leaves the collector's own logs out, so nothing it prints loops back to it.
+		podAnnotations: "ad.datadoghq.com/logs_exclude": "true"
+		customConfig: (#AgentConfig & {_source: {}, _collector: true}).out
+	}
 }
+
+// _collectorObjects are what the collector needs beyond the chart: only the Datadog Agent's pods may send to it, and
+// the chart grants RBAC to the Agent role alone, so its sidecar's read of the ConfigMaps is granted here.
+_collectorObjects: [{
+	apiVersion: "networking.k8s.io/v1"
+	kind:       "NetworkPolicy"
+	metadata: {name: "vector-collector", namespace: _namespace}
+	spec: {
+		podSelector: matchLabels: "app.kubernetes.io/instance": "vector"
+		policyTypes: ["Ingress"]
+		ingress: [{
+			from: [{
+				namespaceSelector: matchLabels: "kubernetes.io/metadata.name": parameter.datadogAgent.namespace
+				podSelector: matchLabels: parameter.datadogAgent.podLabels
+			}]
+			ports: [{port: 8282}]
+		}]
+	}
+}, {
+	apiVersion: "rbac.authorization.k8s.io/v1"
+	kind:       "ClusterRole"
+	metadata: name: "vector-collector-configmaps"
+	rules: [{apiGroups: [""], resources: ["configmaps"], verbs: ["get", "list", "watch"]}]
+}, {
+	apiVersion: "rbac.authorization.k8s.io/v1"
+	kind:       "ClusterRoleBinding"
+	metadata: name: "vector-collector-configmaps"
+	roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: "vector-collector-configmaps"}
+	subjects: [{kind: "ServiceAccount", name: "vector", namespace: _namespace}]
+}]
 
 _gateMap: {
 	apiVersion: "v1"
@@ -190,6 +244,8 @@ _gateMap: {
 	let Side = #Sidecars & {_scope: _ns, _gateMap: "\(Name)-gate"}
 	out: _pods & _scraped & {
 		role: "Agent"
+		service: enabled:         false
+		serviceHeadless: enabled: false
 		args: ["--config-dir", "/etc/vector/", "--config-dir", "/etc/vector-routes/", "--watch-config"]
 		persistence: hostPath: path: "/var/lib/\(Name)"
 		customConfig: (#AgentConfig & {_source: {

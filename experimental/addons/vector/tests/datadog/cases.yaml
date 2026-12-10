@@ -1,0 +1,100 @@
+# Unit tests for the collector's check of what the Datadog Agent sends, run by test.sh with `vector test`.
+tests:
+  - name: "an ordinary pod's line reaches its namespace, with the pod read from its log path"
+    inputs:
+      - insert_at: dd_checked
+        type: log
+        log_fields:
+          message: '{"tick": 1}'
+          ddtags: "filename:0.log,dirname:/var/log/pods/team-web_tick-7f9_86db9010-a181-4015-91cd-80928b9a600b/tick,kube_namespace:team-web,pod_name:tick-7f9,oam_app:ticker,oam_component:tick"
+    outputs:
+      - extract_from: k8s
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.kubernetes.pod_namespace, "team-web")
+              assert_eq!(.kubernetes.pod_name, "tick-7f9")
+              assert_eq!(.kubernetes.pod_uid, "86db9010-a181-4015-91cd-80928b9a600b")
+              assert_eq!(.kubernetes.container_name, "tick")
+              assert_eq!(.kubernetes.pod_labels."app.oam.dev/name", "ticker")
+              assert_eq!(.kubernetes.pod_labels."app.oam.dev/component", "tick")
+              assert_eq!(.file, "/var/log/pods/team-web_tick-7f9_86db9010-a181-4015-91cd-80928b9a600b/tick")
+              assert!(!exists(.vector_quarantine))
+  - name: "a second kube_namespace from a pod's own annotations is quarantined"
+    inputs:
+      - insert_at: dd_checked
+        type: log
+        log_fields:
+          message: "spoof"
+          ddtags: "dirname:/var/log/pods/team-pay_spoof_e4363acf-466a-4d21-800b-d6ac6bb32da0/spoof,kube_namespace:team-pay,kube_namespace:team-web"
+    outputs:
+      - extract_from: dd_quarantine
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.vector_quarantine, "namespace tags")
+              assert_eq!(.vector_claimed_namespace, "team-pay+team-web")
+    no_outputs_from: [k8s]
+  - name: "another namespace's file tailed at a pod's asking is quarantined"
+    inputs:
+      - insert_at: dd_checked
+        type: log
+        log_fields:
+          message: '{"tick": 339}'
+          ddtags: "filename:0.log,dirname:/var/log/pods/team-web_tick-7f9_86db9010-a181-4015-91cd-80928b9a600b/tick,kube_namespace:team-pay,pod_name:steal-file"
+    outputs:
+      - extract_from: dd_quarantine
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.vector_quarantine, "path namespace")
+              assert_eq!(.vector_claimed_namespace, "team-pay")
+    no_outputs_from: [k8s]
+  - name: "a second dirname is quarantined"
+    inputs:
+      - insert_at: dd_checked
+        type: log
+        log_fields:
+          message: "spoof"
+          ddtags: "dirname:/var/log/pods/team-pay_spoof_e4363acf-466a-4d21-800b-d6ac6bb32da0/spoof,dirname:/var/log/pods/team-web_x_y/z,kube_namespace:team-pay"
+    outputs:
+      - extract_from: dd_quarantine
+        conditions:
+          - type: vrl
+            source: assert_eq!(.vector_quarantine, "path tags")
+    no_outputs_from: [k8s]
+  - name: "a file outside the kubelet's pod logs is quarantined"
+    inputs:
+      - insert_at: dd_checked
+        type: log
+        log_fields:
+          message: "root:x:0:0"
+          ddtags: "dirname:/etc,filename:passwd,kube_namespace:team-pay"
+    outputs:
+      - extract_from: dd_quarantine
+        conditions:
+          - type: vrl
+            source: assert_eq!(.vector_quarantine, "path")
+    no_outputs_from: [k8s]
+  - name: "a line with no tags at all is quarantined"
+    inputs:
+      - insert_at: dd_checked
+        type: log
+        log_fields:
+          message: "forged"
+    outputs:
+      - extract_from: dd_quarantine
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.vector_quarantine, "namespace tags")
+              assert_eq!(.vector_claimed_namespace, "none")
+    no_outputs_from: [k8s]
+  - name: "a pod labelled vector.dev/collect=false is left out, not quarantined"
+    inputs:
+      - insert_at: dd_checked
+        type: log
+        log_fields:
+          message: "quiet"
+          ddtags: "dirname:/var/log/pods/team-web_quiet_86db9010-a181-4015-91cd-80928b9a600b/quiet,kube_namespace:team-web,vector_collect:false"
+    no_outputs_from: [k8s, dd_quarantine]

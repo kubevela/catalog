@@ -9,13 +9,33 @@ parameter: {
 	// +ui:label=Clusters
 	clusters?: [...string]
 
+	// +usage=What reads the pods' logs. vector runs Vector's own agent on every node. datadog-agent takes them from the Datadog Agent the platform already runs, which sends them to a Vector collector in the vector namespace, at http://vector.vector.svc:8282
+	// +ui:label=Source
+	source: *"vector" | "datadog-agent"
+
+	// +usage=The Datadog Agent, with source datadog-agent
+	// +ui:advanced
+	// +ui:section=Datadog Agent
+	// +ui:label=Datadog Agent
+	datadogAgent: {
+		// +usage=Namespace the Datadog Agent runs in. Only its pods may send logs to the collector
+		// +ui:label=Namespace
+		namespace: *"datadog" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+		// +usage=Labels on the Datadog Agent's node agent pods. The default is what the Datadog Operator sets; check the pods for a Datadog Agent installed another way
+		// +ui:label=Pod Labels
+		podLabels: *{"agent.datadoghq.com/component": "agent"} | {[string]: string}
+		// +usage=Collector replicas. The Datadog Agent spreads its connections across them, so a multi-line message may arrive split when it reconnects
+		// +ui:label=Replicas
+		replicas: *2 | int & >=1
+	}
+
 	// +usage=The platform's sinks: where a team's logs trait, or an aggregator's platform sink, sends logs. They run in the relay, a Deployment in the vector namespace, so their credentials never reach a team's namespace or the node agents. Leave empty for no relay: teams then use their own aggregators alone
 	// +ui:label=Platform Sinks
 	// +ui:rowKey=name
 	// +ui:itemLabel=name
 	sinks?: [...#Sink]
 
-	// +usage=Most events a second each namespace may send, at the node agent and again at the relay. A ceiling for a noisy namespace, not a quota: what passes it is dropped. Leave empty for no limit
+	// +usage=Most events a second each namespace may send, at the node agent (or the collector) and again at the relay. A ceiling for a noisy namespace, not a quota: what passes it is dropped. Leave empty for no limit
 	// +ui:label=Namespace Rate Limit
 	// +ui:placeholder=2000
 	namespaceRateLimit?: int & >=1
@@ -46,7 +66,7 @@ parameter: {
 	// +ui:placeholder=\bACME-[0-9]{8}\b
 	redactPatterns?: [...=~"^[^'\n]+$" & !~"\\{\\{"]
 
-	// +usage=Make a PodMonitor for the node agents, so Prometheus scrapes the metrics the log-metrics trait makes from their port 9598. Needs prometheus-operator's CRDs. The agents also carry prometheus.io/scrape annotations, for a Prometheus that reads those
+	// +usage=Make a PodMonitor for the node agents (or the collector), so Prometheus scrapes the metrics the log-metrics trait makes from their port 9598, and with source datadog-agent the count of lines refused for claiming a namespace their log path doesn't match. Needs prometheus-operator's CRDs. The agents also carry prometheus.io/scrape annotations, for a Prometheus that reads those
 	// +ui:advanced
 	// +ui:label=Pod Monitor
 	podMonitor: *false | bool
@@ -64,7 +84,7 @@ parameter: {
 		fromAggregators: *true | bool
 	}
 
-	// +usage=Namespaces whose logs a node agent of their own collects, apart from every other namespace's: for a team whose logs must never pass through the shared agent. Its own agent starts first; the shared agent lets go once it has run two minutes without a restart. Set a namespace false to hand it back the same way
+	// +usage=Namespaces whose logs a node agent of their own collects, apart from every other namespace's: for a team whose logs must never pass through the shared agent. Its own agent starts first; the shared agent lets go once it has run two minutes without a restart. Set a namespace false to hand it back the same way. Source vector only
 	// +ui:advanced
 	// +ui:section=Isolation
 	// +ui:label=Dedicated Agents
@@ -85,7 +105,7 @@ parameter: {
 		allowed?: [...string]
 	}
 
-	// +usage=CPU and memory for the node agent on each node. Default: 50m and 64Mi requested, 512Mi at most, since Vector peaks well above its working size as it starts
+	// +usage=CPU and memory for the node agent on each node, or each collector pod with source datadog-agent. Default: 50m and 64Mi requested, 512Mi at most, since Vector peaks well above its working size as it starts
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Resources
@@ -113,12 +133,12 @@ parameter: {
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 	}
-	// +usage=Run the node agent only on nodes with these labels. A node without one has no logs collected
+	// +usage=Run the node agent only on nodes with these labels. A node without one has no logs collected. With source datadog-agent, where the collector runs
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Node Selector
 	nodeSelector?: [string]: string
-	// +usage=Taints the node agent tolerates, so it collects logs on nodes kept for other work too
+	// +usage=Taints the node agent tolerates, so it collects logs on nodes kept for other work too. With source datadog-agent, the collector's
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Tolerations
@@ -135,7 +155,7 @@ parameter: {
 		// +ui:label=Toleration Seconds
 		tolerationSeconds?: int
 	}]
-	// +usage=Kubernetes affinity rules for the node agent, as in a pod spec
+	// +usage=Kubernetes affinity rules for the node agent, or the collector with source datadog-agent, as in a pod spec
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Affinity
@@ -326,7 +346,7 @@ parameter: {
 			}]
 		}
 	}
-	// +usage=PriorityClass for the node agent, so it keeps running on a full node
+	// +usage=PriorityClass for the node agent, or the collector with source datadog-agent, so it keeps running on a full node
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Priority Class
