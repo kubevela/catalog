@@ -117,6 +117,32 @@ run_case "an entry beside a chart's own home is refused" homed https://homed.exa
 	"demo: https://homed.example.com" \
 	"chart homed has its own home, https://homed.example.com: remove demo from hack/addon-check/homes.yaml"
 
+# datasource_label <addon>: a label whose key ends in source, quoted and bare, ahead of the chart.
+datasource_label() {
+	{
+		printf '_labels: {grafana_datasource: "1", "loki_datasource": "1"}\n'
+		cat "$1/template.cue"
+	} >"$1/template.cue.new"
+	mv "$1/template.cue.new" "$1/template.cue"
+}
+# helmchart_component <addon>: no _install, a helmchart component installing chart homeless, after a source label.
+helmchart_component() {
+	cat >"$1/template.cue" <<EOF
+output: {apiVersion: "core.oam.dev/v1beta1", kind: "Application", spec: components: [{
+	name: "demo"
+	type: "helmchart"
+	properties: {
+		values: podLabels: source: "demo"
+		chart: {repoURL: "$base", source: "homeless", version: "1.0.0"}
+	}
+}]}
+EOF
+}
+
+run_case "a label ending in source isn't read as the chart" homed https://homed.example.com "" pass "" datasource_label
+run_case "a helmchart component's chart is read" homed https://homeless.example.com "" \
+	"chart homeless has no home to compare url with: name one for demo in hack/addon-check/homes.yaml" "" helmchart_component
+
 run_case "help in angle brackets is refused" homed https://homed.example.com "" \
 	"definitions/demo.cue:1: +usage has text in angle brackets, which VelaUX drops as an HTML tag" \
 	'// +usage=Secret to read. Default: <name>-key'

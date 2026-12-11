@@ -145,7 +145,31 @@ template = open(template_file).read() if os.path.isfile(template_file) else None
 if template is None:
     out.append("no template.cue")
 repo = re.search(r'repoURL:\s*"([^"]+)"', template or "")
-source = re.search(r'source:\s*"([^"]+)"', template or "")
+# key(name) matches a field named name, not one that ends in it (grafana_datasource, "loki_datasource").
+def key(name):
+    return r'(?<![\w"-])' + name + r':\s*'
+
+# chart_source reads the chart from the first chart: field naming a source, _install.chart's or a helmchart
+# component's: source: "<chart>" directly inside it, as chart: source: "<chart>" or within chart: {...}.
+def chart_source(text):
+    for m in re.finditer(key("chart"), text):
+        rest = text[m.end():]
+        if not rest.startswith("{"):
+            found = re.match(key("source") + r'"([^"]+)"', rest)
+        else:
+            depth, top = 0, []
+            for ch in rest:
+                depth += ch in "{["
+                depth -= ch in "}]"
+                if depth == 0:
+                    break
+                top.append(ch if depth == 1 else " ")
+            found = re.search(key("source") + r'"([^"]+)"', "".join(top))
+        if found:
+            return found
+    return None
+
+source = chart_source(template or "")
 # An OCI repository has no index.yaml, and an addon that installs no chart has no chart: neither home is checked.
 if not offline and meta.get("url") and repo and source and not repo.group(1).startswith("oci://"):
     index = fetch(repo.group(1).rstrip("/") + "/index.yaml") if repo and source else None
