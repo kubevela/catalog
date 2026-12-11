@@ -69,8 +69,12 @@ _secretSource: {
 // Secret exists the Job makes one in the chart's namespace instead, from the files #generate.script writes into $OUT,
 // one per key; any file not named in #keys, such as the password a hash was made from, goes into <secret>-generated,
 // which the chart never reads. A Secret made in vela-system later replaces it once the addon's workflow is restarted.
+//
+// #app names the addon's Application, whose workflow that restart runs; it differs from addon-<#name> where an addon
+// makes more than one copy.
 _secretCopy: {
 	#name:      string
+	#app:       *"addon-\(#name)" | string
 	#namespace: string
 	#secret:    string
 	#on:        bool
@@ -118,7 +122,7 @@ _secretCopy: {
 					exit 0
 				fi
 			elif [ "$label" = generated ]; then
-				echo "$NAMESPACE/$SECRET was generated: to set your own, make $SECRET in vela-system and run vela workflow restart addon-\(#name) -n vela-system"
+				echo "$NAMESPACE/$SECRET was generated: to set your own, make $SECRET in vela-system and run vela workflow restart \(#app) -n vela-system"
 				exit 0
 			elif [ -n "${OUT:-}" ] && [ -n "$uid" ]; then
 				data= extra=

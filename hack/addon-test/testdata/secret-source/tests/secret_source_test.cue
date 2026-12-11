@@ -85,3 +85,60 @@ _es: {
 	parameter: _es & {secretStore: refreshInterval: "hourly"}
 	expect: error: =~"refreshInterval"
 }
+
+"a copy names the addon's own Application in its restart hint": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: components: [{
+		name: "widget-admin-copy-674fb8187e"
+		properties: cmd: [_, _, =~"run vela workflow restart addon-widget -n vela-system"]
+	}, {
+		name: =~"^widget-agent-admin-copy-[0-9a-f]{10}$"
+		properties: cmd: [_, _, =~"run vela workflow restart addon-widget -n vela-system"]
+	}] @contains()
+}
+
+"a copy that names neither #app nor #chartRole renders as it always has": test.#AddonRender & {
+	addon: ".."
+	expect: components: {
+		// The name hashes the Job's whole spec, its script included.
+		"widget-admin-copy-674fb8187e": {
+			dependsOn: ["widget-admin-copy-access"] @exact()
+			properties: env: [
+				{name: "HOME", value: "/tmp"},
+				{name: "SECRET", value: "widget-admin"},
+				{name: "NAMESPACE", value: "widget-system"},
+				{name: "ROLE", value: "widget-admin-copy"},
+				{name: "KEYS", value: "username password"},
+			] @exact()
+		}
+		"widget-admin-copy-access": properties: objects: [
+			{kind: "ServiceAccount", metadata: {name: "widget-admin-copy", namespace: "vela-system"}},
+			{kind: "Role", metadata: {name: "widget-admin-copy", namespace: "vela-system"}},
+			{kind: "RoleBinding", metadata: {name: "widget-admin-copy", namespace: "vela-system"}, roleRef: name: "widget-admin-copy"},
+		] @exact()
+		"widget-copy-roles": properties: objects: [
+			{
+				kind: "Role"
+				metadata: {name: "widget-admin-copy", namespace: "widget-system"} @exact()
+				rules: [
+					{resourceNames: ["widget-admin"], verbs: ["get", "update", "patch"]},
+					{verbs: ["create"]},
+					{resources: ["roles"], resourceNames: ["widget-admin-copy"], verbs: ["get"]},
+				] @exact()
+			},
+			{kind: "RoleBinding", metadata: name: "widget-admin-copy", roleRef: name: "widget-admin-copy", subjects: [{name: "widget-admin-copy", namespace: "vela-system"}]},
+			_,
+			_,
+		] @exact()
+	}
+}
+
+"external-secrets makes no copy": test.#AddonRender & {
+	addon: ".."
+	parameter: _es
+	expect: components: {
+		"widget-admin-copy-access"?:     _|_
+		"widget-agent-admin-copy-access"?: _|_
+		"widget-copy-roles"?:            _|_
+	}
+}
