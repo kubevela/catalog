@@ -107,6 +107,10 @@ if secretSource == "external-secrets" {
 		// +ui:advanced
 		// +ui:label=Autoscaling
 		autoscaling: *false | bool
+		// +usage=Scrape every pod carrying prometheus.io/scrape: "true", at prometheus.io/port and prometheus.io/path, as many charts already annotate theirs. Each metric scraped is a Datadog custom metric. For one workload's endpoint, the datadog-operator/v1alpha1/instrumentation trait's openmetrics names the metrics to keep
+		// +ui:advanced
+		// +ui:label=Prometheus Scrape
+		prometheusScrape: *false | bool
 	}
 	// +usage=More of the DatadogAgent's spec, merged over what the parameters above set, and winning: other features, overrides per component (nodeAgent, clusterAgent, clusterChecksRunner) and global settings, as Datadog documents for DatadogAgent v2alpha1. Keys are refused under global.credentials: use credentialsSecret
 	// +ui:advanced

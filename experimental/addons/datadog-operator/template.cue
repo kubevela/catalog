@@ -128,6 +128,7 @@ _agentSpec: {
 		clusterChecks: enabled:       *_features.clusterChecks | _
 		externalMetricsServer: {enabled: *_features.externalMetrics | _, useDatadogMetrics: *_features.externalMetrics | _}
 		autoscaling: workload: enabled: *_features.autoscaling | _
+		prometheusScrape: enabled:      *_features.prometheusScrape | _
 	}
 }
 if parameter.agentSpec != _|_ {

@@ -85,6 +85,7 @@ _defaultAgent: {
 			clusterChecks: enabled:         true
 			externalMetricsServer: {enabled: false, useDatadogMetrics: false}
 			autoscaling: workload: enabled: false
+			prometheusScrape: enabled:      false
 		} @exact()
 	}
 }
@@ -358,6 +359,7 @@ _defaultAgent: {
 		clusterChecks: enabled:         false
 		externalMetricsServer: {enabled: true, useDatadogMetrics: true}
 		autoscaling: workload: enabled: false
+		prometheusScrape: enabled:      false
 	}}]
 }
 
@@ -368,6 +370,17 @@ _defaultAgent: {
 		autoscaling: workload: enabled: true
 		admissionController: enabled: true
 	}}]
+}
+
+"prometheusScrape has the agent scrape whatever carries prometheus.io annotations": test.#AddonRender & {
+	addon: ".."
+	parameter: features: prometheusScrape: true
+	expect: components: "datadog-agent": properties: objects: [{spec: features: prometheusScrape: {enabled: true} @exact()}]
+}
+
+"prometheusScrape is off by default": test.#AddonRender & {
+	addon: ".."
+	expect: components: "datadog-agent": properties: objects: [{spec: features: prometheusScrape: {enabled: false} @exact()}]
 }
 
 "agentSpec is merged over what the parameters set, and wins": test.#AddonRender & {
