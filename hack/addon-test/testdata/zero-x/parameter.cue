@@ -2,6 +2,12 @@ parameter: {
 	// +usage=Chart version, exact or a range within one 0.x minor
 	// +ui:label=Version
 	version: *"0.10.7" | string
+	// +usage=Run a step of the addon's own once the chart is up
+	// +ui:label=After Ready
+	afterReady: *false | bool
+	// +usage=Place the chart's wait in the addon's own deploy steps, as an addon that skips a cluster at run time does
+	// +ui:label=Place the Wait
+	placeWait: *false | bool
 	// --- shared install parameters: synced from hack/addon-install/parameter.cue, do not edit ---
 // +usage=Install the chart. Set false for the definitions alone, beside a tool you already run another way
 // +ui:advanced

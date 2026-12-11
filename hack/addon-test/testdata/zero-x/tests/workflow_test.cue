@@ -7,11 +7,13 @@ _owners: {
 	properties: {check: "owners", installWith: string, namespace: "zero", charts: [{name: "zero", source: "zero", release: "zero"}]}
 }
 _deploy: {name: "deploy", type: "deploy", properties: policies: ["zero-x-components"]}
+_deployZero: {name: "deploy-zero", type: "deploy", properties: policies: ["zero-here"]}
+_up: {name: "zero-up", type: "suspend", properties: duration: "1s"}
 _ready: {
-	name:    "install-ready"
+	name:    *"install-ready" | string
 	type:    "zero-x-install-check"
 	timeout: "10m"
-	properties: {check: "ready", installWith: string, namespace: "zero", charts: [{name: "zero", source: "zero", release: "zero"}], policies: []}
+	properties: {check: "ready", installWith: string, namespace: "zero", charts: [{name: "zero", source: "zero", release: "zero"}], policies: *[] | [...string]}
 }
 
 "a fresh enable checks nothing else manages the release before it installs, and on vela waits for nothing more": test.#AddonRender & {
@@ -62,4 +64,44 @@ _ready: {
 		workflow?: _|_
 		policies: [{name: "zero-x-components"}] @contains() @not()
 	}
+}
+
+"a step after ready follows the deploy steps on vela, whose charts are up once they deploy": test.#AddonRender & {
+	addon: ".."
+	parameter: {version: "0.10.7", afterReady: true}
+	expect: application: spec: workflow: steps: [_owners, _deploy, _up] @exact()
+}
+
+"a step after ready follows the wait on flux": test.#AddonRender & {
+	addon: ".."
+	parameter: {version: "0.10.7", installWith: "flux", afterReady: true}
+	expect: application: spec: workflow: steps: [_owners, _deploy, _ready & {properties: installWith: "flux"}, _up] @exact()
+}
+
+"a step after ready follows the wait on argo": test.#AddonRender & {
+	addon: ".."
+	parameter: {version: "0.10.7", installWith: "argo", afterReady: true}
+	expect: application: spec: workflow: steps: [_owners, _deploy, _ready & {properties: installWith: "argo"}, _up] @exact()
+}
+
+"an addon placing the wait itself gets it where it puts it, for the policies it names, and none after its deploy steps": test.#AddonRender & {
+	addon: ".."
+	parameter: {version: "0.10.7", installWith: "argo", placeWait: true}
+	expect: application: spec: workflow: steps: [_owners & {properties: installWith: "argo"}, _deployZero, _ready & {
+		name: "ready-zero"
+		if:   "status[\"deploy-zero\"].succeeded"
+		properties: {installWith: "argo", policies: ["zero-here"]}
+	}] @exact()
+}
+
+"an addon placing the wait itself on flux, with a step after ready, runs that step after its own": test.#AddonRender & {
+	addon: ".."
+	parameter: {version: "0.10.7", installWith: "flux", placeWait: true, afterReady: true}
+	expect: application: spec: workflow: steps: [_owners, _deployZero, _ready & {name: "ready-zero", properties: installWith: "flux"}, _up] @exact()
+}
+
+"an addon placing the wait itself on vela gets no wait, as the deploy steps wait for the chart": test.#AddonRender & {
+	addon: ".."
+	parameter: {version: "0.10.7", placeWait: true}
+	expect: application: spec: workflow: steps: [_owners, _deployZero] @exact()
 }

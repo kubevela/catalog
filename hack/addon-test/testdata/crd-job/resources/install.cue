@@ -5,7 +5,7 @@
 // than one chart, and _install.crdJob where a Job applies the CRDs. It lists _install.components and _install.policies
 // in its Application's (by comprehension: addons compile without the CUE upgrade that allows list +). Installing a
 // chart, this sets the Application's workflow to _install.steps: the addon's own deploy steps go in
-// _install.deploySteps, never in its workflow.
+// _install.deploySteps, and those that need the charts up in _install.ready.after, never in its workflow.
 package main
 
 import (
@@ -320,7 +320,7 @@ _install: {
 
 	// The workflow: a check that nothing else manages the releases, where this install is new to them; the steps that
 	// apply the Application; then, on flux and argo, a wait until Flux or Argo CD has the charts up, which their
-	// HelmReleases and Applications, healthy once applied, don't give. Both checks are the step definition the addon
+	// HelmReleases and Applications, healthy once applied, don't give; then the addon's steps in ready.after. Both checks are the step definition the addon
 	// ships from hack/addon-install/check.cue, the one kind applied ahead of the Application.
 	//
 	// deploySteps, when the addon or its migrations set them, replace the default: a deploy step per topology policy
@@ -344,6 +344,32 @@ _install: {
 		if deploySteps == _|_ for t in Topologies {name: "deploy-\(t)", type: "deploy", properties: policies: [for o in Overrides {o}, t]},
 		if deploySteps == _|_ if len(Topologies) == 0 {name: "deploy", type: "deploy", properties: policies: Overrides},
 	]
+	// ready places the wait for the charts on flux and argo, and the addon's steps that need them up.
+	ready: {
+		// wait puts install-ready after the deploy steps. An addon whose deploy steps leave a cluster out at run time sets
+		// it false and places waitOn after each deploy itself, under the deploy's if.
+		wait: *true | bool
+		// waitOn is install-ready for the charts on the clusters the topology policies in policies place them on: one step
+		// on flux and argo, none on vela or with chartInstall false. (_install.ready.waitOn & {name: ..., policies: [...]}).steps
+		// places it.
+		waitOn: {
+			name: *"install-ready" | string
+			policies: [...string]
+			let Name = name
+			let Policies = policies
+			steps: [if parameter.chartInstall && _with != "vela" {
+				name: Name
+				type: Check
+				// Flux gives an install or upgrade 5 minutes, and installs the charts in order.
+				timeout: "\(5*(len(_charts)+1))m"
+				properties: {check: "ready", installWith: _with, namespace: NS, charts: Checked, policies: Policies}
+			}]
+		}
+		// after are the addon's own steps that need the charts up: after install-ready on flux and argo, after the deploy
+		// steps on vela, whose helmchart components wait for their charts. A step there waiting for the addon's own
+		// objects holds the addon's health until they are up.
+		after: *[] | [...{...}]
+	}
 	steps: [
 		if parameter.chartInstall && (First || Switched) {
 			name: "install-owners"
@@ -351,13 +377,8 @@ _install: {
 			properties: {check: "owners", installWith: _with, namespace: NS, repoURL: _chart.repoURL, charts: [for c in _charts {name: c.name, source: c.source, release: c.release, version: c.version, values: c.values, crds: !c.skipCRDs}]}
 		},
 		for s in _deploySteps {s},
-		if parameter.chartInstall && _with != "vela" {
-			name: "install-ready"
-			type: Check
-			// Flux gives an install or upgrade 5 minutes, and installs the charts in order.
-			timeout: "\(5*(len(_charts)+1))m"
-			properties: {check: "ready", installWith: _with, namespace: NS, charts: Checked, policies: topologies}
-		},
+		if ready.wait for s in (ready.waitOn & {policies: topologies}).steps {s},
+		for s in ready.after {s},
 	]
 	_ownComponents: {
 		name: Own
