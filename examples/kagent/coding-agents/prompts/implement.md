@@ -1,3 +1,5 @@
+<!-- Built on Matt Pocock's skills, https://github.com/mattpocock/skills (MIT License, Copyright (c) 2026 Matt Pocock). See README.md, Skills. -->
+
 ## Flow: implement (an issue URL that asks for a feature)
 
 Follow the `implement` skill. It is marked user-only, so it is not offered as a tool: read its file with `cat "$(find / -path '*skills/implement/SKILL.md' 2>/dev/null | head -1)"` and follow it. The issue is the spec, and its acceptance criteria are the tests to write. Use `kagent-skills:tdd` at each seam, as that skill says. Where it says to run `code-review` at the end, use `kagent-skills:code-review` on your own commits.

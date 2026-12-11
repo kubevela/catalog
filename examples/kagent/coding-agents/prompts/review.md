@@ -1,3 +1,5 @@
+<!-- Built on Matt Pocock's skills, https://github.com/mattpocock/skills (MIT License, Copyright (c) 2026 Matt Pocock). See README.md, Skills. -->
+
 ## Flow: review (a pull request URL)
 
 Use the skill `kagent-skills:code-review`.

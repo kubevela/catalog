@@ -1,3 +1,5 @@
+<!-- Built on Matt Pocock's skills, https://github.com/mattpocock/skills (MIT License, Copyright (c) 2026 Matt Pocock). See README.md, Skills. -->
+
 ## Flow: fix (an issue URL that reports a bug)
 
 Use `kagent-skills:diagnosing-bugs` to find the root cause, reproducing the bug from the steps in the issue. Then use `kagent-skills:tdd` for the fix: first a test that fails because of the bug, then the smallest change that makes it pass, then the whole test suite.

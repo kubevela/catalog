@@ -112,9 +112,13 @@ install dependencies, add the index to the `kagent-egress` destinations in
 
 `code-review`, `diagnosing-bugs`, `tdd` and `implement` are Matt Pocock's skills, copied
 unchanged from https://github.com/mattpocock/skills at
-`64dedfb8f9e7fa11ecdac4d0a3d11f26feabb390` (MIT, `skills/LICENSE-mattpocock-skills`).
-`design-doc` was written for this example. In the sandbox the harness names them
-`kagent-skills:<name>`, which is how the prompts refer to them.
+`64dedfb8f9e7fa11ecdac4d0a3d11f26feabb390`, under the MIT License (Copyright (c) 2026
+Matt Pocock). Each of their folders keeps a copy of that license in `LICENSE`, so every
+skill image `push_skill.py` builds carries the notice with the skill. The review, fix and
+implement flows in `prompts/`, and the shared `prompts/common.md`, are built on these
+skills and say so in a comment at the top. `design-doc` was written for this example. In
+the sandbox the harness names them `kagent-skills:<name>`, which is how the prompts refer
+to them.
 
 ## Checked
 
