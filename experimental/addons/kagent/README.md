@@ -80,26 +80,11 @@ Each writes one kagent `api.kagent.dev/v1alpha3` object, with parameters checked
 | `kagent-model` | component | ModelConfig; the API key only as a Secret reference | `Accepted` and `ResolvedRefs` True |
 | `kagent-mcp-server` | component | RemoteMCPServer reachable by URL | `Accepted=True` (tools listed) |
 | `kagent-harness` | component | Harness (`kagent`, `claude` or `codex`; no bring-your-own image) | always (no status) |
-| `kagent-egress` | trait on `kagent-agent` | EgressPolicy `<component>-egress`, added to the Agent's `egressPolicyRefs`; an ExternalSecret per credential taken from a store | every ExternalSecret `Ready=True` (always, with only existing Secrets) |
+| `kagent-egress` | trait on `kagent-agent` | EgressPolicy `<component>-egress`, added to the Agent's `egressPolicyRefs` | always (no status) |
 | `kagent-mcp-endpoint` | trait on `webservice` | RemoteMCPServer for the component's own Service | `Accepted=True` |
 | `kagent-worker` | trait on agent-substrate's `workerpool` | the labels kagent selects workers by, on the WorkerPool | the pool's own health |
 
 An Agent's Harness, AgentTemplates and EgressPolicies, and the Harness's WorkerPool, must be in the Agent's namespace, because kagent resolves those references only there. A ModelConfig or RemoteMCPServer in another namespace works only when its `allowedNamespaces` admits the Agent's namespace. The chart creates its Harnesses, WorkerPool and default ModelConfig only in `kagent`. So an Application in another namespace brings its own `kagent-harness`, a `workerpool` (agent-substrate 0.3.0 or later) with the `kagent-worker` trait, and a `kagent-model`. Without the trait the pool's workers start, but kagent places no agent on them.
-
-A credential that `kagent-egress` injects comes from a Secret in the Agent's namespace. Name one that exists with `secret`, or have External Secrets create it with `externalSecret`, which on EKS reads AWS Secrets Manager through a `SecretStore` or `ClusterSecretStore` (the External Secrets operator must be installed; the store is not created by the trait). For that destination the trait writes an ExternalSecret `<component>-egress-<index>` that syncs the secret into a Secret of the same name, and the EgressPolicy points at it:
-
-```yaml
-traits:
-  - type: kagent-egress
-    properties:
-      destinations:
-        - origin: https://api.github.com
-          prefix: "Bearer "
-          externalSecret:
-            store: {name: aws-secretsmanager}   # kind defaults to SecretStore
-            remoteKey: tenant-aiml-dev/github   # Secrets Manager secret name or ARN
-            property: token                     # key in a JSON secret; leave out for a plain string
-```
 
 The rules the CRDs enforce with CEL (one prompt source, one auth method, provider settings only for the selected provider, and others) are repeated in the definitions, so `vela dry-run` refuses a bad Application and gives the reason, for example `undefined field: "systemPrompt and systemPromptFrom cannot both be set"`. CUE cannot raise an error of its own, so a failed check looks up a field that does not exist, and the field name is the message.
 

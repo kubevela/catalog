@@ -1,1 +1,0 @@
-set secret or externalSecret, not both
