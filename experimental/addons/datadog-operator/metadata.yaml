@@ -1,0 +1,12 @@
+name: datadog-operator
+version: 1.0.0
+description: The Datadog Operator runs the Datadog Agent on every cluster and manages monitors, SLOs, dashboards, synthetic tests and more in Datadog from Kubernetes resources.
+icon: https://static.datadoghq.com/static/images/logos/_datadog_avatar.svg
+url: https://www.datadoghq.com
+
+tags:
+  - Non-CNCF
+  - Observability
+
+system:
+  vela: ">=1.12.0"
