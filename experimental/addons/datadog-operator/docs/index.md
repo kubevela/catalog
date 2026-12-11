@@ -230,6 +230,65 @@ traits:
           java: "1"
 ```
 
+## Logs and metrics from a workload
+
+The agent collects every container's logs (`features.logs`, on by default) and runs the checks it finds. Two traits
+shape what it collects from one workload.
+
+`instrumentation` writes the workload's DatadogInstrumentation, which Datadog recommends over annotations, and allows
+one per workload, so a workload's tracers, checks, OpenMetrics endpoints and log settings all go in it. Each `logs`
+entry takes `rules`, applied in order to every line before it leaves the node:
+
+| Rule | Does |
+| --- | --- |
+| `exclude` | drops lines matching `pattern` |
+| `include` | keeps only lines matching `pattern`; with several, a line must match every one |
+| `mask` | replaces each match of `pattern` with `replacement`, which may use the groups as `$1` |
+| `multiLine` | starts a new log at each line matching `pattern`, joining the lines after it, such as a stack trace |
+| `excludeTruncated` | drops lines the agent cut short for being too long |
+
+Patterns are Go regular expressions. `autoMultiLine` lets the agent find multi-line logs itself (on by default from
+Agent 7.82).
+
+```yaml
+traits:
+  - type: datadog-operator/v1alpha1/instrumentation
+    properties:
+      logs:
+        - source: python
+          rules:
+            - type: exclude
+              name: health-checks
+              pattern: GET /healthz
+      openmetrics:
+        - port: metrics
+          namespace: orders
+          metrics:
+            - orders_placed_total
+```
+
+`openmetrics` scrapes a Prometheus endpoint into Datadog, each kept metric as `<namespace>.<metric>`. A port given by
+name must be one the container declares, as a `webservice` port with a `name` is. Name the metrics to keep: each is
+a Datadog custom metric, so `.*` keeps them all, at a cost.
+
+For charts and workloads that already carry `prometheus.io/scrape: "true"`, `features.prometheusScrape` has the agent
+scrape all of them, at `prometheus.io/port` and `prometheus.io/path`. It is off by default, for the same cost.
+
+`collection` sets what the agent reads from the pods' annotations: `logs: false` or `metrics: false` keeps them out of
+Datadog, for the pods or, under `containers`, one container such as a proxy sidecar. `tags` adds tags to everything
+the pods send, and `configMode` picks how their tracers reach the agent (`hostip`, `service`, `socket` or `csi`).
+
+```yaml
+traits:
+  - type: datadog-operator/v1alpha1/collection
+    properties:
+      tags:
+        team: orders
+      containers:
+        - name: proxy
+          logs: false
+```
+
 ## Monitors and SLOs for a workload
 
 The `monitors` trait gives a workload the monitors most services want without writing a query, one DatadogMonitor

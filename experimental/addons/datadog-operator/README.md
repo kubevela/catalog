@@ -34,7 +34,8 @@ vela addon enable datadog-operator installWith=flux                       # thro
 | `datadog-operator/v1alpha1/monitors` | Trait | Preset and custom DatadogMonitors for the workload: restarts, CrashLoopBackOff, unavailable replicas, APM error rate and latency |
 | `datadog-operator/v1alpha1/slos` | Trait | Availability and latency DatadogSLOs for the workload's service, from its APM trace metrics |
 | `datadog-operator/v1alpha1/autoscaler` | Trait | A DatadogPodAutoscaler on the workload |
-| `datadog-operator/v1alpha1/instrumentation` | Trait | A DatadogInstrumentation: tracers, checks and logs for the workload |
+| `datadog-operator/v1alpha1/instrumentation` | Trait | A DatadogInstrumentation: tracers, checks, OpenMetrics endpoints, and logs with their filter rules for the workload |
+| `datadog-operator/v1alpha1/collection` | Trait | What the agent collects from the pods: logs and metrics on or off, per pod or container, extra tags, how pods reach the agent |
 | `datadog-operator/v1alpha1/uptime-check` | Trait | A Synthetic HTTP test of the component's endpoint |
 | `datadog-operator/v1alpha1/catalog` | Trait | The component as a Software Catalog service |
 
