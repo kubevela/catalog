@@ -2,8 +2,13 @@
 calls main() with its own directory.
 
 Render: <addon>/tests/render/<case>/app.yaml goes through `vela dry-run --offline` with
-every definition in the addon's definitions/, the addon's tests/fixtures/definitions
-and the definitions/ of the sibling addons passed as `also`. expected.yaml lists objects
+every definition in the addon's definitions/, the addon's tests/fixtures/definitions,
+the definitions/ of the sibling addons passed as `also`, and the KubeVela built-ins the
+cases use (webservice, for example). `vela dry-run --offline` knows no definition it is
+not given, so every component, trait, policy and workflow-step type the cases name that
+none of those directories defines is fetched from kubevela's vela-templates at the tag
+of the installed vela CLI, and cached in ~/.cache/kubevela-definition-tests/<version>/:
+the tests use the stock definitions, not copies. expected.yaml lists objects
 the output has to contain (each expected key and value present; lists compared item by
 item). A case with error.txt instead has to fail, and the error has to contain each of its
 lines.
@@ -17,13 +22,20 @@ Run an addon's tests: uv run --no-project --with pyyaml python3 <addon>/tests/ru
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 
 import yaml
 
+VELA_TEMPLATES = (
+    "https://raw.githubusercontent.com/kubevela/kubevela/v{version}"
+    "/vela-templates/definitions/internal/{kind}/{name}.cue"
+)
 ENV = {**os.environ, "KUBECONFIG": "/dev/null"}
 
 
@@ -84,6 +96,69 @@ def definitions_dir(tmp, sources):
                 raise ValueError(f"two definitions files named {name}")
             shutil.copy(os.path.join(src, name), tmp)
     return tmp
+
+
+def vela_cli_version():
+    out = subprocess.run(["vela", "version"], capture_output=True, text=True, env=ENV).stdout
+    match = re.search(r"CLI Version:\s*v?(\S+)", out)
+    if not match:
+        raise SystemExit(f"cannot read the vela CLI version from `vela version`:\n{out}")
+    return match.group(1)
+
+
+DEFINITION_NAME = re.compile(r'^"?([a-z0-9][a-z0-9-]*)"?:\s*\{', re.MULTILINE)
+
+
+def defined_names(sources):
+    """Names of the definitions in the source directories (top-level keys, not template)."""
+    names = set()
+    for src in sources:
+        for name in os.listdir(src) if os.path.isdir(src) else []:
+            if name.endswith(".cue"):
+                with open(os.path.join(src, name)) as f:
+                    names.update(DEFINITION_NAME.findall(f.read()))
+    return names - {"template"}
+
+
+def used_types(render_root):
+    """(kind, type) of every component, trait, policy and workflow step the cases name."""
+    used = set()
+    for case in os.listdir(render_root) if os.path.isdir(render_root) else []:
+        path = os.path.join(render_root, case, "app.yaml")
+        if not os.path.exists(path):
+            continue
+        with open(path) as f:
+            spec = (yaml.safe_load(f) or {}).get("spec", {})
+        for component in spec.get("components", []):
+            used.add(("component", component["type"]))
+            used.update(("trait", trait["type"]) for trait in component.get("traits", []))
+        used.update(("policy", policy["type"]) for policy in spec.get("policies", []))
+        used.update(("workflowstep", step["type"]) for step in spec.get("workflow", {}).get("steps", []))
+    return used
+
+
+def builtin_definitions(needed):
+    """Directory holding the KubeVela built-in definitions in needed, (kind, name) pairs,
+    as shipped with the installed vela CLI's version. Fetched once, then read from the
+    cache."""
+    version = vela_cli_version()
+    cache = os.path.join(os.path.expanduser("~"), ".cache", "kubevela-definition-tests", version)
+    os.makedirs(cache, exist_ok=True)
+    for kind, name in sorted(needed):
+        path = os.path.join(cache, f"{name}.cue")
+        if os.path.exists(path):
+            continue
+        url = VELA_TEMPLATES.format(version=version, kind=kind, name=name)
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                body = response.read()
+        except urllib.error.HTTPError as e:
+            raise SystemExit(f"{kind} {name} is not defined here, and not a KubeVela {version} built-in: {url}: {e}")
+        except urllib.error.URLError as e:
+            raise SystemExit(f"fetching built-in {kind} {name} (it is cached after the first run): {e}")
+        with open(path, "wb") as f:
+            f.write(body)
+    return cache
 
 
 def run_render(case_dir, sources):
@@ -166,10 +241,14 @@ def main(addon_dir, also=()):
     defs = os.path.join(addon_dir, "definitions")
     sources = [defs, os.path.join(here, "fixtures", "definitions")]
     sources += [os.path.join(os.path.dirname(addon_dir), name, "definitions") for name in also]
+    render_root = os.path.join(here, "render")
+    defined = defined_names(sources)
+    builtins = {(kind, name) for kind, name in used_types(render_root) if name not in defined}
+    if builtins:
+        sources.append(builtin_definitions(builtins))
     only = sys.argv[1] if len(sys.argv) > 1 else ""
     failures = 0
     total = 0
-    render_root = os.path.join(here, "render")
     for name in sorted(os.listdir(render_root)) if os.path.isdir(render_root) else []:
         if only not in f"render/{name}":
             continue

@@ -80,11 +80,26 @@ Each writes one kagent `api.kagent.dev/v1alpha3` object, with parameters checked
 | `kagent-model` | component | ModelConfig; the API key only as a Secret reference | `Accepted` and `ResolvedRefs` True |
 | `kagent-mcp-server` | component | RemoteMCPServer reachable by URL | `Accepted=True` (tools listed) |
 | `kagent-harness` | component | Harness (`kagent`, `claude` or `codex`; no bring-your-own image) | always (no status) |
-| `kagent-egress` | trait on `kagent-agent` | EgressPolicy `<component>-egress`, added to the Agent's `egressPolicyRefs` | always (no status) |
+| `kagent-egress` | trait on `kagent-agent` | EgressPolicy `<component>-egress`, added to the Agent's `egressPolicyRefs`; an ExternalSecret per credential taken from a store | every ExternalSecret `Ready=True` (always, with only existing Secrets) |
 | `kagent-mcp-endpoint` | trait on `webservice` | RemoteMCPServer for the component's own Service | `Accepted=True` |
 | `kagent-worker` | trait on agent-substrate's `workerpool` | the labels kagent selects workers by, on the WorkerPool | the pool's own health |
 
 An Agent's Harness, AgentTemplates and EgressPolicies, and the Harness's WorkerPool, must be in the Agent's namespace, because kagent resolves those references only there. A ModelConfig or RemoteMCPServer in another namespace works only when its `allowedNamespaces` admits the Agent's namespace. The chart creates its Harnesses, WorkerPool and default ModelConfig only in `kagent`. So an Application in another namespace brings its own `kagent-harness`, a `workerpool` (agent-substrate 0.3.0 or later) with the `kagent-worker` trait, and a `kagent-model`. Without the trait the pool's workers start, but kagent places no agent on them.
+
+A credential that `kagent-egress` injects comes from a Secret in the Agent's namespace. Name one that exists with `secret`, or have External Secrets create it with `externalSecret`, which on EKS reads AWS Secrets Manager through a `SecretStore` or `ClusterSecretStore` (the External Secrets operator must be installed; the store is not created by the trait). For that destination the trait writes an ExternalSecret `<component>-egress-<index>` that syncs the secret into a Secret of the same name, and the EgressPolicy points at it:
+
+```yaml
+traits:
+  - type: kagent-egress
+    properties:
+      destinations:
+        - origin: https://api.github.com
+          prefix: "Bearer "
+          externalSecret:
+            store: {name: aws-secretsmanager}   # kind defaults to SecretStore
+            remoteKey: tenant-aiml-dev/github   # Secrets Manager secret name or ARN
+            property: token                     # key in a JSON secret; leave out for a plain string
+```
 
 The rules the CRDs enforce with CEL (one prompt source, one auth method, provider settings only for the selected provider, and others) are repeated in the definitions, so `vela dry-run` refuses a bad Application and gives the reason, for example `undefined field: "systemPrompt and systemPromptFrom cannot both be set"`. CUE cannot raise an error of its own, so a failed check looks up a field that does not exist, and the field name is the message.
 
@@ -94,7 +109,7 @@ The rules the CRDs enforce with CEL (one prompt source, one auth method, provide
 uv run --no-project --with pyyaml python3 tests/run_tests.py [filter]
 ```
 
-`tests/render/<case>/app.yaml` goes through `vela dry-run --offline` with this addon's definitions and agent-substrate's (for `kagent-worker` on a `workerpool`). The output has to contain `expected.yaml`, or the run has to fail with each line of `error.txt`. `tests/health/*.yaml` evaluates a definition's `healthPolicy` with `cue` against a status, and its `customStatus` message when the case gives one. The runner is [`hack/addons/definition-tests/definition_tests.py`](../../../hack/addons/definition-tests/definition_tests.py). These tests prove the templates and the CUE-side checks. Admission (the CRDs' own CEL) and the controller are not exercised.
+`tests/render/<case>/app.yaml` goes through `vela dry-run --offline` with this addon's definitions, agent-substrate's (for `kagent-worker` on a `workerpool`) and KubeVela's stock `webservice` (for `kagent-mcp-endpoint`). The offline dry-run knows only the definitions it is given, so the runner downloads `webservice` from kubevela's `vela-templates` at the installed vela CLI's version and caches it; the first run needs network. The output has to contain `expected.yaml`, or the run has to fail with each line of `error.txt`. `tests/health/*.yaml` evaluates a definition's `healthPolicy` with `cue` against a status, and its `customStatus` message when the case gives one. The runner is [`hack/addons/definition-tests/definition_tests.py`](../../../hack/addons/definition-tests/definition_tests.py). These tests prove the templates and the CUE-side checks. Admission (the CRDs' own CEL) and the controller are not exercised.
 
 Checked on a cluster on 2026-12-07 (EKS, Kubernetes 1.37, KubeVela 1.12.0-alpha.3, both addons 0.3.0). One Application in `kagent` with all eight definitions reached `running`. Every component's health message matched its `customStatus`: WorkerPool `1/1 workers ready`, ModelConfig `Accepted=True ResolvedRefs=True`, Agent `Ready=True ActorTemplate golden snapshot is ready` (with a `kagent-egress` EgressPolicy), and a `webservice` with `kagent-mcp-endpoint` whose RemoteMCPServer was Accepted with 126 tools discovered. For three error cases (two auth methods, two prompts, memory on a claude harness), the raw CR was also rejected by the CRD's CEL on `kubectl apply --dry-run=server`. For the harness case CEL gives a different message, about setting exactly one of `kagent`, `codex`, `claude` and `byo`. No model call was made; the model key was a placeholder.
 

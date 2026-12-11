@@ -1,0 +1,24 @@
+count: 3
+objects:
+  - kind: Agent
+    metadata: {name: sre}
+    spec:
+      egressPolicyRefs: [{name: sre-egress}]
+  - apiVersion: api.kagent.dev/v1alpha3
+    kind: EgressPolicy
+    metadata: {name: sre-egress, namespace: kagent}
+    spec:
+      destinations:
+        - origin: http://gwcp-tools.gwcp.svc.cluster.local:8080
+        - origin: https://api.github.com
+          authentication: {header: Authorization, prefix: "Bearer ", secretKeyRef: {name: sre-egress-1, key: credential}}
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata: {name: sre-egress-1, namespace: kagent}
+    spec:
+      refreshInterval: 1h
+      secretStoreRef: {name: aws-secretsmanager, kind: SecretStore}
+      target: {name: sre-egress-1, creationPolicy: Owner}
+      data:
+        - secretKey: credential
+          remoteRef: {key: tenant-aiml-dev/github, property: token}

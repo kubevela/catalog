@@ -1,0 +1,19 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: sre
+      type: kagent-agent
+      properties: {harness: gwcp}
+      traits:
+        - type: kagent-egress
+          properties:
+            destinations:
+              - origin: http://gwcp-tools.gwcp.svc.cluster.local:8080
+              - origin: https://api.github.com
+                prefix: "Bearer "
+                externalSecret:
+                  store: {name: aws-secretsmanager}
+                  remoteKey: tenant-aiml-dev/github
+                  property: token
