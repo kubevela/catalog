@@ -120,8 +120,9 @@ injector adds a `daprd` container to the app's pods, which loads the store when 
 healthy once the Component exists, and the trait's status names the app id and the port Dapr reaches it on.
 
 Components for every stable and beta building block have a definition each, their fields typed from components-contrib's
-schema for the Dapr version the addon installs, so a mistyped field or a missing required one is refused before
-anything is applied:
+schema for Dapr 1.19.3, the addon's default `version`, so a mistyped field or a missing required one is refused before
+anything is applied. With `version` on 1.17 or 1.18, a field added since is accepted, and the older Dapr doesn't read
+it:
 
 | Definition | Type | What it is |
 | --- | --- | --- |
