@@ -1,0 +1,101 @@
+# K8s SRE agent with human approval for write operations.
+#
+# Source: https://maniak.io/articles/2026-11-24-kagent-k8s-sre-agent-human-approval-agent-substrate/
+#
+# This Application uses the component and trait definitions installed by the
+# agent-substrate and kagent addons. It deploys a single Agent that may read
+# cluster state freely but requires explicit approval before scaling or rolling
+# out a workload.
+#
+# Prerequisites
+# -------------
+# 1. Enable the addons (from the catalog root):
+#      vela addon enable ./experimental/addons/agent-substrate
+#      vela addon enable ./experimental/addons/kagent
+#
+# 2. Provide a model API key. Two options:
+#
+#    Option A — Anthropic (Claude):
+#      kubectl create secret generic kagent-anthropic -n kagent \
+#        --from-literal=ANTHROPIC_API_KEY=sk-ant-...
+#    Then uncomment the sre-model component and change model.name below.
+#
+#    Option B — OpenAI (default-model-config already installed):
+#      kubectl create secret generic kagent-provider-values -n vela-system \
+#        --from-file=values.yaml=provider-values.yaml
+#    where provider-values.yaml contains:  providers.openAI.apiKey: "sk-..."
+#
+# Apply
+# -----
+#   vela up -f examples/kagent/k8s-sre-agent.yaml
+#   vela status k8s-sre-agent -n kagent --tree
+#
+# Test
+# ----
+# Create a broken deployment, then open the kagent UI (kagent dashboard):
+#   kubectl create deployment broken-demo --image=nginx:this-tag-does-not-exist
+#   # Ask: "Are any pods in the default namespace unhealthy?"
+#   # Ask: "Scale the kagent-ui deployment to 2 replicas."  → approve the tool call
+#   # Ask: "Scale the kagent-ui deployment to 5 replicas."  → reject the tool call
+#
+# Clean up
+# --------
+#   vela delete k8s-sre-agent -n kagent
+#   kubectl delete deployment broken-demo
+#   kubectl scale deployment kagent-ui -n kagent --replicas=1
+---
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: k8s-sre-agent
+  namespace: kagent
+spec:
+  components:
+    - name: sre-model
+      type: kagent-model
+      properties:
+        provider: Anthropic
+        model: claude-haiku-4-5
+        apiKey:
+          secret: kagent-anthropic
+          key: ANTHROPIC_API_KEY
+        anthropic:
+          promptCaching: true
+
+    - name: k8s-sre
+      type: kagent-agent
+      properties:
+        # kagent-default is the only harness that supports splitting one MCP
+        # server into a read set and an approval-gated write set.
+        harness: kagent-default
+        description: "Kubernetes SRE that investigates before it acts"
+        model:
+          name: sre-model
+        systemPrompt: |-
+          You are a Kubernetes site reliability engineer.
+          Investigate with your read-only tools before you suggest a change.
+          Explain what you found, then propose the smallest fix.
+          Never guess. When the tools cannot answer, say so.
+        mcpServers:
+          # Read-only tools — no approval required.
+          - name: kagent-tool-server
+            tools:
+              - k8s_get_resources
+              - k8s_describe_resource
+              - k8s_get_resource_yaml
+              - k8s_get_events
+              - k8s_get_pod_logs
+              - k8s_get_available_api_resources
+              - k8s_check_service_connectivity
+          # Write tools — the agent pauses and waits for a human to approve
+          # each call. Agent Substrate snapshots the sandbox while it waits,
+          # so the worker is free and the approval can come hours later.
+          - name: kagent-tool-server
+            tools:
+              - k8s_apply_manifest
+              - k8s_patch_resource
+              - k8s_create_resource
+              - k8s_delete_resource
+              - k8s_scale
+              - k8s_rollout
+            requireApproval: true

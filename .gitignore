@@ -35,3 +35,6 @@ tmp/
 
 # addon e2e testdata, only used by CI check
 test/e2e-test/addon/testdata/
+
+# API keys
+.ant.key
