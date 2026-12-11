@@ -71,10 +71,12 @@ _secretSource: {
 // which the chart never reads. A Secret made in vela-system later replaces it once the addon's workflow is restarted.
 //
 // #app names the addon's Application, whose workflow that restart runs; it differs from addon-<#name> where an addon
-// makes more than one copy.
+// makes more than one copy. #chartRole names the chart's Role and its RoleBinding, which own the copy; it differs from
+// the access Role's name, <#name>-admin-copy, where the chart's namespace is vela-system.
 _secretCopy: {
 	#name:      string
 	#app:       *"addon-\(#name)" | string
+	#chartRole: *N | string
 	#namespace: string
 	#secret:    string
 	#on:        bool
@@ -160,7 +162,7 @@ _secretCopy: {
 				{name: "HOME", value: "/tmp"},
 				{name: "SECRET", value: #secret},
 				{name: "NAMESPACE", value: #namespace},
-				{name: "ROLE", value: N},
+				{name: "ROLE", value: #chartRole},
 				{name: "KEYS", value: strings.Join(#keys, " ")},
 				if #generate != _|_ {name: "OUT", value: "/generated"},
 			]
@@ -200,17 +202,17 @@ _secretCopy: {
 		chartObjects: [{
 			apiVersion: "rbac.authorization.k8s.io/v1"
 			kind:       "Role"
-			metadata: name: N
+			metadata: name: #chartRole
 			rules: [
 				{apiGroups: [""], resources: ["secrets"], resourceNames: [#secret, if #generate != _|_ {"\(#secret)-generated"}], verbs: ["get", "update", "patch"]},
 				{apiGroups: [""], resources: ["secrets"], verbs: ["create"]},
-				{apiGroups: ["rbac.authorization.k8s.io"], resources: ["roles"], resourceNames: [N], verbs: ["get"]},
+				{apiGroups: ["rbac.authorization.k8s.io"], resources: ["roles"], resourceNames: [#chartRole], verbs: ["get"]},
 			]
 		}, {
 			apiVersion: "rbac.authorization.k8s.io/v1"
 			kind:       "RoleBinding"
-			metadata: name: N
-			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: N}
+			metadata: name: #chartRole
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: #chartRole}
 			subjects: [{kind: "ServiceAccount", name: N, namespace: "vela-system"}]
 		}]
 		components: [{

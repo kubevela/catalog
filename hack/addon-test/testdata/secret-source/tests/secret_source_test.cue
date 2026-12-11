@@ -133,6 +133,37 @@ _es: {
 	}
 }
 
+"a copy in vela-system names the chart's Role apart from its access Role, and owns the Secret by it": test.#AddonRender & {
+	addon: ".."
+	expect: components: {
+		"widget-agent-admin-copy-access": properties: objects: [
+			{kind: "ServiceAccount", metadata: {name: "widget-agent-admin-copy", namespace: "vela-system"}},
+			{kind: "Role", metadata: {name: "widget-agent-admin-copy", namespace: "vela-system"}},
+			{kind: "RoleBinding", metadata: {name: "widget-agent-admin-copy", namespace: "vela-system"}, roleRef: name: "widget-agent-admin-copy"},
+		] @exact()
+		"widget-copy-roles": properties: objects: [_, _, {
+			kind: "Role"
+			metadata: {name: "widget-agent-admin-copy-chart", namespace: "vela-system"} @exact()
+			rules: [
+				{resourceNames: ["widget-agent"], verbs: ["get", "update", "patch"]},
+				{verbs: ["create"]},
+				{resources: ["roles"], resourceNames: ["widget-agent-admin-copy-chart"], verbs: ["get"]},
+			] @exact()
+		}, {
+			kind: "RoleBinding"
+			metadata: {name: "widget-agent-admin-copy-chart", namespace: "vela-system"} @exact()
+			roleRef: name: "widget-agent-admin-copy-chart"
+			subjects: [{kind: "ServiceAccount", name: "widget-agent-admin-copy", namespace: "vela-system"}] @exact()
+		}] @exact()
+	}
+	expect: application: spec: components: [{
+		name: =~"^widget-agent-admin-copy-[0-9a-f]{10}$"
+		dependsOn: ["widget-agent-admin-copy-access"] @exact()
+		properties: env: [_, _, {name: "NAMESPACE", value: "vela-system"}, {name: "ROLE", value: "widget-agent-admin-copy-chart"}, _] @exact()
+		traits: [{type: "service-account", properties: name: "widget-agent-admin-copy"}, _]
+	}] @contains()
+}
+
 "external-secrets makes no copy": test.#AddonRender & {
 	addon: ".."
 	parameter: _es

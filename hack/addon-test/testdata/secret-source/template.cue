@@ -29,6 +29,8 @@ _agentCopy: _secretCopy & {
 	#on:        parameter.secretSource == "config"
 	#keys: ["token"]
 	#app: "addon-widget"
+	// The chart's Role sits beside the copy's access Role in vela-system, so it takes another name.
+	#chartRole: "widget-agent-admin-copy-chart"
 }
 
 output: {
