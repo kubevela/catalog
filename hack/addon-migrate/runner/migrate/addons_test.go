@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,10 +43,25 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
-// addonEntries reads addons/<addon>/migrations as hack/addon-migrate/sync.sh writes it into the ConfigMap's data.
+// catalogRoot is the catalog checkout these tests run in.
+var catalogRoot = filepath.Join("..", "..", "..", "..")
+
+// addonMigrationsDir finds an addon's migrations under root: addons/<addon>/migrations, or
+// experimental/addons/<addon>/migrations for an addon not yet verified.
+func addonMigrationsDir(root, addon string) (string, error) {
+	for _, d := range []string{filepath.Join(root, "addons", addon, "migrations"), filepath.Join(root, "experimental", "addons", addon, "migrations")} {
+		if info, err := os.Stat(d); err == nil && info.IsDir() {
+			return d, nil
+		}
+	}
+	return "", fmt.Errorf("no migrations for addon %s in addons/ or experimental/addons/", addon)
+}
+
+// addonEntries reads an addon's migrations as hack/addon-migrate/sync.sh writes them into the ConfigMap's data.
 func addonEntries(t *testing.T, addon string) map[string]string {
 	t.Helper()
-	dir := filepath.Join("..", "..", "..", "..", "addons", addon, "migrations")
+	dir, err := addonMigrationsDir(catalogRoot, addon)
+	require.NoError(t, err)
 	files, err := os.ReadDir(dir)
 	require.NoError(t, err)
 	names := map[string]bool{}
@@ -231,4 +247,19 @@ func migrationBlock(t *testing.T, addon string) string {
 	end := strings.Index(s, "// --- end migrations ---")
 	require.True(t, begin >= 0 && end > begin, "%s/parameter.cue has the migrations markers", addon)
 	return s[begin:end]
+}
+
+func TestAddonMigrationsDir(t *testing.T) {
+	root := t.TempDir()
+	for _, d := range []string{"addons/verified/migrations", "experimental/addons/trial/migrations", "experimental/addons/verified/migrations"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(root, d), 0o755))
+	}
+	dir, err := addonMigrationsDir(root, "verified")
+	require.NoError(t, err)
+	require.Equal(t, filepath.Join(root, "addons", "verified", "migrations"), dir, "a verified addon's own, before an experimental one of its name")
+	dir, err = addonMigrationsDir(root, "trial")
+	require.NoError(t, err)
+	require.Equal(t, filepath.Join(root, "experimental", "addons", "trial", "migrations"), dir)
+	_, err = addonMigrationsDir(root, "missing")
+	require.ErrorContains(t, err, "no migrations for addon missing in addons/ or experimental/addons/")
 }
