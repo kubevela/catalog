@@ -12,13 +12,15 @@ _job: {
 	}
 	traits: [{type: "service-account", properties: name: "widget-crds"}, {
 		type: "json-patch"
-		properties: operations: [
-			{path: "/spec/backoffLimit", value: 1000},
-			{path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}},
-			{path: "/spec/template/spec/containers/0/securityContext", value: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}},
-			{path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: {}}]},
-			{path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
-		] @exact()
+		properties: {
+			operations: [
+				{path: "/spec/backoffLimit", value: 1000},
+				{path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}},
+				{path: "/spec/template/spec/containers/0/securityContext", value: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}},
+				{path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: {}}]},
+				{path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
+			] @exact()
+		}
 	}] @exact()
 }
 
@@ -38,17 +40,21 @@ _crdRule: {apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefin
 		}
 		application: spec: {
 			components: [_job & {
-				properties: env: [
-					{name: "HOME", value: "/tmp"},
-					{name: "CRDS", value: "https://widgets.example.com/releases/v1.3.0/crds/widgets.yaml https://widgets.example.com/releases/v1.3.0/crds/gadgets.yaml"},
-					{name: "FIELD_MANAGER", value: "widget-addon"},
-				] @exact()
+				properties: {
+					env: [
+						{name: "HOME", value: "/tmp"},
+						{name: "CRDS", value: "https://widgets.example.com/releases/v1.3.0/crds/widgets.yaml https://widgets.example.com/releases/v1.3.0/crds/gadgets.yaml"},
+						{name: "FIELD_MANAGER", value: "widget-addon"},
+					] @exact()
+				}
 			}] @contains()
 			policies: [{
 				name: "widget-crds-clean-up"
 				type: "garbage-collect"
 				// The Job being replaced is an earlier version's, so by type, not name, or its pods are orphaned.
-				properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}] @exact()
+				properties: {
+					rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}] @exact()
+				}
 			}] @contains()
 		}
 	}
@@ -56,58 +62,70 @@ _crdRule: {apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefin
 
 "the CRDs Job downloads every manifest before it applies any": test.#AddonRender & {
 	addon: ".."
-	expect: application: spec: components: [_job & {
-		properties: cmd: [_, _, =~"(?s)set -eu.*for url in \\$CRDS.*curl -fsSL \"\\$url\".*done\nkubectl apply"]
-	}] @contains()
+	expect: application: spec: {
+		components: [_job & {
+			properties: cmd: [_, _, =~"(?s)set -eu.*for url in \\$CRDS.*curl -fsSL \"\\$url\".*done\nkubectl apply"]
+		}] @contains()
+	}
 }
 
 "the CRDs Job's account may touch CustomResourceDefinitions only": test.#AddonRender & {
 	addon: ".."
 	expect: components: "widget-crds-access": {
 		type: "k8s-objects"
-		properties: objects: [{
-			apiVersion: "v1"
-			kind:       "ServiceAccount"
-			metadata: {name: "widget-crds", namespace: "vela-system"}
-		}, {
-			kind: "ClusterRole"
-			metadata: name: "widget-crds"
-			rules: [_crdRule] @exact()
-		}, {
-			kind: "ClusterRoleBinding"
-			metadata: name: "widget-crds"
-			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: "widget-crds"}
-			subjects: [{kind: "ServiceAccount", name: "widget-crds", namespace: "vela-system"}]
-		}] @exact()
+		properties: {
+			objects: [{
+				apiVersion: "v1"
+				kind:       "ServiceAccount"
+				metadata: {name: "widget-crds", namespace: "vela-system"}
+			}, {
+				kind: "ClusterRole"
+				metadata: name: "widget-crds"
+				rules: [_crdRule] @exact()
+			}, {
+				kind: "ClusterRoleBinding"
+				metadata: name: "widget-crds"
+				roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: "widget-crds"}
+				subjects: [{kind: "ServiceAccount", name: "widget-crds", namespace: "vela-system"}]
+			}] @exact()
+		}
 	}
 }
 
 "another version applies its own manifests": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "1.4.1"
-	expect: application: spec: components: [_job & {
-		properties: env: [_, {name: "CRDS", value: =~"/v1\\.4\\.1/crds/widgets\\.yaml .*/v1\\.4\\.1/crds/gadgets\\.yaml$"}, _]
-	}] @contains()
+	expect: application: spec: {
+		components: [_job & {
+			properties: env: [_, {name: "CRDS", value: =~"/v1\\.4\\.1/crds/widgets\\.yaml .*/v1\\.4\\.1/crds/gadgets\\.yaml$"}, _]
+		}] @contains()
+	}
 }
 
 "fieldManager names who owns what the Job applies": test.#AddonRender & {
 	addon: ".."
 	parameter: fieldManager: "widgets"
-	expect: application: spec: components: [_job & {
-		properties: env: [_, _, {name: "FIELD_MANAGER", value: "widgets"}] @exact()
-	}] @contains()
+	expect: application: spec: {
+		components: [_job & {
+			properties: {
+				env: [_, _, {name: "FIELD_MANAGER", value: "widgets"}] @exact()
+			}
+		}] @contains()
+	}
 }
 
 "more script runs after the CRDs, with its own env and rules": test.#AddonRender & {
 	addon: ".."
 	parameter: extra: true
 	expect: {
-		application: spec: components: [_job & {
-			properties: {
-				cmd: [_, _, =~"(?s)-f /tmp/crds/\nkubectl get crd widgets.example.com -o name >/tmp/seen$"]
-				env: [{name: "HOME"}, {name: "CRDS"}, {name: "FIELD_MANAGER"}, {name: "EXTRA", value: "yes"}] @exact()
-			}
-		}] @contains()
+		application: spec: {
+			components: [_job & {
+				properties: {
+					cmd: [_, _, =~"(?s)-f /tmp/crds/\nkubectl get crd widgets.example.com -o name >/tmp/seen$"]
+					env: [{name: "HOME"}, {name: "CRDS"}, {name: "FIELD_MANAGER"}, {name: "EXTRA", value: "yes"}] @exact()
+				}
+			}] @contains()
+		}
 		components: "widget-crds-access": properties: objects: [_, {
 			kind: "ClusterRole"
 			rules: [_crdRule, {apiGroups: ["example.com"], resources: ["widgets"], verbs: ["list"]}] @exact()
@@ -122,12 +140,16 @@ _crdRule: {apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefin
 		components: widget: {
 			type: "k8s-objects"
 			dependsOn: [=~"^widget-crds-[0-9a-f]{10}$"] @exact()
-			properties: objects: [{kind: "HelmRepository"}, {
-				kind: "HelmRelease"
-				spec: {install: crds: "Skip", upgrade: crds: "Skip"}
-			}] @exact()
+			properties: {
+				objects: [{kind: "HelmRepository"}, {
+					kind: "HelmRelease"
+					spec: {install: crds: "Skip", upgrade: crds: "Skip"}
+				}] @exact()
+			}
 		}
-		application: spec: components: [_job] @contains()
+		application: spec: {
+			components: [_job] @contains()
+		}
 	}
 }
 
@@ -137,9 +159,13 @@ _crdRule: {apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefin
 	expect: {
 		components: widget: {
 			dependsOn: [=~"^widget-crds-[0-9a-f]{10}$"] @exact()
-			properties: objects: [{kind: "Application", spec: source: helm: skipCrds: true}] @exact()
+			properties: {
+				objects: [{kind: "Application", spec: source: helm: skipCrds: true}] @exact()
+			}
 		}
-		application: spec: components: [_job] @contains()
+		application: spec: {
+			components: [_job] @contains()
+		}
 	}
 }
 
@@ -155,7 +181,9 @@ _crdRule: {apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefin
 			dependsOn: [=~"^widget-crds-[0-9a-f]{10}$", "widget"] @exact()
 			properties: options: includeCRDs: false
 		}
-		application: spec: components: [_job] @contains()
+		application: spec: {
+			components: [_job] @contains()
+		}
 	}
 }
 
@@ -187,5 +215,72 @@ _crdRule: {apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefin
 		}
 		components: "widget-crds-access"?: _|_
 		components: widget?:               _|_
+	}
+}
+
+"chartsAfter: the chart waits for the addon's own component, which goes after it on disable": test.#AddonRender & {
+	addon: ".."
+	parameter: owner: true
+	expect: {
+		components: widget: {
+			type: "helmchart"
+			dependsOn: [=~"^widget-crds-[0-9a-f]{10}$", "widget-owner"] @exact()
+		}
+		components: "widget-owner": type: "k8s-objects"
+		application: spec: {
+			policies: [{
+				name: "widget-keep-crds"
+				type: "garbage-collect"
+				properties: {
+					order: "dependency"
+					rules: [{selector: {componentNames: ["widget"], resourceTypes: ["CustomResourceDefinition"]}, strategy: "never"}]
+				} @exact()
+			}] @contains()
+		}
+	}
+}
+
+"chartsAfter: a chart that waits for another waits for the component through it": test.#AddonRender & {
+	addon: ".."
+	parameter: {owner: true, twoCharts: true}
+	expect: components: {
+		widget: {
+			dependsOn: [=~"^widget-crds-[0-9a-f]{10}$", "widget-owner"] @exact()
+		}
+		"widget-extras": {
+			dependsOn: [=~"^widget-crds-[0-9a-f]{10}$", "widget"] @exact()
+		}
+	}
+}
+
+for w in ["flux", "argo"] {
+	"chartsAfter on \(w): the installer's component waits for it, and goes first on disable": test.#AddonRender & {
+		addon: ".."
+		parameter: {owner: true, installWith: w}
+		expect: {
+			components: widget: {
+				type: "k8s-objects"
+				dependsOn: [=~"^widget-crds-[0-9a-f]{10}$", "widget-owner"] @exact()
+			}
+			application: spec: {
+				policies: [{name: "widget-gc-order", type: "garbage-collect", properties: {order: "dependency"} @exact()}] @contains()
+			}
+		}
+	}
+}
+
+for w in ["vela", "flux", "argo"] {
+	"without chartsAfter on \(w), nothing waits beyond the CRDs and garbage collection keeps no order": test.#AddonRender & {
+		addon: ".."
+		parameter: installWith: w
+		expect: {
+			components: widget: {
+				dependsOn: [=~"^widget-crds-[0-9a-f]{10}$"] @exact()
+			}
+			components: "widget-owner"?: _|_
+			application: spec: {
+				policies: [{type: "garbage-collect", properties: order: _}] @contains() @not()
+			}
+		}
 	}
 }

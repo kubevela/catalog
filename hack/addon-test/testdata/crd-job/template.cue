@@ -1,6 +1,7 @@
 package main
 
-// A chart whose CRDs come from manifests applied by the CRDs Job, as one chart or two, with or without more script.
+// A chart whose CRDs come from manifests applied by the CRDs Job, as one chart or two, with or without more script,
+// and with or without a component of the addon's own that the charts wait for.
 _install: {
 	name:      "widget"
 	namespace: "widget-system"
@@ -22,6 +23,7 @@ _install: {
 			rules: [{apiGroups: ["example.com"], resources: ["widgets"], verbs: ["list"]}]
 		}
 	}
+	if parameter.owner {chartsAfter: ["widget-owner"]}
 	if !parameter.twoCharts {
 		values: replicaCount: *1 | _
 	}
@@ -40,7 +42,14 @@ output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}]
+		components: [
+			if parameter.chartInstall && parameter.owner {
+				name: "widget-owner"
+				type: "k8s-objects"
+				properties: objects: [{apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", metadata: name: "widget:owner", rules: []}]
+			},
+			for c in _install.components {c},
+		]
 		policies: [for p in _install.policies {p}]
 	}
 }

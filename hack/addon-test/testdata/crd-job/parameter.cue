@@ -14,6 +14,9 @@ parameter: {
 	// +usage=Install two charts in place of one
 	// +ui:label=Two Charts
 	twoCharts: *false | bool
+	// +usage=Install a component of the addon's own that every chart waits for
+	// +ui:label=Owner
+	owner: *false | bool
 	// --- shared install parameters: synced from hack/addon-install/parameter.cue, do not edit ---
 // +usage=Install the chart. Set false for the definitions alone, beside a tool you already run another way
 // +ui:advanced

@@ -62,6 +62,9 @@ _install: {
 	// releaseFrom names a component output holding the release, for the vela installer to read when the user named
 	// none: the migrations' record sets it.
 	releaseFrom?: string
+	// chartsAfter names components of the addon's own that every chart waits for, on every installer: a chart with
+	// after waits for them through the charts it names. Disabling the addon deletes them after the charts.
+	chartsAfter: *[] | [...string]
 	// keepCRDs leaves the chart's CRDs, and every custom resource in them, when the vela installer or Flux uninstalls.
 	keepCRDs: *true | bool
 
@@ -362,13 +365,16 @@ _install: {
 		properties: selector: [for c in output.spec.components {c.name}]
 	}
 
+	// Waits is what the Flux or Argo CD component waits for.
+	let Waits = [for n in _crds.first {n}, for n in chartsAfter {n}]
+
 	// Every installer names the release the same, in the target namespace. Switching installer is still a reinstall: the
 	// old installer uninstalls the release, and the new one installs it again. The CRDs, and every custom resource, stay.
 	components: [
 		for c in _charts if parameter.chartInstall && _with == "vela" {
 			name: c.name
 			type: "helmchart"
-			let D = [for n in _crds.first {n}, for a in c.after {a}]
+			let D = [for n in _crds.first {n}, if len(c.after) == 0 for n in chartsAfter {n}, for a in c.after {a}]
 			if len(D) > 0 {dependsOn: D}
 			properties: {
 				// helmchart reads an OCI chart as one reference in source, and fetches any repoURL as an index.yaml.
@@ -391,7 +397,7 @@ _install: {
 		if parameter.chartInstall && _with == "flux" {
 			name: N
 			type: "k8s-objects"
-			if len(_crds.first) > 0 {dependsOn: _crds.first}
+			if len(Waits) > 0 {dependsOn: Waits}
 			properties: objects: [{
 				apiVersion: "source.toolkit.fluxcd.io/v1"
 				kind:       "HelmRepository"
@@ -441,7 +447,7 @@ _install: {
 		if parameter.chartInstall && _with == "argo" {
 			name: N
 			type: "k8s-objects"
-			if len(_crds.first) > 0 {dependsOn: _crds.first}
+			if len(Waits) > 0 {dependsOn: Waits}
 			properties: objects: [for c in _charts {
 				apiVersion: "argoproj.io/v1alpha1"
 				kind:       "Application"
@@ -488,8 +494,9 @@ _install: {
 		if parameter.chartInstall && crdJob != _|_ for c in _crds.components {c},
 	]
 	// A chart that waits for another may hold objects only the other's controller can finalize (an operator's own
-	// custom resources), so the vela installer uninstalls the charts in the reverse of their order.
-	let Ordered = len([for c in _charts if len(c.after) > 0 {c}]) > 0
+	// custom resources), so the vela installer uninstalls the charts in the reverse of their order. Every installer
+	// deletes the components in chartsAfter after the charts.
+	let Ordered = len([for c in _charts if len(c.after) > 0 {c}]) > 0 || len(chartsAfter) > 0
 	// KubeVela deletes what it applied when the addon is disabled, CRDs included, and every
 	// custom resource with them, unless this policy keeps them.
 	policies: [
@@ -505,6 +512,11 @@ _install: {
 					}]
 				}
 			}
+		},
+		if parameter.chartInstall && _with != "vela" && len(chartsAfter) > 0 {
+			name: "\(N)-gc-order"
+			type: "garbage-collect"
+			properties: order: "dependency"
 		},
 		if parameter.chartInstall && crdJob != _|_ for p in _crds.policies {p},
 		if parameter.chartInstall && deploySteps == _|_ {_ownComponents},
