@@ -130,7 +130,7 @@ _migrate: {
 		let N = name
 		component: spec & {
 			"name": N
-			if phase == "pre" {dependsOn: [Access, Entries, R]}
+			if phase == "pre" {dependsOn: [Access, Entries, if seeded {R}]}
 		}
 	}
 	_pre: #Job & {phase: "pre"}
@@ -217,7 +217,7 @@ _migrate: {
 	_runnerPolicies: [{
 		name: "\(A)-migrate-pre"
 		type: "override"
-		properties: selector: [Access, Entries, R, _pre.name]
+		properties: selector: [Access, Entries, if seeded {R}, _pre.name]
 	}, {
 		name: "\(A)-install"
 		type: "override"
@@ -243,8 +243,17 @@ _migrate: {
 	}]
 
 	// steps are the Application's workflow when run: the shared install's, with these phases as its deploy steps.
+	//
+	// The record's output is the release the vela installer reads, and KubeVela fails a step in which a healthy
+	// component's output is missing once it has tried ten times. Unseeded, the record has no release until the pre
+	// phase passes, so the record is made by a step before it and the pre phase leaves it out: a refusing pre phase
+	// then waits on its Job, which keeps retrying. The deploy step applies the record, by then with its release.
 	steps: [if run for s in _install.steps {s}]
-	_steps: [{
+	_steps: [if !seeded {
+		name: "migrate-record"
+		type: "\(context.metadata.name)-install-check"
+		properties: {check: "record", installWith: parameter.installWith, namespace: _install.namespace, charts: [], record: R, policies: [topology]}
+	}, {
 		name: "migrate-pre"
 		type: "deploy"
 		properties: policies: [topology, "\(A)-migrate-pre"]

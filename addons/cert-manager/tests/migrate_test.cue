@@ -115,6 +115,7 @@ _from2x: {
 			"cert-manager": inputs: [{from: "cert-manager-release", parameterKey: "release.name"}]
 		}
 		application: spec: workflow: steps: [
+			{name: "migrate-record"},
 			{name: "migrate-pre", properties: policies: ["deploy-cert-manager", "cert-manager-migrate-pre"]},
 			{name: "deploy", properties: policies: ["deploy-cert-manager", "cert-manager-install"]},
 			{name: "migrate-post", properties: policies: ["deploy-cert-manager", "cert-manager-migrate-post"]},

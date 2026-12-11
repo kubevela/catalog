@@ -339,14 +339,14 @@ import "vela/test"
 "the pre Job's name hashes its spec, the migrations and the version": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "0.1.0"
-	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, _, "demo-migrate-pre-cae79be618"]}, ...]
+	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, "demo-migrate-pre-cae79be618"]}, ...]
 }
 
 "a changed migration renames the pre Job, so an upgrade at the same version runs it": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "0.1.0"
 	parameter: fault: "entry"
-	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, _, "demo-migrate-pre-b94b4a7d27"]}, ...]
+	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, "demo-migrate-pre-b94b4a7d27"]}, ...]
 }
 
 "switching from argo to vela is refused, naming each chart's Argo CD Application and release": test.#AddonRender & {
@@ -380,4 +380,33 @@ import "vela/test"
 		metadata: name: "demo-extra"
 		spec: source: targetRevision: "0.4.0"
 	}]
+}
+
+// The record's release is missing until the pre phase passes, and KubeVela fails a step on a healthy component's missing
+// output, after ten tries: so a step makes the record, and the pre phase, waiting on its Job, leaves it out.
+"on an upgrade from an earlier version, the pre phase waits on its Job alone, the record made a step before": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "0.1.0"
+	expect: application: spec: {
+		components: [{
+			name: =~"^demo-migrate-pre-[0-9a-f]{10}$"
+			dependsOn: ["demo-migrate-access", "demo-migrations"] @exact()
+		}] @contains()
+		policies: [{name: "demo-migrate-pre", properties: selector: ["demo-migrate-access", "demo-migrations", =~"^demo-migrate-pre-"] @exact()}] @contains()
+		workflow: steps: [{name: "migrate-record", type: "two-charts-install-check", properties: {check: "record", installWith: "vela", namespace: "demo", charts: [], record: "demo-migrate", policies: ["deploy-demo"]} @exact()}] @contains()
+	}
+}
+
+"with the release seeded, the pre phase applies the record before its Job, as it always has": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "1.0.0"
+	parameter: migration: attach: ["mine"]
+	expect: application: spec: {
+		components: [{
+			name: =~"^demo-migrate-pre-[0-9a-f]{10}$"
+			dependsOn: ["demo-migrate-access", "demo-migrations", "demo-migrate"] @exact()
+		}, {name: "demo-migrate", properties: objects: [{data: release: "demo"}]}] @contains()
+		policies: [{name: "demo-migrate-pre", properties: selector: ["demo-migrate-access", "demo-migrations", "demo-migrate", =~"^demo-migrate-pre-"] @exact()}] @contains()
+		workflow: steps: [{name: "migrate-record"}] @contains() @not()
+	}
 }

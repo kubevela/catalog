@@ -84,6 +84,7 @@ _from001: {
 			crossplane: inputs: [{from: "crossplane-release", parameterKey: "release.name"}]
 		}
 		application: spec: workflow: steps: [
+			{name: "migrate-record"},
 			{name: "migrate-pre", properties: policies: ["deploy-crossplane", "crossplane-migrate-pre"]},
 			{name: "deploy", properties: policies: ["deploy-crossplane", "crossplane-install"]},
 			{name: "migrate-post", properties: policies: ["deploy-crossplane", "crossplane-migrate-post"]},

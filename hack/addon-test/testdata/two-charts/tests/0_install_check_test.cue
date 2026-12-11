@@ -581,3 +581,29 @@ _progressJob: "790fee714d"
 "the stamp Job keeps its name once some CRDs are stamped": test.#WorkflowStepExec & _progress & {
 	resources: [(#ArgoManaged & {_plural: "rivets"}).out, (#ArgoManaged & {_plural: "pins", _annotations: "meta.helm.sh/release-name": "progress"}).out]
 }
+
+// record makes the migrations' record where it is missing, so the pre phase's Job has it to write to.
+_record: _check & {parameter: {check: "record", installWith: "vela", charts: [], record: "demo-migrate"}}
+
+"record makes the record on every cluster the topology places the addon on": test.#WorkflowStepExec & _record & {
+	parameter: policies: ["deploy-demo"]
+	mocks: "vela/multicluster": "#GetPlacementsFromTopologyPolicies": {
+		$params: policies: ["deploy-demo"]
+		$returns: placements: [{cluster: "local", namespace: "demo"}, {cluster: "local", namespace: "other"}]
+	}
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": "#Apply": [{$params: {
+			cluster: ""
+			value: {apiVersion: "v1", kind: "ConfigMap", metadata: {name: "demo-migrate", namespace: "vela-system"} @exact()} @exact()
+		}}] @exact()
+	}
+}
+
+"record leaves a record already there as it is": test.#WorkflowStepExec & _record & {
+	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "demo-migrate", namespace: "vela-system"}, data: chartVersion: "0.1.0"}]
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": "#Apply"?: _|_
+	}
+}

@@ -39,6 +39,7 @@ _charts: [{name: "demo-crds", source: "demo-crds", release: "demo-crds"}, {name:
 	parameter: installWith: "flux"
 	expect: application: spec: {
 		workflow: steps: [
+			{name: "migrate-record", type: "two-charts-install-check", properties: {check: "record", record: "demo-migrate", policies: ["deploy-demo"]}},
 			{name: "migrate-pre", properties: policies: ["deploy-demo", "demo-migrate-pre"]},
 			{name: "deploy", properties: policies: ["deploy-demo", "demo-install"]},
 			{name: "migrate-post", properties: policies: ["deploy-demo", "demo-migrate-post"]},
@@ -46,4 +47,15 @@ _charts: [{name: "demo-crds", source: "demo-crds", release: "demo-crds"}, {name:
 		] @exact()
 		policies: [{name: "two-charts-components"}] @contains() @not()
 	}
+}
+
+"with the release seeded in the record, the pre phase applies the record itself": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "1.0.0"
+	parameter: migration: attach: ["mine"]
+	expect: application: spec: workflow: steps: [
+		{name: "migrate-pre", properties: policies: ["deploy-demo", "demo-migrate-pre"]},
+		{name: "deploy"},
+		{name: "migrate-post"},
+	] @exact()
 }
