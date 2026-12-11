@@ -24,6 +24,7 @@ vela addon enable dapr installWith=flux   # through a Flux HelmRelease; needs th
 | `dapr/v1alpha1/configuration` | Component | The sidecars' tracing, metrics, features, middleware and access control |
 | `dapr/v1alpha1/sidecar` | Trait | Gives a Deployment's or StatefulSet's pods a Dapr sidecar |
 | `dapr/v1alpha1/subscription` | Trait | Subscribes the app to a topic |
+| `dapr/v1alpha1/existing-component` | Source | Reads a Component another Application made, checking its kind and that it is for the app |
 | `dapr-publish-injection`, `dapr-subscribe-injection`, `dapr-publish-message-broker`, `dapr-subscription` | Trait | 1.0.0's, as released |
 
 No definition takes a credential's value: Component fields holding one take a reference to a Secret or a secret store.

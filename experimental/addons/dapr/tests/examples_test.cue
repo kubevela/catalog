@@ -417,3 +417,71 @@ _trait: {
 		accessControl: {defaultAction: "deny", policies: [{appId: "checkout", namespace: "shop", operations: [{name: "/orders/*", httpVerb: ["GET", "POST"], action: "allow"}]}]}
 	}
 }
+
+_existingComponentPage: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: orders
+	  namespace: shop
+	  annotations: {app.oam.dev/cel-expressions: "true"}
+	spec:
+	  sources:
+	    - name: state
+	      type: dapr/v1alpha1/existing-component
+	      properties:
+	        name: statestore
+	        kind: state-store
+	        appId: orders
+	  components:
+	    - name: orders
+	      type: webservice
+	      properties:
+	        image: ghcr.io/example/orders:1.0.0
+	        ports:
+	          - port: 3000
+	        env:
+	          - name: STATE_STORE
+	            value: '$(source.state.name)'
+	      traits:
+	        - type: dapr/v1alpha1/sidecar
+	          properties:
+	            appPort: 3000
+	"""#)
+
+"the existing-component page's source reads the state store page's store": test.#SourceExec & {
+	_s:         _existingComponentPage.spec.sources[0]
+	definition: _s.type
+	context: {name: _s.name, namespace: _existingComponentPage.metadata.namespace}
+	parameter: _s.properties
+	crds: ["crds/components.yaml"]
+	resources: [{
+		apiVersion: "dapr.io/v1alpha1"
+		kind:       "Component"
+		metadata: name: _state_storePage.spec.components[0].name
+		spec: {type: "state.\(_state_storePage.spec.components[0].properties.type)", version: "v1", metadata: []}
+		scopes: _state_storePage.spec.components[0].properties.scopes
+	}]
+	expect: output: {name: "statestore", kind: "state-store", scopes: ["orders", "cart"]}
+}
+
+"the existing-component page's app reads the source's name": test.#TraitRender & _trait & {
+	_page: _existingComponentPage
+	expect: output: spec: template: metadata: annotations: "dapr.io/app-id": "orders"
+}
+
+"the existing-component page's refusal: billing is not among the store's apps": test.#SourceExec & {
+	_s:         _existingComponentPage.spec.sources[0]
+	definition: _s.type
+	context: {name: _s.name, namespace: _existingComponentPage.metadata.namespace}
+	parameter: {name: _s.properties.name, kind: _s.properties.kind, appId: "billing"}
+	crds: ["crds/components.yaml"]
+	resources: [{
+		apiVersion: "dapr.io/v1alpha1"
+		kind:       "Component"
+		metadata: name: "statestore"
+		spec: {type: "state.redis", version: "v1", metadata: []}
+		scopes: ["orders", "cart"]
+	}]
+	expect: error: =~"scoped to orders, cart: billing's sidecar won't load it"
+}

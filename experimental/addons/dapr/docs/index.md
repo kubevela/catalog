@@ -135,6 +135,15 @@ anything is applied:
 | [`configuration`](/addons/catalog/dapr/definitions/dapr-v1alpha1-configuration) | Component | Tracing, metrics, features, middleware pipelines and access control for the sidecars that take it |
 | [`sidecar`](/addons/catalog/dapr/definitions/dapr-v1alpha1-sidecar) | Trait | Gives a Deployment's or StatefulSet's pods a Dapr sidecar |
 | [`subscription`](/addons/catalog/dapr/definitions/dapr-v1alpha1-subscription) | Trait | Subscribes the app to a topic, with routing rules and a dead letter topic |
+| [`existing-component`](/addons/catalog/dapr/definitions/dapr-v1alpha1-existing-component) | Source | Reads a Component another Application made, checking it's the kind the app expects and for its app |
+
+### Components the platform publishes
+
+Where a platform team publishes the Components, as in the state store page's example, an app's Application reads one
+with the [`existing-component`](/addons/catalog/dapr/definitions/dapr-v1alpha1-existing-component) source. It stops
+the Application before deploying when the Component is missing, isn't the building block the app expects, or is
+scoped to other apps, rather than leaving the app's first call to fail, and gives the name for the app's own
+settings.
 
 ## Credentials
 
