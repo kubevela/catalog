@@ -4,8 +4,8 @@
 #
 # This Application uses the component and trait definitions installed by the
 # agent-substrate and kagent addons. It deploys a single Agent that may read
-# cluster state freely but requires explicit approval before scaling or rolling
-# out a workload.
+# cluster state freely but needs a human to approve every write: apply, patch,
+# create, delete, scale and rollout.
 #
 # Prerequisites
 # -------------
@@ -13,17 +13,13 @@
 #      vela addon enable ./experimental/addons/agent-substrate
 #      vela addon enable ./experimental/addons/kagent
 #
-# 2. Provide a model API key. Two options:
-#
-#    Option A — Anthropic (Claude):
+# 2. Put the model's API key in a Secret. The sre-model component below uses
+#    Anthropic and reads key ANTHROPIC_API_KEY of Secret kagent-anthropic:
 #      kubectl create secret generic kagent-anthropic -n kagent \
 #        --from-literal=ANTHROPIC_API_KEY=sk-ant-...
-#    Then uncomment the sre-model component and change model.name below.
-#
-#    Option B — OpenAI (default-model-config already installed):
-#      kubectl create secret generic kagent-provider-values -n vela-system \
-#        --from-file=values.yaml=provider-values.yaml
-#    where provider-values.yaml contains:  providers.openAI.apiKey: "sk-..."
+#    For another provider, change sre-model's provider, model and apiKey
+#    (see the kagent-model definition), or drop the component and point the
+#    agent's model.name at an existing ModelConfig.
 #
 # Apply
 # -----
