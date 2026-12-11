@@ -24,7 +24,7 @@
 				_want:    *context.output.spec.replicas | 0
 				_ready:   *context.output.status.readyReplicas | 0
 				_classes: *context.output.status.sandboxClasses | []
-				_problems: [for c in _classes if c.conditions != _|_ for cond in c.conditions if cond.type == "Resolved" && cond.status != "True" {"sandbox class \(c.name) is not resolved: \(cond.reason)"}]
+				_problems: [for c in _classes if c.conditions != _|_ for cond in c.conditions if cond.type == "Resolved" && cond.status != "True" {[if cond.reason != _|_ {"sandbox class \(c.name) is not resolved: \(cond.reason)"}, "sandbox class \(c.name) is not resolved"][0]}]
 				message: [for p in _problems {p}, "\(_ready)/\(_want) workers ready"][0]
 				"""#
 		}

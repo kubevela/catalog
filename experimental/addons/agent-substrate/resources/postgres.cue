@@ -32,7 +32,12 @@ postgres: {
 						CA=/run/postgres.podcert.ate.dev/trust-bundle.pem
 						reloaded=""
 						while true; do
-						  current="$(sha256sum "$CERT" "$CA" /etc/postgresql/pg_hba.conf)"
+						  # The pod certificate and trust bundle can mount after this container starts.
+						  if ! current="$(sha256sum "$CERT" "$CA" /etc/postgresql/pg_hba.conf 2>/dev/null)"; then
+						    sleep 5 &
+						    wait $!
+						    continue
+						  fi
 						  if [ "$current" != "$reloaded" ] \
 						    && psql -U "$POSTGRES_USER" -d postgres -Atc 'SELECT pg_reload_conf()' >/dev/null 2>&1; then
 						    reloaded="$current"
