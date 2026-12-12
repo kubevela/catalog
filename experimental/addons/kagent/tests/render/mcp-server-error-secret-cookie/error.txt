@@ -1,0 +1,1 @@
+header Cookie cannot carry a Secret value

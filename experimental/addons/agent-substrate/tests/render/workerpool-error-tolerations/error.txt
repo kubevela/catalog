@@ -1,0 +1,1 @@
+a WorkerPool takes at most 16 tolerations

@@ -1,0 +1,11 @@
+count: 1
+objects:
+  - apiVersion: api.kagent.dev/v1alpha3
+    kind: AgentTemplate
+    metadata: {name: reviewer, namespace: kagent}
+    spec:
+      description: Reviews answers.
+      modelConfig: {name: gwcp-haiku}
+      systemPrompt: Check the answer against the sources.
+      tools:
+        - mcp: {server: {kind: RemoteMCPServer, name: gwcp-tools}, tools: [repo_read]}

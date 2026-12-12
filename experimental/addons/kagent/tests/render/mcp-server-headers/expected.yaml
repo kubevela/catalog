@@ -1,0 +1,9 @@
+objects:
+  - kind: RemoteMCPServer
+    metadata: {name: ext}
+    spec:
+      protocol: SSE
+      headersFrom:
+        - {name: X-Api-Key, valueFrom: {type: Secret, name: ext, key: key}}
+        - {name: X-Team, value: sre}
+      allowedNamespaces: {from: All}

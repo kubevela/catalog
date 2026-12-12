@@ -1,0 +1,15 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: ext
+      type: kagent-mcp-server
+      properties:
+        url: https://mcp.example.com/mcp
+        description: External
+        protocol: SSE
+        headersFrom:
+          - {name: X-Api-Key, secret: {name: ext, key: key}}
+          - {name: X-Team, value: sre}
+        allowedNamespaces: {from: All}

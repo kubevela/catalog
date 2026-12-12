@@ -1,0 +1,7 @@
+objects:
+  - kind: Agent
+    metadata: {name: sre}
+    spec:
+      template:
+        ref: {name: sre-template}
+    _absent: [spec.template.inline]

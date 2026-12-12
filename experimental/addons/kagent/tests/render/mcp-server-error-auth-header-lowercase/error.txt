@@ -1,0 +1,1 @@
+an Authorization header cannot be combined with tokenPassthrough or actorJwt

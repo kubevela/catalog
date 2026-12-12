@@ -1,0 +1,5 @@
+definition: kagent-mcp-endpoint.cue
+outputs:
+  mcp-endpoint:
+    metadata: {generation: 1}
+want: false

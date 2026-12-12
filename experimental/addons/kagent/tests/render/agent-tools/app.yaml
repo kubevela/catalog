@@ -1,0 +1,14 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: sre
+      type: kagent-agent
+      properties:
+        harness: gwcp
+        mcpServers:
+          - {name: gwcp-tools, tools: [ccsrag, repo_read], requireApproval: false}
+          - {name: shared, namespace: kagent}
+        subAgents:
+          - {name: reviewer, description: Reviews answers., template: reviewer}

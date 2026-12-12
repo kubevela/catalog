@@ -1,0 +1,13 @@
+count: 1
+objects:
+  - apiVersion: api.kagent.dev/v1alpha3
+    kind: ModelConfig
+    metadata: {name: gwcp-model, namespace: kagent}
+    spec:
+      provider: Bedrock
+      model: us.anthropic.claude-opus-5-5
+      apiKeySecret: gwcp-bedrock
+      apiKeySecretKey: AWS_BEARER_TOKEN_BEDROCK
+      stream: true
+      bedrock: {region: us-west-2, promptCaching: true}
+    _absent: [spec.openAI, spec.allowedNamespaces, spec.tokenPassthrough]

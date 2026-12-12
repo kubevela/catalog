@@ -1,0 +1,21 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: team-a}
+spec:
+  components:
+    - name: gpu-pool
+      type: workerpool
+      properties:
+        replicas: 3
+        sandboxClass: microvm
+        sandboxConfig: microvm-2026-11
+        resources:
+          requests: {cpu: "2", memory: 4Gi}
+          limits: {memory: 8Gi}
+        nodeSelector: {node.kubernetes.io/instance-type: m7i.metal-24xl}
+        tolerations:
+          - {key: kvm, operator: Exists, effect: NoSchedule}
+        priorityClassName: agents
+        podLabels: {team: a}
+        podAnnotations: {owner: team-a}
+        serviceAccount: team-workers

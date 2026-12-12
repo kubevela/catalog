@@ -1,0 +1,19 @@
+count: 1
+objects:
+  - kind: WorkerPool
+    metadata: {name: gpu-pool}
+    spec:
+      replicas: 3
+      workerImage: ghcr.io/kagent-dev/substrate/ateworker-microvm:v1.0.0
+      sandboxClasses: [{name: microvm, configRef: {name: microvm-2026-11}}]
+      template:
+        resources:
+          requests: {cpu: "2", memory: 4Gi}
+          limits: {memory: 8Gi}
+        nodeSelector: {node.kubernetes.io/instance-type: m7i.metal-24xl}
+        tolerations:
+          - {key: kvm, operator: Exists, effect: NoSchedule}
+        priorityClassName: agents
+        labels: {team: a}
+        annotations: {owner: team-a}
+        serviceAccountName: team-workers

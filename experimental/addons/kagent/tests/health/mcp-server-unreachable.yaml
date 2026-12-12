@@ -1,0 +1,7 @@
+definition: kagent-mcp-server.cue
+output:
+  metadata: {generation: 2}
+  status:
+    observedGeneration: 2
+    conditions: [{type: Accepted, status: "False", message: connection refused}]
+want: false

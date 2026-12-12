@@ -1,0 +1,13 @@
+count: 1
+objects:
+  - apiVersion: api.kagent.dev/v1alpha3
+    kind: Agent
+    metadata: {name: helper, namespace: kagent}
+    spec:
+      harnessRef: {name: kagent-default}
+      template:
+        inline:
+          description: Answers questions.
+          modelConfig: {name: gpt}
+          systemPrompt: You help.
+    _absent: [spec.egressPolicyRefs, spec.template.ref, spec.template.inline.tools]
