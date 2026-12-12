@@ -2,7 +2,8 @@ package main
 
 // An addon with no chart that applies its CRDs with the shared CRDs Job alone: by a script of its own, by URL, or both.
 _crdJob: #CRDJob & {
-	name: "gadget"
+	name: *"gadget" | string
+	if parameter.prefix != _|_ {name: parameter.prefix}
 	if parameter.byURL {
 		urls: ["https://gadgets.example.com/releases/v\(parameter.version)/crds.yaml"]
 	}

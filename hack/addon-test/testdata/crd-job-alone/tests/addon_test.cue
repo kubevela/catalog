@@ -127,3 +127,40 @@ _crdRule: {apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefin
 		policies?: [] @exact()
 	}
 }
+
+// The task definition names the Job <app>-<component>, and Kubernetes labels its pods with that name, at most 63
+// characters. Here the app is addon-crd-job-alone, so a prefix of 27 characters makes 63.
+_patches: [{path: "/spec/backoffLimit"}, {path: "/spec/template/spec/securityContext"}, {path: "/spec/template/spec/containers/0/securityContext"}, {path: "/spec/template/spec/volumes"}, {path: "/spec/template/spec/containers/0/volumeMounts"}]
+
+"a Job whose name fits keeps the name the task definition gives it": test.#AddonRender & {
+	addon: ".."
+	parameter: prefix: "gadget-controller-abcdefghi"
+	expect: application: spec: components: [_, {
+		name: =~"^gadget-controller-abcdefghi-crds-[0-9a-f]{10}$"
+		traits: [_, {type: "json-patch", properties: operations: _patches @exact()}]
+	}]
+}
+
+"a Job whose name would overrun a label is named for its component alone": test.#AddonRender & {
+	addon: ".."
+	parameter: prefix: "gadget-controller-abcdefghij"
+	expect: application: spec: components: [_, {
+		name: =~"^gadget-controller-abcdefghij-crds-[0-9a-f]{10}$"
+		traits: [_, {type: "json-patch", properties: operations: [
+			for p in _patches {p},
+			{op: "replace", path: "/metadata/name", value: =~"^gadget-controller-abcdefghij-crds-[0-9a-f]{10}$"},
+		] @exact()}]
+	}]
+}
+
+"a Job whose component name alone would overrun a label is cut to 63 characters, hash kept": test.#AddonRender & {
+	addon: ".."
+	parameter: prefix: "gadget-controller-for-the-very-long-named-widget-kind"
+	expect: application: spec: components: [_, {
+		name: =~"^gadget-controller-for-the-very-long-named-widget-kind-crds-[0-9a-f]{10}$"
+		traits: [_, {type: "json-patch", properties: operations: [
+			for p in _patches {p},
+			{op: "replace", path: "/metadata/name", value: =~"^gadget-controller-for-the-very-long-named-widge-crds-[0-9a-f]{10}$"},
+		] @exact()}]
+	}]
+}

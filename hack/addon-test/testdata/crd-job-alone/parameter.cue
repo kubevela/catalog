@@ -11,6 +11,9 @@ parameter: {
 	// +usage=Field manager the CRDs Job applies as, if not the shared default
 	// +ui:label=Field Manager
 	fieldManager?: string
+	// +usage=Name the Job's objects start with, if not gadget
+	// +ui:label=Prefix
+	prefix?: string
 	// +usage=Apply no CRDs
 	// +ui:label=None
 	none: *false | bool
