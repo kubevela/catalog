@@ -607,3 +607,98 @@ _record: _check & {parameter: {check: "record", installWith: "vela", charts: [],
 		calls: "vela/kube": "#Apply"?: _|_
 	}
 }
+
+// handover, on a switch of installer: the one being left lets go of the releases, leaving them running.
+_handover: _check & {parameter: {check: "handover", from: *"flux" | _, installWith: *"vela" | _, charts: [{name: "demo-crds", source: "demo-crds", release: "demo-crds"}, {name: "demo", source: "demo", release: "demo"}]}}
+_handoverJob: =~"^two-charts-handover-[0-9a-f]{10}$"
+// Each apply answered as applied, the Job as it stands.
+#Applied: {
+	_job: {...}
+	out: [{$params: value: kind: "Job", $returns: value: {kind: "Job", status: _job}}, {$returns: value: {}}]
+}
+
+"handover from flux suspends the HelmReleases in a Job, whose account may do that alone": test.#WorkflowStepExec & _handover & {
+	expect: {
+		phase:   "running"
+		message: "handing the charts over from flux, leaving what they installed running"
+		calls: "vela/kube": "#Apply": [{
+			$params: {cluster: "", value: {kind: "ServiceAccount", metadata: {name: "two-charts-handover", namespace: "vela-system"}}}
+		}, {
+			$params: value: {kind: "ClusterRole", metadata: name: "two-charts-handover", rules: [
+				{apiGroups: ["helm.toolkit.fluxcd.io"], resources: ["helmreleases"], verbs: ["get", "patch"]},
+			] @exact()}
+		}, {
+			$params: value: {kind: "ClusterRoleBinding", subjects: [{kind: "ServiceAccount", name: "two-charts-handover", namespace: "vela-system"}]}
+		}, {
+			$params: value: {kind: "ConfigMap", metadata: {name: _handoverJob, namespace: "vela-system"}, data: {
+				"charts.json": "[{\"name\":\"demo-crds\",\"release\":\"demo-crds\"},{\"name\":\"demo\",\"release\":\"demo\"}]"
+			} @exact()}
+		}, {
+			$params: value: {kind: "Job", metadata: {name: _handoverJob, namespace: "vela-system"}, spec: template: spec: {
+				serviceAccountName: "two-charts-handover"
+				containers: [{
+					command: ["sh", "-c", =~#"(?s)flux\)\n.*kubectl -n vela-system patch "\$hr" "\$name" --type=merge -p '\{"spec":\{"suspend":true\}\}'"#]
+					env: [{name: "FROM", value: "flux"}, {name: "NAMESPACE", value: "demo"}, {name: "HOME", value: "/tmp"}] @exact()
+				}]
+				volumes: [{name: "tmp"}, {name: "inputs", configMap: name: _handoverJob}]
+			}}
+		}] @exact()
+	}
+}
+
+"handover from argo stops each Application syncing, marks what it applied for Helm, then drops its finalizer": test.#WorkflowStepExec & _handover & {
+	parameter: from: "argo"
+	expect: calls: "vela/kube": "#Apply": [_, {
+		$params: value: rules: [
+			{apiGroups: ["argoproj.io"], resources: ["applications"], verbs: ["get", "patch"]},
+			{apiGroups: ["*"], resources: ["*"], verbs: ["get", "list", "patch"]},
+		] @exact()
+	}, _, _, {
+		$params: value: spec: template: spec: containers: [{
+			command: [_, _, =~#"(?s)argo\)\n.*--type=merge -p '\{"spec":\{"syncPolicy":\{"automated":null\}\}\}'.*= Running.*if \(\.group // ""\) == "" then \.kind else .*kubectl label "\$@" app\.kubernetes\.io/managed-by=Helm --overwrite\n.*kubectl annotate "\$@" meta\.helm\.sh/release-name="\$release" meta\.helm\.sh/release-namespace="\$NAMESPACE" --overwrite.*-p '\{"metadata":\{"finalizers":null\}\}'"#]
+			env: [{name: "FROM", value: "argo"}, ...]
+		}]
+	}]
+}
+
+"handover from vela takes KubeVela's marks off what each release installed, so its clean-up leaves it": test.#WorkflowStepExec & _handover & {
+	parameter: {from: "vela", installWith: "argo"}
+	expect: calls: "vela/kube": "#Apply": [_, {
+		$params: value: rules: [{apiGroups: ["*"], resources: ["*"], verbs: ["get", "list", "patch"]}] @exact()
+	}, _, _, {
+		$params: value: spec: template: spec: containers: [{
+			command: [_, _, =~#"(?s)vela\)\n.*helm -n "\$NAMESPACE" get manifest "\$release" \|\n\s*kubectl -n "\$NAMESPACE" label -f - owner\.oam\.dev/kind- owner\.oam\.dev/name- owner\.oam\.dev/namespace- app\.oam\.dev/name- app\.oam\.dev/namespace-"#]
+		}]
+	}]
+}
+
+"handover succeeds once the Job has": test.#WorkflowStepExec & _handover & {
+	mocks: "vela/kube": "#Apply": (#Applied & {_job: succeeded: 1}).out
+	expect: phase: "succeeded"
+}
+
+"handover fails with the Job's reason once it fails": test.#WorkflowStepExec & _handover & {
+	mocks: "vela/kube": "#Apply": (#Applied & {_job: conditions: [{type: "Failed", status: "True", reason: "BackoffLimitExceeded", message: "Job has reached the specified backoff limit"}]}).out
+	expect: {
+		phase:   "failed"
+		message: =~"^handing the charts over from flux failed, in Job vela-system/two-charts-handover-[0-9a-f]{10}: Job has reached the specified backoff limit$"
+	}
+}
+
+"handover runs a Job on every cluster the topology places the addon on, and waits for each": test.#WorkflowStepExec & _handover & {
+	parameter: policies: ["deploy-demo"]
+	mocks: {
+		"vela/multicluster": "#GetPlacementsFromTopologyPolicies": {
+			$params: policies: ["deploy-demo"]
+			$returns: placements: [{cluster: "local", namespace: "demo"}, {cluster: "east", namespace: "demo"}, {cluster: "east", namespace: "other"}]
+		}
+		"vela/kube": "#Apply": [{$params: {cluster: "", value: kind: "Job"}, $returns: value: status: succeeded: 1}, {$returns: value: {}}]
+	}
+	expect: {
+		phase:   "running"
+		message: "handing the charts over from flux on cluster east, leaving what they installed running"
+		calls: "vela/kube": "#Apply": [
+			for c in ["", "east"] for k in ["ServiceAccount", "ClusterRole", "ClusterRoleBinding", "ConfigMap", "Job"] {$params: {cluster: c, value: kind: k}},
+		] @exact()
+	}
+}

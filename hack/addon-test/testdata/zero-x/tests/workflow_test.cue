@@ -6,6 +6,11 @@ _owners: {
 	type: "zero-x-install-check"
 	properties: {check: "owners", installWith: string, namespace: "zero", charts: [{name: "zero", source: "zero", release: "zero"}]}
 }
+_handover: {
+	name: "install-handover"
+	type: "zero-x-install-check"
+	properties: {check: "handover", from: string, installWith: string, namespace: "zero", charts: [{name: "zero", source: "zero", release: "zero"}], policies: []}
+}
 _deploy: {name: "deploy", type: "deploy", properties: policies: ["zero-x-components"]}
 _deployZero: {name: "deploy-zero", type: "deploy", properties: policies: ["zero-here"]}
 _up: {name: "zero-up", type: "suspend", properties: duration: "1s"}
@@ -41,12 +46,31 @@ _ready: {
 	expect: application: spec: workflow: steps: [_deploy, _ready & {properties: installWith: "argo"}] @exact()
 }
 
-"switching installer checks the owners again": test.#AddonRender & {
+"switching installer checks the owners again, then has the installer being left let go before the deploy": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "1.0.0"
 	previousParameters: version: "0.10.7"
 	parameter: {version: "0.10.7", installWith: "flux"}
-	expect: application: spec: workflow: steps: [_owners & {properties: installWith: "flux"}, _deploy, _ready] @exact()
+	expect: application: spec: workflow: steps: [_owners & {properties: installWith: "flux"}, _handover & {properties: {from: "vela", installWith: "flux"}}, _deploy, _ready] @exact()
+}
+
+// Every switch between the three installers hands over, from the one named in the last parameters.
+for f in ["vela", "flux", "argo"] for t in ["vela", "flux", "argo"] if f != t {
+	"switching from \(f) to \(t) hands the release over in place": test.#AddonRender & {
+		addon:           ".."
+		previousVersion: "1.0.0"
+		previousParameters: {version: "0.10.7", installWith: f}
+		parameter: {version: "0.10.7", installWith: t}
+		expect: application: spec: workflow: steps: [_owners, _handover & {properties: {from: f, installWith: t}}, _deploy, ...] @exact()
+	}
+}
+
+"switching installer with the chart off hands nothing over, as nothing is installed": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "1.0.0"
+	previousParameters: {version: "0.10.7", installWith: "argo", chartInstall: false}
+	parameter: version: "0.10.7"
+	expect: application: spec: workflow: steps: [_owners, _deploy] @exact()
 }
 
 "switching the chart on after definitions alone checks the owners": test.#AddonRender & {

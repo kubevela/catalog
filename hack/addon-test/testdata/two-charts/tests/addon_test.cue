@@ -349,10 +349,13 @@ import "vela/test"
 	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, "demo-migrate-pre-b94b4a7d27"]}, ...]
 }
 
-"switching from argo to vela is refused, naming each chart's Argo CD Application and release": test.#AddonRender & {
+"switching from argo to vela hands each chart's release over, on the clusters the topology places them on": test.#AddonRender & {
 	addon: ".."
 	previousParameters: installWith: "argo"
-	expect: error:                   =~"switching installWith from argo to vela.*Argo CD Application argocd/demo-crds for release demo-crds, argocd/demo for release demo,"
+	expect: application: spec: workflow: steps: [_, {
+		name: "install-handover"
+		properties: {check: "handover", from: "argo", installWith: "vela", charts: [{name: "demo-crds", release: "demo-crds"}, {name: "demo", release: "demo"}], policies: ["deploy-demo"]}
+	}, ...]
 }
 
 "a chart on its own release line installs at its own version, on the vela installer": test.#AddonRender & {

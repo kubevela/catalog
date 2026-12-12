@@ -43,7 +43,7 @@ Both are in the experimental registry for now (`vela addon registry add experime
 --endpoint=https://kubevela.github.io/catalog/experimental/`), and an older one already enabled is refused: upgrade it
 first.
 
-Changing `installWith` on a running addon reinstalls cert-manager (a few seconds down; CRDs and certificates kept). Argo CD back to `vela` doesn't go through, as Helm won't take over what Argo CD applied: disable and enable again, or move it by hand as the docs describe.
+Changing `installWith` on a running addon hands the release to the new installer in place, with no restart: the old one lets go first.
 
 ```shell
 vela addon enable cert-manager installWith=flux

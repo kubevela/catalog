@@ -1,6 +1,6 @@
 // The shared install's checks around its charts, as a workflow step of the addon's own: before them, that nothing else
-// already manages their releases; after them, that Flux or Argo CD has the charts up. It also makes the record the
-// migrations' pre phase writes to, ahead of that phase.
+// already manages their releases, and on a switch of installer, the handover from the one being left; after them, that
+// Flux or Argo CD has the charts up. It also makes the record the migrations' pre phase writes to, ahead of that phase.
 // Synced into <addon>/definitions/<addon>-install-check.cue by hack/addon-install/sync.sh, named for the addon:
 // edit hack/addon-install/check.cue. An addon ships it as a step definition, the one kind applied ahead of its
 // Application.
@@ -323,6 +323,170 @@ template: {
 		}
 	}
 
+	// handover, on a switch of installer, has the one the addon is leaving let go of the charts' releases on every
+	// cluster the policies place the addon on, leaving what they installed running for the new one to take over in
+	// place: Flux's HelmReleases are suspended, so deleting them uninstalls nothing; Argo CD's Applications stop syncing
+	// and lose their finalizer, so deleting them prunes nothing, and what they applied gets Helm's marks for the
+	// release; the vela installer's objects lose KubeVela's marks, so its clean-up leaves them. A Job does it: patched
+	// from a step, they would be recorded as the addon's and kept with it.
+	if parameter.check == "handover" {
+		_at: {
+			if len(parameter.policies) > 0 {
+				placements: multicluster.#GetPlacementsFromTopologyPolicies & {$params: policies: parameter.policies}
+			}
+		}
+		_placed: [if _at.placements != _|_ if _at.placements.$returns != _|_ for p in _at.placements.$returns.placements {p.cluster}]
+		_clusters: [if len(parameter.policies) == 0 {"local"}, for i, c in _placed if !list.Contains(list.Slice(_placed, 0, i), c) {c}]
+		let Name = "crd-job-handover"
+		let From = parameter.from
+		let Inputs = {"charts.json": json.Marshal([for c in Charts {name: c.name, release: c.release}])}
+		// One Job per run of the step, as a Job's pod template can't change.
+		let Session = [if context.stepSessionID != _|_ {context.stepSessionID}, ""][0]
+		let Job = "\(Name)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(Session + From + parameter.installWith + NS + json.Marshal(Inputs))), 0, 10))"
+		_handover: {
+			for cl in _clusters {
+				let At = [if cl == "local" {""}, cl][0]
+				"\(cl)": {
+					account: kube.#Apply & {$params: {cluster: At, value: {
+						apiVersion: "v1"
+						kind:       "ServiceAccount"
+						metadata: {name: Name, namespace: "vela-system"}
+					}}}
+					if _handover[cl].account.$returns != _|_ {
+						role: kube.#Apply & {$params: {cluster: At, value: {
+							apiVersion: "rbac.authorization.k8s.io/v1"
+							kind:       "ClusterRole"
+							metadata: name: Name
+							rules: [
+								if From == "flux" {{apiGroups: ["helm.toolkit.fluxcd.io"], resources: ["helmreleases"], verbs: ["get", "patch"]}},
+								if From == "argo" {{apiGroups: ["argoproj.io"], resources: ["applications"], verbs: ["get", "patch"]}},
+								// Whatever the chart installed: Helm's marks on it, from Argo CD, or KubeVela's off it, from vela,
+								// reading the release from its Secrets.
+								if From != "flux" {{apiGroups: ["*"], resources: ["*"], verbs: ["get", "list", "patch"]}},
+							]
+						}}}
+					}
+					if _handover[cl].role != _|_ if _handover[cl].role.$returns != _|_ {
+						binding: kube.#Apply & {$params: {cluster: At, value: {
+							apiVersion: "rbac.authorization.k8s.io/v1"
+							kind:       "ClusterRoleBinding"
+							metadata: name: Name
+							roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: Name}
+							subjects: [{kind: "ServiceAccount", name: Name, namespace: "vela-system"}]
+						}}}
+					}
+					if _handover[cl].binding != _|_ if _handover[cl].binding.$returns != _|_ {
+						inputs: kube.#Apply & {$params: {cluster: At, value: {
+							apiVersion: "v1"
+							kind:       "ConfigMap"
+							metadata: {name: Job, namespace: "vela-system"}
+							data: Inputs
+						}}}
+					}
+					if _handover[cl].inputs != _|_ if _handover[cl].inputs.$returns != _|_ {
+						job: kube.#Apply & {$params: {cluster: At, value: {
+							apiVersion: "batch/v1"
+							kind:       "Job"
+							metadata: {name: Job, namespace: "vela-system"}
+							spec: {
+								backoffLimit: 3
+								template: spec: {
+									serviceAccountName: Name
+									restartPolicy:      "Never"
+									securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}
+									containers: [{
+										name: "handover"
+										// Pinned by digest: kubectl, helm and jq.
+										image: "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
+										command: ["sh", "-c", #Handover]
+										env: [{name: "FROM", value: From}, {name: "NAMESPACE", value: NS}, {name: "HOME", value: "/tmp"}]
+										securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}
+										volumeMounts: [{name: "tmp", mountPath: "/tmp"}, {name: "inputs", mountPath: "/inputs", readOnly: true}]
+									}]
+									volumes: [{name: "tmp", emptyDir: {}}, {name: "inputs", configMap: name: Job}]
+								}
+							}
+						}}}
+					}
+				}
+			}
+		}
+		_states: [for cl in _clusters {
+			let H = _handover["\(cl)"]
+			(#Handed & {
+				_status: [if H.job != _|_ if H.job.$returns != _|_ if H.job.$returns.value != _|_ if H.job.$returns.value.status != _|_ {H.job.$returns.value.status}, {}][0]
+				_what: "handing the charts over from \(From)\([if len(_clusters) > 1 || cl != "local" {" on cluster \(cl)"}, ""][0])"
+				_job:  Job
+			}).state
+		}]
+		_failed: [for s in _states if s.phase == "failed" {s}]
+		_waiting: [for s in _states if s.phase == "waiting" {s}]
+		if len(_failed) > 0 {
+			fail: builtin.#Fail & {$params: message: _failed[0].message}
+		}
+		if len(_failed) == 0 {
+			wait: builtin.#ConditionalWait & {$params: {
+				continue: len(_states) > 0 && len(_waiting) == 0
+				if len(_waiting) > 0 {message: _waiting[0].message}
+			}}
+		}
+	}
+
+	// #Handed reads a handover Job's status: done once it has succeeded, failed once Kubernetes gives up on it.
+	#Handed: {
+		_status: {...}
+		_what:   string
+		_job:    string
+		let Failed = [if _status.conditions != _|_ for c in _status.conditions if c.type == "Failed" if c.status == "True" {c}]
+		state: [
+			if len(Failed) > 0 {{phase: "failed", message: "\(_what) failed, in Job vela-system/\(_job): \([if Failed[0].message != _|_ {Failed[0].message}, Failed[0].reason][0])"}},
+			if _status.succeeded != _|_ if _status.succeeded > 0 {{phase: "ready", message: ""}},
+			{phase: "waiting", message: "\(_what), leaving what they installed running"},
+		][0]
+	}
+
+	// #Handover is the handover Job's script. Each chart's object on the installer being left may be missing, as on a
+	// cluster the addon skipped; then there is nothing to let go.
+	#Handover: """
+		set -eu
+		charts=/inputs/charts.json
+		i=0
+		while [ "$i" -lt "$(jq length "$charts")" ]; do
+			name=$(jq -r ".[$i].name" "$charts")
+			release=$(jq -r ".[$i].release" "$charts")
+			i=$((i + 1))
+			case "$FROM" in
+			flux)
+				hr=helmreleases.helm.toolkit.fluxcd.io
+				kubectl -n vela-system get "$hr" "$name" >/dev/null 2>&1 || continue
+				kubectl -n vela-system patch "$hr" "$name" --type=merge -p '{"spec":{"suspend":true}}'
+				;;
+			argo)
+				app=applications.argoproj.io
+				kubectl -n argocd get "$app" "$name" >/dev/null 2>&1 || continue
+				kubectl -n argocd patch "$app" "$name" --type=merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
+				while [ "$(kubectl -n argocd get "$app" "$name" -o jsonpath='{.status.operationState.phase}')" = Running ]; do
+					sleep 5
+				done
+				kubectl -n argocd get "$app" "$name" -o json |
+					jq -r '.status.resources[]? | [if (.group // "") == "" then .kind else "\\(.kind).\\(.version).\\(.group)" end, .namespace // "-", .name] | @tsv' |
+					while read -r kind ns obj; do
+						set -- "$kind" "$obj"
+						if [ "$ns" != - ]; then set -- "$@" -n "$ns"; fi
+						kubectl label "$@" app.kubernetes.io/managed-by=Helm --overwrite
+						kubectl annotate "$@" meta.helm.sh/release-name="$release" meta.helm.sh/release-namespace="$NAMESPACE" --overwrite
+					done
+				kubectl -n argocd patch "$app" "$name" --type=merge -p '{"metadata":{"finalizers":null}}'
+				;;
+			vela)
+				helm -n "$NAMESPACE" status "$release" >/dev/null 2>&1 || continue
+				helm -n "$NAMESPACE" get manifest "$release" |
+					kubectl -n "$NAMESPACE" label -f - owner.oam.dev/kind- owner.oam.dev/name- owner.oam.dev/namespace- app.oam.dev/name- app.oam.dev/namespace-
+				;;
+			esac
+		done
+		"""
+
 	// record makes the migrations' record, an empty ConfigMap in vela-system, on every cluster the policies place the
 	// addon on where it is missing. Applied by the Application, it is the Application's, as the record component is.
 	if parameter.check == "record" {
@@ -414,10 +578,12 @@ template: {
 	}
 
 	parameter: {
-		// +usage=owners, before the charts: refuse a release another installer manages. ready, after them: wait until they are up. record, before the migrations' pre phase: make its record where it is missing
-		check: "owners" | "ready" | "record"
+		// +usage=owners, before the charts: refuse a release another installer manages. handover, on a switch of installer: have the one being left let go of the releases, leaving them running. ready, after the charts: wait until they are up. record, before the migrations' pre phase: make its record where it is missing
+		check: "owners" | "handover" | "ready" | "record"
 		// +usage=What installs the charts
 		installWith: "vela" | "flux" | "argo"
+		// +usage=What installed the charts until now, for handover
+		from?: "vela" | "flux" | "argo"
 		// +usage=The namespace the releases install into
 		namespace: string
 		// +usage=The charts: each one's HelmRelease or Argo CD Application name, chart and release
@@ -432,7 +598,7 @@ template: {
 		}]
 		// +usage=The charts' repository, for owners to render them
 		repoURL?: string
-		// +usage=The topology policies that place the charts, for ready and record; none reads the hub
+		// +usage=The topology policies that place the charts, for handover, ready and record; none reads the hub
 		policies: *[] | [...string]
 		// +usage=The migrations' record, a ConfigMap in vela-system, for record
 		record?: string

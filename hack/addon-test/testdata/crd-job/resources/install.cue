@@ -213,20 +213,6 @@ _install: {
 		_refuse: "installWith has no effect with chartInstall false, which installs no chart: set one": true & false
 	}
 
-	// Argo CD applies a chart's objects without Helm's ownership marks, so the vela installer's Helm install can't take
-	// them over. Each level of the context is optional, hence the nesting.
-	let Was = [if context.addon.previousParameters != _|_ if context.addon.previousParameters.installWith != _|_ {context.addon.previousParameters.installWith}, ""][0]
-	if parameter.chartInstall && _with == "vela" && Was == "argo" {
-		let Apps = [for c in _charts {"argocd/\(c.name)"}]
-		let Hand = [
-			if len(_charts) == 1 {
-				"remove the finalizer from Argo CD Application \(Apps[0]), label every object in its status.resources app.kubernetes.io/managed-by=Helm and annotate it meta.helm.sh/release-name=\(_charts[0].release) and meta.helm.sh/release-namespace=\(NS)"
-			},
-			"remove the finalizer from Argo CD Application \(strings.Join([for c in _charts {"argocd/\(c.name) for release \(c.release)"}], ", ")), label every object in each one's status.resources app.kubernetes.io/managed-by=Helm and annotate it meta.helm.sh/release-name with its release and meta.helm.sh/release-namespace=\(NS)",
-		][0]
-		_refuseSwitch: "switching installWith from argo to vela: Helm won't take over what Argo CD applied, which carries no Helm ownership. Either disable the addon and enable it again with installWith=vela, which reinstalls the chart and keeps its CRDs and custom resources, or move it in place by hand: \(Hand), upgrade the addon with chartInstall=false installWith=vela, then with chartInstall=true": true & false
-	}
-
 	// _crds is the CRDs Job, its access and its clean-up, when crdJob is set, from resources/crd-job.cue.
 	_crds: {
 		if crdJob != _|_ {
@@ -240,10 +226,11 @@ _install: {
 		first: [if crdJob != _|_ {_crds.job.name}]
 	}
 
-	// The workflow: a check that nothing else manages the releases, where this install is new to them; the steps that
-	// apply the Application; then, on flux and argo, a wait until Flux or Argo CD has the charts up, which their
-	// HelmReleases and Applications, healthy once applied, don't give; then the addon's steps in ready.after. Both checks are the step definition the addon
-	// ships from hack/addon-install/check.cue, the one kind applied ahead of the Application.
+	// The workflow: a check that nothing else manages the releases, where this install is new to them; on a switch of
+	// installer, the handover from the one being left; the steps that apply the Application; then, on flux and argo, a
+	// wait until Flux or Argo CD has the charts up, which their HelmReleases and Applications, healthy once applied,
+	// don't give; then the addon's steps in ready.after. The checks are the step definition the addon ships from
+	// hack/addon-install/check.cue, the one kind applied ahead of the Application.
 	//
 	// deploySteps, when the addon or its migrations set them, replace the default: a deploy step per topology policy
 	// with every override policy, as KubeVela writes for an addon with no workflow, limited to the addon's own
@@ -259,7 +246,8 @@ _install: {
 
 	// A first install of the charts: a fresh enable, or charts switched on after definitions alone.
 	let First = (context.addon.previousParameters == _|_ && context.addon.previousVersion == _|_) || [if Previous.chartInstall != _|_ {Previous.chartInstall}, true][0] == false
-	let Switched = context.addon.previousParameters != _|_ && [if Previous.installWith != _|_ {Previous.installWith}, "vela"][0] != _with
+	let From = [if Previous.installWith != _|_ {Previous.installWith}, "vela"][0]
+	let Switched = context.addon.previousParameters != _|_ && From != _with
 	let Overrides = [for p in output.spec.policies if p.type == "override" {p.name}]
 	let Topologies = [for p in output.spec.policies if p.type == "topology" {p.name}]
 	_deploySteps: [
@@ -299,6 +287,12 @@ _install: {
 			type: Check
 			properties: {check: "owners", installWith: _with, namespace: NS, repoURL: _chart.repoURL, charts: [for c in _charts {name: c.name, source: c.source, release: c.release, version: c.version, values: c.values, crds: !c.skipCRDs}]}
 		},
+		// A switch of installer on running charts: the one being left lets go of them first, leaving them running.
+		if parameter.chartInstall && Switched && !First {
+			name: "install-handover"
+			type: Check
+			properties: {check: "handover", from: From, installWith: _with, namespace: NS, charts: Checked, policies: topologies}
+		},
 		for s in _deploySteps {s},
 		if ready.wait for s in (ready.waitOn & {policies: topologies}).steps {s},
 		for s in ready.after {s},
@@ -312,8 +306,8 @@ _install: {
 	// Waits is what the Flux or Argo CD component waits for.
 	let Waits = [for n in _crds.first {n}, for n in chartsAfter {n}]
 
-	// Every installer names the release the same, in the target namespace. Switching installer is still a reinstall: the
-	// old installer uninstalls the release, and the new one installs it again. The CRDs, and every custom resource, stay.
+	// Every installer names the release the same, in the target namespace, so a switch of installer hands the running
+	// release over in place (install-handover).
 	components: [
 		for c in _charts if parameter.chartInstall && _with == "vela" {
 			name: c.name
@@ -356,7 +350,9 @@ _install: {
 				kind:       "HelmRelease"
 				metadata: {name: c.name, namespace: "vela-system"}
 				spec: {
-					interval:         "10m"
+					interval: "10m"
+					// A switch away suspends it (install-handover); a switch back that finds it here resumes it.
+					suspend:          false
 					releaseName:      c.release
 					targetNamespace:  NS
 					storageNamespace: NS
@@ -462,6 +458,13 @@ _install: {
 			name: "\(N)-gc-order"
 			type: "garbage-collect"
 			properties: order: "dependency"
+		},
+		// The handover leaves the release's objects owned by no Application, and KubeVela applies over such an object
+		// only when told to: on a switch to vela, the helmchart components take them over.
+		if parameter.chartInstall && _with == "vela" && Switched && !First {
+			name: "\(N)-take-over"
+			type: "take-over"
+			properties: rules: [{selector: componentNames: Names}]
 		},
 		if parameter.chartInstall && crdJob != _|_ for p in _crds.policies {p},
 		if parameter.chartInstall && deploySteps == _|_ {_ownComponents},

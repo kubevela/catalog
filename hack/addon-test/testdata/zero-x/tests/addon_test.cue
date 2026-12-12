@@ -134,15 +134,9 @@ _fromArgo: {
 	previousParameters: installWith: "argo"
 }
 
-"switching from argo to vela is refused, saying how to do it by hand": test.#AddonRender & {
+"switching from argo to vela installs the chart with the vela installer": test.#AddonRender & {
 	_fromArgo
-	expect: error: =~"switching installWith from argo to vela: Helm won't take over what Argo CD applied.*disable the addon and enable it again with installWith=vela.*remove the finalizer from Argo CD Application argocd/zero.*meta.helm.sh/release-name=zero and meta.helm.sh/release-namespace=zero.*chartInstall=false installWith=vela, then with chartInstall=true"
-}
-
-"from argo, chartInstall false with vela is not refused: the by-hand switch's middle step": test.#AddonRender & {
-	_fromArgo
-	parameter: {chartInstall: false, installWith: "vela"}
-	expect: application: spec: components: [{type: "helmchart"}] @contains() @not()
+	expect: components: zero: type: "helmchart"
 }
 
 "from argo to flux is not refused": test.#AddonRender & {
@@ -174,4 +168,33 @@ _fromArgo: {
 	addon: ".."
 	previousParameters: {}
 	expect: components: zero: type: "helmchart"
+}
+
+"the HelmRelease says it isn't suspended, so a switch back to flux resumes one a switch away suspended": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: components: zero: properties: objects: [_, {kind: "HelmRelease", spec: suspend: false}]
+}
+
+// The handover leaves the release's objects owned by no Application, which KubeVela won't apply over unless told.
+for f in ["flux", "argo"] {
+	"switching from \(f) to vela takes over the release's objects, owned by no Application once the handover has run": test.#AddonRender & {
+		addon:           ".."
+		previousVersion: "1.0.0"
+		previousParameters: installWith: f
+		expect: application: spec: policies: [{name: "zero-take-over", type: "take-over", properties: rules: [{selector: {componentNames: ["zero"]} @exact()}] @exact()}] @contains()
+	}
+}
+
+"a fresh enable on vela takes nothing over": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: policies: [{type: "take-over"}] @contains() @not()
+}
+
+"switching from vela to flux takes nothing over, as Flux upgrades the release itself": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "1.0.0"
+	previousParameters: installWith: "vela"
+	parameter: installWith: "flux"
+	expect: application: spec: policies: [{type: "take-over"}] @contains() @not()
 }
