@@ -19,6 +19,9 @@ _job: {
 				{path: "/spec/template/spec/containers/0/securityContext", value: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}},
 				{path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: {}}]},
 				{path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
+				// Deleted with no propagation given, as an Application going may leave it, a Job takes its pods with it,
+				// rather than leave one restarting for good once its ServiceAccount has gone.
+				{op: "add", path: "/metadata/finalizers", value: ["foregroundDeletion"]},
 			] @exact()
 		}
 	}] @exact()

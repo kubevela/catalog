@@ -130,7 +130,7 @@ _crdRule: {apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefin
 
 // The task definition names the Job <app>-<component>, and Kubernetes labels its pods with that name, at most 63
 // characters. Here the app is addon-crd-job-alone, so a prefix of 27 characters makes 63.
-_patches: [{path: "/spec/backoffLimit"}, {path: "/spec/template/spec/securityContext"}, {path: "/spec/template/spec/containers/0/securityContext"}, {path: "/spec/template/spec/volumes"}, {path: "/spec/template/spec/containers/0/volumeMounts"}]
+_patches: [{path: "/spec/backoffLimit"}, {path: "/spec/template/spec/securityContext"}, {path: "/spec/template/spec/containers/0/securityContext"}, {path: "/spec/template/spec/volumes"}, {path: "/spec/template/spec/containers/0/volumeMounts"}, {path: "/metadata/finalizers"}]
 
 "a Job whose name fits keeps the name the task definition gives it": test.#AddonRender & {
 	addon: ".."
