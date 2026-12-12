@@ -77,7 +77,7 @@ vela config create openai-key --template agent-router-credentials --namespace ai
 
 On AWS, leave `credentialsSecret` out for the Envoy proxies' own identity, IRSA or EKS Pod Identity. That needs the
 proxies' ServiceAccount to carry the role, which Envoy Gateway sets through an EnvoyProxy the Gateway names; the
-`envoy-gateway/v1alpha1/gateway` component doesn't write one yet, so make the Gateway and its EnvoyProxy yourself for
+`gateway-api/v1alpha1/gateway` component doesn't write one, so make the Gateway and its EnvoyProxy yourself for
 now.
 
 ## One endpoint for your models
@@ -95,7 +95,9 @@ metadata:
 spec:
   components:
     - name: ai
-      type: envoy-gateway/v1alpha1/gateway
+      type: gateway-api/v1alpha1/gateway
+      properties:
+        gatewayClassName: envoy-gateway
     - name: openai
       type: agent-router/v1alpha1/backend
       properties:
