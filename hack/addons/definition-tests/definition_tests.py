@@ -92,6 +92,8 @@ def definitions_dir(tmp, sources):
         if not os.path.isdir(src):
             continue
         for name in os.listdir(src):
+            if not name.endswith(".cue") or not os.path.isfile(os.path.join(src, name)):
+                continue
             if os.path.exists(os.path.join(tmp, name)):
                 raise ValueError(f"two definitions files named {name}")
             shutil.copy(os.path.join(src, name), tmp)
@@ -264,6 +266,9 @@ def main(addon_dir, also=()):
         problem = run_health(os.path.join(health_root, name), defs)
         print(("FAIL" if problem else "ok  "), f"health/{name}", f"\n     {problem}" if problem else "")
         failures += bool(problem)
+    if total == 0:
+        print(f"no tests selected (filter {only!r})" if only else "no tests found")
+        sys.exit(1)
     print(f"{total - failures}/{total} passed")
     sys.exit(1 if failures else 0)
 
