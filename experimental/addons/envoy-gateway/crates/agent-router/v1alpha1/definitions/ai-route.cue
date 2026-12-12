@@ -85,7 +85,7 @@ template: {
 	]
 
 	parameter: {
-		// +usage=Gateway that serves the endpoint, such as an envoy-gateway/v1alpha1/gateway component's
+		// +usage=Gateway that serves the endpoint, such as a gateway-api/v1alpha1/gateway component's
 		// +ui:label=Gateway
 		// +ui:placeholder=ai
 		gateway: string
