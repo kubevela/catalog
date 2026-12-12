@@ -14,6 +14,8 @@ _install: {
 		majors: [1]
 	}
 	keepCRDs: parameter.keepCRDs
+	// The CRDs the charts install, for the owners check to read by name.
+	crdNames: [if parameter.fault == "crdName" {"Demos"}, "demos.demo.example.com"]
 	charts: [{
 		name: "demo-crds"
 		source: [if parameter.installWith == "vela" {"demo-crds-minimal"}, "demo-crds"][0]

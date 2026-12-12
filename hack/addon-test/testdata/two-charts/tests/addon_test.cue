@@ -299,6 +299,12 @@ import "vela/test"
 	expect: error:    =~"chart.source nowhere must be one of the charts' sources"
 }
 
+"refuses a crdNames entry that is not a CRD's name": test.#AddonRender & {
+	addon: ".."
+	parameter: fault: "crdName"
+	expect: error:    =~"crdNames: Demos is not a CRD's name, <plural>.<group> in lower case"
+}
+
 "refuses _install.values beside charts": test.#AddonRender & {
 	addon: ".."
 	parameter: fault: "values"

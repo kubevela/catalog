@@ -17,7 +17,7 @@ parameter: {
 	// +usage=Fault to inject into the template, for the refusals of a broken addon
 	// +ui:hidden
 	// +ui:label=Fault
-	fault: *"" | "after" | "duplicate" | "source" | "values" | "entry" | "ignore" | "map"
+	fault: *"" | "after" | "duplicate" | "source" | "values" | "entry" | "ignore" | "map" | "crdName"
 	// +usage=Upgrade from a release of the fluxcd addon's whose stored manifest names APIs the cluster no longer serves
 	// +ui:hidden
 	// +ui:label=Map APIs

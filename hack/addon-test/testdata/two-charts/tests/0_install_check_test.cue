@@ -672,6 +672,70 @@ _progressJob: "790fee714d"
 	resources: [(#ArgoManaged & {_plural: "rivets"}).out, (#ArgoManaged & {_plural: "pins", _annotations: "meta.helm.sh/release-name": "progress"}).out]
 }
 
+// With crdNames, owners reads the addon's own CRDs by name and lists no CRDs: a list reads every CRD in the cluster, each
+// schema in full. Every CRD the cases above left, Argo CD's included, is there to be ignored.
+_named: _owners & {
+	parameter: {
+		repoURL: "https://charts.example"
+		charts: [{name: "named", source: "named", release: "named", version: "1.2.3", values: {}, crds: true}]
+		crdNames: *["axles.demo.example", "hubs.demo.example", "spokes.demo.example"] | [...string]
+	}
+}
+
+"owners with crdNames reads those CRDs by name, lists none, and stamps only those of them Argo CD left": test.#WorkflowStepExec & _named & {
+	// hubs is not on the cluster; frames is Argo CD's but not named.
+	resources: [
+		(#ArgoTracked & {_plural: "axles", _app: "named"}).out,
+		(#ArgoManaged & {_plural: "spokes"}).out,
+		(#ArgoTracked & {_plural: "frames", _app: "named"}).out,
+	]
+	expect: {
+		phase:   "running"
+		message: "stamping the CRDs Argo CD left for Helm to take into the releases: axles.demo.example (named), spokes.demo.example (if a chart renders it)"
+		calls: "vela/kube": {
+			// The owners lists alone, no CustomResourceDefinition list.
+			"#List": [{$params: resource: kind: "Application"}, {$params: resource: kind: "HelmRelease"}] @exact()
+			"#Read": [
+				{$params: value: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", metadata: {name: "axles.demo.example"} @exact()} @exact()},
+				{$params: value: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", metadata: {name: "hubs.demo.example"} @exact()} @exact()},
+				{$params: value: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", metadata: {name: "spokes.demo.example"} @exact()} @exact()},
+				{$params: value: kind: "Job"},
+			] @exact()
+			"#Apply": [_, {
+				$params: value: {kind: "ClusterRole", rules: [{resourceNames: ["axles.demo.example", "spokes.demo.example"] @exact()}]}
+			}, _, {
+				$params: value: {kind: "ConfigMap", data: {pairs: "axles.demo.example=named", candidates: "spokes.demo.example", ...}}
+			}, _] @exact()
+		}
+	}
+}
+
+"owners with crdNames stamps nothing until every read has answered without an error but not found": test.#WorkflowStepExec & _named & {
+	parameter: crdNames: ["axles.demo.example"]
+	mocks: "vela/kube": "#Read": [{
+		$params: value: {kind: "CustomResourceDefinition", metadata: name: "axles.demo.example"}
+		$returns: err: "customresourcedefinitions.apiextensions.k8s.io \"axles.demo.example\" is forbidden"
+	}]
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": {"#List": _, "#Read": [{$params: value: kind: "CustomResourceDefinition"}] @exact()} @exact()
+	}
+}
+
+"owners with an empty crdNames reads no CRD, only that no stamp Job's access is left": test.#WorkflowStepExec & _named & {
+	parameter: crdNames: []
+	mocks: "vela/kube": "#Read": [_stampGone]
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": {"#List": _, "#Read": [{$params: value: kind: "ClusterRole"}] @exact()} @exact()
+	}
+}
+
+"owners on flux reads no CRD by name either": test.#WorkflowStepExec & _named & {
+	parameter: installWith: "flux"
+	expect: calls: "vela/kube": "#Read"?: _|_
+}
+
 // record makes the migrations' record where it is missing, so the pre phase's Job has it to write to.
 _record: _check & {parameter: {check: "record", installWith: "vela", charts: [], record: "demo-migrate"}}
 

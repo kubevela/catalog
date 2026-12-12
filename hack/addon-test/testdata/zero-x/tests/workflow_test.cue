@@ -4,7 +4,8 @@ import "vela/test"
 _owners: {
 	name: "install-owners"
 	type: "zero-x-install-check"
-	properties: {check: "owners", installWith: string, namespace: "zero", charts: [{name: "zero", source: "zero", release: "zero"}]}
+	// An addon that names no CRDs has the owners check list them all.
+	properties: {check: "owners", installWith: string, namespace: "zero", charts: [{name: "zero", source: "zero", release: "zero"}], crdNames?: _|_}
 }
 _handover: {
 	name: "install-handover"

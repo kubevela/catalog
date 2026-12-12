@@ -10,7 +10,7 @@ _charts: [{name: "demo-crds", source: "demo-crds", release: "demo-crds"}, {name:
 		workflow: steps: [{
 			name: "install-owners"
 			type: "two-charts-install-check"
-			properties: {check: "owners", installWith: "argo", namespace: "demo", charts: _charts}
+			properties: {check: "owners", installWith: "argo", namespace: "demo", charts: _charts, crdNames: ["demos.demo.example.com"]}
 		}, {
 			name: "deploy-deploy-demo"
 			type: "deploy"
