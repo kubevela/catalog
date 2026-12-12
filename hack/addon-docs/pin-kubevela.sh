@@ -39,6 +39,14 @@ upstream_gomod=$(curl -sf "https://raw.githubusercontent.com/$repo/$latest/go.mo
 # requirements.
 # Use the Go version from the upstream module's go.mod so the directive stays in sync with KubeVela's toolchain.
 goversion=$(printf '%s\n' "$upstream_gomod" | sed -n 's/^go //p' | head -1)
+# CI never runs go mod tidy, so a pin left untidied ships without go.sum and breaks every Go job.
+local_go=$(go version | awk '{print $3}' | sed 's/go//')
+min_minor=$(echo "$goversion" | cut -d. -f2)
+local_minor=$(echo "$local_go" | cut -d. -f2)
+if [ "$local_minor" -lt "$min_minor" ] 2>/dev/null; then
+  echo "pin-kubevela.sh: local go $local_go is older than go $goversion required by $latest; install go $goversion+ and rerun" >&2
+  exit 1
+fi
 replaces=$(printf '%s\n' "$upstream_gomod" | sed -n '/^replace (/,/^)/p')
 [ -n "$replaces" ] || { echo "pin-kubevela.sh: $module@$latest's go.mod has no replace block; check what it needs" >&2; exit 1; }
 {
@@ -53,14 +61,5 @@ replaces=$(printf '%s\n' "$upstream_gomod" | sed -n '/^replace (/,/^)/p')
 } > go.mod
 rm -f go.sum
 
-# go mod tidy requires a toolchain that matches the go directive (go $goversion).
-# Skip it with a warning when the local version is too old; CI runs with the right version.
-local_go=$(go version | awk '{print $3}' | sed 's/go//')
-min_minor=$(echo "$goversion" | cut -d. -f2)
-local_minor=$(echo "$local_go" | cut -d. -f2)
-if [ "$local_minor" -lt "$min_minor" ] 2>/dev/null; then
-  echo "pin-kubevela.sh: WARNING: local go $local_go is older than go $goversion required by $latest; skipping go mod tidy — run it manually with go $goversion+" >&2
-else
-  go mod tidy
-fi
+go mod tidy
 echo "pin-kubevela.sh: pinned $module $current -> $latest"
