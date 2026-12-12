@@ -1,0 +1,7 @@
+name: crd-job-alone
+version: 1.0.0
+description: A test fixture for the shared CRDs Job used alone, by an addon that installs CRDs and no chart
+url: https://gadgets.example.com
+
+system:
+  vela: ">=1.12.0"
