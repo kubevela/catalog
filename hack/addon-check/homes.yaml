@@ -2,3 +2,4 @@
 # check.sh refuses an entry for a chart that has a home of its own.
 alloy: https://grafana.com/oss/alloy-opentelemetry-collector/
 knative: https://knative.dev
+vertical-pod-autoscaler: https://github.com/kubernetes/autoscaler/tree/master/vertical-pod-autoscaler
