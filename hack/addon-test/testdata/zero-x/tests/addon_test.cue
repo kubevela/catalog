@@ -270,5 +270,6 @@ for f, t in {flux: "argo", argo: "flux"} {
 	expect: components: zero: properties: objects: [{
 		kind: "Application"
 		spec: ignoreDifferences: [{group: "apps", kind: "Deployment", jsonPointers: ["/spec/replicas"]}]
+		spec: syncPolicy: syncOptions: ["CreateNamespace=true", "ServerSideApply=true", "RespectIgnoreDifferences=true"] @exact()
 	}]
 }

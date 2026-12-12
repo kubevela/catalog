@@ -193,12 +193,14 @@ import "vela/test"
 	}
 }
 
-"on Argo CD, a chart's ignoreDifferences go on its Application alone": test.#AddonRender & {
+// A sync leaves the ignored fields as the controller wrote them, rather than applying the chart's over them.
+"on Argo CD, a chart's ignoreDifferences go on its Application alone, which a sync then respects": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "argo"
 	expect: components: demo: properties: objects: [{
 		metadata: name: "demo-crds"
 		spec: ignoreDifferences?: _|_
+		spec: syncPolicy: syncOptions: ["CreateNamespace=true", "ServerSideApply=true"] @exact()
 	}, {
 		metadata: name: "demo"
 		spec: ignoreDifferences: [{
@@ -206,6 +208,7 @@ import "vela/test"
 			kind:  "ValidatingWebhookConfiguration"
 			jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
 		}]
+		spec: syncPolicy: syncOptions: ["CreateNamespace=true", "ServerSideApply=true", "RespectIgnoreDifferences=true"] @exact()
 	}]
 }
 

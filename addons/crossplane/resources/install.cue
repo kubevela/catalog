@@ -58,9 +58,10 @@ _install: {
 		skipCRDs: *false | bool
 		// health is the vela installer's helmchart healthStatus, so a chart waiting for this one waits for it.
 		health?: [...{...}]
-		// ignoreDifferences are the fields Argo CD leaves out of its diff, as its Application's spec.ignoreDifferences
-		// takes them: those a controller writes into what the chart applied, such as a webhook's caBundle, which would
-		// otherwise hold the Application OutOfSync and have self-heal undo them.
+		// ignoreDifferences are the fields Argo CD leaves out of its diff and its syncs, as its Application's
+		// spec.ignoreDifferences takes them, with RespectIgnoreDifferences: those a controller writes into what the chart
+		// applied, such as a webhook's caBundle, which would otherwise hold the Application OutOfSync and have each sync
+		// put the chart's back.
 		ignoreDifferences?: [...{...}]
 	}
 
@@ -454,7 +455,8 @@ _install: {
 					if c.ignoreDifferences != _|_ {ignoreDifferences: c.ignoreDifferences}
 					syncPolicy: {
 						automated: {prune: true, selfHeal: true}
-						syncOptions: ["CreateNamespace=true", "ServerSideApply=true"]
+						// A sync leaves the fields ignoreDifferences names as the controller wrote them.
+						syncOptions: ["CreateNamespace=true", "ServerSideApply=true", if c.ignoreDifferences != _|_ {"RespectIgnoreDifferences=true"}]
 						// Argo CD orders no Applications, and retries a failed sync only when told to: this one
 						// fails until those it waits for have applied.
 						if len(c.after) > 0 {
