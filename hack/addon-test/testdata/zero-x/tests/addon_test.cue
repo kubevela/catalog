@@ -154,7 +154,7 @@ _fromArgo: {
 "from vela to argo is not refused": test.#AddonRender & {
 	addon: ".."
 	previousParameters: installWith: "vela"
-	parameter: installWith: "argo"
+	parameter: installWith:          "argo"
 	expect: components: zero: properties: objects: [{kind: "Application"}]
 }
 
@@ -182,19 +182,74 @@ for f in ["flux", "argo"] {
 		addon:           ".."
 		previousVersion: "1.0.0"
 		previousParameters: installWith: f
-		expect: application: spec: policies: [{name: "zero-take-over", type: "take-over", properties: rules: [{selector: {componentNames: ["zero"]} @exact()}] @exact()}] @contains()
+		expect: application: spec: {
+			policies: [{name: "zero-take-over", type: "take-over", properties: {
+				rules: [{selector: {componentNames: ["zero"]} @exact()}] @exact()
+			}}] @contains()
+		}
 	}
 }
 
 "a fresh enable on vela takes nothing over": test.#AddonRender & {
 	addon: ".."
-	expect: application: spec: policies: [{type: "take-over"}] @contains() @not()
+	expect: application: spec: {
+		policies: [{type: "take-over"}] @contains() @not()
+	}
 }
 
 "switching from vela to flux takes nothing over, as Flux upgrades the release itself": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "1.0.0"
 	previousParameters: installWith: "vela"
-	parameter: installWith: "flux"
-	expect: application: spec: policies: [{type: "take-over"}] @contains() @not()
+	parameter: installWith:          "flux"
+	expect: application: spec: {
+		policies: [{type: "take-over"}] @contains() @not()
+	}
+}
+
+// Leaving vela, KubeVela's clean-up lets the helmchart component's objects go, taking its marks off, rather than delete
+// them. The new installer's own objects are in a component named for the chart too, so a rule ahead of that one keeps
+// them deleted as usual, should the addon be disabled before its next upgrade.
+#LetGo: {
+	_kinds: [...string]
+	out: {name: "zero-let-go", type: "garbage-collect", properties: {rules: [
+		{@exact(), selector: {componentNames: ["zero"], resourceTypes: _kinds} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
+		{@exact(), selector: {componentNames: ["zero"]} @exact(), strategy: "onAppUpdate", propagation: "orphan"},
+	] @exact()
+	} @exact()
+	}
+}
+
+for t, kinds in {flux: ["HelmRepository", "HelmRelease"], argo: ["Application"]} {
+	"switching from vela to \(t) has KubeVela's clean-up let the release's objects go and delete the installer's own": test.#AddonRender & {
+		addon:           ".."
+		previousVersion: "1.0.0"
+		previousParameters: installWith: "vela"
+		parameter: installWith:          t
+		expect: application: spec: {
+			policies: [(#LetGo & {_kinds: kinds}).out] @contains()
+		}
+	}
+}
+
+for f, t in {flux: "argo", argo: "flux"} {
+	"switching from \(f) to \(t) lets nothing go in the clean-up: the handover step did": test.#AddonRender & {
+		addon:           ".."
+		previousVersion: "1.0.0"
+		previousParameters: installWith: f
+		parameter: installWith:          t
+		expect: application: spec: {
+			policies: [{type: "garbage-collect"}] @contains() @not()
+		}
+	}
+}
+
+"an upgrade on the same installer lets nothing go": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "1.0.0"
+	previousParameters: installWith: "flux"
+	parameter: installWith:          "flux"
+	expect: application: spec: {
+		policies: [{type: "garbage-collect"}] @contains() @not()
+	}
 }

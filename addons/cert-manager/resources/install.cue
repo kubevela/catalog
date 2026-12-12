@@ -226,8 +226,8 @@ _install: {
 		first: [if crdJob != _|_ {_crds.job.name}]
 	}
 
-	// The workflow: a check that nothing else manages the releases, where this install is new to them; on a switch of
-	// installer, the handover from the one being left; the steps that apply the Application; then, on flux and argo, a
+	// The workflow: a check that nothing else manages the releases, where this install is new to them; on a switch away
+	// from flux or argo, the handover from it; the steps that apply the Application; then, on flux and argo, a
 	// wait until Flux or Argo CD has the charts up, which their HelmReleases and Applications, healthy once applied,
 	// don't give; then the addon's steps in ready.after. The checks are the step definition the addon ships from
 	// hack/addon-install/check.cue, the one kind applied ahead of the Application.
@@ -248,6 +248,7 @@ _install: {
 	let First = (context.addon.previousParameters == _|_ && context.addon.previousVersion == _|_) || [if Previous.chartInstall != _|_ {Previous.chartInstall}, true][0] == false
 	let From = [if Previous.installWith != _|_ {Previous.installWith}, "vela"][0]
 	let Switched = context.addon.previousParameters != _|_ && From != _with
+	let LetGo = parameter.chartInstall && Switched && !First && From == "vela"
 	let Overrides = [for p in output.spec.policies if p.type == "override" {p.name}]
 	let Topologies = [for p in output.spec.policies if p.type == "topology" {p.name}]
 	_deploySteps: [
@@ -287,8 +288,9 @@ _install: {
 			type: Check
 			properties: {check: "owners", installWith: _with, namespace: NS, repoURL: _chart.repoURL, charts: [for c in _charts {name: c.name, source: c.source, release: c.release, version: c.version, values: c.values, crds: !c.skipCRDs}]}
 		},
-		// A switch of installer on running charts: the one being left lets go of them first, leaving them running.
-		if parameter.chartInstall && Switched && !First {
+		// A switch away from Flux or Argo CD on running charts: it lets go of them first, leaving them running. Leaving
+		// vela, KubeVela's clean-up lets them go (LetGo).
+		if parameter.chartInstall && Switched && !First && From != "vela" {
 			name: "install-handover"
 			type: Check
 			properties: {check: "handover", from: From, installWith: _with, namespace: NS, charts: Checked, policies: topologies}
@@ -454,10 +456,27 @@ _install: {
 				}
 			}
 		},
-		if parameter.chartInstall && _with != "vela" && len(chartsAfter) > 0 {
-			name: "\(N)-gc-order"
+		if parameter.chartInstall && _with != "vela" && (len(chartsAfter) > 0 || LetGo) {
+			name: [if len(chartsAfter) > 0 {"\(N)-gc-order"}, "\(N)-let-go"][0]
 			type: "garbage-collect"
-			properties: order: "dependency"
+			properties: {
+				if len(chartsAfter) > 0 {order: "dependency"}
+
+				// Leaving vela, the clean-up takes KubeVela's marks off the helmchart components' objects and leaves them
+				// running for the new installer. The rule ahead of it keeps the new installer's own objects deleted as
+				// usual, should the addon be disabled before its next upgrade: their component can have a chart's name.
+				if LetGo {
+					rules: [{
+						selector: {componentNames: [N], resourceTypes: [if _with == "flux" for k in ["HelmRepository", "HelmRelease"] {k}, if _with == "argo" {"Application"}]}
+						strategy:    "onAppUpdate"
+						propagation: "cascading"
+					}, {
+						selector: componentNames: Names
+						strategy:    "onAppUpdate"
+						propagation: "orphan"
+					}]
+				}
+			}
 		},
 		// The handover leaves the release's objects owned by no Application, and KubeVela applies over such an object
 		// only when told to: on a switch to vela, the helmchart components take them over.

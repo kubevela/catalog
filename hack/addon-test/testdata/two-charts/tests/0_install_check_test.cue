@@ -291,7 +291,9 @@ _ready2: {type: "Ready", status: "True", reason: "InstallSucceeded", message: "H
 	]
 	expect: {
 		phase: "succeeded"
-		calls: "vela/kube": "#Read": [{$params: cluster: ""}, {$params: cluster: ""}] @exact()
+		calls: "vela/kube": {
+			"#Read": [{$params: cluster: ""}, {$params: cluster: ""}] @exact()
+		}
 	}
 }
 
@@ -301,7 +303,7 @@ _ready2: {type: "Ready", status: "True", reason: "InstallSucceeded", message: "H
 	_status: {...}
 	// The source Argo CD last compared, and last synced: the spec's, unless a case says otherwise.
 	_compared: *out.spec.source | {...}
-	_synced:   *_compared | {...}
+	_synced: *_compared | {...}
 	out: status: _status & {sync: comparedTo: {source: _compared, destination: out.spec.destination}}
 	if _status.operationState != _|_ {
 		out: status: operationState: syncResult: source: _synced
@@ -424,6 +426,7 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 		}
 	}
 }
+
 // Argo CD's mark on what an Application applied: <application>:<group>/<kind>:<namespace>/<name>.
 #ArgoTracked: {
 	#CRD
@@ -439,31 +442,34 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 	expect: {
 		phase:   "running"
 		message: "stamping the CRDs Argo CD left for Helm to take into the releases: gadgets.demo.example (stamp-crds), widgets.demo.example (stamp)"
-		calls: "vela/kube": "#Apply": [{
-			$params: value: {kind: "ServiceAccount", metadata: {name: "two-charts-adopt-crds", namespace: "vela-system"}}
-		}, {
-			// Only the CRDs it stamps, and only to read and mark them.
-			$params: value: {kind: "ClusterRole", metadata: name: "two-charts-adopt-crds", rules: [{
-				apiGroups: ["apiextensions.k8s.io"]
-				resources: ["customresourcedefinitions"]
-				resourceNames: ["gadgets.demo.example", "widgets.demo.example"]
-				verbs: ["get", "patch"]
-			}] @exact()}
-		}, {
-			$params: value: {kind: "ClusterRoleBinding", metadata: name: "two-charts-adopt-crds"}
-		}, {
-			// What to stamp goes in as data, so the Job stays the same while the stamping moves on.
-			$params: value: {kind: "ConfigMap", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, data: {
-				pairs:      "gadgets.demo.example=stamp-crds widgets.demo.example=stamp"
-				candidates: ""
-				...
-			}}
-		}, {
-			$params: value: {kind: "Job", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, spec: template: spec: {
-				serviceAccountName: "two-charts-adopt-crds"
-				containers: [{env: [{name: "NAMESPACE", value: "demo"}, {name: "HOME", value: "/tmp"}] @exact()}]
-			}}
-		}] @exact()
+		calls: "vela/kube": {
+			"#Apply": [{
+				$params: value: {kind: "ServiceAccount", metadata: {name: "two-charts-adopt-crds", namespace: "vela-system"}}
+			}, {
+				// Only the CRDs it stamps, and only to read and mark them.
+				$params: value: {kind: "ClusterRole", metadata: name: "two-charts-adopt-crds", rules: [{
+					apiGroups: ["apiextensions.k8s.io"]
+					resources: ["customresourcedefinitions"]
+					resourceNames: ["gadgets.demo.example", "widgets.demo.example"]
+					verbs: ["get", "patch"]
+				}] @exact()
+				}
+			}, {
+				$params: value: {kind: "ClusterRoleBinding", metadata: name: "two-charts-adopt-crds"}
+			}, {
+				// What to stamp goes in as data, so the Job stays the same while the stamping moves on.
+				$params: value: {kind: "ConfigMap", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, data: {
+					pairs:      "gadgets.demo.example=stamp-crds widgets.demo.example=stamp"
+					candidates: ""
+					...
+				}}
+			}, {
+				$params: value: {kind: "Job", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, spec: template: spec: {
+					serviceAccountName: "two-charts-adopt-crds"
+					containers: [{env: [{name: "NAMESPACE", value: "demo"}, {name: "HOME", value: "/tmp"}] @exact()}]
+				}}
+			}] @exact()
+		}
 	}
 }
 
@@ -481,7 +487,9 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 	]
 	expect: {
 		phase: "succeeded"
-		calls: "vela/kube": {"#List": _} @exact()
+		calls: {
+			"vela/kube": {"#List": _} @exact()
+		}
 	}
 }
 
@@ -490,7 +498,9 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 	resources: [(#ArgoTracked & {_plural: "pulleys"}).out]
 	expect: {
 		phase: "succeeded"
-		calls: "vela/kube": {"#List": _} @exact()
+		calls: {
+			"vela/kube": {"#List": _} @exact()
+		}
 	}
 }
 
@@ -498,7 +508,9 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 	resources: [(#ArgoTracked & {_plural: "springs"}).out, (#App & {_name: "my-demo"}).out]
 	expect: {
 		phase: "failed"
-		calls: "vela/kube": {"#List": _} @exact()
+		calls: {
+			"vela/kube": {"#List": _} @exact()
+		}
 	}
 }
 
@@ -527,27 +539,30 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 	expect: {
 		phase:   "running"
 		message: "stamping the CRDs Argo CD left for Helm to take into the releases: queues.demo.example (if a chart renders it)"
-		calls: "vela/kube": "#Apply": [{
-			$params: value: {kind: "ServiceAccount", metadata: name: "two-charts-adopt-crds"}
-		}, {
-			$params: value: {kind: "ClusterRole", rules: [{resourceNames: ["queues.demo.example"] @exact()}]}
-		}, {
-			$params: value: {kind: "ClusterRoleBinding"}
-		}, {
-			// The charts and their values go in as data, never through the shell.
-			$params: value: {kind: "ConfigMap", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, data: {
-				pairs:         ""
-				candidates:    "queues.demo.example"
-				"charts.json": "[{\"chart\":\"render-crds\",\"release\":\"render-crds\",\"repo\":\"https://charts.example\",\"version\":\"1.2.3\",\"crds\":true},{\"chart\":\"render\",\"release\":\"render\",\"repo\":\"https://charts.example\",\"version\":\"1.2.3\",\"crds\":false}]"
-				"values-0.json": "{}"
-				"values-1.json": "{\"greeting\":\"$(touch /tmp/owned) 'quoted'\"}"
-			} @exact()}
-		}, {
-			$params: value: {kind: "Job", spec: template: spec: {
-				containers: [{env: [{name: "NAMESPACE", value: "demo"}, {name: "HOME", value: "/tmp"}] @exact()}]
-				volumes: [{name: "tmp"}, {name: "inputs", configMap: name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$"}]
-			}}
-		}] @exact()
+		calls: "vela/kube": {
+			"#Apply": [{
+				$params: value: {kind: "ServiceAccount", metadata: name: "two-charts-adopt-crds"}
+			}, {
+				$params: value: {kind: "ClusterRole", rules: [{resourceNames: ["queues.demo.example"] @exact()}]}
+			}, {
+				$params: value: {kind: "ClusterRoleBinding"}
+			}, {
+				// The charts and their values go in as data, never through the shell.
+				$params: value: {kind: "ConfigMap", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, data: {
+					pairs:           ""
+					candidates:      "queues.demo.example"
+					"charts.json":   "[{\"chart\":\"render-crds\",\"release\":\"render-crds\",\"repo\":\"https://charts.example\",\"version\":\"1.2.3\",\"crds\":true},{\"chart\":\"render\",\"release\":\"render\",\"repo\":\"https://charts.example\",\"version\":\"1.2.3\",\"crds\":false}]"
+					"values-0.json": "{}"
+					"values-1.json": "{\"greeting\":\"$(touch /tmp/owned) 'quoted'\"}"
+				} @exact()
+				}
+			}, {
+				$params: value: {kind: "Job", spec: template: spec: {
+					containers: [{env: [{name: "NAMESPACE", value: "demo"}, {name: "HOME", value: "/tmp"}] @exact()}]
+					volumes: [{name: "tmp"}, {name: "inputs", configMap: name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$"}]
+				}}
+			}] @exact()
+		}
 	}
 }
 
@@ -593,10 +608,12 @@ _record: _check & {parameter: {check: "record", installWith: "vela", charts: [],
 	}
 	expect: {
 		phase: "succeeded"
-		calls: "vela/kube": "#Apply": [{$params: {
-			cluster: ""
-			value: {apiVersion: "v1", kind: "ConfigMap", metadata: {name: "demo-migrate", namespace: "vela-system"} @exact()} @exact()
-		}}] @exact()
+		calls: "vela/kube": {
+			"#Apply": [{$params: {
+				cluster: ""
+				value: {apiVersion: "v1", kind: "ConfigMap", metadata: {name: "demo-migrate", namespace: "vela-system"} @exact()} @exact()
+			}}] @exact()
+		}
 	}
 }
 
@@ -608,80 +625,210 @@ _record: _check & {parameter: {check: "record", installWith: "vela", charts: [],
 	}
 }
 
-// handover, on a switch of installer: the one being left lets go of the releases, leaving them running.
+// handover, on a switch away from Flux or Argo CD: the installer being left lets go of the releases, leaving them
+// running. A Job does it, with get and patch on the addon's own HelmReleases or Applications alone, for as long as it
+// runs.
+// The earlier cases' Applications made the argocd namespace.
 _handover: _check & {parameter: {check: "handover", from: *"flux" | _, installWith: *"vela" | _, charts: [{name: "demo-crds", source: "demo-crds", release: "demo-crds"}, {name: "demo", source: "demo", release: "demo"}]}}
 _handoverJob: =~"^two-charts-handover-[0-9a-f]{10}$"
-// Each apply answered as applied, the Job as it stands.
-#Applied: {
-	_job: {...}
-	out: [{$params: value: kind: "Job", $returns: value: {kind: "Job", status: _job}}, {$returns: value: {}}]
+
+// The Job's access: a Role and its binding in the namespace the installer keeps its objects in, for an account of its own.
+#Access: {
+	_namespace: string
+	_rule: {...}
+	out: [{
+		$params: {cluster: "", value: {apiVersion: "v1", kind: "ServiceAccount", metadata: {name: "two-charts-handover", namespace: "vela-system"} @exact()} @exact()}
+	}, {
+		$params: {cluster: "", value: {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "Role"
+			metadata: {name: "two-charts-handover", namespace: _namespace} @exact()
+			rules: [_rule & {
+				@exact()
+
+				// Named objects alone, with no wildcard anywhere.
+				apiGroups: [...(string & !="*")]
+				resources: [...(string & !="*" & !~"/")]
+				resourceNames: [_, ...(string & !="*")]
+				verbs: [...("get" | "patch")]
+			}] @exact()
+		} @exact()
+		}
+	}, {
+		$params: {cluster: "", value: {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "RoleBinding"
+			metadata: {name: "two-charts-handover", namespace: _namespace} @exact()
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: "two-charts-handover"} @exact()
+			subjects: [{@exact(), kind: "ServiceAccount", name: "two-charts-handover", namespace: "vela-system"}] @exact()
+		} @exact()
+		}
+	}]
 }
 
-"handover from flux suspends the HelmReleases in a Job, whose account may do that alone": test.#WorkflowStepExec & _handover & {
+"handover from flux suspends the HelmReleases in a Job, whose Role may get and patch the addon's own HelmReleases alone": test.#WorkflowStepExec & _handover & {
 	expect: {
 		phase:   "running"
 		message: "handing the charts over from flux, leaving what they installed running"
-		calls: "vela/kube": "#Apply": [{
-			$params: {cluster: "", value: {kind: "ServiceAccount", metadata: {name: "two-charts-handover", namespace: "vela-system"}}}
-		}, {
-			$params: value: {kind: "ClusterRole", metadata: name: "two-charts-handover", rules: [
-				{apiGroups: ["helm.toolkit.fluxcd.io"], resources: ["helmreleases"], verbs: ["get", "patch"]},
-			] @exact()}
-		}, {
-			$params: value: {kind: "ClusterRoleBinding", subjects: [{kind: "ServiceAccount", name: "two-charts-handover", namespace: "vela-system"}]}
-		}, {
-			$params: value: {kind: "ConfigMap", metadata: {name: _handoverJob, namespace: "vela-system"}, data: {
-				"charts.json": "[{\"name\":\"demo-crds\",\"release\":\"demo-crds\"},{\"name\":\"demo\",\"release\":\"demo\"}]"
-			} @exact()}
-		}, {
-			$params: value: {kind: "Job", metadata: {name: _handoverJob, namespace: "vela-system"}, spec: template: spec: {
-				serviceAccountName: "two-charts-handover"
-				containers: [{
-					command: ["sh", "-c", =~#"(?s)flux\)\n.*kubectl -n vela-system patch "\$hr" "\$name" --type=merge -p '\{"spec":\{"suspend":true\}\}'"#]
-					env: [{name: "FROM", value: "flux"}, {name: "NAMESPACE", value: "demo"}, {name: "HOME", value: "/tmp"}] @exact()
-				}]
-				volumes: [{name: "tmp"}, {name: "inputs", configMap: name: _handoverJob}]
-			}}
-		}] @exact()
+		calls: "vela/kube": {
+			"#Apply": [
+				for a in (#Access & {_namespace: "vela-system", _rule: {apiGroups: ["helm.toolkit.fluxcd.io"], resources: ["helmreleases"], resourceNames: ["demo-crds", "demo"], verbs: ["get", "patch"]}}).out {a},
+				{$params: {cluster: "", value: {kind: "Job", metadata: {name: _handoverJob, namespace: "vela-system"}, spec: template: spec: {
+					serviceAccountName: "two-charts-handover"
+					containers: [{
+						command: ["sh", "-c", =~#"(?s)flux\)\n.*kubectl -n vela-system patch "\$hr" "\$name" --type=merge -p '\{"spec":\{"suspend":true\}\}'"#]
+						env: [{name: "FROM", value: "flux"}, {name: "NAMES", value: "demo-crds demo"}, {name: "HOME", value: "/tmp"}] @exact()
+					}]
+					volumes: [{name: "tmp", emptyDir: {}}] @exact()
+				}}}},
+			] @exact()
+			"#Delete"?: _|_
+			"#Patch"?:  _|_
+		}
 	}
 }
 
-"handover from argo stops each Application syncing, marks what it applied for Helm, then drops its finalizer": test.#WorkflowStepExec & _handover & {
+"handover from argo stops each Application syncing and drops its finalizer, in a Job whose Role may get and patch the addon's own Applications alone": test.#WorkflowStepExec & _handover & {
 	parameter: from: "argo"
-	expect: calls: "vela/kube": "#Apply": [_, {
-		$params: value: rules: [
-			{apiGroups: ["argoproj.io"], resources: ["applications"], verbs: ["get", "patch"]},
-			{apiGroups: ["*"], resources: ["*"], verbs: ["get", "list", "patch"]},
+	expect: calls: "vela/kube": {
+		"#Apply": [
+			for a in (#Access & {_namespace: "argocd", _rule: {apiGroups: ["argoproj.io"], resources: ["applications"], resourceNames: ["demo-crds", "demo"], verbs: ["get", "patch"]}}).out {a},
+			{$params: value: spec: template: spec: containers: [{
+				command: [_, _, =~#"(?s)argo\)\n.*kubectl -n argocd patch "\$app" "\$name" --type=merge -p '\{"spec":\{"syncPolicy":\{"automated":null\}\}\}'.*= Running.*kubectl -n argocd patch "\$app" "\$name" --type=merge -p '\{"metadata":\{"finalizers":null\}\}'"#]
+				env: [{name: "FROM", value: "argo"}, ...]
+			}]},
 		] @exact()
-	}, _, _, {
-		$params: value: spec: template: spec: containers: [{
-			command: [_, _, =~#"(?s)argo\)\n.*--type=merge -p '\{"spec":\{"syncPolicy":\{"automated":null\}\}\}'.*= Running.*if \(\.group // ""\) == "" then \.kind else .*kubectl label "\$@" app\.kubernetes\.io/managed-by=Helm --overwrite\n.*kubectl annotate "\$@" meta\.helm\.sh/release-name="\$release" meta\.helm\.sh/release-namespace="\$NAMESPACE" --overwrite.*-p '\{"metadata":\{"finalizers":null\}\}'"#]
-			env: [{name: "FROM", value: "argo"}, ...]
-		}]
-	}]
+	}
 }
 
-"handover from vela takes KubeVela's marks off what each release installed, so its clean-up leaves it": test.#WorkflowStepExec & _handover & {
-	parameter: {from: "vela", installWith: "argo"}
-	expect: calls: "vela/kube": "#Apply": [_, {
-		$params: value: rules: [{apiGroups: ["*"], resources: ["*"], verbs: ["get", "list", "patch"]}] @exact()
-	}, _, _, {
-		$params: value: spec: template: spec: containers: [{
-			command: [_, _, =~#"(?s)vela\)\n.*helm -n "\$NAMESPACE" get manifest "\$release" \|\n\s*kubectl -n "\$NAMESPACE" label -f - owner\.oam\.dev/kind- owner\.oam\.dev/name- owner\.oam\.dev/namespace- app\.oam\.dev/name- app\.oam\.dev/namespace-"#]
-		}]
-	}]
+"the handover Job's script reads nothing but the HelmReleases and Applications it names": test.#WorkflowStepExec & _handover & {
+	expect: calls: "vela/kube": "#Apply": [_, _, _, {$params: value: spec: template: spec: containers: [{
+		command: [_, _, !~#"helm |jq |label |annotate |-f -|--all|-A\b|get [a-z]+ *$"#]
+	}]}]
 }
 
-"handover succeeds once the Job has": test.#WorkflowStepExec & _handover & {
-	mocks: "vela/kube": "#Apply": (#Applied & {_job: succeeded: 1}).out
-	expect: phase: "succeeded"
+// The Job as the cluster has it, and whether its Role is still there.
+#Finished: {
+	_job: {...}
+	_role:    *true | bool
+	_cluster: *"" | string
+	out: [
+		{$params: {cluster: _cluster, value: kind: "Job"}, $returns: value: {kind: "Job", status: _job}},
+		if _role {{$params: {cluster: _cluster, value: kind: "Role"}, $returns: value: {kind: "Role"}}},
+		if !_role {{$params: {cluster: _cluster, value: kind: "Role"}, $returns: err: "roles.rbac.authorization.k8s.io \"two-charts-handover\" not found"}},
+	]
 }
 
-"handover fails with the Job's reason once it fails": test.#WorkflowStepExec & _handover & {
-	mocks: "vela/kube": "#Apply": (#Applied & {_job: conditions: [{type: "Failed", status: "True", reason: "BackoffLimitExceeded", message: "Job has reached the specified backoff limit"}]}).out
+"once the Job has succeeded, its access goes, and the step waits for it to have gone": test.#WorkflowStepExec & _handover & {
+	mocks: "vela/kube": "#Read": (#Finished & {_job: succeeded: 1}).out
+	expect: {
+		phase:   "running"
+		message: "removing the handover Job's access, in vela-system"
+		calls: "vela/kube": {
+			"#Apply"?: _|_
+			"#Delete": [
+				{$params: {cluster: "", value: {apiVersion: "rbac.authorization.k8s.io/v1", kind: "RoleBinding", metadata: {name: "two-charts-handover", namespace: "vela-system"}}}},
+				{$params: {cluster: "", value: {apiVersion: "rbac.authorization.k8s.io/v1", kind: "Role", metadata: {name: "two-charts-handover", namespace: "vela-system"}}}},
+				{$params: {cluster: "", value: {apiVersion: "v1", kind: "ServiceAccount", metadata: {name: "two-charts-handover", namespace: "vela-system"}}}},
+			] @contains()
+		}
+	}
+}
+
+"handover succeeds once the Job has, and its access has gone": test.#WorkflowStepExec & _handover & {
+	mocks: "vela/kube": "#Read": (#Finished & {_job: succeeded: 1, _role: false}).out
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": {"#Apply"?: _|_, "#Delete"?: _|_}
+	}
+}
+
+"handover takes the access away from a failed Job too": test.#WorkflowStepExec & _handover & {
+	mocks: "vela/kube": "#Read": (#Finished & {_job: conditions: [{type: "Failed", status: "True", reason: "BackoffLimitExceeded"}]}).out
+	expect: {
+		phase: "running"
+		calls: "vela/kube": {
+			"#Delete": [{$params: value: kind: "RoleBinding"}, {$params: value: kind: "Role"}, {$params: value: kind: "ServiceAccount"}] @contains()
+		}
+	}
+}
+
+"handover fails with the Job's reason once it fails and its access has gone": test.#WorkflowStepExec & _handover & {
+	mocks: "vela/kube": "#Read": (#Finished & {_job: conditions: [{type: "Failed", status: "True", reason: "BackoffLimitExceeded", message: "Job has reached the specified backoff limit"}], _role: false}).out
 	expect: {
 		phase:   "failed"
 		message: =~"^handing the charts over from flux failed, in Job vela-system/two-charts-handover-[0-9a-f]{10}: Job has reached the specified backoff limit$"
+	}
+}
+
+// An Argo CD Application of the addon's, listing what it applied: a Deployment, a ClusterRole, a custom resource, the
+// namespace Argo CD made and a hook.
+#Listing: {
+	_name: string
+	out: {
+		$params: value: {kind: "Application", metadata: name: _name}
+		$returns: value: {
+			kind: "Application"
+			metadata: {name: _name, namespace: "argocd"}
+			status: resources: [
+				{group: "apps", version: "v1", kind: "Deployment", namespace: "demo", name: "demo"},
+				{group: "rbac.authorization.k8s.io", version: "v1", kind: "ClusterRole", name: "demo"},
+				{group: "example.com", version: "v1alpha1", kind: "Widget", namespace: "demo", name: "w"},
+				{version: "v1", kind: "Service", namespace: "demo", name: "demo"},
+				{version: "v1", kind: "Namespace", name: "demo"},
+				{group: "batch", version: "v1", kind: "Job", namespace: "demo", name: "demo-pre-install", hook: true},
+			]
+		}
+	}
+}
+
+// Helm's marks for release demo, the component that takes it, and no last-applied record of the live object.
+_marks: {
+	labels: {"app.kubernetes.io/managed-by": "Helm", "app.oam.dev/component": "demo"} @exact()
+	annotations: {"meta.helm.sh/release-name": "demo", "meta.helm.sh/release-namespace": "demo", "app.oam.dev/last-applied-configuration": "-"} @exact()
+}
+
+"from argo to vela, the controller gives what each Application applied Helm's marks once the Job has let it go": test.#WorkflowStepExec & _handover & {
+	parameter: from: "argo"
+	mocks: "vela/kube": {
+		"#Read": [
+			for r in (#Finished & {_job: succeeded: 1, _role: false}).out {r},
+			(#Listing & {_name: "demo"}).out,
+			{$params: value: {kind: "Application", metadata: name: "demo-crds"}, $returns: err: "applications.argoproj.io \"demo-crds\" not found"},
+		]
+		"#Patch": [{$returns: result: {}}]
+	}
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": {
+			"#Patch": [
+				{$params: {cluster: "", value: {apiVersion: "apps/v1", kind: "Deployment", metadata: {name: "demo", namespace: "demo"} @exact()} @exact(), patch: metadata: _marks}},
+				{$params: {cluster: "", value: {apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", metadata: {name: "demo"} @exact()} @exact(), patch: metadata: _marks}},
+				{$params: {cluster: "", value: {apiVersion: "example.com/v1alpha1", kind: "Widget", metadata: {name: "w", namespace: "demo"} @exact()} @exact(), patch: metadata: _marks}},
+				{$params: {cluster: "", value: {apiVersion: "v1", kind: "Service", metadata: {name: "demo", namespace: "demo"} @exact()} @exact(), patch: metadata: _marks}},
+			] @exact()
+		}
+	}
+}
+
+"from argo to flux, Flux takes over what Argo CD applied itself, so nothing is marked": test.#WorkflowStepExec & _handover & {
+	parameter: {from: "argo", installWith: "flux"}
+	mocks: "vela/kube": "#Read": [for r in (#Finished & {_job: succeeded: 1, _role: false}).out {r}, (#Listing & {_name: "demo"}).out]
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": "#Patch"?: _|_
+	}
+}
+
+"handover fails on an Application it can't read, rather than leave it unmarked": test.#WorkflowStepExec & _handover & {
+	parameter: from: "argo"
+	mocks: "vela/kube": "#Read": [
+		for r in (#Finished & {_job: succeeded: 1, _role: false}).out {r},
+		{$params: value: kind: "Application", $returns: err: "applications.argoproj.io is forbidden"},
+	]
+	expect: {
+		phase:   "failed"
+		message: =~"^reading Argo CD Application argocd/demo-crds to mark what it applied for Helm: applications.argoproj.io is forbidden$"
 	}
 }
 
@@ -692,13 +839,22 @@ _handoverJob: =~"^two-charts-handover-[0-9a-f]{10}$"
 			$params: policies: ["deploy-demo"]
 			$returns: placements: [{cluster: "local", namespace: "demo"}, {cluster: "east", namespace: "demo"}, {cluster: "east", namespace: "other"}]
 		}
-		"vela/kube": "#Apply": [{$params: {cluster: "", value: kind: "Job"}, $returns: value: status: succeeded: 1}, {$returns: value: {}}]
+		"vela/kube": {
+			// A mock matches the first entry that unifies with the call, so the cluster named comes first.
+			"#Read": [
+				{$params: {cluster: "east", value: kind: "Job"}, $returns: err: "jobs.batch \"two-charts-handover\" not found"},
+				for r in (#Finished & {_job: succeeded: 1, _role: false}).out {r},
+			]
+			"#Apply": [{$returns: value: {}}]
+		}
 	}
 	expect: {
 		phase:   "running"
 		message: "handing the charts over from flux on cluster east, leaving what they installed running"
-		calls: "vela/kube": "#Apply": [
-			for c in ["", "east"] for k in ["ServiceAccount", "ClusterRole", "ClusterRoleBinding", "ConfigMap", "Job"] {$params: {cluster: c, value: kind: k}},
-		] @exact()
+		calls: "vela/kube": {
+			"#Apply": [
+				for k in ["ServiceAccount", "Role", "RoleBinding", "Job"] {$params: {cluster: "east", value: kind: k}},
+			] @exact()
+		}
 	}
 }

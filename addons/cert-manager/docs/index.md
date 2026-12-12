@@ -86,17 +86,24 @@ or `releaseName` if you set it.
 #### Switching installer
 
 Changing `installWith` on a running addon hands the cert-manager release to the new installer in place: no Deployment
-is replaced and no pod restarts. Before the new installer applies anything, a step has the old one let go:
+is replaced and no pod restarts. The installer being left lets go first:
 
 | From | What lets go |
 | --- | --- |
-| `vela` | The release's objects lose KubeVela's ownership labels, so KubeVela's clean-up of the `helmchart` component leaves them. |
+| `vela` | KubeVela's clean-up of the `helmchart` component takes KubeVela's ownership labels off the release's objects and leaves them running, rather than deleting them. |
 | `flux` | The HelmRelease is suspended, so when it goes Flux uninstalls nothing. |
-| `argo` | The Argo CD Application stops syncing, every object it lists gets Helm's ownership label and annotations for the release, and its finalizer goes, so when it goes Argo CD prunes nothing. |
+| `argo` | The Argo CD Application stops syncing and its finalizer goes, so when it goes Argo CD prunes nothing. |
 
-The new installer then takes the release over: Flux upgrades it, Argo CD applies over it, and the `helmchart`
-component takes its objects over, through a `take-over` policy on the change to `vela`, and upgrades it.
-The step runs as a Job, `cert-manager-handover-<hash>` in `vela-system`, on each cluster the addon is on.
+Off Flux or Argo CD, a Job does it, `cert-manager-handover-<hash>` in `vela-system`, on each cluster the addon is on.
+Its account may get and patch the addon's own HelmReleases or Argo CD Applications, by name, and nothing else; the Role
+granting that goes once the Job has finished.
+
+The new installer then takes the release over: Flux upgrades it, and takes over what Argo CD applied itself; Argo CD
+applies over it; and on a change to `vela`, the `helmchart` component takes its objects over through a `take-over`
+policy and upgrades it. From Argo CD to `vela`, KubeVela first gives everything the Application lists Helm's ownership
+label and annotations for the release, so Helm adopts it.
+
+From Argo CD to Flux needs Flux 2.5 or later, the first to take over objects that carry no Helm ownership.
 
 From Flux to Argo CD, the Helm release record Flux kept in `cert-manager` stays behind, as Argo CD keeps none. It does
 no harm; clear it with `kubectl -n cert-manager delete secret -l owner=helm,name=cert-manager` if `helm list` showing a
