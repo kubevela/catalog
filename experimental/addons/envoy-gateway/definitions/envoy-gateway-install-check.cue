@@ -1,5 +1,6 @@
 // The shared install's checks around its charts, as a workflow step of the addon's own: before them, that nothing else
-// already manages their releases; after them, that Flux or Argo CD has the charts up.
+// already manages their releases; after them, that Flux or Argo CD has the charts up. It also makes the record the
+// migrations' pre phase writes to, ahead of that phase.
 // Synced into <addon>/definitions/<addon>-install-check.cue by hack/addon-install/sync.sh, named for the addon:
 // edit hack/addon-install/check.cue. An addon ships it as a step definition, the one kind applied ahead of its
 // Application.
@@ -322,6 +323,32 @@ template: {
 		}
 	}
 
+	// record makes the migrations' record, an empty ConfigMap in vela-system, on every cluster the policies place the
+	// addon on where it is missing. Applied by the Application, it is the Application's, as the record component is.
+	if parameter.check == "record" {
+		_at: {
+			if len(parameter.policies) > 0 {
+				placements: multicluster.#GetPlacementsFromTopologyPolicies & {$params: policies: parameter.policies}
+			}
+		}
+		_placed: [if _at.placements != _|_ if _at.placements.$returns != _|_ for p in _at.placements.$returns.placements {p.cluster}]
+		_clusters: [if len(parameter.policies) == 0 {"local"}, for i, c in _placed if !list.Contains(list.Slice(_placed, 0, i), c) {c}]
+		let Record = {apiVersion: "v1", kind: "ConfigMap", metadata: {name: parameter.record, namespace: "vela-system"}}
+		_records: {
+			for cl in _clusters {
+				"\(cl)": kube.#Read & {$params: {cluster: [if cl == "local" {""}, cl][0], value: Record}}
+			}
+		}
+		_made: {
+			for cl in _clusters {
+				let R = _records["\(cl)"].$returns
+				if R != _|_ if R.err != _|_ {
+					"\(cl)": kube.#Apply & {$params: {cluster: [if cl == "local" {""}, cl][0], value: Record}}
+				}
+			}
+		}
+	}
+
 	// #Flux reads a HelmRelease: ready on Ready=True for its current generation, failed once Flux stops retrying it or
 	// its HelmChart (Stalled=True), or reports a failure for its current generation.
 	#Flux: {
@@ -387,8 +414,8 @@ template: {
 	}
 
 	parameter: {
-		// +usage=owners, before the charts: refuse a release another installer manages. ready, after them: wait until they are up
-		check: "owners" | "ready"
+		// +usage=owners, before the charts: refuse a release another installer manages. ready, after them: wait until they are up. record, before the migrations' pre phase: make its record where it is missing
+		check: "owners" | "ready" | "record"
 		// +usage=What installs the charts
 		installWith: "vela" | "flux" | "argo"
 		// +usage=The namespace the releases install into
@@ -405,7 +432,9 @@ template: {
 		}]
 		// +usage=The charts' repository, for owners to render them
 		repoURL?: string
-		// +usage=The topology policies that place the charts, for ready; none reads the hub
+		// +usage=The topology policies that place the charts, for ready and record; none reads the hub
 		policies: *[] | [...string]
+		// +usage=The migrations' record, a ConfigMap in vela-system, for record
+		record?: string
 	}
 }
