@@ -7,10 +7,12 @@ of the Kubernetes [Gateway API](https://gateway-api.sigs.k8s.io): a Gateway name
 HTTPRoutes send it on to Services by host name and path. Platform teams use it to give a cluster its way in;
 application teams attach their components to a Gateway with a trait.
 
-The addon's definitions are the `v1alpha1` API line of the `envoy-gateway` crate, so an Application names each one in
-full, as `envoy-gateway/v1alpha1/gateway`; the installed definition is `envoy-gateway-v1alpha1-gateway`. See
-[Type rules](/docs/platform-engineers/crate/crate-install#type-rules) for how a crate's definitions are named. Each has
-its own reference page, linked from the [addon's overview](/addons/catalog/envoy-gateway/).
+The Gateway API's CRDs, and the definitions for Gateways and routes, come from the
+[gateway-api addon](/addons/catalog/gateway-api/), which this one depends on: `gateway-api/v1alpha1/gateway`, with its
+`gatewayClassName` set to the class this addon makes, and `gateway-api/v1alpha1/http-route` and its sibling routes.
+They work the same with any implementation, so this addon ships only what is Envoy Gateway's own: with `aiGateway`, the
+`agent-router` crate's definitions, each with its own reference page, linked from the
+[addon's overview](/addons/catalog/envoy-gateway/).
 
 ## Install
 
@@ -21,9 +23,10 @@ vela addon registry add experimental --type helm --endpoint=https://kubevela.git
 vela addon enable envoy-gateway
 ```
 
-This installs Envoy Gateway `1.10.0`, from the project's `gateway-helm` chart in its OCI registry,
-`oci://docker.io/envoyproxy`, into `envoy-gateway-system`, on every cluster, or the ones `clusters` names, and creates
-the `envoy-gateway` GatewayClass (`gatewayClass` names it otherwise). Check it is running:
+This enables the gateway-api addon first, where it isn't enabled yet, for the Gateway API CRDs, then installs Envoy
+Gateway `1.10.0`, from the project's `gateway-helm` chart in its OCI registry, `oci://docker.io/envoyproxy`, into
+`envoy-gateway-system`, on every cluster, or the ones `clusters` names, and creates the `envoy-gateway` GatewayClass
+(`gatewayClass` names it otherwise). An older gateway-api already enabled is refused. Check it is running:
 
 ```shell
 vela status addon-envoy-gateway -n vela-system
@@ -34,14 +37,14 @@ The addon needs KubeVela 1.12 or later, and Kubernetes 1.34 or later.
 ### CRDs
 
 Envoy Gateway needs its own CRDs, such as EnvoyProxy and SecurityPolicy, and the Gateway API's (Gateway, HTTPRoute and
-the rest, from the experimental channel). Before the chart, on each cluster, a Job of the addon's applies them
-server-side from the Envoy Gateway release that `version` names, and every installer then installs the chart without
-CRDs of its own:
+the rest). Before the chart, on each cluster, a Job of the addon's applies Envoy Gateway's server-side from
+`envoy-gateway-crds.yaml` in the release that `version` names, and every installer then installs the chart without
+CRDs of its own.
 
-| CRDs | From the release's | Applied |
-| --- | --- | --- |
-| Envoy Gateway's | `envoy-gateway-crds.yaml` | Always |
-| The Gateway API's | `install.yaml`, its CRDs only | Where the cluster has none, or the ones there are the addon's (labelled `addons.oam.dev/gateway-api: envoy-gateway`). A cluster provider's, such as k3s's, are left as they are |
+The Gateway API's CRDs are the gateway-api addon's to install, standard channel by default; it leaves a cluster
+provider's, such as k3s's, as they are. Its Application is enabled first but not waited on, so the Job then waits, up to
+5 minutes, for Gateway API CRDs of 1.0 or later before the chart starts. Envoy Gateway serves the kinds the CRDs there
+have, standard or experimental.
 
 So the CRDs upgrade with the addon: a new `version` is a new Job, which applies that release's CRDs before the chart
 moves on. The Job runs again only when `version` (or `crdsURL`) changes. While it fails, the addon shows it as not
@@ -53,12 +56,13 @@ kubectl -n vela-system logs job/<that job>
 ```
 
 The Job downloads from GitHub releases, so each cluster needs to reach `github.com` and its release storage. Where it
-can't, put a mirror of the two files behind `crdsURL`, laid out as `<crdsURL>/v<version>/envoy-gateway-crds.yaml` and
-`<crdsURL>/v<version>/install.yaml`. The Job runs `alpine/k8s` (kubectl, curl and yq), pinned by digest, as a
-non-root user with a ServiceAccount that may only read and write CustomResourceDefinitions.
+can't, put a mirror of the file behind `crdsURL`, laid out as `<crdsURL>/v<version>/envoy-gateway-crds.yaml`. The Job
+runs `alpine/k8s` (kubectl, curl and yq), pinned by digest, as a non-root user with a ServiceAccount that may only
+read and write CustomResourceDefinitions.
 
-Disabling the addon never deletes the CRDs, whichever installer, so every Gateway and route stays in place, with no
-proxies until a controller takes them again.
+Disabling the addon never deletes the CRDs, whichever installer, so every Envoy Gateway resource stays in place. The
+Gateway API's are gateway-api's, which leaves them too, so every Gateway and route stays, with no proxies until a
+controller takes them again.
 
 It also leaves some of what the chart makes through its Helm hooks, which no uninstall deletes: the Secrets certgen
 made (`envoy`, `envoy-gateway`, `envoy-oidc-hmac` and `envoy-rate-limit`), the namespace, and a cluster-wide
@@ -109,8 +113,8 @@ credentials kept on the gateway, and the `agent-router` definitions to describe 
 
 ## A Gateway, and routes to it
 
-`envoy-gateway/v1alpha1/gateway` writes a Gateway that listens on HTTP port 80 by default. `envoy-gateway/v1alpha1/http-route`
-routes paths from it to the component's Service:
+`gateway-api/v1alpha1/gateway` writes a Gateway, here run by this addon's `envoy-gateway` class, listening on HTTP port
+80 by default. `gateway-api/v1alpha1/http-route` routes paths from it to the component's Service:
 
 ```yaml
 apiVersion: core.oam.dev/v1beta1
@@ -121,7 +125,9 @@ metadata:
 spec:
   components:
     - name: public
-      type: envoy-gateway/v1alpha1/gateway
+      type: gateway-api/v1alpha1/gateway
+      properties:
+        gatewayClassName: envoy-gateway
     - name: shop
       type: webservice
       properties:
@@ -130,7 +136,7 @@ spec:
           - port: 9898
             expose: true
       traits:
-        - type: envoy-gateway/v1alpha1/http-route
+        - type: gateway-api/v1alpha1/http-route
           properties:
             gateway: public
             rules:
@@ -138,7 +144,7 @@ spec:
                 port: 9898
 ```
 
-An HTTPS listener takes `protocol: HTTPS` and a `tlsSecret` holding the certificate. A listener lets routes in from the
-Gateway's own namespace unless `allowedNamespaces: All`, for a Gateway shared between teams. The Gateway is healthy once
-Envoy Gateway has programmed its proxies, and its status carries the address they listen on; a route is healthy once the
-Gateway has accepted it and its Service exists.
+The Gateway is healthy once Envoy Gateway has programmed its proxies, and its status carries the address they listen
+on; a route is healthy once the Gateway has accepted it and its Service exists. HTTPS listeners, cert-manager
+certificates, gRPC, TLS passthrough and TCP routes, and a Gateway shared between teams are on the
+[gateway-api addon's page](/addons/catalog/gateway-api/).
