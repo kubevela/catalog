@@ -74,10 +74,11 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 	}
 }
 
-"refuses installWith without chartInstall": test.#AddonRender & {
+// An upgrade keeps the installer last given, so chartInstall false comes with whichever that was.
+"chartInstall false installs no chart, whatever installs it": test.#AddonRender & {
 	addon: ".."
-	parameter: {chartInstall: false, installWith: "flux"}
-	expect: error: =~"installWith has no effect with chartInstall false"
+	parameter: {chartInstall: false, installWith: "argo"}
+	expect: components: "cert-manager"?: _|_
 }
 
 "installWith flux renders a HelmRepository and a HelmRelease that upgrades CRDs": test.#AddonRender & {

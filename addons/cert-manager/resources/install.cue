@@ -223,11 +223,6 @@ _install: {
 		_refuseCharts: "\(_chartProblems[0])": true & false
 	}
 
-	// Addon templates take no errs, so a refusal is a conflict whose path is the message.
-	if !parameter.chartInstall && parameter.installWith != "vela" {
-		_refuse: "installWith has no effect with chartInstall false, which installs no chart: set one": true & false
-	}
-
 	// _crds is the CRDs Job, its access and its clean-up, when crdJob is set, from resources/crd-job.cue.
 	_crds: {
 		if crdJob != _|_ {

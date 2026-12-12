@@ -1,6 +1,9 @@
 // The shared install's check step, synced in as definitions/two-charts-install-check.cue. This file sorts first:
 // vela def test's render cases leak the kinds they output into client-go's global scheme.
-import "vela/test"
+import (
+	"vela/kube"
+	"vela/test"
+)
 
 _check: {
 	definition: "../definitions/two-charts-install-check"
@@ -1006,5 +1009,80 @@ _marks: {
 		phase:   "failed"
 		message: =~"^switching from Argo CD to Flux needs Flux 2.5 or later on cluster east, the first to take over what Argo CD applied, and it runs Flux v2.3.1\\. "
 		calls: "vela/kube": "#Apply"?: _|_
+	}
+}
+
+// Helm's record of a release, as the vela installer or Flux leaves it in the release's namespace.
+#HelmRecord: {
+	_release:  string
+	_revision: *1 | int
+	out: {
+		apiVersion: "v1"
+		kind:       "Secret"
+		type:       "helm.sh/release.v1"
+		metadata: {
+			name:      "sh.helm.release.v1.\(_release).v\(_revision)"
+			namespace: "demo"
+			labels: {owner: "helm", name: _release, status: "superseded", version: "\(_revision)"}
+		}
+	}
+}
+_records: [
+	(#HelmRecord & {_release: "demo", _revision: 1}).out,
+	(#HelmRecord & {_release: "demo", _revision: 2}).out,
+	(#HelmRecord & {_release: "demo-crds", _revision: 4}).out,
+	// Another release's record, and a Secret of the chart's own that shares the release's name label.
+	(#HelmRecord & {_release: "other"}).out,
+	{apiVersion: "v1", kind: "Secret", metadata: {name: "demo-tls", namespace: "demo", labels: name: "demo"}},
+]
+_kept: {apiVersion: "v1", kind: "Secret", metadata: namespace: "demo"}
+#Gone: {
+	_name: string
+	out: {
+		call: kube.#Read & {$params: value: {apiVersion: "v1", kind: "Secret", metadata: {name: _name, namespace: "demo"}}}
+		returns: err: =~"not found"
+	}
+}
+
+// Argo CD renders the charts with no release record, so one an earlier installer left would show the release in
+// helm list with nothing behind it.
+"ready on argo, once every chart is up, clears the Helm records of the charts' releases, and nothing else": test.#WorkflowStepExec & _argo & {
+	resources: [
+		for r in _records {r},
+		(#MyApp & {_name: "demo-crds", _status: {health: status: "Healthy", sync: status: "Synced"}}).out,
+		(#MyApp & {_name: "demo", _status: {health: status: "Healthy", sync: status: "Synced"}}).out,
+	]
+	expect: {
+		phase: "succeeded"
+		resources: [_kept & {metadata: name: "sh.helm.release.v1.other.v1"}, _kept & {metadata: name: "demo-tls"}]
+		checks: {
+			demo1: (#Gone & {_name: "sh.helm.release.v1.demo.v1"}).out
+			demo2: (#Gone & {_name: "sh.helm.release.v1.demo.v2"}).out
+			crds: (#Gone & {_name: "sh.helm.release.v1.demo-crds.v4"}).out
+		}
+	}
+}
+
+"ready on argo leaves the Helm records while a chart is still syncing": test.#WorkflowStepExec & _argo & {
+	resources: [
+		for r in _records {r},
+		(#MyApp & {_name: "demo-crds", _status: {health: status: "Healthy", sync: status: "Synced"}}).out,
+		(#MyApp & {_name: "demo", _status: {health: status: "Progressing", sync: status: "Synced"}}).out,
+	]
+	expect: {
+		phase: "running"
+		resources: [_kept & {metadata: name: "sh.helm.release.v1.demo.v1"}, _kept & {metadata: name: "sh.helm.release.v1.demo-crds.v4"}]
+	}
+}
+
+"ready on flux leaves the Helm records, which Flux upgrades and uninstalls": test.#WorkflowStepExec & _flux & {
+	resources: [
+		for r in _records {r},
+		(#Mine & {_name: "demo-crds", _status: {observedGeneration: 1, conditions: [_ready2]}}).out,
+		(#Mine & {_name: "demo", _status: {observedGeneration: 1, conditions: [_ready2]}}).out,
+	]
+	expect: {
+		phase: "succeeded"
+		resources: [_kept & {metadata: name: "sh.helm.release.v1.demo.v1"}, _kept & {metadata: name: "sh.helm.release.v1.demo-crds.v4"}]
 	}
 }

@@ -246,6 +246,19 @@ import "vela/test"
 	}
 }
 
+"chartInstall false on flux or argo installs no chart and runs no install steps": test.#AddonRender & {
+	addon:              ".."
+	previousParameters: installWith: "argo"
+	parameter: {chartInstall: false, installWith: "argo"}
+	expect: {
+		components: {
+			"demo-crds"?: _|_
+			demo?:        _|_
+		}
+		application: spec: workflow?: _|_
+	}
+}
+
 "the migrations resolve a range against the addon's main chart": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "0.1.0"
