@@ -20,7 +20,9 @@ postDeploySteps: [
 		type: "create-config"
 		name: "Register Grafana Config"
 		properties: {
-			name:      parameter.configName
+			name: parameter.configName
+			// prism reads grafana registrations from its own observability
+			// namespace, whatever namespace grafana itself is installed in.
 			namespace: "o11y-system"
 			template:  "grafana"
 			config: auth: {

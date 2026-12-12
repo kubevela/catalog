@@ -12,7 +12,8 @@ template: {
 			apiVersion: "v1"
 			kind:       "Secret"
 			metadata: {
-				name: context.name
+				// prism only reads registrations named grafana.<instance>.
+				name: "grafana.\(context.name)"
 				annotations: {
 					"o11y.oam.dev/grafana-endpoint": parameter.endpoint
 				}
