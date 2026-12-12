@@ -103,7 +103,12 @@ applies over it; and on a change to `vela`, the `helmchart` component takes its 
 policy and upgrades it. From Argo CD to `vela`, KubeVela first gives everything the Application lists Helm's ownership
 label and annotations for the release, so Helm adopts it.
 
-From Argo CD to Flux needs Flux 2.5 or later, the first to take over objects that carry no Helm ownership.
+From Argo CD to Flux needs Flux 2.5 or later, the first to take over objects that carry no Helm ownership. The fluxcd
+addon 4.0.0 runs 2.7 or later on its chart; on an older Flux, such as one the Flux Operator runs at an older
+`fluxVersion`, the handover refuses the switch before anything lets go, naming the Flux it found, and Argo CD keeps
+running cert-manager. Upgrade Flux and enable the addon again with `installWith=flux`, or set `installWith=argo` to stay
+on Argo CD. Not `vela` from there: the switch would read as one from Flux, and Argo CD's Application would go with its
+finalizer still on, taking cert-manager with it.
 
 From Flux to Argo CD, the Helm release record Flux kept in `cert-manager` stays behind, as Argo CD keeps none. It does
 no harm; clear it with `kubectl -n cert-manager delete secret -l owner=helm,name=cert-manager` if `helm list` showing a

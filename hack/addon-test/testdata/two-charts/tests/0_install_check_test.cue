@@ -811,9 +811,33 @@ _marks: {
 	}
 }
 
+// Flux's HelmRelease CRD as a release serves it: from 2.5 on, it has spec.install.disableTakeOwnership.
+#FluxCRD: {
+	_takesOver: bool
+	_version:   *"" | string
+	_cluster:   *"" | string
+	out: {
+		$params: {cluster: _cluster, value: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", metadata: name: "helmreleases.helm.toolkit.fluxcd.io"}}
+		$returns: value: {
+			kind: "CustomResourceDefinition"
+			metadata: {
+				name: "helmreleases.helm.toolkit.fluxcd.io"
+				if _version != "" {labels: "app.kubernetes.io/version": _version}
+			}
+			spec: versions: [
+				{name: "v2beta2", schema: openAPIV3Schema: properties: spec: properties: install: properties: {}},
+				{name: "v2", schema: openAPIV3Schema: properties: spec: properties: install: properties: {
+					remediation: type: "object"
+					if _takesOver {disableTakeOwnership: type: "boolean"}
+				}},
+			]
+		}
+	}
+}
+
 "from argo to flux, Flux takes over what Argo CD applied itself, so nothing is marked": test.#WorkflowStepExec & _handover & {
 	parameter: {from: "argo", installWith: "flux"}
-	mocks: "vela/kube": "#Read": [for r in (#Finished & {_job: succeeded: 1, _role: false}).out {r}, (#Listing & {_name: "demo"}).out]
+	mocks: "vela/kube": "#Read": [(#FluxCRD & {_takesOver: true}).out, for r in (#Finished & {_job: succeeded: 1, _role: false}).out {r}, (#Listing & {_name: "demo"}).out]
 	expect: {
 		phase: "succeeded"
 		calls: "vela/kube": "#Patch"?: _|_
@@ -856,5 +880,59 @@ _marks: {
 				for k in ["ServiceAccount", "Role", "RoleBinding", "Job"] {$params: {cluster: "east", value: kind: k}},
 			] @exact()
 		}
+	}
+}
+
+"from argo to flux on Flux older than 2.5, handover refuses before anything lets go, naming the Flux it found": test.#WorkflowStepExec & _handover & {
+	parameter: {from: "argo", installWith: "flux"}
+	mocks: "vela/kube": "#Read": [(#FluxCRD & {_takesOver: false, _version: "v2.4.0"}).out]
+	expect: {
+		phase:   "failed"
+		message: "switching from Argo CD to Flux needs Flux 2.5 or later, the first to take over what Argo CD applied, and this cluster runs Flux v2.4.0. Argo CD still runs the charts: upgrade Flux and enable the addon again, or set installWith=argo to stay on Argo CD"
+		calls: "vela/kube": {"#Apply"?: _|_, "#Delete"?: _|_, "#Patch"?: _|_}
+	}
+}
+
+"from argo to flux on an older Flux with no version label, handover says what it lacks": test.#WorkflowStepExec & _handover & {
+	parameter: {from: "argo", installWith: "flux"}
+	mocks: "vela/kube": "#Read": [(#FluxCRD & {_takesOver: false}).out]
+	expect: {
+		phase:   "failed"
+		message: =~"needs Flux 2.5 or later, the first to take over what Argo CD applied, and this cluster runs an older one: its HelmRelease CRD has no spec.install.disableTakeOwnership\\. "
+	}
+}
+
+"from argo to flux on Flux 2.5 or later, handover goes ahead": test.#WorkflowStepExec & _handover & {
+	parameter: {from: "argo", installWith: "flux"}
+	mocks: "vela/kube": "#Read": [(#FluxCRD & {_takesOver: true, _version: "v2.5.0"}).out]
+	expect: {
+		phase: "running"
+		calls: "vela/kube": "#Apply": [{$params: value: kind: "ServiceAccount"}, {$params: value: kind: "Role"}, {$params: value: kind: "RoleBinding"}, {$params: value: kind: "Job"}] @exact()
+	}
+}
+
+"from argo to flux, handover fails on a HelmRelease CRD it can't read": test.#WorkflowStepExec & _handover & {
+	parameter: {from: "argo", installWith: "flux"}
+	mocks: "vela/kube": "#Read": [{$params: value: kind: "CustomResourceDefinition", $returns: err: "customresourcedefinitions.apiextensions.k8s.io \"helmreleases.helm.toolkit.fluxcd.io\" not found"}]
+	expect: {
+		phase:   "failed"
+		message: "switching from Argo CD to Flux needs Flux 2.5 or later, and reading its HelmRelease CRD failed: customresourcedefinitions.apiextensions.k8s.io \"helmreleases.helm.toolkit.fluxcd.io\" not found"
+		calls: "vela/kube": "#Apply"?: _|_
+	}
+}
+
+"from argo to flux, handover checks Flux on every cluster before any lets go": test.#WorkflowStepExec & _handover & {
+	parameter: {from: "argo", installWith: "flux", policies: ["deploy-demo"]}
+	mocks: {
+		"vela/multicluster": "#GetPlacementsFromTopologyPolicies": {
+			$params: policies: ["deploy-demo"]
+			$returns: placements: [{cluster: "local", namespace: "demo"}, {cluster: "east", namespace: "demo"}]
+		}
+		"vela/kube": "#Read": [(#FluxCRD & {_takesOver: false, _version: "v2.3.1", _cluster: "east"}).out, (#FluxCRD & {_takesOver: true}).out]
+	}
+	expect: {
+		phase:   "failed"
+		message: =~"^switching from Argo CD to Flux needs Flux 2.5 or later on cluster east, the first to take over what Argo CD applied, and it runs Flux v2.3.1\\. "
+		calls: "vela/kube": "#Apply"?: _|_
 	}
 }

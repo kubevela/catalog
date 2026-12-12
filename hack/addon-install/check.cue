@@ -375,6 +375,36 @@ template: {
 			subjects: [{kind: "ServiceAccount", name: Name, namespace: "vela-system"}]
 		}
 		let Marking = From == "argo" && parameter.installWith == "vela"
+
+		// Flux takes over what Argo CD applied from 2.5 on, the first to adopt objects with no Helm ownership; its
+		// HelmRelease CRD then has spec.install.disableTakeOwnership. An older one would fail the install, so a switch
+		// from Argo CD to Flux reads every cluster's first, and nothing lets go until each has it.
+		let ToFlux = From == "argo" && parameter.installWith == "flux"
+		_flux: {
+			for cl in _clusters if ToFlux {
+				"\(cl)": kube.#Read & {$params: {
+					cluster: [if cl == "local" {""}, cl][0]
+					value: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", metadata: name: "helmreleases.helm.toolkit.fluxcd.io"}
+				}}
+			}
+		}
+		_fluxStates: [for cl in _clusters if ToFlux {
+			let R = _flux["\(cl)"].$returns
+			let Where = [if len(_clusters) > 1 || cl != "local" {" on cluster \(cl)"}, ""][0]
+			let Who = [if Where == "" {"this cluster"}, "it"][0]
+			let CRD = [if R != _|_ if R.err == _|_ if R.value != _|_ {R.value}, {}][0]
+			let TakesOver = len([if CRD.spec != _|_ if CRD.spec.versions != _|_ for x in CRD.spec.versions if x.name == "v2"
+				if x.schema.openAPIV3Schema.properties.spec.properties.install.properties.disableTakeOwnership != _|_ {x.name}]) > 0
+			let Label = [if CRD.metadata != _|_ if CRD.metadata.labels != _|_ if CRD.metadata.labels["app.kubernetes.io/version"] != _|_ {CRD.metadata.labels["app.kubernetes.io/version"]}, ""][0]
+			let Runs = [if Label != "" {"Flux \(Label)"}, "an older one: its HelmRelease CRD has no spec.install.disableTakeOwnership"][0]
+			[
+				if R == _|_ {{phase: "waiting", message: "reading Flux's HelmRelease CRD\(Where)"}},
+				if R.err != _|_ {{phase: "failed", message: "switching from Argo CD to Flux needs Flux 2.5 or later\(Where), and reading its HelmRelease CRD failed: \(R.err)"}},
+				if TakesOver {{phase: "ready", message: ""}},
+				{phase: "failed", message: "switching from Argo CD to Flux needs Flux 2.5 or later\(Where), the first to take over what Argo CD applied, and \(Who) runs \(Runs). Argo CD still runs the charts: upgrade Flux and enable the addon again, or set installWith=argo to stay on Argo CD"},
+			][0]
+		}]
+		let FluxReady = len([for s in _fluxStates if s.phase != "ready" {s}]) == 0
 		_handover: {
 			for cl in _clusters {
 				let At = [if cl == "local" {""}, cl][0]
@@ -394,7 +424,7 @@ template: {
 
 					// While it runs, the Job's account and its access, then the Job.
 					setup: {
-						if Missing || (J.value != _|_ && !Finished) {
+						if FluxReady if Missing || (J.value != _|_ && !Finished) {
 							account: kube.#Apply & {$params: {cluster: At, value: Account}}
 							if setup.account.$returns != _|_ {
 								role: kube.#Apply & {$params: {cluster: At, value: Role}}
@@ -493,7 +523,7 @@ template: {
 				}
 			}
 		}
-		_states: [for cl in _clusters {
+		_states: [for s in _fluxStates if s.phase != "ready" {s}, for cl in _clusters {
 			let H = _handover["\(cl)"]
 			let What = "handing the charts over from \(From)\([if len(_clusters) > 1 || cl != "local" {" on cluster \(cl)"}, ""][0])"
 			[
