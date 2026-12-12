@@ -107,13 +107,32 @@ template: {
 		// annotation from what it keeps, so where only its managed fields are left, the Job renders the charts and
 		// stamps those of them they render. Flux takes over what Argo CD applied as it is. A Job stamps them: patched
 		// from a step, they would be recorded as the addon's and deleted with it.
+		// With crdNames, the CRDs are read by name, the addon's own alone: a list reads every CRD in the cluster, each
+		// schema in full, into the controller's memory.
 		_crds: {
-			if parameter.installWith == "vela" {
+			if parameter.installWith == "vela" if parameter.crdNames == _|_ {
 				list: kube.#List & {$params: resource: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition"}}
 			}
+			if parameter.installWith == "vela" if parameter.crdNames != _|_ {
+				read: {for n in parameter.crdNames {
+					"\(n)": kube.#Read & {$params: value: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", metadata: name: n}}
+				}}
+			}
 		}
-		_left: [if parameter.installWith == "vela" if _crds.list.$returns != _|_ if _crds.list.$returns.err == _|_ if _crds.list.$returns.values.items != _|_
-			for d in _crds.list.$returns.values.items
+		// _found are the CRDs once read, set only when every read has answered and none failed but for not found.
+		_found: {
+			if _crds.list != _|_ if _crds.list.$returns != _|_ if _crds.list.$returns.err == _|_ {
+				items: [if _crds.list.$returns.values.items != _|_ for d in _crds.list.$returns.values.items {d}]
+			}
+			let Unread = [if _crds.read != _|_ for _, r in _crds.read
+				let E = [if r.$returns != _|_ if r.$returns.err != _|_ {r.$returns.err}, if r.$returns != _|_ {""}, "unread"][0]
+				if E != "" if E !~ "not found" {E}]
+			if _crds.read != _|_ if len(Unread) == 0 {
+				items: [for _, r in _crds.read if r.$returns.err == _|_ if r.$returns.value != _|_ {r.$returns.value}]
+			}
+		}
+		_left: [if _found.items != _|_
+			for d in _found.items
 			let A = [if d.metadata.annotations != _|_ {d.metadata.annotations}, {}][0]
 			let L = [if d.metadata.labels != _|_ {d.metadata.labels}, {}][0]
 			if A["meta.helm.sh/release-name"] == _|_
@@ -124,17 +143,17 @@ template: {
 				release: c.release
 			}]
 		let Stamped = [for d in _left {d.name}]
-		_managed: [if parameter.installWith == "vela" if _crds.list.$returns != _|_ if _crds.list.$returns.err == _|_ if _crds.list.$returns.values.items != _|_
-			for d in _crds.list.$returns.values.items
+		_managed: [if _found.items != _|_
+			for d in _found.items
 			let A = [if d.metadata.annotations != _|_ {d.metadata.annotations}, {}][0]
 			if A["meta.helm.sh/release-name"] == _|_
 			if !list.Contains(Stamped, d.metadata.name)
 			let M = [if d.metadata.managedFields != _|_ for f in d.metadata.managedFields if f.manager != _|_ {f.manager}]
 			if list.Contains(M, "argocd-controller") {d.metadata.name}]
-		// The stamping runs on vela once the CRDs are listed and nothing else owns the releases. Its Job's access, a
+		// The stamping runs on vela once the CRDs are read and nothing else owns the releases. Its Job's access, a
 		// ClusterRole that may get and patch the CRDs it stamps by name, is there only while it runs: once it has
 		// finished, or nothing is left to stamp, the access goes, and the step goes on once the role reads as gone.
-		let Stamping = parameter.installWith == "vela" && _listed && len(_problems) == 0 && _crds.list.$returns != _|_ && _crds.list.$returns.err == _|_
+		let Stamping = parameter.installWith == "vela" && _listed && len(_problems) == 0 && _found.items != _|_
 		let Todo = len(_left)+len(_managed) > 0
 		let Name = "vector-adopt-crds"
 		let Pairs = strings.Join([for d in _left {"\(d.name)=\(d.release)"}], " ")
@@ -747,6 +766,8 @@ template: {
 		}]
 		// +usage=The charts' repository, for owners to render them
 		repoURL?: string
+		// +usage=The CRDs the charts install, for owners to read by name in place of listing every CRD in the cluster
+		crdNames?: [...string]
 		// +usage=The topology policies that place the charts, for handover, ready and record; none reads the hub
 		policies: *[] | [...string]
 		// +usage=The migrations' record, a ConfigMap in vela-system, for record
