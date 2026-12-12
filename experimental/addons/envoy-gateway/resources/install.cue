@@ -2,16 +2,14 @@
 // Synced into addons/<addon>/resources/install.cue by hack/addon-install/sync.sh: edit hack/addon-install/install.cue.
 //
 // The addon's template sets _install.name, .namespace, .chart and .values, or .charts in place of .values for more
-// than one chart, and _install.crdJob where a Job applies the CRDs. It lists _install.components and _install.policies
-// in its Application's (by comprehension: addons compile without the CUE upgrade that allows list +). Installing a
-// chart, this sets the Application's workflow to _install.steps: the addon's own deploy steps go in
-// _install.deploySteps, never in its workflow.
+// than one chart, and _install.crdJob where a Job applies the CRDs (resources/crd-job.cue, synced beside this file).
+// It lists _install.components and _install.policies in its Application's (by comprehension: addons compile without
+// the CUE upgrade that allows list +). Installing a chart, this sets the Application's workflow to _install.steps:
+// the addon's own deploy steps go in _install.deploySteps, and those that need the charts up in _install.ready.after,
+// never in its workflow.
 package main
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"encoding/yaml"
 	"list"
 	"regexp"
@@ -62,20 +60,22 @@ _install: {
 	// releaseFrom names a component output holding the release, for the vela installer to read when the user named
 	// none: the migrations' record sets it.
 	releaseFrom?: string
+	// chartsAfter names components of the addon's own that every chart waits for, on every installer: a chart with
+	// after waits for them through the charts it names. Disabling the addon deletes them after the charts.
+	chartsAfter: *[] | [...string]
 	// keepCRDs leaves the chart's CRDs, and every custom resource in them, when the vela installer or Flux uninstalls.
 	keepCRDs: *true | bool
 
-	// crdJob, when set, applies the CRDs from the project's manifests in a Job on each cluster, ahead of every chart,
-	// on every installer, and the charts install without their crds/. Helm never upgrades crds/, and a large set passes
-	// the 1 MiB Secret Helm keeps a release in. The Job is named for its spec, so another version, mirror or script
-	// runs it again. Disabling the addon leaves the CRDs, and every custom resource in them.
+	// crdJob, when set, applies the CRDs from the project's manifests in a Job on each cluster (#CRDJob, in
+	// resources/crd-job.cue), ahead of every chart, on every installer, and the charts install without their crds/.
+	// Helm never upgrades crds/, and a large set passes the 1 MiB Secret Helm keeps a release in.
 	crdJob?: {
 		// urls are the CRD manifests for chart.version, which must then be exact. All are downloaded before any applies.
-		urls: [string, ...string]
+		urls?: [string, ...string]
 		// fieldManager owns the fields the Job applies.
 		fieldManager: *"\(N)-addon" | string
-		// script is shell run after the CRDs apply, with FIELD_MANAGER set, kubectl, curl and yq on the path, and only
-		// /tmp writable.
+		// script is shell run after the CRDs apply, or alone without urls, with FIELD_MANAGER set, kubectl, curl and yq
+		// on the path, and only /tmp writable.
 		script?: string
 		// env are more environment variables for script.
 		env: *[] | [...{name: string, value: string}]
@@ -227,88 +227,13 @@ _install: {
 		_refuseSwitch: "switching installWith from argo to vela: Helm won't take over what Argo CD applied, which carries no Helm ownership. Either disable the addon and enable it again with installWith=vela, which reinstalls the chart and keeps its CRDs and custom resources, or move it in place by hand: \(Hand), upgrade the addon with chartInstall=false installWith=vela, then with chartInstall=true": true & false
 	}
 
-	// _crds is the CRDs Job, its access and its clean-up, when crdJob is set.
+	// _crds is the CRDs Job, its access and its clean-up, when crdJob is set, from resources/crd-job.cue.
 	_crds: {
-		let SA = "\(N)-crds"
-		access: "\(N)-crds-access"
 		if crdJob != _|_ {
-			let Script = strings.Join([
-				"""
-					set -eu
-					mkdir -p /tmp/crds
-					n=0
-					for url in $CRDS; do
-						n=$((n + 1))
-						curl -fsSL "$url" -o "/tmp/crds/$n.yaml"
-					done
-					kubectl apply --server-side --force-conflicts --field-manager="$FIELD_MANAGER" -f /tmp/crds/
-					""",
-				if crdJob.script != _|_ {crdJob.script},
-			], "\n")
-			let Spec = {
-				type: "task"
-				dependsOn: [access]
-				properties: {
-					// Pinned by digest: kubectl, curl and yq.
-					image:   "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
-					restart: "OnFailure"
-					cmd: ["sh", "-c", Script]
-					env: [
-						{name: "HOME", value: "/tmp"},
-						{name: "CRDS", value: strings.Join(crdJob.urls, " ")},
-						{name: "FIELD_MANAGER", value: crdJob.fieldManager},
-						for e in crdJob.env {e},
-					]
-				}
-				traits: [{type: "service-account", properties: name: SA}, {
-					type: "json-patch"
-					properties: operations: [
-						// A Job past its backoffLimit stays failed under the same name, so the chart would wait on it for good.
-						{op: "add", path: "/spec/backoffLimit", value: 1000},
-						{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}},
-						{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
-							allowPrivilegeEscalation: false
-							readOnlyRootFilesystem:   true
-							capabilities: drop: ["ALL"]
-						}},
-						{op: "add", path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: {}}]},
-						{op: "add", path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
-					]
-				}]
-			}
-
-			// A Job's pod template can't change, so another version, mirror or script is another Job.
-			job: Spec & {name: "\(N)-crds-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(Spec))), 0, 10))"}
-			components: [{
-				name: access
-				type: "k8s-objects"
-				properties: objects: [{
-					apiVersion: "v1"
-					kind:       "ServiceAccount"
-					metadata: {name: SA, namespace: "vela-system"}
-				}, {
-					apiVersion: "rbac.authorization.k8s.io/v1"
-					kind:       "ClusterRole"
-					metadata: name: SA
-					rules: [
-						{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], verbs: ["get", "list", "create", "patch", "update"]},
-						for r in crdJob.rules {r},
-					]
-				}, {
-					apiVersion: "rbac.authorization.k8s.io/v1"
-					kind:       "ClusterRoleBinding"
-					metadata: name: SA
-					roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: SA}
-					subjects: [{kind: "ServiceAccount", name: SA, namespace: "vela-system"}]
-				}]
-			}, job]
-			policies: [{
-				// Deleting a Job orphans its pods unless told otherwise. By type, not name: the Job being replaced is an
-				// earlier version's, under a name this one no longer has.
-				name: "\(N)-crds-clean-up"
-				type: "garbage-collect"
-				properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]
-			}]
+			let J = #CRDJob & crdJob & {name: N}
+			job:        J.job
+			components: J.components
+			policies:   J.policies
 		}
 
 		// first names what every chart waits for.
@@ -317,7 +242,7 @@ _install: {
 
 	// The workflow: a check that nothing else manages the releases, where this install is new to them; the steps that
 	// apply the Application; then, on flux and argo, a wait until Flux or Argo CD has the charts up, which their
-	// HelmReleases and Applications, healthy once applied, don't give. Both checks are the step definition the addon
+	// HelmReleases and Applications, healthy once applied, don't give; then the addon's steps in ready.after. Both checks are the step definition the addon
 	// ships from hack/addon-install/check.cue, the one kind applied ahead of the Application.
 	//
 	// deploySteps, when the addon or its migrations set them, replace the default: a deploy step per topology policy
@@ -331,6 +256,7 @@ _install: {
 	let Own = "\(context.metadata.name)-components"
 	let Checked = [for c in _charts {name: c.name, source: c.source, release: c.release}]
 	let Previous = [if context.addon.previousParameters != _|_ {context.addon.previousParameters}, {}][0]
+
 	// A first install of the charts: a fresh enable, or charts switched on after definitions alone.
 	let First = (context.addon.previousParameters == _|_ && context.addon.previousVersion == _|_) || [if Previous.chartInstall != _|_ {Previous.chartInstall}, true][0] == false
 	let Switched = context.addon.previousParameters != _|_ && [if Previous.installWith != _|_ {Previous.installWith}, "vela"][0] != _with
@@ -341,6 +267,32 @@ _install: {
 		if deploySteps == _|_ for t in Topologies {name: "deploy-\(t)", type: "deploy", properties: policies: [for o in Overrides {o}, t]},
 		if deploySteps == _|_ if len(Topologies) == 0 {name: "deploy", type: "deploy", properties: policies: Overrides},
 	]
+	// ready places the wait for the charts on flux and argo, and the addon's steps that need them up.
+	ready: {
+		// wait puts install-ready after the deploy steps. An addon whose deploy steps leave a cluster out at run time sets
+		// it false and places waitOn after each deploy itself, under the deploy's if.
+		wait: *true | bool
+		// waitOn is install-ready for the charts on the clusters the topology policies in policies place them on: one step
+		// on flux and argo, none on vela or with chartInstall false. (_install.ready.waitOn & {name: ..., policies: [...]}).steps
+		// places it.
+		waitOn: {
+			name: *"install-ready" | string
+			policies: [...string]
+			let Name = name
+			let Policies = policies
+			steps: [if parameter.chartInstall && _with != "vela" {
+				name: Name
+				type: Check
+				// Flux gives an install or upgrade 5 minutes, and installs the charts in order.
+				timeout: "\(5*(len(_charts)+1))m"
+				properties: {check: "ready", installWith: _with, namespace: NS, charts: Checked, policies: Policies}
+			}]
+		}
+		// after are the addon's own steps that need the charts up: after install-ready on flux and argo, after the deploy
+		// steps on vela, whose helmchart components wait for their charts. A step there waiting for the addon's own
+		// objects holds the addon's health until they are up.
+		after: *[] | [...{...}]
+	}
 	steps: [
 		if parameter.chartInstall && (First || Switched) {
 			name: "install-owners"
@@ -348,13 +300,8 @@ _install: {
 			properties: {check: "owners", installWith: _with, namespace: NS, repoURL: _chart.repoURL, charts: [for c in _charts {name: c.name, source: c.source, release: c.release, version: c.version, values: c.values, crds: !c.skipCRDs}]}
 		},
 		for s in _deploySteps {s},
-		if parameter.chartInstall && _with != "vela" {
-			name: "install-ready"
-			type: Check
-			// Flux gives an install or upgrade 5 minutes, and installs the charts in order.
-			timeout: "\(5*(len(_charts)+1))m"
-			properties: {check: "ready", installWith: _with, namespace: NS, charts: Checked, policies: topologies}
-		},
+		if ready.wait for s in (ready.waitOn & {policies: topologies}).steps {s},
+		for s in ready.after {s},
 	]
 	_ownComponents: {
 		name: Own
@@ -362,13 +309,16 @@ _install: {
 		properties: selector: [for c in output.spec.components {c.name}]
 	}
 
+	// Waits is what the Flux or Argo CD component waits for.
+	let Waits = [for n in _crds.first {n}, for n in chartsAfter {n}]
+
 	// Every installer names the release the same, in the target namespace. Switching installer is still a reinstall: the
 	// old installer uninstalls the release, and the new one installs it again. The CRDs, and every custom resource, stay.
 	components: [
 		for c in _charts if parameter.chartInstall && _with == "vela" {
 			name: c.name
 			type: "helmchart"
-			let D = [for n in _crds.first {n}, for a in c.after {a}]
+			let D = [for n in _crds.first {n}, if len(c.after) == 0 for n in chartsAfter {n}, for a in c.after {a}]
 			if len(D) > 0 {dependsOn: D}
 			properties: {
 				// helmchart reads an OCI chart as one reference in source, and fetches any repoURL as an index.yaml.
@@ -391,7 +341,7 @@ _install: {
 		if parameter.chartInstall && _with == "flux" {
 			name: N
 			type: "k8s-objects"
-			if len(_crds.first) > 0 {dependsOn: _crds.first}
+			if len(Waits) > 0 {dependsOn: Waits}
 			properties: objects: [{
 				apiVersion: "source.toolkit.fluxcd.io/v1"
 				kind:       "HelmRepository"
@@ -441,7 +391,7 @@ _install: {
 		if parameter.chartInstall && _with == "argo" {
 			name: N
 			type: "k8s-objects"
-			if len(_crds.first) > 0 {dependsOn: _crds.first}
+			if len(Waits) > 0 {dependsOn: Waits}
 			properties: objects: [for c in _charts {
 				apiVersion: "argoproj.io/v1alpha1"
 				kind:       "Application"
@@ -488,8 +438,10 @@ _install: {
 		if parameter.chartInstall && crdJob != _|_ for c in _crds.components {c},
 	]
 	// A chart that waits for another may hold objects only the other's controller can finalize (an operator's own
-	// custom resources), so the vela installer uninstalls the charts in the reverse of their order.
-	let Ordered = len([for c in _charts if len(c.after) > 0 {c}]) > 0
+	// custom resources), so the vela installer uninstalls the charts in the reverse of their order. Every installer
+	// deletes the components in chartsAfter after the charts.
+	let Ordered = len([for c in _charts if len(c.after) > 0 {c}]) > 0 || len(chartsAfter) > 0
+
 	// KubeVela deletes what it applied when the addon is disabled, CRDs included, and every
 	// custom resource with them, unless this policy keeps them.
 	policies: [
@@ -505,6 +457,11 @@ _install: {
 					}]
 				}
 			}
+		},
+		if parameter.chartInstall && _with != "vela" && len(chartsAfter) > 0 {
+			name: "\(N)-gc-order"
+			type: "garbage-collect"
+			properties: order: "dependency"
 		},
 		if parameter.chartInstall && crdJob != _|_ for p in _crds.policies {p},
 		if parameter.chartInstall && deploySteps == _|_ {_ownComponents},
