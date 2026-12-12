@@ -17,7 +17,7 @@ parameter: {
 	// +usage=Fault to inject into the template, for the refusals of a broken addon
 	// +ui:hidden
 	// +ui:label=Fault
-	fault: *"" | "after" | "duplicate" | "source" | "values" | "entry"
+	fault: *"" | "after" | "duplicate" | "source" | "values" | "entry" | "ignore"
 	// +usage=Keep the CRDs when the addon is disabled
 	// +ui:label=Keep CRDs
 	keepCRDs: *true | bool

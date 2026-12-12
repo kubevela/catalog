@@ -193,6 +193,28 @@ import "vela/test"
 	}
 }
 
+"on Argo CD, a chart's ignoreDifferences go on its Application alone": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "argo"
+	expect: components: demo: properties: objects: [{
+		metadata: name: "demo-crds"
+		spec: ignoreDifferences?: _|_
+	}, {
+		metadata: name: "demo"
+		spec: ignoreDifferences: [{
+			group: "admissionregistration.k8s.io"
+			kind:  "ValidatingWebhookConfiguration"
+			jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+		}]
+	}]
+}
+
+"refuses ignoreDifferences on chart when the addon lists charts": test.#AddonRender & {
+	addon: ".."
+	parameter: fault: "ignore"
+	expect: error:    =~"set ignoreDifferences on each chart in charts, not on chart"
+}
+
 "keepCRDs false puts the finalizer back on the Argo CD CRDs Application": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "argo", keepCRDs: false}

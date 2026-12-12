@@ -260,3 +260,12 @@ for f, t in {flux: "argo", argo: "flux"} {
 		policies: [{type: "garbage-collect"}] @contains() @not()
 	}
 }
+
+"on Argo CD, the chart's ignoreDifferences go on its Application": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "argo"
+	expect: components: zero: properties: objects: [{
+		kind: "Application"
+		spec: ignoreDifferences: [{group: "apps", kind: "Deployment", jsonPointers: ["/spec/replicas"]}]
+	}]
+}

@@ -23,6 +23,12 @@ _install: {
 		after: ["demo-crds"]
 		health: [{resource: {kind: "Deployment", name: "demo-controller"}, condition: type: "Available"}]
 		values: replicaCount: *parameter.replicas | _
+		// Fields its controller writes into what the chart applied, which Argo CD leaves alone.
+		ignoreDifferences: [{
+			group: "admissionregistration.k8s.io"
+			kind:  "ValidatingWebhookConfiguration"
+			jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+		}]
 	}, if parameter.extra {
 		name: "demo-extra"
 		after: ["demo"]
@@ -41,6 +47,9 @@ _install: {
 	}]
 	if parameter.fault == "values" {
 		values: replicaCount: 1
+	}
+	if parameter.fault == "ignore" {
+		chart: ignoreDifferences: [{kind: "Secret", jsonPointers: ["/data"]}]
 	}
 }
 

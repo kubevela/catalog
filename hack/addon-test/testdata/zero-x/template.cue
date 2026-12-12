@@ -11,6 +11,8 @@ _install: {
 		version:    parameter.version
 		minVersion: "0.10.0"
 		majors: [0]
+		// Fields its controller writes into what the chart applied, which Argo CD leaves alone.
+		ignoreDifferences: [{group: "apps", kind: "Deployment", jsonPointers: ["/spec/replicas"]}]
 	}
 	values: {}
 	if parameter.afterReady {

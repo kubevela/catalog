@@ -33,6 +33,8 @@ _install: {
 		minVersion?: string
 		// majors are the ones the addon has definitions for, when it ships a set per major.
 		majors?: [...int]
+		// ignoreDifferences is the chart's, without charts: see #Chart.
+		ignoreDifferences?: [...{...}]
 	}
 	// values are the addon's own, as defaults the user's values can override. Empty with charts.
 	values: {...}
@@ -55,6 +57,10 @@ _install: {
 		skipCRDs: *false | bool
 		// health is the vela installer's helmchart healthStatus, so a chart waiting for this one waits for it.
 		health?: [...{...}]
+		// ignoreDifferences are the fields Argo CD leaves out of its diff, as its Application's spec.ignoreDifferences
+		// takes them: those a controller writes into what the chart applied, such as a webhook's caBundle, which would
+		// otherwise hold the Application OutOfSync and have self-heal undo them.
+		ignoreDifferences?: [...{...}]
 	}
 
 	// releaseFrom names a component output holding the release, for the vela installer to read when the user named
@@ -103,7 +109,10 @@ _install: {
 
 	// _charts are the charts to install, in order, each with the values and release it gets.
 	_charts: [
-		if charts == _|_ {name: N, source: chart.source, version: _chart.version, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, release: R},
+		if charts == _|_ {
+			name: N, source: chart.source, version: _chart.version, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, release: R
+			if chart.ignoreDifferences != _|_ {ignoreDifferences: chart.ignoreDifferences}
+		},
 		if charts != _|_ for c in charts {
 			name:   c.name
 			source: c.source
@@ -116,6 +125,7 @@ _install: {
 			crds:     c.crds
 			skipCRDs: c.skipCRDs || crdJob != _|_
 			if c.health != _|_ {health: c.health}
+			if c.ignoreDifferences != _|_ {ignoreDifferences: c.ignoreDifferences}
 			release: [if len(charts) == 1 if parameter.releaseName != _|_ {parameter.releaseName}, c.name][0]
 		},
 	]
@@ -196,6 +206,9 @@ _install: {
 		},
 		if charts != _|_ if len(values) > 0 {
 			"set each chart's values on its entry in charts, not in _install.values"
+		},
+		if charts != _|_ if chart.ignoreDifferences != _|_ {
+			"set ignoreDifferences on each chart in charts, not on chart"
 		},
 		if charts != _|_ if len(charts) > 1 if parameter.releaseName != _|_ {
 			"releaseName names one release, and this addon installs \(len(charts)) charts (\(strings.Join(Names, ", "))): leave it unset"
@@ -428,6 +441,7 @@ _install: {
 						}
 					}
 					destination: {server: "https://kubernetes.default.svc", namespace: NS}
+					if c.ignoreDifferences != _|_ {ignoreDifferences: c.ignoreDifferences}
 					syncPolicy: {
 						automated: {prune: true, selfHeal: true}
 						syncOptions: ["CreateNamespace=true", "ServerSideApply=true"]
