@@ -20,8 +20,9 @@ postDeploySteps: [
 		type: "create-config"
 		name: "Register Grafana Config"
 		properties: {
-			name:     parameter.configName
-			template: "grafana"
+			name:      parameter.configName
+			namespace: "o11y-system"
+			template:  "grafana"
 			config: auth: {
 				username: parameter.adminUser
 				password: parameter.adminPassword
