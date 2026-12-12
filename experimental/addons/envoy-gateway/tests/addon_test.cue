@@ -1,25 +1,5 @@
 import "vela/test"
 
-// The crate's install: an Application holding the v1alpha1 line's definitions, which Applications name as
-// envoy-gateway/v1alpha1/<name>.
-_crateDefs: properties: objects: [{
-	kind: "Application"
-	metadata: name: "crate-envoy-gateway"
-	spec: components: [{
-		properties: {
-			objects: [{
-				kind: "ComponentDefinition"
-				metadata: name: "envoy-gateway-v1alpha1-gateway"
-				spec: {crate: "envoy-gateway", apiVersion: "v1alpha1"}
-			}, {
-				kind: "TraitDefinition"
-				metadata: name: "envoy-gateway-v1alpha1-http-route"
-				spec: {crate: "envoy-gateway", apiVersion: "v1alpha1"}
-			}] @contains()
-		}
-	}]
-}]
-
 _gatewayClass: {
 	type: "k8s-objects"
 	dependsOn: ["envoy-gateway"]
@@ -35,7 +15,7 @@ _crdsJob: {
 		image:   =~"^alpine/k8s:[0-9.]+@sha256:[0-9a-f]{64}$"
 		restart: "OnFailure"
 		cmd: ["sh", "-c", string]
-		env: [{name: "HOME", value: "/tmp"}, {name: "CRDS", value: string}, {name: "FIELD_MANAGER", value: "envoy-gateway-addon"}, {name: "BASE", value: string}]
+		env: [{name: "HOME", value: "/tmp"}, {name: "CRDS", value: string}, {name: "FIELD_MANAGER", value: "envoy-gateway-addon"}] @exact()
 	}
 	traits: [{type: "service-account", properties: name: "envoy-gateway-crds"}, {type: "json-patch"}]
 }
@@ -61,9 +41,10 @@ _crdsJob: {
 		}
 		components: "envoy-gateway-crds"?: _|_
 		components: "envoy-gateway-class": _gatewayClass
-		components: "crate-envoy-gateway": _crateDefs
+		// The neutral gateway and route definitions are the gateway-api addon's.
+		components: "crate-envoy-gateway"?: _|_
 		application: spec: {
-			components: [_crdsJob & {properties: env: [_, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.10.0/envoy-gateway-crds.yaml"}, _, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.10.0"}]}] @contains()
+			components: [_crdsJob & {properties: env: [_, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.10.0/envoy-gateway-crds.yaml"}, _]}] @contains()
 			policies: [
 				{type: "topology", name: "deploy-envoy-gateway", properties: clusterLabelSelector: {}},
 				// The Job being replaced is an earlier version's, so by type, not name, or its pods are orphaned.
@@ -73,51 +54,62 @@ _crdsJob: {
 	}
 }
 
-"the CRDs Job applies Envoy Gateway's CRDs, and the Gateway API's where the cluster has none or they are the addon's": test.#AddonRender & {
+"the CRDs Job applies Envoy Gateway's CRDs, then waits for the gateway-api addon's, never applying them": test.#AddonRender & {
 	addon: ".."
-	expect: application: spec: components: [_crdsJob & {
-		properties: {
-			env: [_, {value: =~"/envoy-gateway-crds.yaml$"}, _, _]
-			cmd: [_, _, =~"kubectl apply --server-side --force-conflicts --field-manager=\"\\$FIELD_MANAGER\" -f /tmp/crds/" & =~"\\$BASE/install.yaml" & =~"addons.oam.dev/gateway-api"]
-		}
-	}] @contains()
+	expect: application: spec: {
+		components: [_crdsJob & {
+			properties: {
+				env: [_, {value: =~"/envoy-gateway-crds.yaml$"}, _]
+				cmd: [_, _, =~"kubectl apply --server-side --force-conflicts --field-manager=\"\\$FIELD_MANAGER\" -f /tmp/crds/" & =~"(?s)gateways[.]gateway[.]networking[.]k8s[.]io.*kubectl wait --for condition=Established" & !~"install[.]yaml" & !~"addons.oam.dev/gateway-api"]
+			}
+		}] @contains()
+	}
 }
 
-"the CRDs Job's account may touch CustomResourceDefinitions only": test.#AddonRender & {
+"the CRDs Job's account may touch CustomResourceDefinitions only, and watch the Gateway API's it waits for": test.#AddonRender & {
 	addon: ".."
 	expect: components: "envoy-gateway-crds-access": {
 		type: "k8s-objects"
-		properties: objects: [{
-			kind: "ServiceAccount"
-			metadata: {name: "envoy-gateway-crds", namespace: "vela-system"}
-		}, {
-			kind: "ClusterRole"
-			metadata: name: "envoy-gateway-crds"
-			rules: [{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], verbs: ["get", "list", "create", "patch", "update"]}] @exact()
-		}, {
-			kind: "ClusterRoleBinding"
-			metadata: name: "envoy-gateway-crds"
-			roleRef: {kind: "ClusterRole", name: "envoy-gateway-crds"}
-			subjects: [{kind: "ServiceAccount", name: "envoy-gateway-crds", namespace: "vela-system"}]
-		}] @exact()
+		properties: {
+			objects: [{
+				kind: "ServiceAccount"
+				metadata: {name: "envoy-gateway-crds", namespace: "vela-system"}
+			}, {
+				kind: "ClusterRole"
+				metadata: name: "envoy-gateway-crds"
+				rules: [
+					{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], verbs: ["get", "list", "create", "patch", "update"]},
+					{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], resourceNames: ["gateways.gateway.networking.k8s.io"], verbs: ["watch"]},
+				] @exact()
+			}, {
+				kind: "ClusterRoleBinding"
+				metadata: name: "envoy-gateway-crds"
+				roleRef: {kind: "ClusterRole", name: "envoy-gateway-crds"}
+				subjects: [{kind: "ServiceAccount", name: "envoy-gateway-crds", namespace: "vela-system"}]
+			}] @exact()
+		}
 	}
 }
 
 "another version fetches its own release, under a Job name of its own": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "1.9.4"
-	expect: application: spec: components: [_crdsJob & {
-		properties: env: [_, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.9.4/envoy-gateway-crds.yaml"}, _, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.9.4"}]
-	}] @contains()
+	expect: application: spec: {
+		components: [_crdsJob & {
+			properties: env: [_, {value: "https://github.com/envoyproxy/gateway/releases/download/v1.9.4/envoy-gateway-crds.yaml"}, _]
+		}] @contains()
+	}
 }
 
 "crdsURL points the Job at a mirror": test.#AddonRender & {
 	addon: ".."
 	parameter: crdsURL: "https://mirror.example.com/envoy/"
-	expect: application: spec: components: [{
-		type: "task"
-		properties: env: [_, {name: "CRDS", value: "https://mirror.example.com/envoy/v1.10.0/envoy-gateway-crds.yaml"}, _, {name: "BASE", value: "https://mirror.example.com/envoy/v1.10.0"}]
-	}] @contains()
+	expect: application: spec: {
+		components: [{
+			type: "task"
+			properties: env: [_, {name: "CRDS", value: "https://mirror.example.com/envoy/v1.10.0/envoy-gateway-crds.yaml"}, _]
+		}] @contains()
+	}
 }
 
 "gatewayClass names the GatewayClass": test.#AddonRender & {
@@ -211,7 +203,9 @@ _crdsJob: {
 				}] @exact()
 			}
 		}
-		application: spec: components: [_crdsJob] @contains()
+		application: spec: {
+			components: [_crdsJob] @contains()
+		}
 		components: "envoy-gateway-class": _gatewayClass
 		plan: {
 			dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
@@ -225,13 +219,17 @@ _crdsJob: {
 	expect: {
 		components: "envoy-gateway": {
 			dependsOn: [=~"^envoy-gateway-crds-"]
-			properties: objects: [{
-				kind: "Application"
-				metadata: {name: "envoy-gateway", finalizers: ["resources-finalizer.argocd.argoproj.io"]}
-				spec: source: {repoURL: "oci://docker.io/envoyproxy/gateway-helm", helm: {skipCrds: true, values: =~"crds:\n  enabled: false\n"}}
-			}] @exact()
+			properties: {
+				objects: [{
+					kind: "Application"
+					metadata: {name: "envoy-gateway", finalizers: ["resources-finalizer.argocd.argoproj.io"]}
+					spec: source: {repoURL: "oci://docker.io/envoyproxy/gateway-helm", helm: {skipCrds: true, values: =~"crds:\n  enabled: false\n"}}
+				}] @exact()
+			}
 		}
-		application: spec: components: [_crdsJob] @contains()
+		application: spec: {
+			components: [_crdsJob] @contains()
+		}
 		components: "envoy-gateway-class": _gatewayClass
 		plan: {
 			dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
@@ -243,7 +241,8 @@ _crdsJob: {
 	addon: ".."
 	parameter: chartInstall: false
 	expect: {
-		components: "crate-envoy-gateway": _crateDefs
+		// The neutral gateway and route definitions are the gateway-api addon's.
+		components: "crate-envoy-gateway"?: _|_
 		// No chart, and no CRDs Job: the CRDs are yours too.
 		application: spec: {
 			components: [{type: "helmchart" | "task"}] @contains() @not()
