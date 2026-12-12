@@ -41,6 +41,18 @@ import (
 		_refuse: "the CRDs Job needs urls to apply, or a script that applies them": true & false
 	}
 
+	let Ops = [
+		// A Job past its backoffLimit stays failed under the same name, so what waits on it would wait for good.
+		{op: "add", path: "/spec/backoffLimit", value: 1000},
+		{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}},
+		{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
+			allowPrivilegeEscalation: false
+			readOnlyRootFilesystem:   true
+			capabilities: drop: ["ALL"]
+		}},
+		{op: "add", path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: {}}]},
+		{op: "add", path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
+	]
 	let Script = strings.Join([
 		if urls == _|_ {"set -eu"},
 		if urls != _|_ {
@@ -74,23 +86,26 @@ import (
 		}
 		traits: [{type: "service-account", properties: name: SA}, {
 			type: "json-patch"
-			properties: operations: [
-				// A Job past its backoffLimit stays failed under the same name, so what waits on it would wait for good.
-				{op: "add", path: "/spec/backoffLimit", value: 1000},
-				{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}},
-				{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
-					allowPrivilegeEscalation: false
-					readOnlyRootFilesystem:   true
-					capabilities: drop: ["ALL"]
-				}},
-				{op: "add", path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: {}}]},
-				{op: "add", path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
-			]
+			properties: operations: Ops
 		}]
 	}
 
 	// A Job's pod template can't change, so another version, mirror or script is another Job.
-	job: Spec & {name: "\(N)-crds-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(Spec))), 0, 10))"}
+	let Hash = strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(Spec))), 0, 10)
+	let Component = "\(N)-crds-\(Hash)"
+	// The task definition names the Job <app>-<component>, the app being addon-<addon>, and the Job controller labels
+	// its pods with that name, which takes 63 characters at most. A longer one is the component's name alone, its
+	// prefix cut to fit.
+	let Over = len("addon-\(context.metadata.name)-\(Component)") > 63
+	let Short = [if len(N) > 47 {"\(strings.SliceRunes(N, 0, 47))-crds-\(Hash)"}, Component][0]
+	job: [if Over {
+		for k, v in Spec if k != "traits" {(k): v}
+		name: Component
+		traits: [Spec.traits[0], {
+			type: "json-patch"
+			properties: operations: [for o in Ops {o}, {op: "replace", path: "/metadata/name", value: Short}]
+		}]
+	}, Spec & {name: Component}][0]
 	components: [{
 		name: access
 		type: "k8s-objects"
