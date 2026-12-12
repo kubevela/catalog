@@ -8,12 +8,6 @@ parameter: {
 	// +ui:label=CRDs URL
 	// +ui:placeholder=https://github.com/envoyproxy/gateway/releases/download
 	crdsURL: *"https://github.com/envoyproxy/gateway/releases/download" | =~"^https?://"
-	// +usage=Where an upgrade from v0.1.0 downloads Gateway API v1.1.0, which v0.1.0's GRPCRoutes and ReferenceGrants pass through to reach the storage versions today's CRDs serve, as this URL, then /v1.1.0/experimental-install.yaml. Default: GitHub releases. Set a mirror holding the same layout where clusters can't reach GitHub
-	// +ui:advanced
-	// +ui:section=Upgrade
-	// +ui:label=Gateway API URL
-	// +ui:placeholder=https://github.com/kubernetes-sigs/gateway-api/releases/download
-	gatewayAPIURL: *"https://github.com/kubernetes-sigs/gateway-api/releases/download" | =~"^https?://"
 	// +usage=Namespace to install Envoy Gateway into, where it also runs each Gateway's Envoy proxies
 	// +ui:label=Namespace
 	namespace: *"envoy-gateway-system" | string
@@ -368,7 +362,7 @@ values?: {...}
 		// +usage=Deletes v0.1.0's envoy-gateway Deployment, whose selector the chart changes, so the chart creates it again; Gateways aren't reconciled until it has. It runs unless switched off here
 		// +ui:label=Recreate 0.x
 		"recreate-0x": *true | bool
-		// +usage=Stamps Helm's ownership on v0.1.0's ConfigMap, Service and ServiceAccount, which the chart renders under the same names, and marks its Gateway API CRDs as the addon's, so the CRDs Job upgrades them. It runs unless switched off here
+		// +usage=Stamps Helm's ownership on v0.1.0's ConfigMap, Service and ServiceAccount, which the chart renders under the same names. It runs unless switched off here
 		// +ui:label=Take Over 0.x
 		"takeover-0x": *true | bool
 	}

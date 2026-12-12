@@ -1,4 +1,4 @@
 kind: migration
-description: Stamps Helm's ownership on v0.1.0's ConfigMap, Service and ServiceAccount, which the chart renders under the same names, and marks its Gateway API CRDs as the addon's, so the CRDs Job upgrades them
+description: Stamps Helm's ownership on v0.1.0's ConfigMap, Service and ServiceAccount, which the chart renders under the same names
 from: {major: 0}
 after: admission-0x
