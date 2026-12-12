@@ -305,6 +305,13 @@ _install: {
 		properties: selector: [for c in output.spec.components {c.name}]
 	}
 
+	// _installerObjects are the kinds and names of what the Flux or Argo CD component applies.
+	_installerObjects: [
+		if _with == "flux" {kind: "HelmRepository", names: [N]},
+		if _with == "flux" {kind: "HelmRelease", names: Names},
+		if _with == "argo" {kind: "Application", names: Names},
+	]
+
 	// Waits is what the Flux or Argo CD component waits for.
 	let Waits = [for n in _crds.first {n}, for n in chartsAfter {n}]
 
@@ -463,11 +470,12 @@ _install: {
 				if len(chartsAfter) > 0 {order: "dependency"}
 
 				// Leaving vela, the clean-up takes KubeVela's marks off the helmchart components' objects and leaves them
-				// running for the new installer. The rule ahead of it keeps the new installer's own objects deleted as
-				// usual, should the addon be disabled before its next upgrade: their component can have a chart's name.
+				// running for the new installer, a chart's own HelmReleases and Applications among them. The rules ahead
+				// of it keep the new installer's own objects deleted as usual, should the addon be disabled before its
+				// next upgrade: their component can have a chart's name, so they are named.
 				if LetGo {
-					rules: [{
-						selector: {componentNames: [N], resourceTypes: [if _with == "flux" for k in ["HelmRepository", "HelmRelease"] {k}, if _with == "argo" {"Application"}]}
+					rules: [for k in _installerObjects {
+						selector: {componentNames: [N], resourceTypes: [k.kind], resourceNames: k.names}
 						strategy:    "onAppUpdate"
 						propagation: "cascading"
 					}, {

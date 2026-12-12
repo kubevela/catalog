@@ -358,6 +358,23 @@ import "vela/test"
 	}, ...]
 }
 
+// Leaving vela, the clean-up deletes the new installer's own HelmRepository and HelmReleases by name, and lets go of
+// everything else the helmchart components applied, a chart's own HelmReleases included.
+"switching from vela to flux deletes only the installer's own objects in the component named for a chart": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "1.0.0"
+	previousParameters: installWith: "vela"
+	parameter: installWith:          "flux"
+	expect: application: spec: policies: [{
+		name: "demo-let-go"
+		properties: rules: [
+			{@exact(), selector: {componentNames: ["demo"], resourceTypes: ["HelmRepository"], resourceNames: ["demo"]} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
+			{@exact(), selector: {componentNames: ["demo"], resourceTypes: ["HelmRelease"], resourceNames: ["demo-crds", "demo"]} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
+			{@exact(), selector: {componentNames: ["demo-crds", "demo"]} @exact(), strategy: "onAppUpdate", propagation: "orphan"},
+		] @exact()
+	}] @contains()
+}
+
 "a chart on its own release line installs at its own version, on the vela installer": test.#AddonRender & {
 	addon: ".."
 	parameter: {extra: true, extraVersion: "0.4.0"}

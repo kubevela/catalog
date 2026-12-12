@@ -208,26 +208,33 @@ for f in ["flux", "argo"] {
 }
 
 // Leaving vela, KubeVela's clean-up lets the helmchart component's objects go, taking its marks off, rather than delete
-// them. The new installer's own objects are in a component named for the chart too, so a rule ahead of that one keeps
-// them deleted as usual, should the addon be disabled before its next upgrade.
+// them, a chart's own HelmReleases and Argo CD Applications among them. The new installer's own objects are in a
+// component named for the chart too, so rules ahead of that one, naming each of them, keep them deleted as usual, should
+// the addon be disabled before its next upgrade.
 #LetGo: {
-	_kinds: [...string]
+	_cascade: [...{...}]
 	out: {name: "zero-let-go", type: "garbage-collect", properties: {rules: [
-		{@exact(), selector: {componentNames: ["zero"], resourceTypes: _kinds} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
+		for c in _cascade {@exact(), selector: c @exact(), strategy: "onAppUpdate", propagation: "cascading"},
 		{@exact(), selector: {componentNames: ["zero"]} @exact(), strategy: "onAppUpdate", propagation: "orphan"},
 	] @exact()
 	} @exact()
 	}
 }
 
-for t, kinds in {flux: ["HelmRepository", "HelmRelease"], argo: ["Application"]} {
-	"switching from vela to \(t) has KubeVela's clean-up let the release's objects go and delete the installer's own": test.#AddonRender & {
+for t, cascade in {
+	flux: [
+		{componentNames: ["zero"], resourceTypes: ["HelmRepository"], resourceNames: ["zero"]},
+		{componentNames: ["zero"], resourceTypes: ["HelmRelease"], resourceNames: ["zero"]},
+	]
+	argo: [{componentNames: ["zero"], resourceTypes: ["Application"], resourceNames: ["zero"]}]
+} {
+	"switching from vela to \(t) has KubeVela's clean-up let the release's objects go and delete the installer's own, by name": test.#AddonRender & {
 		addon:           ".."
 		previousVersion: "1.0.0"
 		previousParameters: installWith: "vela"
 		parameter: installWith:          t
 		expect: application: spec: {
-			policies: [(#LetGo & {_kinds: kinds}).out] @contains()
+			policies: [(#LetGo & {_cascade: cascade}).out] @contains()
 		}
 	}
 }
