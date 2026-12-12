@@ -12,6 +12,9 @@ import (
 _namespace: _install.namespace
 
 _install: {
+	// The charts install no CRDs, so the owners check reads none.
+	crdNames: []
+
 	name:      "vector"
 	namespace: "vector"
 	chart: {
