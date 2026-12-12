@@ -1,0 +1,1 @@
+allowedNamespaces takes a selector exactly when from is Selector

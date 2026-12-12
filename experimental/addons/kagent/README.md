@@ -14,6 +14,7 @@ This is an experimental addon. It needs KubeVela v1.12.0-alpha.1 or later.
 ## Enable
 
 ```shell
+vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
 vela addon enable experimental/agent-substrate
 vela addon enable experimental/kagent
 ```
@@ -71,7 +72,7 @@ spec:
 
 ## Definitions
 
-Each writes one kagent `api.kagent.dev/v1alpha3` object, with parameters checked against the kagent 1.0.1 CRDs. `vela show <name>` lists the parameters.
+Each writes one kagent `api.kagent.dev/v1alpha3` object, except `kagent-worker`, which only labels an Agent Substrate `WorkerPool`. Parameters are checked against the kagent 1.0.1 CRDs. `vela show <name>` lists the parameters.
 
 | Name | Kind | Writes | Healthy when |
 | --- | --- | --- | --- |
@@ -106,7 +107,7 @@ Checked on a cluster on 2026-12-07 (EKS, Kubernetes 1.37, KubeVela 1.12.0-alpha.
 | `defaultProvider` | `openAI` | Default model provider |
 | `openAIModel` | `gpt-5-mini` | Model for the OpenAI provider |
 | `valuesSecret` | `kagent-provider-values` | Secret with extra chart values |
-| `workerImage` | `ateworker-gvisor:v1.0.0` | Worker image for the default `WorkerPool` |
+| `workerImage` | `ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0` | Worker image for the default `WorkerPool` |
 
 ## Disabling deletes the data
 

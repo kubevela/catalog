@@ -22,12 +22,20 @@
 }
 
 template: {
+	_fail: {}
+	_checks: [
+		if parameter.allowedNamespaces != _|_ if (parameter.allowedNamespaces.from == "Selector") != (parameter.allowedNamespaces.selector != _|_) {_fail["allowedNamespaces takes a selector exactly when from is Selector"]},
+	]
+
 	outputs: "mcp-endpoint": {
 		apiVersion: "api.kagent.dev/v1alpha3"
 		kind:       "RemoteMCPServer"
-		metadata: name: context.name
+		metadata: {
+			name: context.name
+			if len(_checks) > 0 {annotations: _checks[0]}
+		}
 		spec: {
-			url:         "http://\(context.name).\(context.namespace).svc.cluster.local:\(parameter.port)\(parameter.path)"
+			url:         "http://\(context.name).\(context.namespace).svc:\(parameter.port)\(parameter.path)"
 			description: parameter.description
 			protocol:    parameter.protocol
 			timeout:     parameter.timeout

@@ -8,5 +8,5 @@ objects:
           outputSchemaFrom: {name: gwcp-prompt, key: answer.schema.json}
           outputSchemaStrict: true
           skills:
-            - {name: oam-authoring, source: {oci: "registry.example/skills@sha256:abc"}}
+            - {name: oam-authoring, source: {oci: "registry.example/skills@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}}
             - {name: docs, source: {git: {url: "https://github.com/example/skills", commit: "0123456789abcdef0123456789abcdef01234567"}, path: docs}}

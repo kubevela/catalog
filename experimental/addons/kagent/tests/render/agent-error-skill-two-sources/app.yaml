@@ -6,4 +6,4 @@ spec:
     - name: sre
       type: kagent-agent
       properties:
-        skills: [{name: s, oci: "r@sha256:a", git: {url: u, commit: c}}]
+        skills: [{name: s, oci: "r@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", git: {url: "https://g/r", commit: "0123456789abcdef0123456789abcdef01234567"}}]

@@ -24,7 +24,8 @@
 				_observed: *context.output.status.observedGeneration | -1
 				_generation: *context.output.metadata.generation | 0
 				_tools: len(*context.output.status.discoveredTools | [])
-				message: *"Accepted=\(_status) tools=\(_tools) \(_message)" | "Accepted=\(_status)"
+				if _message == "" {message: "Accepted=\(_status) tools=\(_tools)"}
+				if _message != "" {message: "Accepted=\(_status) tools=\(_tools) \(_message)"}
 				"""#
 		}
 	}
@@ -37,8 +38,11 @@ template: {
 	_checks: [
 		if parameter.tls != _|_ if parameter.url =~ "^http://" {_fail["tls cannot be set for an http:// url"]},
 		if _passthrough && parameter.actorJwt != _|_ {_fail["tokenPassthrough and actorJwt are alternatives; set one"]},
-		if _passthrough || parameter.actorJwt != _|_ for hdr in _headers if hdr.name == "Authorization" {_fail["an Authorization header cannot be combined with tokenPassthrough or actorJwt"]},
+		if _passthrough || parameter.actorJwt != _|_ for hdr in _headers if hdr.name =~ "(?i)^authorization$" {_fail["an Authorization header cannot be combined with tokenPassthrough or actorJwt"]},
 		for hdr in _headers if len([for f in ["value", "secret", "configMap"] if hdr[f] != _|_ {f}]) != 1 {_fail["a header takes exactly one of value, secret and configMap"]},
+		for hdr in _headers if hdr.secret != _|_ && hdr.name !~ "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$" {_fail["a Secret-backed header needs a valid HTTP header name"]},
+		for hdr in _headers if hdr.secret != _|_ && hdr.name =~ "(?i)^(host|connection|content-length|transfer-encoding|te|trailer|upgrade|keep-alive|proxy-authorization|proxy-authenticate|cookie)$" {_fail["header \(hdr.name) cannot carry a Secret value"]},
+		if parameter.allowedNamespaces != _|_ if (parameter.allowedNamespaces.from == "Selector") != (parameter.allowedNamespaces.selector != _|_) {_fail["allowedNamespaces takes a selector exactly when from is Selector"]},
 	]
 
 	output: {

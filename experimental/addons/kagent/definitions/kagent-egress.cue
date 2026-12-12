@@ -17,6 +17,7 @@ template: {
 	_fail: {}
 	_checks: [
 		for d in parameter.destinations if d.secret == _|_ && (d.header != _|_ || d.prefix != _|_) {_fail["header and prefix need a secret"]},
+		for d in parameter.destinations if d.secret != _|_ && d.origin =~ #"\*"# {_fail["a wildcard origin cannot take a secret"]},
 	]
 
 	outputs: "egress": {
@@ -45,8 +46,8 @@ template: {
 
 	parameter: close({
 		destinations: [...close({
-			// +usage=Scheme, host and optional port, with no path, for example https://api.github.com.
-			origin: string & =~"^https?://[^/]+$"
+			// +usage=Scheme, lower-case DNS host and optional port, with no path, query or fragment, for example https://api.github.com. A leading *. matches one label.
+			origin: string & =~#"^https?://(\*\.([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+|([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)*)[a-z]([-a-z0-9]{0,61}[a-z0-9])?(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$"# & =~"^.{1,270}$"
 			// +usage=Header the credential goes in. Defaults to Authorization when secret is set.
 			header?: string & !=""
 			// +usage=Text put before the credential, for example "Bearer ".

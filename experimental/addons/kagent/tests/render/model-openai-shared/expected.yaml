@@ -5,5 +5,7 @@ objects:
       provider: OpenAI
       model: gpt-5-mini
       stream: false
+      apiKeySecret: openai
+      apiKeySecretKey: api-key
       openAI: {apiFormat: responses, baseUrl: "http://proxy:8080/v1", reasoningEffort: medium}
       allowedNamespaces: {from: All}

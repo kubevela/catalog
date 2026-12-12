@@ -1,5 +1,12 @@
 package main
 
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"strings"
+)
+
 // kagent on Agent Substrate. The agent-substrate addon provides the control plane
 // and the shared Postgres in ate-system; this addon adds kagent's database
 // identities and connection Secrets, then installs the kagent charts. The static
@@ -36,6 +43,39 @@ _helm: {
 	}
 }
 
+// A Job's pod template cannot be changed, and a finished Job is not run again, so the
+// name carries a hash of the pod template and the SQL it runs: a change makes a new Job.
+_dbSetupSQL: [for o in kagentBase.properties.objects if o.kind == "ConfigMap" && o.metadata.name == "kagent-db-setup-sql" {o.data}]
+_dbSetupPod: spec: {
+	restartPolicy:      "OnFailure"
+	serviceAccountName: "kagent-db-setup"
+	containers: [{
+		name:  "setup"
+		image: parameter.kubectlImage
+		command: ["sh", "-c", #"""
+			set -eu
+			# The Role only allows get and exec on this one pod.
+			pod=kagent-postgresql-0
+			tries=0
+			until [ "$(kubectl -n ate-system get pod "$pod" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" = True ]; do
+			  tries=$((tries + 1))
+			  [ "$tries" -le 150 ] || { echo "$pod is not ready after 5m" >&2; exit 1; }
+			  sleep 2
+			done
+			{ echo 'BEGIN;'; cat /sql/kagent-setup.sql; echo; echo 'COMMIT;'; } | \
+			kubectl -n ate-system exec -i "$pod" -c postgresql -- \
+			  psql --no-psqlrc --set=ON_ERROR_STOP=1 --username postgres --dbname kagent \
+			  --set=kagent_schema=kagent --set=kagent_owner_role=kagent_owner \
+			  --set=kagent_owner_user=kagent_owner_user --set=kagent_owner_password= \
+			  --set=kagent_readwrite_role=kagent_readwrite \
+			  --set=kagent_readwrite_user=kagent_readwrite_user --set=kagent_readwrite_password=
+			"""#]
+		volumeMounts: [{name: "sql", mountPath: "/sql"}]
+	}]
+	volumes: [{name: "sql", configMap: name: "kagent-db-setup-sql"}]
+}
+_dbSetupJob: "kagent-db-setup-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal({pod: _dbSetupPod, sql: _dbSetupSQL}))), 0, 8))"
+
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
@@ -52,39 +92,12 @@ output: {
 				apiVersion: "batch/v1"
 				kind:       "Job"
 				metadata: {
-					name:      "kagent-db-setup-2"
+					name:      _dbSetupJob
 					namespace: "ate-system"
 				}
 				spec: {
 					backoffLimit: 6
-					template: spec: {
-						restartPolicy:      "OnFailure"
-						serviceAccountName: "kagent-db-setup"
-						containers: [{
-							name:  "setup"
-							image: parameter.kubectlImage
-							command: ["sh", "-c", #"""
-								set -eu
-								# The Role only allows get and exec on this one pod.
-								pod=kagent-postgresql-0
-								tries=0
-								until [ "$(kubectl -n ate-system get pod "$pod" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" = True ]; do
-								  tries=$((tries + 1))
-								  [ "$tries" -le 150 ] || { echo "$pod is not ready after 5m" >&2; exit 1; }
-								  sleep 2
-								done
-								{ echo 'BEGIN;'; cat /sql/kagent-setup.sql; echo; echo 'COMMIT;'; } | \
-								kubectl -n ate-system exec -i "$pod" -c postgresql -- \
-								  psql --no-psqlrc --set=ON_ERROR_STOP=1 --username postgres --dbname kagent \
-								  --set=kagent_schema=kagent --set=kagent_owner_role=kagent_owner \
-								  --set=kagent_owner_user=kagent_owner_user --set=kagent_owner_password= \
-								  --set=kagent_readwrite_role=kagent_readwrite \
-								  --set=kagent_readwrite_user=kagent_readwrite_user --set=kagent_readwrite_password=
-								"""#]
-							volumeMounts: [{name: "sql", mountPath: "/sql"}]
-						}]
-						volumes: [{name: "sql", configMap: name: "kagent-db-setup-sql"}]
-					}
+					template: _dbSetupPod
 				}
 			}]
 		},

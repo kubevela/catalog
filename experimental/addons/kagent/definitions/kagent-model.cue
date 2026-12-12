@@ -25,7 +25,8 @@
 				_why: *[for c in _conditions if c.status != "True" && c.message != _|_ {c.message}][0] | ""
 				_observed: *context.output.status.observedGeneration | -1
 				_generation: *context.output.metadata.generation | 0
-				message: *"Accepted=\(_a) ResolvedRefs=\(_b) \(_why)" | "Accepted=\(_a) ResolvedRefs=\(_b)"
+				if _why == "" {message: "Accepted=\(_a) ResolvedRefs=\(_b)"}
+				if _why != "" {message: "Accepted=\(_a) ResolvedRefs=\(_b) \(_why)"}
 				"""#
 		}
 	}
@@ -52,6 +53,8 @@ template: {
 	_checks: [
 		for p, k in _settingsKey if p != parameter.provider && parameter[k] != _|_ {_fail["\(k) settings need provider \(p)"]},
 		if len(_auths) > 1 {_fail["apiKey, actorJwt and tokenPassthrough are alternatives; set one"]},
+		if *parameter.tokenPassthrough | false if parameter.provider =~ "^(Gemini|GeminiVertexAI|AnthropicVertexAI)$" {_fail["tokenPassthrough is not supported by provider \(parameter.provider)"]},
+		if parameter.allowedNamespaces != _|_ if (parameter.allowedNamespaces.from == "Selector") != (parameter.allowedNamespaces.selector != _|_) {_fail["allowedNamespaces takes a selector exactly when from is Selector"]},
 	]
 
 	output: {

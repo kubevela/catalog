@@ -6,4 +6,5 @@ objects:
       env: [{name: LOG_LEVEL, value: debug}]
       substrate:
         workerPoolRef: {name: team-pool}
+        snapshotPolicy: {location: "s3://ate-snapshots/coder/"}
     _absent: [spec.kagent]

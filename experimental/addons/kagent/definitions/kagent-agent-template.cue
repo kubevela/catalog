@@ -120,11 +120,11 @@ template: {
 		skills?: [...close({
 			name: string & !=""
 			// +usage=OCI image pinned by digest. Exactly one of oci and git.
-			oci?: string & =~"@sha256:"
+			oci?: string & =~"^[^[:space:]@]+@sha256:[0-9a-f]{64}$"
 			// +usage=Git repository and full commit ID. Exactly one of oci and git.
 			git?: close({
-				url:    string & !=""
-				commit: string & !=""
+				url:    string & =~"^https?://[^[:space:]]+$"
+				commit: string & =~"^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$"
 			})
 			// +usage=Directory within the image or commit; relative, without "..".
 			path?: string & !~"^/" & !~"(^|/)\\.\\.(/|$)"
