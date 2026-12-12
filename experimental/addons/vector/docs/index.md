@@ -65,6 +65,38 @@ Argo CD `Application`s. The releases keep their names and namespace whichever in
 the addon depend on the fluxcd addon 4.0.0 or later, and `argo` on the argocd addon 1.0.0 or later (both in the
 experimental registry for now), which `vela addon enable` installs first if they are missing.
 
+### Beside the alloy addon
+
+One log tailer per cluster. Two agents tailing the same pods send every line twice, and each one's place in the files
+means nothing to the other. So while the [alloy addon](/addons/catalog/alloy) tails pod logs (its `logs.collect` at
+`all` or `selected`), enabling this one is refused, naming `logs.collect=off`, and the alloy addon refuses the same the
+other way round. Alloy with `logs.collect=off` sits beside Vector happily, and keeps its events, traces, profiles and
+metrics.
+
+With `source=datadog-agent` this addon skips its own check, since the Datadog Agent does the tailing, but the alloy
+addon still refuses to tail logs beside it: it can only see that the vector addon is enabled, not its source.
+
+To move from Alloy to Vector, turn Alloy's log tailing off first, then enable this addon:
+
+```shell
+vela addon enable alloy logs.collect=off
+vela addon enable vector
+```
+
+Vector reads each pod's log file from the start, so lines Alloy already sent can arrive a second time, as far back as
+the kubelet keeps them.
+
+To move from Vector to Alloy, disable this addon first, then let Alloy tail the logs:
+
+```shell
+vela addon disable vector
+vela addon enable alloy logs.collect=all
+```
+
+Teams' `logs` and `log-metrics` traits, and their aggregators, are this addon's, so take them out of their Applications
+first, or move them to Alloy's `pod-logs` trait (with `logs.collect=selected`): `vela addon disable` refuses while an
+Application still uses them.
+
 ## Platform sinks
 
 `sinks` lists where the platform sends logs for every team that asks. They run in the relay, a Deployment called
