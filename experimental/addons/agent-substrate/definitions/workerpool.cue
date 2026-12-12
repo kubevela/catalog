@@ -40,6 +40,8 @@ template: {
 		if len(context.name) > 63 {_fail["a WorkerPool name is at most 63 characters (worker pods carry it as a label value)"]},
 		if _image =~ "ateworker-\(_other)" {_fail["workerImage is an ateworker-\(_other) image, but sandboxClass is \(parameter.sandboxClass)"]},
 		for k in _podKeys if k =~ "^(.*\\.)?ate\\.dev/" {_fail["pod label and annotation keys in ate.dev are reserved for Substrate"]},
+		for k in _podKeys if k !~ "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" {_fail["pod label and annotation key \(k) is not a Kubernetes qualified name: an optional DNS subdomain prefix and /, then at most 63 alphanumerics, '-', '_' or '.'"]},
+		if parameter.tolerations != _|_ if len(parameter.tolerations) > 16 {_fail["a WorkerPool takes at most 16 tolerations"]},
 	]
 
 	_template: {

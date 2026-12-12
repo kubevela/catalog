@@ -31,19 +31,24 @@ bootstrapBase: {
 					name: "substrate-bootstrap"
 					namespace: "ate-system"
 				}
+				// get only the objects apply-pools.sh reads; create cannot be limited by name.
 				rules: [
 					{
-						apiGroups: [
-							"",
-						]
-						resources: [
-							"secrets",
-							"configmaps",
-						]
-						verbs: [
-							"get",
-							"create",
-						]
+						apiGroups: [""]
+						resources: ["secrets"]
+						resourceNames: ["actor-id-jwt-pool", "actor-id-ca-pool", "actor-id-ca-certs", "egress-mitm-ca-pool", "kagent-rustfs-credentials"]
+						verbs: ["get"]
+					},
+					{
+						apiGroups: [""]
+						resources: ["configmaps"]
+						resourceNames: ["ate-api-authentication"]
+						verbs: ["get"]
+					},
+					{
+						apiGroups: [""]
+						resources: ["secrets", "configmaps"]
+						verbs: ["create"]
 					},
 				]
 			},
@@ -76,17 +81,15 @@ bootstrapBase: {
 				}
 				rules: [
 					{
-						apiGroups: [
-							"",
-						]
-						resources: [
-							"secrets",
-							"configmaps",
-						]
-						verbs: [
-							"get",
-							"create",
-						]
+						apiGroups: [""]
+						resources: ["secrets"]
+						resourceNames: ["service-dns-ca-pool", "pod-identity-ca-pool", "postgres-ca-pool"]
+						verbs: ["get"]
+					},
+					{
+						apiGroups: [""]
+						resources: ["secrets"]
+						verbs: ["create"]
 					},
 				]
 			},
@@ -185,6 +188,10 @@ bootstrapBase: {
 
 						ensure "$ATE" actor-id-jwt-pool generic pool jwks
 						ensure "$ATE" actor-id-ca-pool tls
+						# The root must be the live pool's, not this run's: a retry after a
+						# partial bootstrap keeps the pool created by the earlier attempt.
+						kubectl get secret -n "$ATE" actor-id-ca-pool -o json | jq -r '.data["tls.crt"] | @base64d' \
+						    > "$OUT/actor-id-ca-certs/ca.crt"
 						ensure "$ATE" actor-id-ca-certs generic ca.crt
 						ensure "$ATE" egress-mitm-ca-pool tls
 						ensure "$PODCERT" service-dns-ca-pool tls

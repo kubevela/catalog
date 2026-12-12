@@ -31,9 +31,9 @@ vela addon enable experimental/agent-substrate
 | `bootstrapOwners` | kagent controller, `ate-client` | Principals that own the install |
 | `ingressAllowedSPIFFEIDs` | kagent controller | Identities allowed to send traffic to actors |
 | `credentialNamespaces` | `kagent` | Namespaces the credential provider may read Secrets from |
-| `databaseClients` | kagent controller | Database clients, as `namespace/serviceAccount=databaseUser` |
+| `databaseClients` | kagent controller | Database clients, as `namespace/serviceAccount=databaseUser`. The database admits only `kagent_owner_user` and `kagent_readwrite_user` |
 | `imageCredentialProviderBinDir`, `imageCredentialProviderConfig` | empty | Host paths of the node's kubelet image credential provider. Set both so atelet can pull actor and skill images from a private registry |
-| `opensslImage`, `kubectlImage` | pinned | Images for the bootstrap and database Jobs |
+| `opensslImage`, `kubectlImage` | pinned by digest | Images for the bootstrap and database Jobs. The kubectl default is 1.36, within the version skew of Kubernetes 1.35 to 1.37 |
 
 ## Private registries
 

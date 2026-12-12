@@ -1,5 +1,12 @@
 package main
 
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"strings"
+)
+
 // Agent Substrate, installed in dependency order. The static objects (namespaces,
 // RBAC, scripts, the shared Postgres) are components defined in resources/*.cue.
 // They are not YAML files because KubeVela dry-runs every object of a component
@@ -50,6 +57,29 @@ _commonValues: {
 	preview: ["PerTemplateSnapshotLocation", "GoldenEgressPolicy"]
 }
 
+// A Job's pod template is immutable, so the name carries a hash of it and of the
+// ConfigMap data it mounts: a changed image, command, script or SQL creates a new
+// Job, and KubeVela deletes the old one. To retry a
+// Job that ran out of retries with the same template, delete it; KubeVela applies it
+// again.
+_job: {
+	_name:      string
+	_inputs: {...}
+	apiVersion: "batch/v1"
+	kind:       "Job"
+	metadata: {
+		name:      "\(_name)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal({pod: spec.template, inputs: _inputs}))), 0, 8))"
+		namespace: _ate
+	}
+	spec: {...}
+}
+
+_configMapData: {
+	_of: _
+	_cm: string
+	for o in _of.properties.objects if o.kind == "ConfigMap" && o.metadata.name == _cm {o.data}
+}
+
 _scriptsVolume: [{name: "scripts", configMap: name: "substrate-bootstrap-scripts"}, {name: "out", emptyDir: {}}]
 _scriptsMounts: [{name: "scripts", mountPath: "/scripts"}, {name: "out", mountPath: "/out"}]
 
@@ -64,18 +94,17 @@ output: {
 			// Generates the certificate authorities and signing keys once and keeps
 			// the ones that already exist, so reruns and upgrades do not rotate them.
 			// Plain k8s-objects, not a custom Job type: an addon cannot use its own
-			// definitions in its own Application. Later components wait through Helm's
-			// wait, and pods mounting these Secrets retry until the Job has made them.
+			// definitions in its own Application. kstatus keeps the component unhealthy,
+			// and its dependents waiting, until the Job has completed (KubeVela
+			// v1.12.0-alpha.4+; earlier versions ignore it and pods retry until the
+			// Secrets exist).
 			name: "substrate-bootstrap"
 			type: "k8s-objects"
 			dependsOn: ["substrate-bootstrap-base"]
-			properties: objects: [{
-				apiVersion: "batch/v1"
-				kind:       "Job"
-				metadata: {
-					name:      "substrate-bootstrap-2"
-					namespace: _ate
-				}
+			properties: kstatus: enabled: true
+			properties: objects: [_job & {
+				_name: "substrate-bootstrap"
+				_inputs: _configMapData & {_of: bootstrapBase, _cm: "substrate-bootstrap-scripts"}
 				spec: {
 					backoffLimit: 6
 					template: spec: {
@@ -106,16 +135,14 @@ output: {
 			_values: postgresClients: parameter.databaseClients
 		},
 		{
+			// The substrate chart waits on this through kstatus: it needs the schema and roles.
 			name: "postgres-setup"
 			type: "k8s-objects"
 			dependsOn: ["substrate-podcert", "postgres", "postgres-setup-base"]
-			properties: objects: [{
-				apiVersion: "batch/v1"
-				kind:       "Job"
-				metadata: {
-					name:      "postgres-setup-2"
-					namespace: _ate
-				}
+			properties: kstatus: enabled: true
+			properties: objects: [_job & {
+				_name: "postgres-setup"
+				_inputs: _configMapData & {_of: postgresSetupBase, _cm: "postgres-setup-sql"}
 				spec: {
 					backoffLimit: 6
 					template: spec: {
@@ -189,11 +216,12 @@ output: {
 				}
 				// atelet pulls actor and skill images itself. Without the node's kubelet
 				// credential provider it has no registry credentials, and a private
-				// image fails with "could not pull image".
-				if parameter.imageCredentialProviderBinDir != "" && parameter.imageCredentialProviderConfig != "" {
+				// image fails with "could not pull image". Setting only one of the pair
+				// fails here, on the empty one, rather than installing without a provider.
+				if parameter.imageCredentialProviderBinDir != "" || parameter.imageCredentialProviderConfig != "" {
 					atelet: {
-						imageCredentialProviderBinDir: parameter.imageCredentialProviderBinDir
-						imageCredentialProviderConfig: parameter.imageCredentialProviderConfig
+						imageCredentialProviderBinDir: parameter.imageCredentialProviderBinDir & !=""
+						imageCredentialProviderConfig: parameter.imageCredentialProviderConfig & !=""
 					}
 				}
 			}
