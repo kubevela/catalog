@@ -1,0 +1,3 @@
+kind: guard
+description: Refuses a takeover of an install that doesn't look as the v0.1.0 addon made it, naming each object missing or not the addon's
+from: {major: 0}

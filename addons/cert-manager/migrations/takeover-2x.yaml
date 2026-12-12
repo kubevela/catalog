@@ -1,0 +1,2 @@
+kind: migration
+description: Takes over the release the 2.x addon installed with Flux, so the chart upgrades it in place, by suspending the 2.x HelmRelease and recording its release

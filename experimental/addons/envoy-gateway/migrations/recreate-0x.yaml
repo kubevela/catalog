@@ -1,0 +1,4 @@
+kind: migration
+description: Deletes v0.1.0's envoy-gateway Deployment, whose selector the chart changes, so the chart creates it again; Gateways aren't reconciled until it has
+from: {major: 0}
+after: takeover-0x
