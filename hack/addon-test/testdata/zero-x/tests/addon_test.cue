@@ -215,6 +215,9 @@ for f in ["flux", "argo"] {
 	_cascade: [...{...}]
 	out: {name: "zero-let-go", type: "garbage-collect", properties: {rules: [
 		for c in _cascade {@exact(), selector: c @exact(), strategy: "onAppUpdate", propagation: "cascading"},
+		// The vela installer's record of the release goes: nothing else reads it, and a later install on vela would
+		// refuse it as an object no Application manages.
+		{@exact(), selector: {componentNames: ["zero"], resourceTypes: ["ConfigMap"], resourceNames: ["zero-helm-release"]} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
 		{@exact(), selector: {componentNames: ["zero"]} @exact(), strategy: "onAppUpdate", propagation: "orphan"},
 	] @exact()
 	} @exact()

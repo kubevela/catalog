@@ -489,6 +489,13 @@ _install: {
 						strategy:    "onAppUpdate"
 						propagation: "cascading"
 					}, {
+						// The helmchart component's own record of each release, <release>-helm-release, goes: no other
+						// installer reads it, and a later install on vela would refuse it as an object no Application
+						// manages.
+						selector: {componentNames: Names, resourceTypes: ["ConfigMap"], resourceNames: [for c in _charts {"\(c.release)-helm-release"}]}
+						strategy:    "onAppUpdate"
+						propagation: "cascading"
+					}, {
 						selector: componentNames: Names
 						strategy:    "onAppUpdate"
 						propagation: "orphan"

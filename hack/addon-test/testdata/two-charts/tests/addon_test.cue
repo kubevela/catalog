@@ -407,6 +407,8 @@ import "vela/test"
 		properties: rules: [
 			{@exact(), selector: {componentNames: ["demo"], resourceTypes: ["HelmRepository"], resourceNames: ["demo"]} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
 			{@exact(), selector: {componentNames: ["demo"], resourceTypes: ["HelmRelease"], resourceNames: ["demo-crds", "demo"]} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
+			// The vela installer's record of each release, which nothing else reads and would block its next install.
+			{@exact(), selector: {componentNames: ["demo-crds", "demo"], resourceTypes: ["ConfigMap"], resourceNames: ["demo-crds-helm-release", "demo-helm-release"]} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
 			{@exact(), selector: {componentNames: ["demo-crds", "demo"]} @exact(), strategy: "onAppUpdate", propagation: "orphan"},
 		] @exact()
 	}] @contains()
