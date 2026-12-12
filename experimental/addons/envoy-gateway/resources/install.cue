@@ -58,9 +58,10 @@ _install: {
 		skipCRDs: *false | bool
 		// health is the vela installer's helmchart healthStatus, so a chart waiting for this one waits for it.
 		health?: [...{...}]
-		// ignoreDifferences are the fields Argo CD leaves out of its diff, as its Application's spec.ignoreDifferences
-		// takes them: those a controller writes into what the chart applied, such as a webhook's caBundle, which would
-		// otherwise hold the Application OutOfSync and have self-heal undo them.
+		// ignoreDifferences are the fields Argo CD leaves out of its diff and its syncs, as its Application's
+		// spec.ignoreDifferences takes them, with RespectIgnoreDifferences: those a controller writes into what the chart
+		// applied, such as a webhook's caBundle, which would otherwise hold the Application OutOfSync and have each sync
+		// put the chart's back.
 		ignoreDifferences?: [...{...}]
 	}
 
@@ -73,6 +74,9 @@ _install: {
 	// keepCRDs leaves the chart's CRDs, and every custom resource in them, when the vela installer or Flux uninstalls.
 	// Argo CD leaves them either way.
 	keepCRDs: *true | bool
+	// crdNames are the CRDs the charts install, every one of them, for the owners check to read by name on vela. With
+	// none, it lists every CRD in the cluster, each schema in full, into KubeVela's controller.
+	crdNames?: [...string]
 
 	// crdJob, when set, applies the CRDs from the project's manifests in a Job on each cluster (#CRDJob, in
 	// resources/crd-job.cue), ahead of every chart, on every installer, and the charts install without their crds/.
@@ -93,6 +97,7 @@ _install: {
 
 	// Aliases: inside a component, name and namespace are the component's own fields.
 	let N = name
+	let CRDNames = crdNames
 
 	// The release keeps the component's name unless the user names an existing one to take over.
 	let R = [if parameter.releaseName != _|_ {parameter.releaseName}, N][0]
@@ -218,6 +223,9 @@ _install: {
 		if charts != _|_ if parameter.values != _|_ for k, _ in parameter.values if !list.Contains(Names, k) {
 			"values is keyed by chart on this addon: \(k) is not one of \(strings.Join(Names, ", "))"
 		},
+		if crdNames != _|_ for n in crdNames if n !~ "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$" {
+			"crdNames: \(n) is not a CRD's name, <plural>.<group> in lower case"
+		},
 	]
 	if len(_chartProblems) > 0 {
 		_refuseCharts: "\(_chartProblems[0])": true & false
@@ -296,7 +304,14 @@ _install: {
 		if parameter.chartInstall && (First || Switched) {
 			name: "install-owners"
 			type: Check
-			properties: {check: "owners", installWith: _with, namespace: NS, repoURL: _chart.repoURL, charts: [for c in _charts {name: c.name, source: c.source, release: c.release, version: c.version, values: c.values, crds: !c.skipCRDs}]}
+			properties: {
+				check:       "owners"
+				installWith: _with
+				namespace:   NS
+				repoURL:     _chart.repoURL
+				charts: [for c in _charts {name: c.name, source: c.source, release: c.release, version: c.version, values: c.values, crds: !c.skipCRDs}]
+				if crdNames != _|_ {crdNames: CRDNames}
+			}
 		},
 		// A switch away from Flux or Argo CD on running charts: it lets go of them first, leaving them running. Leaving
 		// vela, KubeVela's clean-up lets them go (LetGo).
@@ -440,7 +455,8 @@ _install: {
 					if c.ignoreDifferences != _|_ {ignoreDifferences: c.ignoreDifferences}
 					syncPolicy: {
 						automated: {prune: true, selfHeal: true}
-						syncOptions: ["CreateNamespace=true", "ServerSideApply=true"]
+						// A sync leaves the fields ignoreDifferences names as the controller wrote them.
+						syncOptions: ["CreateNamespace=true", "ServerSideApply=true", if c.ignoreDifferences != _|_ {"RespectIgnoreDifferences=true"}]
 						// Argo CD orders no Applications, and retries a failed sync only when told to: this one
 						// fails until those it waits for have applied.
 						if len(c.after) > 0 {
