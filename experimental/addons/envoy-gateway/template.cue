@@ -10,6 +10,24 @@ import (
 )
 
 _install: {
+	// The CRDs the charts install, for the owners check to read by name.
+	crdNames: [
+		"aigatewayroutes.aigateway.envoyproxy.io",
+		"aiservicebackends.aigateway.envoyproxy.io",
+		"backends.gateway.envoyproxy.io",
+		"backendsecuritypolicies.aigateway.envoyproxy.io",
+		"backendtrafficpolicies.gateway.envoyproxy.io",
+		"clienttrafficpolicies.gateway.envoyproxy.io",
+		"envoyextensionpolicies.gateway.envoyproxy.io",
+		"envoypatchpolicies.gateway.envoyproxy.io",
+		"envoyproxies.gateway.envoyproxy.io",
+		"gatewayconfigs.aigateway.envoyproxy.io",
+		"httproutefilters.gateway.envoyproxy.io",
+		"mcproutes.aigateway.envoyproxy.io",
+		"quotapolicies.aigateway.envoyproxy.io",
+		"securitypolicies.gateway.envoyproxy.io",
+	]
+
 	name:      "envoy-gateway"
 	namespace: parameter.namespace
 	chart: {
