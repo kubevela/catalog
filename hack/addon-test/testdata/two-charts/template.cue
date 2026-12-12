@@ -69,6 +69,19 @@ _migrate: {
 	}
 	access: []
 	from: major: 0
+	// A takeover whose release names APIs since removed.
+	if parameter.mapAPIs {
+		takeover: {
+			version:     "0.x"
+			helmRelease: "vela-system/demo"
+			release:     "demo"
+			mapAPIs: [{from: "policy/v1beta1", to: "policy/v1", kinds: ["PodDisruptionBudget"]}, {
+				from: "autoscaling/v2beta2"
+				to:   "autoscaling/v2"
+				kinds: ["HorizontalPodAutoscaler", "VerticalPodAutoscaler"]
+			}, if parameter.fault == "map" {from: "policy/v1", to: "policy/v1", kinds: ["PodDisruptionBudget"]}]
+		}
+	}
 	deploy: [for c in _install.components {c.name}, _class.name]
 }
 
