@@ -11,15 +11,15 @@ vela addon enable envoy-gateway migration.enabled=true
 
 In VelaUX, switch on **Run Migrations** under **Upgrade** and choose **Upgrade**. The upgrade checks the install is as
 v0.1.0 made it, removes v0.1.0's Gateway API admission webhook, hands its controller's ConfigMap, Service and
-ServiceAccount to the chart, labels the Gateway API CRDs `addons.oam.dev/gateway-api: envoy-gateway` so the CRDs Job
-upgrades them, and recreates the controller, whose selector the chart changes and Kubernetes can't. After the chart it
+ServiceAccount to the chart, and recreates the controller, whose selector the chart changes and Kubernetes can't. After the chart it
 deletes what v0.1.0 left that holds no state. [What an upgrade runs](#what-an-upgrade-runs) lists each step, in order.
 
-Before the chart, the CRDs Job stores every GRPCRoute and ReferenceGrant again. v0.1.0 stored them at `v1alpha2`, which
-today's Gateway API CRDs no longer serve, so the Job applies Gateway API `v1.1.0`'s two CRDs, which serve both, writes
-each object back at the newer version, and only then applies `1.10.0`'s CRDs. It downloads `v1.1.0` from GitHub
-releases; where clusters can't reach GitHub, put a mirror behind `gatewayAPIURL`, laid out as
-`<gatewayAPIURL>/v1.1.0/experimental-install.yaml`.
+The Gateway API CRDs are the gateway-api addon's, which the upgrade enables first. Its CRDs Job takes v0.1.0's
+`v0.6.0-rc2` CRDs over in place: v0.1.0 stored GRPCRoutes and ReferenceGrants at `v1alpha2`, which today's CRDs no
+longer serve, so it passes them through Gateway API `v0.8.0` and `v1.1.0`, which serve both, writes each object back at
+the newer version, and only then applies its own release's. This addon's Job waits for that before the chart. See
+[Upgrading](/addons/catalog/gateway-api/upgrading) on the gateway-api addon's pages, and its `crdsURL` where clusters
+can't reach GitHub.
 
 The clean-up removes the `gateway-system` namespace with the admission server. It leaves `envoy-gateway-system`, the
 Secrets certgen made (the chart's certgen uses them), and v0.1.0's two Envoy CRDs,
@@ -62,5 +62,5 @@ again, or disable v0.1.0 and enable this version fresh
 
 A failure after the takeover started (the chart failing to install, say) leaves the CRDs, every Gateway and route, and
 `envoy-gateway-system` in place. Fix the cause and run the upgrade again: the takeover picks up where it stopped. Don't
-go back: once the CRDs Job has run, re-enabling v0.1.0 is refused, as its Gateway API CRDs don't serve the versions the
+go back: once gateway-api's CRDs Job has run, re-enabling v0.1.0 is refused, as its Gateway API CRDs don't serve the versions the
 objects are now stored at. The refusal changes nothing, so upgrading again still works.
