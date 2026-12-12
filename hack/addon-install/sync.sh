@@ -3,11 +3,15 @@
 #
 # An addon, or a test fixture in hack/addon-test/testdata/, uses it when it has
 # resources/install.cue. That file is replaced with hack/addon-install/install.cue,
-# the block in its parameter.cue between the markers below is replaced with
+# resources/crd-job.cue with hack/addon-install/crd-job.cue, the block in its
+# parameter.cue between the markers below is replaced with
 # hack/addon-install/parameter.cue, and definitions/<addon>-install-check.cue is
 # hack/addon-install/check.cue named for the addon (its metadata.yaml name). An addon
 # with docs/ gets docs/already-running.md from hack/addon-install/already-running.md,
 # with the release and namespace its _install names filled in.
+#
+# An addon with no chart that applies CRDs with the CRDs Job alone has
+# resources/crd-job.cue and no resources/install.cue: that file alone is synced.
 #
 #   hack/addon-install/sync.sh            sync every addon that uses it
 #   hack/addon-install/sync.sh --check    change nothing; exit 1 if any addon is out of step
@@ -26,7 +30,7 @@ for arg in "$@"; do
 	--check) check=1 ;;
 	-v) verbose=1 ;;
 	-h | --help)
-		sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -101,9 +105,25 @@ _install_field() {
 }
 
 for dir in "$root"/addons/*/ "$root"/experimental/addons/*/ "$root"/hack/addon-test/testdata/*/; do
-	[ -f "$dir/resources/install.cue" ] || continue
 	name=${dir%/}
 	name=${name#"$root"/}
+
+	# The CRDs Job alone, for an addon with no chart.
+	if [ ! -f "$dir/resources/install.cue" ]; then
+		[ -f "$dir/resources/crd-job.cue" ] || continue
+		if cmp -s "$src/crd-job.cue" "$dir/resources/crd-job.cue"; then
+			same=$((same + 1))
+			[ "$verbose" = 1 ] && echo "ok     $name"
+		elif [ "$check" = 1 ]; then
+			echo "STALE  $name: resources/crd-job.cue"
+			stale=$((stale + 1))
+		else
+			cp "$src/crd-job.cue" "$dir/resources/crd-job.cue"
+			echo "synced $name: resources/crd-job.cue"
+			synced=$((synced + 1))
+		fi
+		continue
+	fi
 
 	rc=0
 	render_params "$dir/parameter.cue" "$(basename "$dir")" >"$tmp/parameter.cue" || rc=$?
@@ -129,6 +149,7 @@ for dir in "$root"/addons/*/ "$root"/experimental/addons/*/ "$root"/hack/addon-t
 
 	changed=""
 	cmp -s "$src/install.cue" "$dir/resources/install.cue" || changed="resources/install.cue"
+	cmp -s "$src/crd-job.cue" "$dir/resources/crd-job.cue" 2>/dev/null || changed="${changed:+$changed, }resources/crd-job.cue"
 	cmp -s "$tmp/parameter.cue" "$dir/parameter.cue" || changed="${changed:+$changed, }parameter.cue"
 	cmp -s "$tmp/check.cue" "$dir/$check_def" 2>/dev/null || changed="${changed:+$changed, }$check_def"
 	page=""
@@ -153,6 +174,7 @@ for dir in "$root"/addons/*/ "$root"/experimental/addons/*/ "$root"/hack/addon-t
 		stale=$((stale + 1))
 	else
 		cp "$src/install.cue" "$dir/resources/install.cue"
+		cp "$src/crd-job.cue" "$dir/resources/crd-job.cue"
 		cp "$tmp/parameter.cue" "$dir/parameter.cue"
 		mkdir -p "$dir/definitions"
 		cp "$tmp/check.cue" "$dir/$check_def"
