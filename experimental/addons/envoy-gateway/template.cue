@@ -22,41 +22,35 @@ _install: {
 	// The chart installs no CRDs, so there are none for an installer to delete.
 	keepCRDs: true
 	// The CRDs Job applies Envoy Gateway's CRDs from its release on every installer: Helm never upgrades crds/, and a
-	// Helm release of the CRDs chart passes the 1 MiB Secret Helm stores it in. The Gateway API CRDs come from the same
-	// release's install.yaml, where the cluster has none or they are the ones this Job applied: a cluster provider's
-	// (k3s's, a cloud's) are left alone. Disabling the addon leaves the CRDs, and every Gateway and route with them.
+	// Helm release of the CRDs chart passes the 1 MiB Secret Helm stores it in. The Gateway API's come from the gateway-api
+	// addon, a dependency enabled first but not waited on, so the Job waits for them before the chart: CRDs of a Gateway
+	// API release from 1.0 on, which a cluster provider's (k3s's) are too, and envoy-gateway v0.1.0's become once
+	// gateway-api takes them over. Disabling the addon leaves its CRDs, and every Envoy Gateway resource with them.
 	crdJob: {
 		let Base = "\(strings.TrimSuffix(parameter.crdsURL, "/"))/v\(strings.TrimPrefix(parameter.version, "v"))"
 		urls: ["\(Base)/envoy-gateway-crds.yaml", for u in _ai.crdURLs {u}]
-		script: """
-			owner=$(kubectl get crd gateways.gateway.networking.k8s.io --ignore-not-found -o jsonpath='{.metadata.name}|{.metadata.labels.addons\\.oam\\.dev/gateway-api}')
-			case "$owner" in
-			"" | *"|envoy-gateway")
-				\(_hopScript)
-				curl -fsSL "$BASE/install.yaml" -o /tmp/install.yaml
-				yq 'select(.kind == "CustomResourceDefinition" and (.metadata.name | test("[.]gateway[.]networking[.](x-)?k8s[.]io$"))) | .metadata.labels."addons.oam.dev/gateway-api" = "envoy-gateway"' /tmp/install.yaml >/tmp/gateway-api-crds.yaml
-				kubectl apply --server-side --force-conflicts --field-manager="$FIELD_MANAGER" -f /tmp/gateway-api-crds.yaml
-				;;
-			*) echo "The cluster's Gateway API CRDs are not this addon's: left as they are" ;;
-			esac
-			"""
-		env: [{name: "BASE", value: Base}, if _hop {name: "HOP_URL", value: strings.TrimSuffix(parameter.gatewayAPIURL, "/")}]
-		rules: [if _hop {
-			apiGroups: ["apiextensions.k8s.io"]
-			resources: ["customresourcedefinitions/status"]
-			resourceNames: ["grpcroutes.gateway.networking.k8s.io", "referencegrants.gateway.networking.k8s.io"]
-			verbs: ["get", "patch"]
-		}, if _hop {
-			// kubectl wait watches the CRD it waits on.
-			apiGroups: ["apiextensions.k8s.io"]
-			resources: ["customresourcedefinitions"]
-			resourceNames: ["grpcroutes.gateway.networking.k8s.io", "referencegrants.gateway.networking.k8s.io"]
-			verbs: ["watch"]
-		}, if _hop {
-			apiGroups: ["gateway.networking.k8s.io"]
-			resources: ["grpcroutes", "referencegrants"]
-			verbs: ["get", "list", "update"]
-		}]
+		script: #"""
+			crd=gateways.gateway.networking.k8s.io
+			# ready: the CRDs are there, of 1.0 or later, and no longer envoy-gateway v0.1.0's.
+			ready() {
+				live=$(kubectl get crd "$crd" --ignore-not-found -o jsonpath='{.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}|{.metadata.labels.app\.oam\.dev/name}')
+				[ -n "$live" ] || return 1
+				case "$live" in v0.* | *"|addon-envoy-gateway") return 1 ;; esac
+			}
+			n=0
+			until ready; do
+				n=$((n + 1))
+				if [ "$n" -gt 60 ]; then
+					echo "No Gateway API CRDs of 1.0 or later after 5 minutes: they come from the gateway-api addon, so check its CRDs Job"
+					exit 1
+				fi
+				echo "Waiting for the gateway-api addon's Gateway API CRDs"
+				sleep 5
+			done
+			kubectl wait --for condition=Established --timeout=60s "crd/$crd"
+			"""#
+		// kubectl wait watches the CRD it waits on.
+		rules: [{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], resourceNames: ["gateways.gateway.networking.k8s.io"], verbs: ["watch"]}]
 	}
 	charts: [{
 		name:   "envoy-gateway"
@@ -85,6 +79,7 @@ _install: {
 			if parameter.imagePullSecrets != _|_ {
 				global: imagePullSecrets: *[for n in parameter.imagePullSecrets {name: n}] | _
 			}
+
 			// Agent Router reworks the xDS Envoy Gateway translates, through its controller's extension server, and routes
 			// to Envoy Gateway's Backends.
 			if parameter.aiGateway {
@@ -122,12 +117,13 @@ _install: {
 				if parameter.imageRegistry != _|_ {
 					image: repository: *"\(strings.TrimSuffix(parameter.imageRegistry, "/"))/envoyproxy/ai-gateway-controller" | _
 				}
+
 				// Argo CD renders the chart without Helm's lookup, which keeps the webhook's certificate and the seeds the
 				// same from one render to the next: cert-manager issues the one, and the addon makes the others once.
 				if _aiSeeds.on {
-					mutatingWebhook: certManager: enable: *true | _
+					mutatingWebhook: certManager: enable:   *true | _
 					mcp: sessionEncryption: existingSecret: *_aiSeeds.mcpSession | _
-					fileIDEncryption: existingSecret:       *_aiSeeds.fileID | _
+					fileIDEncryption: existingSecret: *_aiSeeds.fileID | _
 				}
 			}
 			if parameter.imageRegistry != _|_ {
@@ -156,11 +152,13 @@ _ai: {
 	let Parsed = V =~ Exact
 	let Ver = [for x in [if Parsed {regexp.FindSubmatch(Exact, V)[1:4]}, []][0] {strconv.Atoi(x)}]
 	let EGVer = [for x in [if EG =~ Exact {regexp.FindSubmatch(Exact, EG)[1:4]}, []][0] {strconv.Atoi(x)}]
+
 	// The oldest Envoy Gateway each Agent Router minor supports, from its compatibility matrix. A newer minor takes the
 	// newest floor here until the addon knows its own.
 	let Floors = [{minor: 2, eg: [1, 9, 2]}, {minor: 3, eg: [1, 10, 0]}]
 	let Applies = [if Parsed for f in Floors if Ver[0] > 1 || Ver[1] >= f.minor {f}]
 	let Floor = [if len(Applies) > 0 {Applies[len(Applies)-1].eg}, [1, 9, 2]][0]
+
 	// CUE's && doesn't short-circuit, so each comparison is guarded by a comprehension.
 	let Old = [if Parsed {Ver[0] < 1 || (Ver[0] == 1 && Ver[1] < 2)}, false][0]
 	let Below = [if len(EGVer) == 3 {EGVer[0] < Floor[0] || (EGVer[0] == Floor[0] && (EGVer[1] < Floor[1] || (EGVer[1] == Floor[1] && EGVer[2] < Floor[2])))}, false][0]
@@ -259,26 +257,6 @@ _aiSeeds: {
 	}]
 }
 
-// v0.1.0's Gateway API CRDs stored GRPCRoutes and ReferenceGrants at v1alpha2, which today's CRDs no longer serve, so
-// the API server refuses them until each object is stored again through Gateway API v1.1.0, which serves both.
-_hop: _migrate.fromEarlier && parameter.chartInstall && parameter.migration.enabled
-_hopScript: [if _hop {"""
-	for crd in grpcroutes referencegrants; do
-		stored=$(kubectl get crd "$crd.gateway.networking.k8s.io" --ignore-not-found -o jsonpath='{.status.storedVersions}')
-		case "$stored" in *v1alpha2*) ;; *) continue ;; esac
-		[ -f /tmp/hop.yaml ] || curl -fsSL "$HOP_URL/v1.1.0/experimental-install.yaml" -o /tmp/hop.yaml
-		CRD="$crd.gateway.networking.k8s.io" yq 'select(.kind == "CustomResourceDefinition" and .metadata.name == strenv(CRD)) | .metadata.labels."addons.oam.dev/gateway-api" = "envoy-gateway"' /tmp/hop.yaml >/tmp/hop-crd.yaml
-		kubectl apply --server-side --force-conflicts --field-manager="$FIELD_MANAGER" -f /tmp/hop-crd.yaml
-		kubectl wait --for condition=Established --timeout=60s "crd/$crd.gateway.networking.k8s.io"
-		storage=$(yq '.spec.versions[] | select(.storage) | .name' /tmp/hop-crd.yaml)
-		if [ -n "$(kubectl get "$crd.gateway.networking.k8s.io" -A -o name)" ]; then
-			kubectl get "$crd.gateway.networking.k8s.io" -A -o json | kubectl replace -f -
-		fi
-		kubectl patch crd "$crd.gateway.networking.k8s.io" --subresource=status --type=merge -p '{"status":{"storedVersions":["'"$storage"'"]}}'
-		echo "Stored every $crd at $storage"
-	done
-	"""}, ":"][0]
-
 _migrate: {
 	topology: "deploy-envoy-gateway"
 	// The GatewayClass waits on the chart, so the deploy step applies it too.
@@ -292,6 +270,7 @@ _migrate: {
 		_refuseNamespace: "envoy-gateway v0.1.0 installed into envoy-gateway-system, and an upgrade takes it over there: leave namespace unset": true & false
 	}
 	let GatewayAPI = [for n in ["gatewayclasses", "gateways", "grpcroutes", "httproutes", "referencegrants", "tcproutes", "tlsroutes", "udproutes"] {"\(n).gateway.networking.k8s.io"}]
+
 	// The objects the migrations stamp, recreate and delete, by name.
 	access: [
 		{apiGroups: ["admissionregistration.k8s.io"], resources: ["validatingwebhookconfigurations"], resourceNames: ["gateway-api-admission"], verbs: ["get", "delete"]},
@@ -304,7 +283,7 @@ _migrate: {
 		{apiGroups: ["batch"], resources: ["jobs"], resourceNames: ["gateway-api-admission", "gateway-api-admission-patch"], verbs: ["get", "delete"]},
 		{apiGroups: [""], resources: ["namespaces"], resourceNames: ["envoy-gateway-system"], verbs: ["get"]},
 		{apiGroups: [""], resources: ["namespaces"], resourceNames: ["gateway-system"], verbs: ["get", "delete"]},
-		{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], resourceNames: GatewayAPI, verbs: ["get", "patch"]},
+		{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], resourceNames: GatewayAPI, verbs: ["get"]},
 		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterroles"], resourceNames: ["envoy-gateway-role", "gateway-api-admission", "metrics-reader", "proxy-role"], verbs: ["get", "delete"]},
 		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterrolebindings"], resourceNames: ["envoy-gateway-rolebinding", "gateway-api-admission", "proxy-rolebinding"], verbs: ["get", "delete"]},
 		{apiGroups: ["rbac.authorization.k8s.io"], resources: ["roles"], resourceNames: ["certgen", "infra-manager", "leader-election-role", "gateway-api-admission"], verbs: ["get", "delete"]},

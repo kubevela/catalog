@@ -22,13 +22,3 @@ stamp: {
 		}}
 	}
 }
-
-// The CRDs Job upgrades only Gateway API CRDs carrying this label, leaving a cluster provider's alone.
-crds: {
-	for n in ["gatewayclasses", "gateways", "grpcroutes", "httproutes", "referencegrants", "tcproutes", "tlsroutes", "udproutes"] {
-		(n): kube.#Patch & {$params: {
-			value: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", metadata: name: "\(n).gateway.networking.k8s.io"}
-			patch: metadata: labels: "addons.oam.dev/gateway-api": "envoy-gateway"
-		}}
-	}
-}

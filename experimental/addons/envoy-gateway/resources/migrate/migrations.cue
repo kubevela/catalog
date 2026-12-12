@@ -196,7 +196,7 @@ _migrate: entries: {
 		"""#
 	"takeover-0x": #"""
 		kind: migration
-		description: Stamps Helm's ownership on v0.1.0's ConfigMap, Service and ServiceAccount, which the chart renders under the same names, and marks its Gateway API CRDs as the addon's, so the CRDs Job upgrades them
+		description: Stamps Helm's ownership on v0.1.0's ConfigMap, Service and ServiceAccount, which the chart renders under the same names
 		from: {major: 0}
 		after: admission-0x
 		template: |
@@ -221,16 +221,6 @@ _migrate: entries: {
 		  					"meta.helm.sh/release-namespace": context.namespace
 		  				}
 		  			}
-		  		}}
-		  	}
-		  }
-
-		  // The CRDs Job upgrades only Gateway API CRDs carrying this label, leaving a cluster provider's alone.
-		  crds: {
-		  	for n in ["gatewayclasses", "gateways", "grpcroutes", "httproutes", "referencegrants", "tcproutes", "tlsroutes", "udproutes"] {
-		  		(n): kube.#Patch & {$params: {
-		  			value: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", metadata: name: "\(n).gateway.networking.k8s.io"}
-		  			patch: metadata: labels: "addons.oam.dev/gateway-api": "envoy-gateway"
 		  		}}
 		  	}
 		  }
