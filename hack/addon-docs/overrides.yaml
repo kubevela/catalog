@@ -16,6 +16,8 @@ categories:
   - Scaling and Scheduling
   - Workloads and Testing
 addons:
+  agentgateway:
+    category: AI and Big Data
   argocd:
     category: Delivery and GitOps
     logo: https://raw.githubusercontent.com/cncf/artwork/main/projects/argo/icon/color/argo-icon-color.svg

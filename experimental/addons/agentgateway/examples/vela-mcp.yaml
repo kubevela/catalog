@@ -1,0 +1,67 @@
+# KubeVela's MCP server on the gateway of mcp-server.yaml, at /mcp/default/kubevela,
+# with a read-only account.
+#
+# The account below can read every namespace, pod logs included, through the
+# cluster's "view" role. Narrow both bindings to what agents should see, and put
+# sign-in on the gateway first: whoever can call the gateway can read all of it.
+# The component lets only gateway proxies connect to the server itself.
+# The manifests assume the default namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vela-mcp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vela-mcp-reader
+rules:
+  - apiGroups: ["core.oam.dev", "cluster.core.oam.dev", "agentgateway.dev", "gateway.networking.k8s.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vela-mcp-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: vela-mcp-reader
+subjects:
+  - kind: ServiceAccount
+    name: vela-mcp
+    namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vela-mcp-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: vela-mcp
+    namespace: default
+---
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: kubevela-mcp
+spec:
+  components:
+    - name: kubevela
+      type: agentgateway/v1alpha1/vela-mcp
+      properties:
+        serviceAccount: vela-mcp
+      traits:
+        - type: agentgateway/v1alpha1/mcp-route
+          properties:
+            gateway:
+              name: ai-gateway
+            port: 3000
+        - type: agentgateway/v1alpha1/tool-access
+          properties:
+            allow: ["list_applications", "get_application", "explain_application", "diagnose_application"]
