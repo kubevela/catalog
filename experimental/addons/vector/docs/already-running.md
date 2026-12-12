@@ -6,7 +6,7 @@ whether something else already holds one of those releases.
 
 | It's running from | `installWith=vela` or `flux` | `installWith=argo` |
 | --- | --- | --- |
-| A plain `helm install`, under the addon's release name and namespace | Taken over in place: Helm upgrades the release, keeping the same objects | Taken over in place, but the Helm release record stays behind: [clear it](#on-argo-a-helm-release-stays-behind) |
+| A plain `helm install`, under the addon's release name and namespace | Taken over in place: Helm upgrades the release, keeping the same objects | Taken over in place; the addon then clears the Helm release record, as [Argo CD keeps none](#on-argo-helm-records-are-cleared) |
 | Your own Argo CD Application | Refused: [let the Application go](#your-own-argo-cd-application) first | Refused: [let the Application go](#your-own-argo-cd-application) first |
 | Your own Flux HelmRelease | Refused: [let the HelmRelease go](#your-own-flux-helmrelease) first | Refused: [let the HelmRelease go](#your-own-flux-helmrelease) first |
 | Something else (an operator, your cloud provider) | Enable with `chartInstall=false`, which installs the definitions alone and leaves the install where it is | The same |
@@ -15,10 +15,11 @@ Once the addon has taken a release over it owns it: disabling the addon uninstal
 addon installed itself. The CRDs stay, as they do for every install.
 
 CRDs the addon's own Argo CD Application created stay when the addon is disabled, with none of Helm's marks, and Helm
-won't take a CRD into a release without them. So when the addon is enabled again with `installWith=vela`, it gives
-those CRDs Helm's marks first, through a short Job in `vela-system` with access to them alone. Where Argo CD left
-nothing on a CRD to say whose it is, the Job renders the addon's charts with its values to find out, so the Job needs to
-reach the chart repository, as the install itself does. Flux takes them over as they are.
+won't take a CRD into a release without them. So when the addon is enabled again with `installWith=vela`, it gives those
+CRDs Helm's marks first, through a short Job in `vela-system` that may read and mark those CRDs, by name, and nothing
+else; that access goes once the Job has finished. Where Argo CD left nothing on a CRD to say whose it is, the Job
+renders the addon's charts with its values to find out, so the Job needs to reach the chart repository, as the install
+itself does. Flux takes them over as they are.
 
 ### What the addon refuses
 
@@ -93,16 +94,13 @@ kubectl -n "$ns" delete helmreleases.helm.toolkit.fluxcd.io "$hr"     # suspende
 kubectl -n "$ns" delete helmrepositories.source.toolkit.fluxcd.io "$repo"
 ```
 
-With `installWith=argo`, the release record the HelmRelease leaves stays behind too: clear it after the enable, as
+With `installWith=argo`, the release record the HelmRelease leaves is cleared once Argo CD has the charts up, as
 below.
 
-### On argo, a Helm release stays behind
+### On argo, Helm records are cleared
 
-Argo CD applies a chart without Helm's records, so a release a plain `helm install` or a HelmRelease made stays
-`deployed` in `helm list` after Argo CD takes its objects over, with nothing behind it. Delete its Secrets once the
-addon is enabled. Never `helm uninstall` it: that deletes what Argo CD now runs.
-
-```shell
-release=vector namespace=vector   # the addon's release and namespace by default: use yours
-kubectl -n "$namespace" delete secret -l owner=helm,name="$release"
-```
+Argo CD applies a chart without Helm's records, so a release a plain `helm install`, a HelmRelease or the addon itself
+with `installWith=vela` made would stay `deployed` in `helm list` after Argo CD takes its objects over, with nothing
+behind it. So once Argo CD has every chart up, the addon deletes each release's Helm records, the Secrets labelled
+`owner=helm` and `name=<release>` in its namespace, and nothing else. Never `helm uninstall` such a release yourself:
+that deletes what Argo CD now runs.
