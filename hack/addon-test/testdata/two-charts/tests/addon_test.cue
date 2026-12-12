@@ -163,7 +163,7 @@ import "vela/test"
 	}]
 }
 
-"installs with Argo CD as an Application per chart, the CRDs one without the finalizer, the next retrying until they exist": test.#AddonRender & {
+"installs with Argo CD as an Application per chart, each with the finalizer, the next retrying until they exist": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "argo", values: demo: replicaCount: 2}
 	expect: components: demo: {
@@ -173,7 +173,7 @@ import "vela/test"
 			metadata: {
 				name:      "demo-crds"
 				namespace: "argocd"
-				finalizers: []
+				finalizers: ["resources-finalizer.argocd.argoproj.io"]
 			}
 			spec: {
 				source: {chart: "demo-crds", targetRevision: "1.2.0", helm: {releaseName: "demo-crds", values: "{}\n"}}
@@ -215,7 +215,9 @@ import "vela/test"
 	expect: error:    =~"set ignoreDifferences on each chart in charts, not on chart"
 }
 
-"keepCRDs false puts the finalizer back on the Argo CD CRDs Application": test.#AddonRender & {
+// Argo CD deletes everything an Application applied when it goes but CRDs, so a CRDs chart with other objects in it
+// leaves none of them behind to block a later install.
+"on Argo CD a CRDs chart keeps the finalizer, with keepCRDs or without": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "argo", keepCRDs: false}
 	expect: components: demo: properties: objects: [{

@@ -51,7 +51,8 @@ _install: {
 		values: {...}
 		// after names the earlier charts this one waits for.
 		after: *[] | [...string]
-		// crds marks a chart of CRDs alone, whose Argo CD Application keepCRDs leaves without the deleting finalizer.
+		// crds marks a chart of CRDs alone. No installer treats it apart: Helm never deletes crds/, Flux and the vela
+		// installer keep templates/ CRDs with keepCRDs, and Argo CD never deletes a CRD when its Application goes.
 		crds: *false | bool
 		// skipCRDs installs the chart without its crds/ folder, on every installer, for CRDs the addon applies itself.
 		skipCRDs: *false | bool
@@ -70,6 +71,7 @@ _install: {
 	// after waits for them through the charts it names. Disabling the addon deletes them after the charts.
 	chartsAfter: *[] | [...string]
 	// keepCRDs leaves the chart's CRDs, and every custom resource in them, when the vela installer or Flux uninstalls.
+	// Argo CD leaves them either way.
 	keepCRDs: *true | bool
 
 	// crdJob, when set, applies the CRDs from the project's manifests in a Job on each cluster (#CRDJob, in
@@ -416,10 +418,9 @@ _install: {
 				metadata: {
 					name:      c.name
 					namespace: "argocd"
-					// Without it, deleting the Application leaves everything it applied running. Argo CD
-					// deletes the chart's CRDs too, unless they carry helm.sh/resource-policy: keep, so a
-					// CRDs chart kept goes without.
-					finalizers: [if !(c.crds && keepCRDs) {"resources-finalizer.argocd.argoproj.io"}]
+					// Without it, deleting the Application leaves everything it applied running. With it, Argo CD
+					// deletes all of it but the CRDs, which it never deletes.
+					finalizers: ["resources-finalizer.argocd.argoproj.io"]
 				}
 				spec: {
 					project: "default"
