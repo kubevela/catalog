@@ -29,6 +29,14 @@ _install: {
 	]
 	// Vector has no CRDs.
 	keepCRDs: false
+	// One log tailer per cluster: while the node agent tails pod logs, a step ahead of the deploy refuses it beside the
+	// alloy addon's. With deploySteps set, the shared install leaves out the addon's own override, so output lists it.
+	if !_datadog {
+		deploySteps: [
+			{name: "alloy-check", type: "vector-alloy-check"},
+			{name: "deploy-deploy-vector", type: "deploy", properties: policies: [_install._ownComponents.name, "deploy-vector"]},
+		]
+	}
 }
 
 // _dedicated are the namespaces with an agent of their own, sorted, so the handover Job's name follows the set alone.
@@ -565,7 +573,7 @@ output: {
 			if parameter.chartInstall if len(Joining)+len(Leaving) > 0 {_handover.access},
 			if parameter.chartInstall if len(Joining)+len(Leaving) > 0 {_handover.job},
 		]
-		policies: [for p in _install.policies {p}, {
+		policies: [for p in _install.policies {p}, if parameter.chartInstall if !_datadog {_install._ownComponents}, {
 			type: "topology"
 			name: "deploy-vector"
 			properties: {

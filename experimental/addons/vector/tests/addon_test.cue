@@ -524,3 +524,22 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 	parameter: sinks: [{name: "datadog", type: "datadog"}]
 	expect: error: =~"sink datadog needs credentials.apiKey"
 }
+
+"checks for the alloy addon's log tailing ahead of the deploy": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: {
+		workflow: steps: [
+			{name: "install-owners"},
+			{name: "alloy-check", type: "vector-alloy-check"},
+			{name: "deploy-deploy-vector", type: "deploy", properties: policies: ["vector-components", "deploy-vector"]},
+			{name: "crate-vector"},
+		] @exact()
+		policies: [{type: "override", name: "vector-components", properties: selector: ["vector"]}, ...] @contains()
+	}
+}
+
+"no alloy check with source datadog-agent: the Datadog Agent tails the logs": test.#AddonRender & {
+	addon: ".."
+	parameter: source: "datadog-agent"
+	expect: application: spec: workflow: steps: [{type: "vector-alloy-check"}] @contains() @not()
+}
