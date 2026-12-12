@@ -446,16 +446,27 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 			"#Apply": [{
 				$params: value: {kind: "ServiceAccount", metadata: {name: "two-charts-adopt-crds", namespace: "vela-system"}}
 			}, {
-				// Only the CRDs it stamps, and only to read and mark them.
-				$params: value: {kind: "ClusterRole", metadata: name: "two-charts-adopt-crds", rules: [{
-					apiGroups: ["apiextensions.k8s.io"]
-					resources: ["customresourcedefinitions"]
-					resourceNames: ["gadgets.demo.example", "widgets.demo.example"]
-					verbs: ["get", "patch"]
-				}] @exact()
-				}
+				// Only the CRDs it stamps, by name, and only to read and mark them: no wildcard anywhere.
+				$params: value: {
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "ClusterRole"
+					metadata: {name: "two-charts-adopt-crds"} @exact()
+					rules: [{
+						@exact()
+						apiGroups: ["apiextensions.k8s.io"] & [...(string & !="*")]
+						resources: ["customresourcedefinitions"] & [...(string & !="*" & !~"/")]
+						resourceNames: ["gadgets.demo.example", "widgets.demo.example"] & [_, ...(string & !="*")]
+						verbs: ["get", "patch"] & [...("get" | "patch")]
+					}] @exact()
+				} @exact()
 			}, {
-				$params: value: {kind: "ClusterRoleBinding", metadata: name: "two-charts-adopt-crds"}
+				$params: value: {
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "ClusterRoleBinding"
+					metadata: {name: "two-charts-adopt-crds"} @exact()
+					roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: "two-charts-adopt-crds"} @exact()
+					subjects: [{@exact(), kind: "ServiceAccount", name: "two-charts-adopt-crds", namespace: "vela-system"}] @exact()
+				} @exact()
 			}, {
 				// What to stamp goes in as data, so the Job stays the same while the stamping moves on.
 				$params: value: {kind: "ConfigMap", metadata: {name: =~"^two-charts-adopt-crds-[0-9a-f]{10}$", namespace: "vela-system"}, data: {
@@ -485,12 +496,73 @@ _unavailable: "Failed to load target state: failed to generate manifest for sour
 		(#CRD & {_plural: "cogs", _annotations: {"argocd.argoproj.io/tracking-id": "leave:apiextensions.k8s.io/CustomResourceDefinition:/cogs.demo.example", "meta.helm.sh/release-name": "leave"}}).out,
 		(#ArgoTracked & {_plural: "levers", _app: "someone-else"}).out,
 	]
+	mocks: "vela/kube": "#Read": [_stampGone]
 	expect: {
 		phase: "succeeded"
 		calls: {
-			"vela/kube": {"#List": _} @exact()
+			// With nothing to stamp, only that no stamp Job's access is left.
+			"vela/kube": {"#List": _, "#Read": [{$params: {value: {apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", metadata: {name: "two-charts-adopt-crds"} @exact()} @exact()}}] @exact()} @exact()
 		}
 	}
+}
+
+// The stamp Job's ClusterRole as the cluster has it: there, or gone.
+_stampThere: {$params: value: kind: "ClusterRole", $returns: value: {kind: "ClusterRole", metadata: name: "two-charts-adopt-crds"}}
+_stampGone: {$params: value: kind: "ClusterRole", $returns: err: "clusterroles.rbac.authorization.k8s.io \"two-charts-adopt-crds\" not found"}
+
+// What the stamp Job's access is, to take away. kube.#Delete fills in a namespace, which a cluster-scoped object ignores.
+_stampRevoke: [
+	{$params: value: {apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRoleBinding", metadata: name: "two-charts-adopt-crds"} @exact()},
+	{$params: value: {apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", metadata: name: "two-charts-adopt-crds"} @exact()},
+	{$params: value: {apiVersion: "v1", kind: "ServiceAccount", metadata: {name: "two-charts-adopt-crds", namespace: "vela-system"} @exact()} @exact()},
+]
+
+"once the stamp Job has stamped every CRD, its access goes, and owners waits for it to have gone": test.#WorkflowStepExec & _owners & {
+	parameter: charts: [{name: "stamped", source: "stamped", release: "stamped"}]
+	mocks: "vela/kube": "#Read": [_stampThere]
+	expect: {
+		phase:   "running"
+		message: "removing the stamp Job's access to the CRDs"
+		calls: "vela/kube": {
+			"#Apply"?: _|_
+			"#Delete": _stampRevoke @exact()
+		}
+	}
+}
+
+"a stamp Job that failed loses its access too": test.#WorkflowStepExec & _owners & {
+	parameter: charts: [{name: "broke", source: "broke", release: "broke"}]
+	resources: [(#ArgoTracked & {_plural: "struts", _app: "broke"}).out]
+	mocks: "vela/kube": "#Read": [
+		{$params: value: kind: "Job", $returns: value: {kind: "Job", status: conditions: [{type: "Failed", status: "True", reason: "BackoffLimitExceeded"}]}},
+		_stampThere,
+	]
+	expect: {
+		phase: "running"
+		calls: "vela/kube": {
+			"#Apply"?: _|_
+			"#Delete": _stampRevoke @exact()
+		}
+	}
+}
+
+"once a failed stamp Job's access has gone, owners fails with its reason": test.#WorkflowStepExec & _owners & {
+	parameter: charts: [{name: "broke", source: "broke", release: "broke"}]
+	resources: [(#ArgoTracked & {_plural: "ribs", _app: "broke"}).out]
+	mocks: "vela/kube": "#Read": [
+		{$params: value: kind: "Job", $returns: value: {kind: "Job", status: conditions: [{type: "Failed", status: "True", reason: "BackoffLimitExceeded", message: "Job has reached the specified backoff limit"}]}},
+		_stampGone,
+	]
+	expect: {
+		phase:   "failed"
+		message: =~"^stamping the CRDs Argo CD left for Helm failed, in Job vela-system/two-charts-adopt-crds-[0-9a-f]{10}: Job has reached the specified backoff limit$"
+		calls: "vela/kube": "#Delete"?: _|_
+	}
+}
+
+"owners on flux reads no stamp Job's access, as it stamps nothing": test.#WorkflowStepExec & _owners & {
+	parameter: installWith: "flux"
+	expect: calls: "vela/kube": "#Read"?: _|_
 }
 
 "owners on flux stamps nothing, as Flux takes over what Argo CD applied": test.#WorkflowStepExec & _owners & {
