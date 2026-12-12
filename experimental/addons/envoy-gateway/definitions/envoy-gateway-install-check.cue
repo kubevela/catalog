@@ -310,7 +310,7 @@ template: {
 	}
 
 	// ready waits until each chart's HelmRelease or Argo CD Application is up on every cluster the policies place the
-	// addon on, and fails on one that can't get there.
+	// addon on, and fails on one that can't get there. On argo it then clears the releases' Helm records.
 	if parameter.check == "ready" {
 		_at: {
 			if len(parameter.policies) > 0 {
@@ -363,6 +363,19 @@ template: {
 		_failed: [for s in _states if s.phase == "failed" {s}]
 		_waiting: [for s in _states if s.phase == "waiting" {s}]
 		_listedAll: len(_states) > 0
+		// On argo, once every chart is up, the releases' Helm records go: Argo CD renders the charts and keeps none, so
+		// one the vela installer, Flux or a plain helm install left would show a release in helm list that nothing
+		// upgrades or uninstalls.
+		_forget: {
+			if parameter.installWith == "argo" if _listedAll if len(_waiting) == 0 if len(_failed) == 0
+			for cl in _clusters for c in Charts {
+				"\(cl)/\(c.name)": kube.#Delete & {$params: {
+					cluster: [if cl == "local" {""}, cl][0]
+					value: {apiVersion: "v1", kind: "Secret", metadata: namespace: NS}
+					filter: {namespace: NS, matchingLabels: {owner: "helm", name: c.release}}
+				}}
+			}
+		}
 		if len(_failed) > 0 {
 			fail: builtin.#Fail & {$params: message: _failed[0].message}
 		}

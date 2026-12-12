@@ -52,6 +52,10 @@ import (
 		}},
 		{op: "add", path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: {}}]},
 		{op: "add", path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
+		// Kubernetes orphans a batch/v1 Job's pods when it is deleted with no propagation given, as an Application's own
+		// deletion can, and an orphaned pod restarts for good once its ServiceAccount has gone. With this finalizer the
+		// Job takes its pods with it.
+		{op: "add", path: "/metadata/finalizers", value: ["foregroundDeletion"]},
 	]
 	let Script = strings.Join([
 		if urls == _|_ {"set -eu"},
