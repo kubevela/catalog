@@ -33,6 +33,8 @@ _install: {
 		minVersion?: string
 		// majors are the ones the addon has definitions for, when it ships a set per major.
 		majors?: [...int]
+		// ignoreDifferences is the chart's, without charts: see #Chart.
+		ignoreDifferences?: [...{...}]
 	}
 	// values are the addon's own, as defaults the user's values can override. Empty with charts.
 	values: {...}
@@ -49,12 +51,17 @@ _install: {
 		values: {...}
 		// after names the earlier charts this one waits for.
 		after: *[] | [...string]
-		// crds marks a chart of CRDs alone, whose Argo CD Application keepCRDs leaves without the deleting finalizer.
+		// crds marks a chart of CRDs alone. No installer treats it apart: Helm never deletes crds/, Flux and the vela
+		// installer keep templates/ CRDs with keepCRDs, and Argo CD never deletes a CRD when its Application goes.
 		crds: *false | bool
 		// skipCRDs installs the chart without its crds/ folder, on every installer, for CRDs the addon applies itself.
 		skipCRDs: *false | bool
 		// health is the vela installer's helmchart healthStatus, so a chart waiting for this one waits for it.
 		health?: [...{...}]
+		// ignoreDifferences are the fields Argo CD leaves out of its diff, as its Application's spec.ignoreDifferences
+		// takes them: those a controller writes into what the chart applied, such as a webhook's caBundle, which would
+		// otherwise hold the Application OutOfSync and have self-heal undo them.
+		ignoreDifferences?: [...{...}]
 	}
 
 	// releaseFrom names a component output holding the release, for the vela installer to read when the user named
@@ -64,6 +71,7 @@ _install: {
 	// after waits for them through the charts it names. Disabling the addon deletes them after the charts.
 	chartsAfter: *[] | [...string]
 	// keepCRDs leaves the chart's CRDs, and every custom resource in them, when the vela installer or Flux uninstalls.
+	// Argo CD leaves them either way.
 	keepCRDs: *true | bool
 
 	// crdJob, when set, applies the CRDs from the project's manifests in a Job on each cluster (#CRDJob, in
@@ -103,7 +111,10 @@ _install: {
 
 	// _charts are the charts to install, in order, each with the values and release it gets.
 	_charts: [
-		if charts == _|_ {name: N, source: chart.source, version: _chart.version, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, release: R},
+		if charts == _|_ {
+			name: N, source: chart.source, version: _chart.version, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, release: R
+			if chart.ignoreDifferences != _|_ {ignoreDifferences: chart.ignoreDifferences}
+		},
 		if charts != _|_ for c in charts {
 			name:   c.name
 			source: c.source
@@ -116,6 +127,7 @@ _install: {
 			crds:     c.crds
 			skipCRDs: c.skipCRDs || crdJob != _|_
 			if c.health != _|_ {health: c.health}
+			if c.ignoreDifferences != _|_ {ignoreDifferences: c.ignoreDifferences}
 			release: [if len(charts) == 1 if parameter.releaseName != _|_ {parameter.releaseName}, c.name][0]
 		},
 	]
@@ -197,6 +209,9 @@ _install: {
 		if charts != _|_ if len(values) > 0 {
 			"set each chart's values on its entry in charts, not in _install.values"
 		},
+		if charts != _|_ if chart.ignoreDifferences != _|_ {
+			"set ignoreDifferences on each chart in charts, not on chart"
+		},
 		if charts != _|_ if len(charts) > 1 if parameter.releaseName != _|_ {
 			"releaseName names one release, and this addon installs \(len(charts)) charts (\(strings.Join(Names, ", "))): leave it unset"
 		},
@@ -206,11 +221,6 @@ _install: {
 	]
 	if len(_chartProblems) > 0 {
 		_refuseCharts: "\(_chartProblems[0])": true & false
-	}
-
-	// Addon templates take no errs, so a refusal is a conflict whose path is the message.
-	if !parameter.chartInstall && parameter.installWith != "vela" {
-		_refuse: "installWith has no effect with chartInstall false, which installs no chart: set one": true & false
 	}
 
 	// _crds is the CRDs Job, its access and its clean-up, when crdJob is set, from resources/crd-job.cue.
@@ -403,10 +413,9 @@ _install: {
 				metadata: {
 					name:      c.name
 					namespace: "argocd"
-					// Without it, deleting the Application leaves everything it applied running. Argo CD
-					// deletes the chart's CRDs too, unless they carry helm.sh/resource-policy: keep, so a
-					// CRDs chart kept goes without.
-					finalizers: [if !(c.crds && keepCRDs) {"resources-finalizer.argocd.argoproj.io"}]
+					// Without it, deleting the Application leaves everything it applied running. With it, Argo CD
+					// deletes all of it but the CRDs, which it never deletes.
+					finalizers: ["resources-finalizer.argocd.argoproj.io"]
 				}
 				spec: {
 					project: "default"
@@ -428,6 +437,7 @@ _install: {
 						}
 					}
 					destination: {server: "https://kubernetes.default.svc", namespace: NS}
+					if c.ignoreDifferences != _|_ {ignoreDifferences: c.ignoreDifferences}
 					syncPolicy: {
 						automated: {prune: true, selfHeal: true}
 						syncOptions: ["CreateNamespace=true", "ServerSideApply=true"]
@@ -476,6 +486,13 @@ _install: {
 				if LetGo {
 					rules: [for k in _installerObjects {
 						selector: {componentNames: [N], resourceTypes: [k.kind], resourceNames: k.names}
+						strategy:    "onAppUpdate"
+						propagation: "cascading"
+					}, {
+						// The helmchart component's own record of each release, <release>-helm-release, goes: no other
+						// installer reads it, and a later install on vela would refuse it as an object no Application
+						// manages.
+						selector: {componentNames: Names, resourceTypes: ["ConfigMap"], resourceNames: [for c in _charts {"\(c.release)-helm-release"}]}
 						strategy:    "onAppUpdate"
 						propagation: "cascading"
 					}, {
