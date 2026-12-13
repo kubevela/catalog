@@ -191,3 +191,13 @@ _es: {
 	addon: ".."
 	expect: components: "widget-admin-copy-674fb8187e": properties: cmd: [_, _, =~#""ownerReferences":\[\{"apiVersion":"rbac\.authorization\.k8s\.io/v1","kind":"Role","name":"%s","uid":"%s"\}\]"#]
 }
+
+"a kept Secret, once copied or generated, is never written again, and the Job says how to back it up": test.#AddonRender & {
+	addon: ".."
+	parameter: keepAdmin: true
+	expect: application: spec: components: [{
+		name: =~"^widget-admin-copy-[0-9a-f]{10}$"
+		properties: cmd: [_, _, =~#"\n\tnone\) ;;\n\tvela-system \| generated\)\n\t\techo "\$NAMESPACE/\$SECRET is kept, so it is never replaced\. Back it up as \$SECRET in vela-system, with the same data: it is copied back only if this one is lost"\n\t\texit 0\n"#]
+		properties: cmd: [_, _, !~"make \\$SECRET in vela-system and run vela workflow restart"]
+	}] @contains()
+}

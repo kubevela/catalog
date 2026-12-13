@@ -66,12 +66,15 @@ _secretSource: {
 // Role, so it goes when the chart does. A Secret of that name already there that the Job didn't make is left alone.
 //
 // #keep leaves the Secret behind when the addon goes, for a key whose loss loses data (an unseal key): it has no
-// owner and carries the label addons.oam.dev/keep, and enabling the addon again takes it up as its own.
+// owner and carries the label addons.oam.dev/keep, and enabling the addon again takes it up as its own. Once it exists,
+// copied or generated, it is never written again, so a different Secret made in vela-system later can't replace the
+// key the data needs; one with the same data there is a backup, copied back only if this one is lost.
 //
 // A Secret missing one of #keys isn't copied: the Job says which key is missing and waits. With #generate, when neither
 // Secret exists the Job makes one in the chart's namespace instead, from the files #generate.script writes into $OUT,
 // one per key; any file not named in #keys, such as the password a hash was made from, goes into <secret>-generated,
-// which the chart never reads. A Secret made in vela-system later replaces it once the addon's workflow is restarted.
+// which the chart never reads. Without #keep, a Secret made in vela-system later replaces it once the addon's workflow
+// is restarted.
 //
 // #app names the addon's Application, whose workflow that restart runs; it differs from addon-<#name> where an addon
 // makes more than one copy. #chartRole names the chart's Role and its RoleBinding, which own the copy; it differs from
@@ -107,6 +110,23 @@ _secretCopy: {
 			args:   ""
 		},
 	][0]
+
+	// The case arms for a Secret already in the chart's namespace: rewritten each run, or, kept, left alone.
+	let Held = [
+		if !#keep {"none | vela-system | generated) ;;"},
+		strings.Join([
+			"none) ;;",
+			"\tvela-system | generated)",
+			"\t\techo \"$NAMESPACE/$SECRET is kept, so it is never replaced. Back it up as $SECRET in vela-system, with the same data: it is copied back only if this one is lost\"",
+			"\t\texit 0",
+			"\t\t;;",
+		], "\n"),
+	][0]
+	let Made = [if !#keep {""}, "; back it up as $SECRET in vela-system, with the same data, as it is never replaced"][0]
+	let Regen = [
+		if !#keep {": to set your own, make $SECRET in vela-system and run vela workflow restart \(#app) -n vela-system"},
+		" and is kept, so it is never replaced",
+	][0]
 	let Kubectl = "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
 	let Script = """
 		set -eu
@@ -122,7 +142,7 @@ _secretCopy: {
 				label=${l:-hand}
 			fi
 			case $label in
-			none | vela-system | generated) ;;
+			\(Held)
 			*)
 				echo "$NAMESPACE/$SECRET was made by hand: left as it is"
 				exit 0
@@ -144,7 +164,7 @@ _secretCopy: {
 					exit 0
 				fi
 			elif [ "$label" = generated ]; then
-				echo "$NAMESPACE/$SECRET was generated: to set your own, make $SECRET in vela-system and run vela workflow restart \(#app) -n vela-system"
+				echo "$NAMESPACE/$SECRET was generated\(Regen)"
 				exit 0
 			elif [ -n "${OUT:-}" ] && [ -n "$uid" ]; then
 				data= extra=
@@ -158,7 +178,7 @@ _secretCopy: {
 				done
 				[ -z "$extra" ] || put "$SECRET-generated" generated "{$extra}"
 				put "$SECRET" generated "{$data}"
-				echo "generated $NAMESPACE/$SECRET; read it with kubectl get secret $SECRET${extra:+-generated} -n $NAMESPACE"
+				echo "generated $NAMESPACE/$SECRET; read it with kubectl get secret $SECRET${extra:+-generated} -n $NAMESPACE\(Made)"
 				exit 0
 			fi
 			echo "waiting for the Secret $SECRET in vela-system, or in $NAMESPACE, and for the chart's Role $ROLE"
