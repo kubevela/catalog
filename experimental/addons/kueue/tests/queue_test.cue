@@ -50,6 +50,7 @@ _cpu: _quota & {localQueues: [{namespace: "ml"}]}
 
 "a flavour another queue created is referenced, not created": test.#ComponentRender & _queue & {
 	parameter: {
+		existingFlavors: ["shared-gpu"]
 		resourceGroups: [{flavors: [{name: "shared-gpu", resources: [{name: "nvidia.com/gpu", nominal: 8}]}]}]
 		localQueues: [{namespace: "ml", name: "training"}]
 	}
@@ -78,6 +79,7 @@ _cpu: _quota & {localQueues: [{namespace: "ml"}]}
 
 "two flavours in a group, a cohort, and borrowing and lending limits": test.#ComponentRender & _queue & {
 	parameter: {
+		existingFlavors: ["on-demand", "spot"]
 		resourceGroups: [{flavors: [
 			{name: "on-demand", resources: [{name: "cpu", nominal: 8, borrowingLimit: 4}]},
 			{name: "spot", resources: [{name: "cpu", nominal: 16, lendingLimit: "8"}]},
@@ -166,6 +168,16 @@ _cpu: _quota & {localQueues: [{namespace: "ml"}]}
 "refuses a flavour created twice": test.#ComponentRender & _queue & {
 	parameter: {flavors: [{name: "default-flavor"}, {name: "default-flavor"}], resourceGroups: _quota.resourceGroups}
 	expect: error: =~"flavour default-flavor is listed twice in flavors"
+}
+
+"refuses a flavour in resourceGroups that is neither created nor existing": test.#ComponentRender & _queue & {
+	parameter: {flavors: [{name: "spot"}], resourceGroups: _quota.resourceGroups}
+	expect: error: =~"flavour default-flavor is in resourceGroups but not in flavors: add it to flavors, or to existingFlavors if another queue creates it"
+}
+
+"refuses a flavour both created and existing": test.#ComponentRender & _queue & {
+	parameter: _quota & {existingFlavors: ["default-flavor"]}
+	expect: error: =~"flavour default-flavor is in both flavors and existingFlavors: list it in one"
 }
 
 "refuses namespaces selector without a selector": test.#ComponentRender & _queue & {
