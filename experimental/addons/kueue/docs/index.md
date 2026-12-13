@@ -196,6 +196,18 @@ The trait puts Kueue's queue label on the workload, and Kueue does the rest:
 - A `daemon` cannot be queued: Kueue has no integration for DaemonSets, so the trait refuses one.
 - Any other workload Kueue integrates with, such as a JobSet, a RayJob or a TrainJob in a `k8s-objects` component, takes
   the label on its own metadata.
+- A RayJob is queued only with `shutdownAfterJobFinishes: true` and a cluster of its own: Kueue ignores one that keeps
+  its cluster, and cannot queue one on an existing RayCluster through `clusterSelector`, so the trait refuses both.
+
+### Elastic workloads
+
+Kueue admits a workload at the size it asks for, and holds it there. `elastic: true` lets it grow and shrink inside
+the queue's quota once admitted, such as a RayCluster or RayService with `enableInTreeAutoscaling`: Kueue admits each
+new piece of it as the quota allows. It needs Kueue's `ElasticJobsViaWorkloadSlices` feature gate, set on the addon:
+
+```shell
+vela addon enable kueue featureGates.ElasticJobsViaWorkloadSlices=true
+```
 
 ### Priority
 

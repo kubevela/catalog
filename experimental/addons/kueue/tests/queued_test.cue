@@ -84,6 +84,56 @@ _job: {
 	expect: error:    =~"Kueue cannot queue a DaemonSet: put the kueue/v1alpha1/queued trait on"
 }
 
+_rayJob: {
+	_shutdown: *true | bool
+	apiVersion: "ray.io/v1"
+	kind:       "RayJob"
+	metadata: name: "train"
+	spec: {
+		entrypoint:               "python train.py"
+		shutdownAfterJobFinishes: _shutdown
+		rayClusterSpec: headGroupSpec: template: spec: containers: [{name: "ray-head"}]
+	}
+}
+
+"puts a RayJob that shuts its cluster down in the queue": test.#TraitRender & _trait & {
+	_workload: _rayJob
+	parameter: queue: "training"
+	expect: output: metadata: labels: "kueue.x-k8s.io/queue-name": "training"
+}
+
+"refuses a RayJob that keeps its cluster, which Kueue never runs": test.#TraitRender & _trait & {
+	_workload: _rayJob & {_shutdown: false}
+	parameter: queue: "training"
+	expect: error: =~"Kueue only runs a RayJob that shuts its cluster down when it finishes: set shutdownAfterJobFinishes"
+}
+
+"refuses a RayJob that leaves shutdownAfterJobFinishes unset": test.#TraitRender & _trait & {
+	_workload: {apiVersion: "ray.io/v1", kind: "RayJob", metadata: name: "train", spec: entrypoint: "python train.py"}
+	parameter: queue: "training"
+	expect: error: =~"Kueue only runs a RayJob that shuts its cluster down"
+}
+
+"refuses a RayJob on an existing RayCluster, which Kueue cannot queue": test.#TraitRender & _trait & {
+	_workload: _rayJob & {spec: clusterSelector: "ray.io/cluster": "lab"}
+	parameter: queue: "training"
+	expect: error: =~"Kueue cannot queue a RayJob on an existing RayCluster: give the RayJob its own cluster"
+}
+
+"elastic lets an autoscaling workload resize inside its quota": test.#TraitRender & _trait & {
+	_workload: {apiVersion: "ray.io/v1", kind: "RayCluster", metadata: name: "lab", spec: enableInTreeAutoscaling: true}
+	parameter: {queue: "training", elastic: true}
+	expect: output: metadata: {
+		labels: "kueue.x-k8s.io/queue-name": "training"
+		annotations: "kueue.x-k8s.io/elastic-job": "true"
+	}
+}
+
+"not elastic unless asked": test.#TraitRender & _trait & {
+	parameter: queue: "training"
+	expect: output: metadata: annotations: "kueue.x-k8s.io/elastic-job"?: _|_
+}
+
 "refuses a trait with no queue": test.#TraitRender & _trait & {
 	parameter: {}
 	expect: error: =~"queue"
