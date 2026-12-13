@@ -440,6 +440,26 @@ _crateDefs: properties: objects: [{
 	]
 }
 
+"listing the SparkApplication integration turns on Kueue's gate for it": test.#AddonRender & {
+	addon: ".."
+	parameter: integrations: ["batch/job", "sparkoperator.k8s.io/sparkapplication"]
+	expect: components: kueue: properties: values: controllerManager: featureGates: [
+		{name: "SparkApplicationIntegration", enabled: true},
+	]
+}
+
+"featureGates still win over the gate the Spark integration turns on": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		integrations: ["batch/job", "sparkoperator.k8s.io/sparkapplication"]
+		featureGates: {SparkApplicationIntegration: false, PartialAdmission: true}
+	}
+	expect: components: kueue: properties: values: controllerManager: featureGates: [
+		{name: "SparkApplicationIntegration", enabled: false},
+		{name: "PartialAdmission", enabled: true},
+	] @contains()
+}
+
 "resources reach the controller": test.#AddonRender & {
 	addon: ".."
 	parameter: resources: requests: {cpu: "250m", memory: "256Mi"}

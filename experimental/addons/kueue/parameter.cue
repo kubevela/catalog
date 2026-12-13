@@ -292,7 +292,7 @@ parameter: {
 	// +ui:label=Image Pull Secrets
 	imagePullSecrets?: [...string]
 
-	// +usage=Job frameworks Kueue manages. Default: the chart's list. A framework whose CRDs are missing is skipped
+	// +usage=Job frameworks Kueue manages. Default: the chart's list. A framework whose CRDs are missing is skipped. Listing sparkoperator.k8s.io/sparkapplication turns on its alpha feature gate
 	// +ui:advanced
 	// +ui:section=Kueue
 	// +ui:label=Integrations
