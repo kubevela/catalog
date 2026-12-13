@@ -1,6 +1,9 @@
 package main
 
-import "encoding/yaml"
+import (
+	"encoding/yaml"
+	"list"
+)
 
 _install: {
 	name:      "kueue"
@@ -19,8 +22,8 @@ _install: {
 			if parameter.highAvailability {
 				podDisruptionBudget: enabled: *true | _
 			}
-			if parameter.featureGates != _|_ {
-				featureGates: *[for k, v in parameter.featureGates {name: k, enabled: v}] | _
+			if len(_featureGates) > 0 {
+				featureGates: *[for k, v in _featureGates {name: k, enabled: v}] | _
 			}
 			if parameter.resources != _|_ {
 				manager: resources: *parameter.resources | _
@@ -144,6 +147,15 @@ _managerConfig: {
 	}
 	if parameter.managerConfig != _|_ {
 		parameter.managerConfig
+	}
+}
+
+// Kueue admits SparkApplications only with its alpha gate on, so listing the integration turns it on; featureGates
+// can still turn it off.
+_featureGates: {
+	if parameter.featureGates != _|_ {parameter.featureGates}
+	if list.Contains(parameter.integrations, "sparkoperator.k8s.io/sparkapplication") {
+		SparkApplicationIntegration: *true | bool
 	}
 }
 

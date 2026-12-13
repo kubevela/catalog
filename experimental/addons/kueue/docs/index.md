@@ -198,6 +198,10 @@ The trait puts Kueue's queue label on the workload, and Kueue does the rest:
   the label on its own metadata.
 - A RayJob is queued only with `shutdownAfterJobFinishes: true` and a cluster of its own: Kueue ignores one that keeps
   its cluster, and cannot queue one on an existing RayCluster through `clusterSelector`, so the trait refuses both.
+- A SparkApplication is queued once `integrations` lists `sparkoperator.k8s.io/sparkapplication`, which it doesn't by
+  default. Kueue's integration for it is alpha, behind its `SparkApplicationIntegration` feature gate, which the addon
+  turns on whenever the integration is listed (`featureGates` can still turn it off). It needs the Spark operator 2.4.0
+  or later.
 
 ### Elastic workloads
 
