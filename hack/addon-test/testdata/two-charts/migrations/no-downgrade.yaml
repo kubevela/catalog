@@ -1,0 +1,2 @@
+kind: guard
+description: Refuses a version older than the one running, since demo can't be downgraded

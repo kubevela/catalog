@@ -1,0 +1,14 @@
+name: kueue
+version: 1.0.0
+description: Queue batch, AI and service workloads against quotas per team, so each starts when its share of the cluster allows.
+icon: https://raw.githubusercontent.com/kubernetes-sigs/kueue/main/site/assets/icons/logo.svg
+url: https://kueue.sigs.k8s.io
+
+tags:
+  - Non-CNCF
+  - Orchestration and Scheduling
+
+system:
+  vela: ">=1.12.0"
+  # The oldest Kubernetes the pinned Kueue release supports.
+  kubernetes: ">=1.34.0"
