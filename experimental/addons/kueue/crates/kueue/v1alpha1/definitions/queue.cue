@@ -61,6 +61,7 @@ template: {
 	_name: [if parameter.name != _|_ {parameter.name}, context.name][0]
 	_groups: parameter.resourceGroups
 	_flavors: [if parameter.flavors != _|_ {parameter.flavors}, []][0]
+	_existing: [if parameter.existingFlavors != _|_ {parameter.existingFlavors}, []][0]
 	_localQueues: [if parameter.localQueues != _|_ {parameter.localQueues}, []][0]
 	_queues: [for q in _localQueues {
 		namespace: q.namespace
@@ -71,6 +72,15 @@ template: {
 	errs: [
 		for f in [for x in _flavors {x.name}] if len([for y in _flavors if y.name == f {y}]) > 1 {
 			"flavour \(f) is listed twice in flavors"
+		},
+		for f in [for x in _flavors {x.name}] if len([for y in _existing if y == f {y}]) > 0 {
+			"flavour \(f) is in both flavors and existingFlavors: list it in one"
+		},
+		for i, g in _groups for j, f in g.flavors
+		if len([for x in _flavors if x.name == f.name {x}]) == 0
+		if len([for y in _existing if y == f.name {y}]) == 0
+		if len([for k, h in _groups for l, e in h.flavors if (k < i || (k == i && l < j)) && e.name == f.name {e}]) == 0 {
+			"flavour \(f.name) is in resourceGroups but not in flavors: add it to flavors, or to existingFlavors if another queue creates it"
 		},
 		for g in _groups for f in g.flavors
 		let first = strings.Join([for r in g.flavors[0].resources {r.name}], ", ")
@@ -159,7 +169,7 @@ template: {
 		// +usage=Name of the ClusterQueue. ClusterQueues are cluster scoped, so it is unique across Applications. Default: the component's name
 		// +ui:label=Name
 		name?: string
-		// +usage=ResourceFlavors this component creates and owns: kinds of capacity, as the node labels, taints and tolerations of the nodes that offer them. A flavour another queue already created is named in resourceGroups only, never here
+		// +usage=ResourceFlavors this component creates and owns: kinds of capacity, as the node labels, taints and tolerations of the nodes that offer them. A flavour another queue already created goes in existingFlavors, never here
 		// +ui:label=Flavors
 		// +ui:rowKey=name
 		// +ui:itemLabel=name
@@ -193,6 +203,10 @@ template: {
 				effect?: "NoSchedule" | "PreferNoSchedule" | "NoExecute"
 			}]
 		}]
+		// +usage=ResourceFlavors another queue creates, which resourceGroups names here without creating them. Every flavour resourceGroups names is in flavors or here
+		// +ui:label=Existing Flavors
+		// +ui:advanced
+		existingFlavors?: [...string]
 		// +usage=The quota: groups of resources, each with the flavours that offer them and how much of each this queue may use. Every flavour in a group lists the same resources in the same order, and a resource is in one group only
 		// +ui:label=Resource Groups
 		resourceGroups: [...{
@@ -201,7 +215,7 @@ template: {
 			// +ui:rowKey=name
 			// +ui:itemLabel=name
 			flavors: [_, ...] & [...{
-				// +usage=Name of a ResourceFlavor, created in flavors or by another queue
+				// +usage=Name of a ResourceFlavor, created in flavors or named in existingFlavors
 				// +ui:label=Name
 				name: string
 				// +usage=Resources this flavour gives the queue

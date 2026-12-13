@@ -119,10 +119,28 @@ A ResourceFlavor is a kind of capacity: the node labels, taints and tolerations 
 on-demand and spot nodes, or GPU nodes. Kueue adds a flavour's node labels to the node selector of a workload it admits
 on that flavour, so the pods land on those nodes.
 
-`flavors` lists the flavours this component creates and owns. A flavour another queue already created is named in
-`resourceGroups` only, and never listed in `flavors` again: the Application that created it owns it, and deleting that
-Application deletes the flavour from under every queue that names it. A queue whose flavour is missing is not healthy,
-and says so: `FlavorNotFound: Can't admit new workloads: references missing ResourceFlavor(s): ...`.
+`flavors` lists the flavours this component creates and owns. A flavour another queue already created goes in
+`existingFlavors` instead, and never in `flavors` again: the Application that created it owns it, and deleting that
+Application deletes the flavour from under every queue that names it. Every flavour `resourceGroups` names is in one
+of the two, or the component is refused before it is applied: a queue naming a flavour nobody creates would come up
+inactive. A queue whose existing flavour goes missing later is not healthy, and says so: `FlavorNotFound: Can't admit
+new workloads: references missing ResourceFlavor(s): ...`.
+
+A queue on a `gpu` flavour another queue created:
+
+```yaml
+    - name: vision-team
+      type: kueue/v1alpha1/queue
+      properties:
+        existingFlavors: [gpu]
+        resourceGroups:
+          - flavors:
+              - name: gpu
+                resources:
+                  - {name: nvidia.com/gpu, nominal: 2}
+        localQueues:
+          - namespace: vision
+```
 
 Within a resource group, every flavour lists the same resources in the same order, and a resource sits in one group
 only. Kueue refuses anything else, and so does the component, before it is applied.
