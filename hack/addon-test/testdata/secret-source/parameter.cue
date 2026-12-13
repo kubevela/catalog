@@ -3,6 +3,10 @@ parameter: {
 	// +ui:section=Credentials
 	// +ui:label=Admin Username
 	adminUsername: *"admin" | string
+	// +usage=Keep the admin's Secret when the addon is disabled
+	// +ui:section=Credentials
+	// +ui:label=Keep Admin Secret
+	keepAdmin: *false | bool
 	if secretSource == "external-secrets" {
 		// +usage=Where the admin's credentials live in the store
 		// +ui:section=Credentials

@@ -65,6 +65,9 @@ _secretSource: {
 // narrow create to a name, from a Role the chart makes, since the namespace is the chart's. The copy is owned by that
 // Role, so it goes when the chart does. A Secret of that name already there that the Job didn't make is left alone.
 //
+// #keep leaves the Secret behind when the addon goes, for a key whose loss loses data (an unseal key): it has no
+// owner and carries the label addons.oam.dev/keep, and enabling the addon again takes it up as its own.
+//
 // A Secret missing one of #keys isn't copied: the Job says which key is missing and waits. With #generate, when neither
 // Secret exists the Job makes one in the chart's namespace instead, from the files #generate.script writes into $OUT,
 // one per key; any file not named in #keys, such as the password a hash was made from, goes into <secret>-generated,
@@ -81,19 +84,36 @@ _secretCopy: {
 	#secret:    string
 	#on:        bool
 	#keys: [...string]
+	#keep: *false | bool
 	#generate?: {
 		image:  string
 		script: string
 	}
 
 	let N = "\(#name)-admin-copy"
+
+	// What put writes beyond the name, label and data: an owner, or the keep label.
+	let Put = [
+		if !#keep {
+			says:   "owned by the chart's Role"
+			labels: ""
+			owner:  ',"ownerReferences":[{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"Role","name":"%s","uid":"%s"}]'
+			args:   #""$ROLE" "$uid" "#
+		},
+		{
+			says:   "with no owner, so it outlives the addon"
+			labels: ',"addons.oam.dev/keep":"true"'
+			owner:  ""
+			args:   ""
+		},
+	][0]
 	let Kubectl = "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
 	let Script = """
 		set -eu
-		# put NAME LABEL DATA: writes the Secret NAME into the chart's namespace, owned by the chart's Role.
+		# put NAME LABEL DATA: writes the Secret NAME into the chart's namespace, \(Put.says).
 		put() {
-			printf '{"apiVersion":"v1","kind":"Secret","type":"Opaque","metadata":{"name":"%s","namespace":"%s","labels":{"addons.oam.dev/copied-from":"%s"},"ownerReferences":[{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"Role","name":"%s","uid":"%s"}]},"data":%s}' \\
-				"$1" "$NAMESPACE" "$2" "$ROLE" "$uid" "$3" |
+			printf '{"apiVersion":"v1","kind":"Secret","type":"Opaque","metadata":{"name":"%s","namespace":"%s","labels":{"addons.oam.dev/copied-from":"%s"\(Put.labels)}\(Put.owner)},"data":%s}' \\
+				"$1" "$NAMESPACE" "$2" \(Put.args)"$3" |
 				kubectl apply --server-side --force-conflicts --field-manager=kubevela-addon -f - >/dev/null
 		}
 		while :; do

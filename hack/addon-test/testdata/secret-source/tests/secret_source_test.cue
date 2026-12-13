@@ -173,3 +173,21 @@ _es: {
 		"widget-copy-roles"?:            _|_
 	}
 }
+
+"a kept copy has no owner, so it outlives the addon, and carries the keep label": test.#AddonRender & {
+	addon: ".."
+	parameter: keepAdmin: true
+	expect: application: spec: components: [{
+		name: =~"^widget-admin-copy-[0-9a-f]{10}$" & !="widget-admin-copy-674fb8187e"
+		properties: {
+			cmd: [_, _, =~#"\{"addons\.oam\.dev/copied-from":"%s","addons\.oam\.dev/keep":"true"\}\},"data":%s\}' \\\n\t\t"\$1" "\$NAMESPACE" "\$2" "\$3" \|"#]
+			cmd: [_, _, !~"ownerReferences"]
+			env: [_, _, _, _, {name: "KEYS", value: "username password"}] @exact()
+		}
+	}] @contains()
+}
+
+"an unkept copy is owned by the chart's Role": test.#AddonRender & {
+	addon: ".."
+	expect: components: "widget-admin-copy-674fb8187e": properties: cmd: [_, _, =~#""ownerReferences":\[\{"apiVersion":"rbac\.authorization\.k8s\.io/v1","kind":"Role","name":"%s","uid":"%s"\}\]"#]
+}

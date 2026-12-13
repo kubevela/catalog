@@ -21,6 +21,7 @@ _adminCopy: _secretCopy & {
 	#secret:    "widget-admin"
 	#on:        parameter.secretSource == "config"
 	#keys: ["username", "password"]
+	#keep: parameter.keepAdmin
 }
 _agentCopy: _secretCopy & {
 	#name:      "widget-agent"
