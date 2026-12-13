@@ -230,8 +230,9 @@ What `vela status` and VelaUX show while it waits:
 The trait itself stays healthy and says which queue the workload went through (`Queued through training`). A trait's
 status sees only what the trait creates, never the workload it labels, so whether the workload is admitted yet shows
 on the component, not on the trait. Kueue's own record of the workload, the Workload object, carries the admission
-conditions and the reason it waits. The addon adds it to the resource tree, under the Job, or under each pod of a
-Deployment or StatefulSet, so VelaUX shows it with the rest. On the command line:
+conditions and the reason it waits. The addon adds it to the resource tree, under the Job, JobSet, TrainJob, RayJob,
+RayCluster, RayService or other kind Kueue queued, or under each pod of a Deployment or StatefulSet, so VelaUX shows it
+with the rest. On the command line:
 
 ```shell
 kubectl get workloads -n ml

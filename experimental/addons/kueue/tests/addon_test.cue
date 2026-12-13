@@ -133,6 +133,32 @@ _crateDefs: properties: objects: [{
 	}]
 }
 
+"the tree puts a Ray workload's Workload under it": test.#AddonRender & {
+	addon: ".."
+	expect: components: "kueue-resource-topology": properties: objects: [{
+		data: rules: =~#"\{"parentResourceType":\{"group":"ray.io","kind":"RayJob"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"# &
+		=~#"\{"parentResourceType":\{"group":"ray.io","kind":"RayCluster"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"# &
+		=~#"\{"parentResourceType":\{"group":"ray.io","kind":"RayService"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"#
+	}]
+}
+
+"the tree puts the Workload under every other kind Kueue can queue": test.#AddonRender & {
+	addon: ".."
+	expect: components: "kueue-resource-topology": properties: objects: [{
+		data: rules: =~#"\{"parentResourceType":\{"group":"jobset.x-k8s.io","kind":"JobSet"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"# &
+		=~#"\{"parentResourceType":\{"group":"kubeflow.org","kind":"MPIJob"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"# &
+		=~#"\{"parentResourceType":\{"group":"kubeflow.org","kind":"PyTorchJob"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"# &
+		=~#"\{"parentResourceType":\{"group":"kubeflow.org","kind":"TFJob"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"# &
+		=~#"\{"parentResourceType":\{"group":"kubeflow.org","kind":"PaddleJob"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"# &
+		=~#"\{"parentResourceType":\{"group":"kubeflow.org","kind":"XGBoostJob"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"# &
+		=~#"\{"parentResourceType":\{"group":"kubeflow.org","kind":"JAXJob"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"# &
+		=~#"\{"parentResourceType":\{"group":"trainer.kubeflow.org","kind":"TrainJob"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"# &
+		=~#"\{"parentResourceType":\{"group":"workload.codeflare.dev","kind":"AppWrapper"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"# &
+		=~#"\{"parentResourceType":\{"group":"leaderworkerset.x-k8s.io","kind":"LeaderWorkerSet"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"# &
+		=~#"\{"parentResourceType":\{"group":"sparkoperator.k8s.io","kind":"SparkApplication"\},"childrenResourceType":\[\{"apiVersion":"kueue.x-k8s.io/v1beta2","kind":"Workload"\}\]\}"#
+	}]
+}
+
 "deploys to every cluster unless clusters are named": test.#AddonRender & {
 	addon: ".."
 	expect: application: spec: {
