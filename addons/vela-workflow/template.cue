@@ -11,6 +11,7 @@ output: {
 			crd,
 			workflow,
 			additionalPrivileges,
+			httpDeny,
 		]
 		policies: [
 			{

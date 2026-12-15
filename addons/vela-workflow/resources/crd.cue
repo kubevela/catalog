@@ -8,10 +8,9 @@ crd: {
 		"kind":       "CustomResourceDefinition"
 		"metadata": {
 			"annotations": {
-				"controller-gen.kubebuilder.io/version": "v0.9.0"
+				"controller-gen.kubebuilder.io/version": "v0.22.0"
 			}
-			"creationTimestamp": null
-			"name":              "workflowruns.core.oam.dev"
+			"name": "workflowruns.core.oam.dev"
 		}
 		"spec": {
 			"group": "core.oam.dev"
@@ -48,11 +47,11 @@ crd: {
 							"description": "WorkflowRun is the Schema for the workflowRun API"
 							"properties": {
 								"apiVersion": {
-									"description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources"
+									"description": "APIVersion defines the versioned schema of this representation of an object.\nServers should convert recognized schemas to the latest internal value, and\nmay reject unrecognized values.\nMore info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources"
 									"type":        "string"
 								}
 								"kind": {
-									"description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds"
+									"description": "Kind is a string value representing the REST resource this object represents.\nServers may infer this from the endpoint the client submits requests to.\nCannot be updated.\nIn CamelCase.\nMore info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds"
 									"type":        "string"
 								}
 								"metadata": {
@@ -85,20 +84,6 @@ crd: {
 										"workflowSpec": {
 											"description": "WorkflowSpec defines workflow steps and other attributes"
 											"properties": {
-												"mode": {
-													"description": "WorkflowExecuteMode defines the mode of workflow execution"
-													"properties": {
-														"steps": {
-															"description": "Steps is the mode of workflow steps execution"
-															"type":        "string"
-														}
-														"subSteps": {
-															"description": "SubSteps is the mode of workflow sub steps execution"
-															"type":        "string"
-														}
-													}
-													"type": "object"
-												}
 												"steps": {
 													"items": {
 														"description": "WorkflowStep defines how to execute a workflow step."
@@ -110,6 +95,37 @@ crd: {
 																}
 																"type": "array"
 															}
+															"forEach": {
+																"description": "ForEach runs the step once per item. On a step-group, the whole group runs once\nper item."
+																"properties": {
+																	"from": {
+																		"description": "From reads the list from a workflow variable, with the same path syntax as\ninputs[].from."
+																		"type":        "string"
+																	}
+																	"items": {
+																		"description":                          "Items is the list itself. It is any JSON value rather than a list so that a\nKubeVela Application can give a single $( ) expression, resolved to the list\nbefore the workflow runs."
+																		"x-kubernetes-preserve-unknown-fields": true
+																	}
+																	"key": {
+																		"description": "Key names each item's steps by its value instead of its index: paths into the\nitem whose values, joined with \"-\", replace the index in the step names. Each\nvalue must be a string or an integer, and the joined keys unique in the list."
+																		"items": {
+																			"type": "string"
+																		}
+																		"maxItems": 8
+																		"minItems": 1
+																		"type":     "array"
+																	}
+																	"mode": {
+																		"description": "Mode is StepByStep (the default: one item at a time) or DAG (every item at once)."
+																		"enum": [
+																			"StepByStep",
+																			"DAG",
+																		]
+																		"type": "string"
+																	}
+																}
+																"type": "object"
+															}
 															"if": {
 																"description": "If is the if condition of the step"
 																"type":        "string"
@@ -117,6 +133,7 @@ crd: {
 															"inputs": {
 																"description": "Inputs is the inputs of the step"
 																"items": {
+																	"description": "InputItem defines an input variable of WorkflowStep"
 																	"properties": {
 																		"from": {
 																			"type": "string"
@@ -127,7 +144,6 @@ crd: {
 																	}
 																	"required": [
 																		"from",
-																		"parameterKey",
 																	]
 																	"type": "object"
 																}
@@ -142,6 +158,11 @@ crd: {
 																}
 																"type": "object"
 															}
+															"mode": {
+																"description": "Mode is only valid for sub steps, it defines the mode of the sub steps"
+																"nullable":    true
+																"type":        "string"
+															}
 															"name": {
 																"description": "Name is the unique name of the workflow step."
 																"type":        "string"
@@ -149,6 +170,7 @@ crd: {
 															"outputs": {
 																"description": "Outputs is the outputs of the step"
 																"items": {
+																	"description": "OutputItem defines an output variable of WorkflowStep"
 																	"properties": {
 																		"name": {
 																			"type": "string"
@@ -188,6 +210,7 @@ crd: {
 																		"inputs": {
 																			"description": "Inputs is the inputs of the step"
 																			"items": {
+																				"description": "InputItem defines an input variable of WorkflowStep"
 																				"properties": {
 																					"from": {
 																						"type": "string"
@@ -198,7 +221,6 @@ crd: {
 																				}
 																				"required": [
 																					"from",
-																					"parameterKey",
 																				]
 																				"type": "object"
 																			}
@@ -220,6 +242,7 @@ crd: {
 																		"outputs": {
 																			"description": "Outputs is the outputs of the step"
 																			"items": {
+																				"description": "OutputItem defines an output variable of WorkflowStep"
 																				"properties": {
 																					"name": {
 																						"type": "string"
@@ -251,7 +274,6 @@ crd: {
 																		}
 																	}
 																	"required": [
-																		"name",
 																		"type",
 																	]
 																	"type": "object"
@@ -268,7 +290,6 @@ crd: {
 															}
 														}
 														"required": [
-															"name",
 															"type",
 														]
 														"type": "object"
@@ -290,12 +311,12 @@ crd: {
 												"description": "A Condition that may apply to a resource."
 												"properties": {
 													"lastTransitionTime": {
-														"description": "LastTransitionTime is the last time this condition transitioned from one status to another."
+														"description": "LastTransitionTime is the last time this condition transitioned from one\nstatus to another."
 														"format":      "date-time"
 														"type":        "string"
 													}
 													"message": {
-														"description": "A Message containing details about this condition's last transition from one status to another, if any."
+														"description": "A Message containing details about this condition's last transition from\none status to another, if any."
 														"type":        "string"
 													}
 													"reason": {
@@ -307,7 +328,7 @@ crd: {
 														"type":        "string"
 													}
 													"type": {
-														"description": "Type of this condition. At most one of each condition type may apply to a resource at any point in time."
+														"description": "Type of this condition. At most one of each condition type may apply to\na resource at any point in time."
 														"type":        "string"
 													}
 												}
@@ -322,38 +343,64 @@ crd: {
 											"type": "array"
 										}
 										"contextBackend": {
-											"description": "ObjectReference contains enough information to let you inspect or modify the referred object. --- New uses of this type are discouraged because of difficulty describing its usage when embedded in APIs. 1. Ignored fields.  It includes many fields which are not generally honored.  For instance, ResourceVersion and FieldPath are both very rarely valid in actual usage. 2. Invalid usage help.  It is impossible to add specific help for individual usage.  In most embedded usages, there are particular restrictions like, \"must refer only to types A and B\" or \"UID not honored\" or \"name must be restricted\". Those cannot be well described when embedded. 3. Inconsistent validation.  Because the usages are different, the validation rules are different by usage, which makes it hard for users to predict what will happen. 4. The fields are both imprecise and overly precise.  Kind is not a precise mapping to a URL. This can produce ambiguity during interpretation and require a REST mapping.  In most cases, the dependency is on the group,resource tuple and the version of the actual struct is irrelevant. 5. We cannot easily change it.  Because this type is embedded in many locations, updates to this type will affect numerous schemas.  Don't make new APIs embed an underspecified API type they do not control. Instead of using this type, create a locally provided and used type that is well-focused on your reference. For example, ServiceReferences for admission registration: https://github.com/kubernetes/api/blob/release-1.17/admissionregistration/v1/types.go#L533 ."
+											"description": "ObjectReference contains enough information to let you inspect or modify the referred object."
 											"properties": {
 												"apiVersion": {
 													"description": "API version of the referent."
 													"type":        "string"
 												}
 												"fieldPath": {
-													"description": "If referring to a piece of an object instead of an entire object, this string should contain a valid JSON/Go field access statement, such as desiredState.manifest.containers[2]. For example, if the object reference is to a container within a pod, this would take on a value like: \"spec.containers{name}\" (where \"name\" refers to the name of the container that triggered the event) or if no container name is specified \"spec.containers[2]\" (container with index 2 in this pod). This syntax is chosen only to have some well-defined way of referencing a part of an object. TODO: this design is not final and this field is subject to change in the future."
+													"description": "If referring to a piece of an object instead of an entire object, this string\nshould contain a valid JSON/Go field access statement, such as desiredState.manifest.containers[2].\nFor example, if the object reference is to a container within a pod, this would take on a value like:\n\"spec.containers{name}\" (where \"name\" refers to the name of the container that triggered\nthe event) or if no container name is specified \"spec.containers[2]\" (container with\nindex 2 in this pod). This syntax is chosen only to have some well-defined way of\nreferencing a part of an object."
 													"type":        "string"
 												}
 												"kind": {
-													"description": "Kind of the referent. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds"
+													"description": "Kind of the referent.\nMore info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds"
 													"type":        "string"
 												}
 												"name": {
-													"description": "Name of the referent. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names"
+													"description": "Name of the referent.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names"
 													"type":        "string"
 												}
 												"namespace": {
-													"description": "Namespace of the referent. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+													"description": "Namespace of the referent.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
 													"type":        "string"
 												}
 												"resourceVersion": {
-													"description": "Specific resourceVersion to which this reference is made, if any. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#concurrency-control-and-consistency"
+													"description": "Specific resourceVersion to which this reference is made, if any.\nMore info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#concurrency-control-and-consistency"
 													"type":        "string"
 												}
 												"uid": {
-													"description": "UID of the referent. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#uids"
+													"description": "UID of the referent.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#uids"
 													"type":        "string"
 												}
 											}
-											"type": "object"
+											"type":                  "object"
+											"x-kubernetes-map-type": "atomic"
+										}
+										"dependencies": {
+											"description": "Dependencies is what each step and sub-step waits on before it starts,\nwhether named in its dependsOn or read by its expressions."
+											"items": {
+												"description": "StepDependency is one step a step waits on before it starts, and why."
+												"properties": {
+													"dependsOn": {
+														"type": "string"
+													}
+													"source": {
+														"description": "StepDependencySource is why a step depends on another."
+														"type":        "string"
+													}
+													"step": {
+														"type": "string"
+													}
+												}
+												"required": [
+													"dependsOn",
+													"source",
+													"step",
+												]
+												"type": "object"
+											}
+											"type": "array"
 										}
 										"endTime": {
 											"format": "date-time"

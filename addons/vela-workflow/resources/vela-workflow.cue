@@ -49,18 +49,24 @@ workflow: {
 								"--max-workflow-wait-backoff-time=\(parameter.maxWorkflowWaitBackoffTime)",
 								"--max-workflow-failed-backoff-time=\(parameter.maxWorkflowFailedBackoffTime)",
 								"--max-workflow-step-error-retry-times=\(parameter.maxWorkflowStepErrorRetryTimes)",
+								"--max-for-each-items=\(parameter.forEachMaxItems)",
+								"--max-workflow-http-timeout=\(parameter.httpMaxTimeout)",
+								"--max-workflow-http-response-bytes=\(parameter.httpMaxResponseBytes)",
+								"--workflow-http-deny-config-template-name=\(const.httpDenyTemplate)",
 								"--feature-gates=EnableSuspendOnFailure=false",
 								"--feature-gates=EnableBackupWorkflowRecord=false",
+								"--feature-gates=EnableCelExpressions=\(parameter.enableCelExpressions)",
 							]
 							"image":           "\(parameter.image):v\(parameter.version)"
 							"imagePullPolicy": parameter.imagePullPolicy
 							"name":            const.name
-							if parameter.enableCueExpVariable {
-								"env": [{
-									"name":  "CUE_EXPERIMENT"
-									"value": "evalv3=0,keepvalidators=0"
-								}]
-							}
+							"env": [{
+								"name": "POD_NAMESPACE"
+								"valueFrom": fieldRef: fieldPath: "metadata.namespace"
+							}, if parameter.enableCueExpVariable {
+								"name":  "CUE_EXPERIMENT"
+								"value": "evalv3=0,keepvalidators=0"
+							}]
 							"resources": {
 								"limits": {
 									"cpu":    parameter.resources.limits.cpu
