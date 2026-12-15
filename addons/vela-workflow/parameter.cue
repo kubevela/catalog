@@ -31,12 +31,12 @@ parameter: {
 	maxWorkflowStepErrorRetryTimes: *10 | int
 	// +usage=Inject the CUE_EXPERIMENT env var (evalv3=0,keepvalidators=0) into the controller to disable experimental CUE features during the v0.14.x migration window
 	enableCueExpVariable: *true | bool
-	// +usage=The max number of items a forEach step may iterate
+	// +usage=The max number of items a forEach step may iterate, greater than 0
 	forEachMaxItems: *50 | int
 	// +usage=Let a WorkflowRun annotated workflowrun.oam.dev/cel-expressions: "true" use $( ) expressions in step properties, forEach items and if conditions
 	enableCelExpressions: *false | bool
-	// +usage=The longest timeout a workflow HTTP request may set, as a Go duration with a unit (for example 60s)
+	// +usage=The longest timeout a workflow HTTP request may set, as a Go duration with a unit greater than 0 (for example 60s)
 	httpMaxTimeout: *"60s" | string
-	// +usage=The largest response body a workflow HTTP request may read, in bytes
+	// +usage=The largest response body a workflow HTTP request may read, in bytes, greater than 0
 	httpMaxResponseBytes: *1048576 | int
 }

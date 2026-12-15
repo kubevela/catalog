@@ -37,10 +37,10 @@ Set them with `vela addon enable vela-workflow <name>=<value> ...`, or change th
 | `version` | `0.8.0` | the `oamdev/vela-workflow` image tag, without the `v` |
 | `concurrentReconciles` | `4` | WorkflowRuns reconciled at once |
 | `kubeQPS`, `kubeBurst` | `50`, `100` | the controller's Kubernetes client limits |
-| `forEachMaxItems` | `50` | the most items a `forEach` step may run |
+| `forEachMaxItems` | `50` | the most items a `forEach` step may run; above 0 |
 | `enableCelExpressions` | `false` | allow `$( )` expressions in runs annotated `workflowrun.oam.dev/cel-expressions: "true"` |
-| `httpMaxTimeout` | `60s` | the longest timeout a workflow HTTP request may set |
-| `httpMaxResponseBytes` | `1048576` | the largest response body a workflow HTTP request may read |
+| `httpMaxTimeout` | `60s` | the longest timeout a workflow HTTP request may set; a Go duration above 0, such as `90s` or `2m` |
+| `httpMaxResponseBytes` | `1048576` | the largest response body a workflow HTTP request may read, in bytes; above 0 |
 | `enableCueExpVariable` | `true` | set `CUE_EXPERIMENT=evalv3=0,keepvalidators=0` on the controller |
 
 ## Upgrading to v0.8.0
