@@ -1,5 +1,12 @@
 package main
 
+// The controller exits on a timeout or response limit of 0 or less, or a timeout it cannot parse, and a forEach
+// limit of 0 or less fails every forEach step, so refuse those here. The checks are kept out of parameter.cue,
+// where KubeVela 1.11's CLI cannot turn them into the parameter schema.
+_forEachMaxItems:      parameter.forEachMaxItems & >0
+_httpMaxTimeout:       parameter.httpMaxTimeout & =~"^([0-9]*\\.?[0-9]+(ns|us|µs|ms|s|m|h))+$" & !~"^([0.]+(ns|us|µs|ms|s|m|h))+$"
+_httpMaxResponseBytes: parameter.httpMaxResponseBytes & >0
+
 workflow: {
 	name: const.name
 	type: "k8s-objects"
@@ -49,18 +56,24 @@ workflow: {
 								"--max-workflow-wait-backoff-time=\(parameter.maxWorkflowWaitBackoffTime)",
 								"--max-workflow-failed-backoff-time=\(parameter.maxWorkflowFailedBackoffTime)",
 								"--max-workflow-step-error-retry-times=\(parameter.maxWorkflowStepErrorRetryTimes)",
+								"--max-for-each-items=\(_forEachMaxItems)",
+								"--max-workflow-http-timeout=\(_httpMaxTimeout)",
+								"--max-workflow-http-response-bytes=\(_httpMaxResponseBytes)",
+								"--workflow-http-deny-config-template-name=\(const.httpDenyTemplate)",
 								"--feature-gates=EnableSuspendOnFailure=false",
 								"--feature-gates=EnableBackupWorkflowRecord=false",
+								"--feature-gates=EnableCelExpressions=\(parameter.enableCelExpressions)",
 							]
 							"image":           "\(parameter.image):v\(parameter.version)"
 							"imagePullPolicy": parameter.imagePullPolicy
 							"name":            const.name
-							if parameter.enableCueExpVariable {
-								"env": [{
-									"name":  "CUE_EXPERIMENT"
-									"value": "evalv3=0,keepvalidators=0"
-								}]
-							}
+							"env": [{
+								"name": "POD_NAMESPACE"
+								"valueFrom": fieldRef: fieldPath: "metadata.namespace"
+							}, if parameter.enableCueExpVariable {
+								"name":  "CUE_EXPERIMENT"
+								"value": "evalv3=0,keepvalidators=0"
+							}]
 							"resources": {
 								"limits": {
 									"cpu":    parameter.resources.limits.cpu

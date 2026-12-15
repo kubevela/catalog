@@ -26,6 +26,73 @@ vela addon enable vela-workflow
 vela addon disable vela-workflow
 ```
 
+The WorkflowRun CRD is kept, so your WorkflowRuns are not deleted with the addon.
+
+## Parameters
+
+Set them with `vela addon enable vela-workflow <name>=<value> ...`, or change them later with `vela addon upgrade`.
+
+| parameter | default | |
+|---|---|---|
+| `version` | `0.8.0` | the `oamdev/vela-workflow` image tag, without the `v` |
+| `concurrentReconciles` | `4` | WorkflowRuns reconciled at once |
+| `kubeQPS`, `kubeBurst` | `50`, `100` | the controller's Kubernetes client limits |
+| `forEachMaxItems` | `50` | the most items a `forEach` step may run; above 0 |
+| `enableCelExpressions` | `false` | allow `$( )` expressions in runs annotated `workflowrun.oam.dev/cel-expressions: "true"` |
+| `httpMaxTimeout` | `60s` | the longest timeout a workflow HTTP request may set; a Go duration above 0, such as `90s` or `2m` |
+| `httpMaxResponseBytes` | `1048576` | the largest response body a workflow HTTP request may read, in bytes; above 0 |
+| `enableCueExpVariable` | `true` | set `CUE_EXPERIMENT=evalv3=0,keepvalidators=0` on the controller |
+
+## Upgrading to v0.8.0
+
+```shell
+vela addon upgrade vela-workflow --version v0.8.0
+```
+
+Then apply the v0.8.0 WorkflowRun CRD. `vela addon upgrade` does not update a CRD the addon already installed, and
+without the new CRD the API server refuses `forEach` as an unknown field:
+
+```shell
+kubectl apply --server-side --force-conflicts \
+  -f https://raw.githubusercontent.com/kubevela/workflow/v0.8.0/charts/vela-workflow/crds/core.oam.dev_workflowruns.yaml
+```
+
+A fresh `vela addon enable` installs the v0.8.0 CRD, so this step is only for upgrades. See the
+[workflow v0.8.0 release](https://github.com/kubevela/workflow/releases/tag/v0.8.0) for what changed. Points that
+affect the addon:
+
+- **`forEach` and `$( )` expressions.** `$( )` is off by default: set `enableCelExpressions=true` and annotate the
+  WorkflowRun with `workflowrun.oam.dev/cel-expressions: "true"`.
+- **Checks happen at run time.** The addon runs the controller without the admission webhook, as before. A `forEach`
+  over more than `forEachMaxItems` items, or a `$( )` expression that can't be evaluated, is accepted by
+  `kubectl apply` and fails the run.
+- **KubeVela v1.11 or later.** Crate step types (`type: <crate>/<line>/<name>`) need KubeVela v1.12.
+- **Outbound HTTP is bounded and guarded.** Cloud metadata and link-local addresses are refused. A request timeout
+  must be above 0 and at most `httpMaxTimeout`. A response over `httpMaxResponseBytes` fails the step. A step's TLS
+  Secret is read only from the step's namespace.
+
+### Denying more HTTP destinations
+
+The controller reads every ConfigMap in `vela-system` labelled `config.oam.dev/type: vela-workflow-http-deny`, on top
+of a built-in list it always keeps. The addon installs `vela-workflow-http-deny-default` with the defaults. Don't edit
+it, because the addon puts it back. Add your own instead:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: my-workflow-http-deny
+  namespace: vela-system
+  labels:
+    config.oam.dev/type: vela-workflow-http-deny
+data:
+  denyHosts: |-
+    internal.example.com
+    *.corp.example.com
+  denyCIDRs: |-
+    10.0.0.0/8
+```
+
 ## Try KubeVela Workflow
 
 Run your first WorkflowRun to distribute secrets, build and push your image, and apply the application with the image in the cluster! Image build can take some time, you can use `vela workflow logs build-push-image --step build-push` to check the logs of building.
@@ -114,6 +181,7 @@ spec:
 | v0.0.1 ~ v0.3.6    |       v1.6.0-alpha.1+     |
 | v0.3.7+            |       v1.7.0-alpha.1+     |
 | v0.4.4+            |       v1.7.2（CLI）        |
+| v0.8.0             |       v1.11.0+            |
 
 ## Feedback
 
