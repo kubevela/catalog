@@ -36,6 +36,7 @@ _install: {
 		after: ["demo"]
 		// Released on a line of its own.
 		version: parameter.extraVersion
+		if parameter.extraRepo != _|_ {repoURL: parameter.extraRepo}
 		// Its CRDs come from the addon, not the chart.
 		skipCRDs: true
 		values: enabled: *true | _

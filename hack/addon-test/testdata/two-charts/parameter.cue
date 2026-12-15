@@ -14,6 +14,9 @@ parameter: {
 	// +usage=Chart version of the third chart, which has a release line of its own
 	// +ui:label=Extra Version
 	extraVersion: *"0.3.1" | string
+	// +usage=Repository of the third chart, when it comes from another one than the others
+	// +ui:label=Extra Repository
+	extraRepo?: string
 	// +usage=Fault to inject into the template, for the refusals of a broken addon
 	// +ui:hidden
 	// +ui:label=Fault

@@ -652,6 +652,21 @@ _stampRevoke: [
 	}, _]
 }
 
+"owners renders a chart from its own repository, the others from the charts' one": test.#WorkflowStepExec & _owners & {
+	parameter: {
+		repoURL: "https://charts.example"
+		charts: [
+			{name: "render", source: "render", release: "render", version: "1.2.3", values: {}, crds: true},
+			{name: "render-other", source: "render-other", release: "render-other", version: "0.1.0", values: {}, crds: true, repoURL: "https://other.example"},
+			{name: "render-oci", source: "render-oci", release: "render-oci", version: "0.2.0", values: {}, crds: true, repoURL: "oci://other.example/charts"},
+		]
+	}
+	resources: [(#ArgoManaged & {_plural: "drums"}).out]
+	expect: calls: "vela/kube": "#Apply": [_, _, _, {
+		$params: value: data: "charts.json": "[{\"chart\":\"render\",\"release\":\"render\",\"repo\":\"https://charts.example\",\"version\":\"1.2.3\",\"crds\":true},{\"chart\":\"render-other\",\"release\":\"render-other\",\"repo\":\"https://other.example\",\"version\":\"0.1.0\",\"crds\":true},{\"chart\":\"oci://other.example/charts/render-oci\",\"release\":\"render-oci\",\"repo\":\"\",\"version\":\"0.2.0\",\"crds\":true}]"
+	}, _]
+}
+
 // The step runs again while the Job stamps, and finds fewer CRDs left each time: the Job must be the one it applied
 // first, as a Job's pod template can't change and a second Job would race the first.
 _progress: _owners & {

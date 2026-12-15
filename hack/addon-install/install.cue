@@ -38,14 +38,17 @@ _install: {
 	}
 	// values are the addon's own, as defaults the user's values can override. Empty with charts.
 	values: {...}
-	// charts, when set, are the charts to install from chart.repoURL at chart.version (or their own), in order, in place of
-	// chart.source alone. The user's values are then keyed by chart name, and releaseName is refused for more than one.
+	// charts, when set, are the charts to install from chart.repoURL at chart.version (or their own repository and
+	// version), in order, in place of chart.source alone. The user's values are then keyed by chart name, and releaseName is refused for more than one.
 	charts?: [...#Chart]
 	#Chart: {
 		// name is the chart's release, and its component, HelmRelease or Argo CD Application.
 		name: string
 		// source is the chart in the repository.
 		source: *name | string
+		// repoURL is the chart's own repository, for a chart published somewhere other than chart.repoURL. The
+		// chart.repoURL parameter, a mirror, never moves it.
+		repoURL?: string
 		// version is the chart's own version, for a chart released on a line of its own; chart.version otherwise.
 		version?: string
 		values: {...}
@@ -117,12 +120,13 @@ _install: {
 	// _charts are the charts to install, in order, each with the values and release it gets.
 	_charts: [
 		if charts == _|_ {
-			name: N, source: chart.source, version: _chart.version, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, release: R
+			name: N, source: chart.source, repoURL: _chart.repoURL, version: _chart.version, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, release: R
 			if chart.ignoreDifferences != _|_ {ignoreDifferences: chart.ignoreDifferences}
 		},
 		if charts != _|_ for c in charts {
 			name:   c.name
 			source: c.source
+			repoURL: [if c.repoURL != _|_ {c.repoURL}, _chart.repoURL][0]
 			version: [if c.version != _|_ {c.version}, _chart.version][0]
 			values: c.values
 			if parameter.values != _|_ if parameter.values[c.name] != _|_ {
@@ -137,6 +141,13 @@ _install: {
 		},
 	]
 	let Names = [for c in _charts {c.name}]
+
+	// _repos are the charts' repositories, chart.repoURL's first, each once: Flux's HelmRepositories, the first named
+	// N and each other for the first chart from it.
+	_repos: [{name: N, url: _chart.repoURL}, for i, c in _charts
+		if c.repoURL != _chart.repoURL
+		if !list.Contains([for x in list.Slice(_charts, 0, i) {x.repoURL}], c.repoURL) {name: c.name, url: c.repoURL}]
+	let RepoName = {for r in _repos {(r.url): r.name}}
 
 	// Each comparator of a version or range, as Helm's semver reads it: an operator, then a version whose missing or
 	// x parts count as 0. A pre-release counts as its release.
@@ -309,7 +320,10 @@ _install: {
 				installWith: _with
 				namespace:   NS
 				repoURL:     _chart.repoURL
-				charts: [for c in _charts {name: c.name, source: c.source, release: c.release, version: c.version, values: c.values, crds: !c.skipCRDs}]
+				charts: [for c in _charts {
+					name: c.name, source: c.source, release: c.release, version: c.version, values: c.values, crds: !c.skipCRDs
+					if c.repoURL != _chart.repoURL {repoURL: c.repoURL}
+				}]
 				if crdNames != _|_ {crdNames: CRDNames}
 			}
 		},
@@ -332,7 +346,7 @@ _install: {
 
 	// _installerObjects are the kinds and names of what the Flux or Argo CD component applies.
 	_installerObjects: [
-		if _with == "flux" {kind: "HelmRepository", names: [N]},
+		if _with == "flux" {kind: "HelmRepository", names: [for r in _repos {r.name}]},
 		if _with == "flux" {kind: "HelmRelease", names: Names},
 		if _with == "argo" {kind: "Application", names: Names},
 	]
@@ -350,11 +364,11 @@ _install: {
 			if len(D) > 0 {dependsOn: D}
 			properties: {
 				// helmchart reads an OCI chart as one reference in source, and fetches any repoURL as an index.yaml.
-				if _chart.repoURL =~ "^oci://" {
-					chart: {source: "\(strings.TrimSuffix(_chart.repoURL, "/"))/\(c.source)", version: c.version}
+				if c.repoURL =~ "^oci://" {
+					chart: {source: "\(strings.TrimSuffix(c.repoURL, "/"))/\(c.source)", version: c.version}
 				}
-				if _chart.repoURL !~ "^oci://" {
-					chart: {source: c.source, repoURL: _chart.repoURL, version: c.version}
+				if c.repoURL !~ "^oci://" {
+					chart: {source: c.source, repoURL: c.repoURL, version: c.version}
 				}
 				release: {name: c.release, namespace: NS}
 				values: c.values
@@ -370,14 +384,14 @@ _install: {
 			name: N
 			type: "k8s-objects"
 			if len(Waits) > 0 {dependsOn: Waits}
-			properties: objects: [{
+			properties: objects: [for r in _repos {
 				apiVersion: "source.toolkit.fluxcd.io/v1"
 				kind:       "HelmRepository"
-				metadata: {name: N, namespace: "vela-system"}
+				metadata: {name: r.name, namespace: "vela-system"}
 				spec: {
-					url:      _chart.repoURL
+					url:      r.url
 					interval: "1h"
-					if _chart.repoURL =~ "^oci://" {type: "oci"}
+					if r.url =~ "^oci://" {type: "oci"}
 				}
 			}, for c in _charts {
 				apiVersion: "helm.toolkit.fluxcd.io/v2"
@@ -393,7 +407,7 @@ _install: {
 					chart: spec: {
 						chart:   c.source
 						version: c.version
-						sourceRef: {kind: "HelmRepository", name: N, namespace: "vela-system"}
+						sourceRef: {kind: "HelmRepository", name: RepoName[c.repoURL], namespace: "vela-system"}
 					}
 					// Flux installs a release once those it depends on are Ready.
 					if len(c.after) > 0 {dependsOn: [for a in c.after {name: a, namespace: "vela-system"}]}
@@ -436,12 +450,12 @@ _install: {
 					project: "default"
 					source: {
 						// Argo CD reads an oci:// repoURL as the chart itself, and ignores chart.
-						if _chart.repoURL =~ "^oci://" {
-							repoURL: "\(strings.TrimSuffix(_chart.repoURL, "/"))/\(c.source)"
+						if c.repoURL =~ "^oci://" {
+							repoURL: "\(strings.TrimSuffix(c.repoURL, "/"))/\(c.source)"
 							path:    "."
 						}
-						if _chart.repoURL !~ "^oci://" {
-							repoURL: _chart.repoURL
+						if c.repoURL !~ "^oci://" {
+							repoURL: c.repoURL
 							chart:   c.source
 						}
 						targetRevision: c.version

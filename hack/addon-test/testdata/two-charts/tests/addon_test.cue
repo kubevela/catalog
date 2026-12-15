@@ -478,3 +478,109 @@ import "vela/test"
 		workflow: steps: [{name: "migrate-record"}] @contains() @not()
 	}
 }
+
+"a chart from a repository of its own installs from it on the vela installer, the others from the addon's": test.#AddonRender & {
+	addon: ".."
+	parameter: {extra: true, extraRepo: "https://extra.example.com/charts"}
+	expect: components: {
+		"demo-extra": properties: chart: {source: "demo-extra", repoURL: "https://extra.example.com/charts", version: "0.3.1"}
+		demo: properties: chart: repoURL:        "https://charts.example.com"
+		"demo-crds": properties: chart: repoURL: "https://charts.example.com"
+	}
+}
+
+"a chart from an OCI repository of its own is one reference on the vela installer, beside HTTP ones": test.#AddonRender & {
+	addon: ".."
+	parameter: {extra: true, extraRepo: "oci://registry.example.com/extra/"}
+	expect: components: {
+		"demo-extra": properties: chart: {source: "oci://registry.example.com/extra/demo-extra", version: "0.3.1", repoURL?: _|_}
+		demo: properties: chart: {source: "demo", repoURL: "https://charts.example.com"}
+	}
+}
+
+"the chart.repoURL mirror moves the addon's repository alone, not a chart's own": test.#AddonRender & {
+	addon: ".."
+	parameter: {extra: true, extraRepo: "https://extra.example.com/charts", chart: repoURL: "https://mirror.example.com"}
+	expect: components: {
+		"demo-extra": properties: chart: repoURL: "https://extra.example.com/charts"
+		demo: properties: chart: repoURL:         "https://mirror.example.com"
+	}
+}
+
+"Flux gets a HelmRepository per repository, the other named for its first chart, and each HelmRelease the one it comes from": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "flux", extra: true, extraRepo: "oci://registry.example.com/extra"}
+	expect: components: demo: properties: objects: [{
+		kind: "HelmRepository"
+		metadata: {name: "demo", namespace: "vela-system"}
+		spec: {url: "https://charts.example.com", type?: _|_}
+	}, {
+		kind: "HelmRepository"
+		metadata: {name: "demo-extra", namespace: "vela-system"}
+		spec: {url: "oci://registry.example.com/extra", interval: "1h", type: "oci"}
+	}, {
+		metadata: name: "demo-crds"
+		spec: chart: spec: sourceRef: {kind: "HelmRepository", name: "demo", namespace: "vela-system"}
+	}, {
+		metadata: name: "demo"
+		spec: chart: spec: sourceRef: name: "demo"
+	}, {
+		metadata: name: "demo-extra"
+		spec: chart: spec: {chart: "demo-extra", version: "0.3.1", sourceRef: name: "demo-extra"}
+	}] @exact()
+}
+
+"Flux keeps one HelmRepository when a chart names the addon's own repository": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "flux", extra: true, extraRepo: "https://charts.example.com"}
+	expect: components: demo: properties: objects: [{kind: "HelmRepository", metadata: name: "demo"}, {kind: "HelmRelease"}, {kind: "HelmRelease"}, {
+		metadata: name: "demo-extra"
+		spec: chart: spec: sourceRef: name: "demo"
+	}] @exact()
+}
+
+"Argo CD installs a chart from its own repository": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "argo", extra: true, extraRepo: "https://extra.example.com/charts"}
+	expect: components: demo: properties: objects: [{
+		spec: source: repoURL: "https://charts.example.com"
+	}, {spec: source: repoURL: "https://charts.example.com"}, {
+		metadata: name: "demo-extra"
+		spec: source: {repoURL: "https://extra.example.com/charts", chart: "demo-extra", targetRevision: "0.3.1"}
+	}]
+}
+
+"Argo CD reads a chart's own OCI repository as one reference": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "argo", extra: true, extraRepo: "oci://registry.example.com/extra/"}
+	expect: components: demo: properties: objects: [_, _, {
+		spec: source: {repoURL: "oci://registry.example.com/extra/demo-extra", path: ".", chart?: _|_}
+	}]
+}
+
+"the owners step gets a chart's own repository on that chart alone": test.#AddonRender & {
+	addon: ".."
+	parameter: {extra: true, extraRepo: "https://extra.example.com/charts"}
+	expect: application: spec: workflow: steps: [{
+		name: "install-owners"
+		properties: {
+			repoURL: "https://charts.example.com"
+			charts: [{name: "demo-crds", repoURL?: _|_}, {name: "demo", repoURL?: _|_}, {name: "demo-extra", repoURL: "https://extra.example.com/charts"}]
+		}
+	}, ...]
+}
+
+"leaving vela for flux deletes every HelmRepository the addon made, by name": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "1.0.0"
+	previousParameters: installWith: "vela"
+	parameter: {installWith: "flux", extra: true, extraRepo: "https://extra.example.com/charts"}
+	expect: application: spec: policies: [{
+		name: "demo-let-go"
+		properties: rules: [
+			{selector: {resourceTypes: ["HelmRepository"], resourceNames: ["demo", "demo-extra"] @exact()}},
+			...,
+		]
+	}] @contains()
+}
+
