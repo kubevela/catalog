@@ -12,7 +12,7 @@ spec:
       type: kagent-agent
       properties:
         harness: coding-harness
-        description: Reviews pull requests, fixes bugs, implements features and writes design docs; picks the flow from the request.
+        description: Reviews pull requests, fixes bugs, implements features, writes design docs and creates repositories; picks the flow from the request.
         model: {name: coding-model}
         systemPromptFrom: {name: coding-agents-prompts, key: coder}
         skills:
@@ -21,6 +21,7 @@ spec:
           - {name: tdd, oci: "<skills-image>@sha256:<tdd-digest>"}
           - {name: implement, oci: "<skills-image>@sha256:<implement-digest>"}
           - {name: design-doc, oci: "<skills-image>@sha256:<design-doc-digest>"}
+          - {name: setup-matt-pocock-skills, oci: "<skills-image>@sha256:<setup-matt-pocock-skills-digest>"}
       traits:
         - type: kagent-egress
           properties:

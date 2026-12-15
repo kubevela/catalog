@@ -1,6 +1,6 @@
 # Coding agents on kagent
 
-Five coding agents that work on public GitHub repositories. They run Claude Code (the
+Six coding agents that work on GitHub repositories, or create one. They run Claude Code (the
 `claude` harness) in Agent Substrate sandboxes:
 
 | Agent | Takes | Gives back |
@@ -9,11 +9,12 @@ Five coding agents that work on public GitHub repositories. They run Claude Code
 | `coding-bugfix` | an issue that reports a bug | root cause, a failing test, the fix as a diff |
 | `coding-implement` | an issue that asks for a feature | the change and its tests as a diff, one test per acceptance criterion |
 | `coding-design` | a topic and a repository URL | a design document as one HTML page |
+| `coding-new-repo` | an owner, and an issue or a description | a new repository set up for Matt Pocock's skills, with a first tested slice and the other slices filed as issues (publish mode); the planned repository as a diff (read-only) |
 | `coding-agent` | any of the above | picks the flow itself (`prompts/router.md`) and says which on its first line |
 
 Each agent is its own Application, so you can deploy, roll back or delete one without
-touching the others. Deploy `coding-agent` alone, the four single-flow agents, or all
-five (the default); pick with `AGENTS` (Deploy). They share the Harness, the model and
+touching the others. Deploy `coding-agent` alone, the five single-flow agents, or all
+six (the default); pick with `AGENTS` (Deploy). They share the Harness, the model and
 the prompt parts.
 
 By default the agents are read-only. They clone and read, run the repository's tests,
@@ -58,7 +59,7 @@ export SKILLS_REGISTRY=ghcr.io SKILLS_REPOSITORY=my-org/coding-skills
 export SKILL_REGISTRY_USER=my-user SKILL_REGISTRY_PASSWORD=...   # if the push needs credentials
 export AWS_BEARER_TOKEN_BEDROCK=...   # or: export ANTHROPIC_API_KEY=...
 export GITHUB_TOKEN=...               # optional, for publish mode
-./deploy.sh                           # all five; or: AGENTS=coding-agent ./deploy.sh
+./deploy.sh                           # all six; or: AGENTS=coding-agent ./deploy.sh
 ```
 
 With `ANTHROPIC_API_KEY` set, `deploy.sh` uses the Anthropic API. Otherwise it uses Bedrock
@@ -68,7 +69,9 @@ each skill folder, applies `runtime.yaml` and then each agent in `AGENTS` with t
 digests filled in, and waits until those Agents are Ready. It is safe to run again: a folder that has not changed gives the same digest.
 
 For publish mode use a fine-grained token limited to the repositories the agents may
-write to, with contents and pull requests read and write. `deploy.sh` stores it in Secret
+write to, with contents, issues and pull requests read and write. For `coding-new-repo`
+the token also needs administration read and write on the owner the repositories go
+under (a fine-grained token scoped to one organization's repositories is enough). `deploy.sh` stores it in Secret
 `coding-agents-github` and adds it to the GitHub destinations of each Agent's
 EgressPolicy.
 
@@ -86,6 +89,7 @@ python3 ask.py coding-review 'mode: read-only' 'request: https://github.com/<own
 python3 ask.py coding-bugfix 'mode: read-only' 'request: https://github.com/<owner>/<repo>/issues/<n>'
 python3 ask.py coding-design 'mode: read-only' 'topic: how releases are cut' 'repo: https://github.com/<owner>/<repo>'
 python3 ask.py coding-agent  'mode: publish'   'request: https://github.com/<owner>/<repo>/issues/<n>'
+python3 ask.py coding-new-repo 'mode: publish' 'org: <owner>' 'description: a CLI that converts CSV to JSON'
 ```
 
 Each argument after the agent name is one line of the request (`prompts/common.md`, "The
@@ -110,12 +114,12 @@ install dependencies, add the index to the `kagent-egress` destinations in
 
 ## Skills
 
-`code-review`, `diagnosing-bugs`, `tdd` and `implement` are Matt Pocock's skills, copied
+`code-review`, `diagnosing-bugs`, `tdd`, `implement` and `setup-matt-pocock-skills` are Matt Pocock's skills, copied
 unchanged from https://github.com/mattpocock/skills at
 `64dedfb8f9e7fa11ecdac4d0a3d11f26feabb390`, under the MIT License (Copyright (c) 2026
 Matt Pocock). Each of their folders keeps a copy of that license in `LICENSE`, so every
-skill image `push_skill.py` builds carries the notice with the skill. The review, fix and
-implement flows in `prompts/`, and the shared `prompts/common.md`, are built on these
+skill image `push_skill.py` builds carries the notice with the skill. The review, fix, implement
+and new-repo flows in `prompts/`, and the shared `prompts/common.md`, are built on these
 skills and say so in a comment at the top. `design-doc` was written for this example. In
 the sandbox the harness names them `kagent-skills:<name>`, which is how the prompts refer
 to them.
@@ -134,4 +138,11 @@ the same pull request again. Deleting the `coding-design` Application left the H
 and the other four Agents Ready, and `AGENTS=coding-design ./deploy.sh` brought it back
 without touching them.
 
-Not checked: the Anthropic API path and publish mode.
+On 2026-12-15 on the same cluster (KubeVela 1.12.0), in publish mode with a fine-grained
+token scoped to one test organization: `coding-new-repo` created a private repository
+from a one-paragraph description in about a minute. It held a README, a first slice
+with one passing `unittest` test, `CLAUDE.md` with the `## Agent skills` block and
+`docs/agents/issue-tracker.md` and `domain.md` from `setup-matt-pocock-skills`, in two
+commits, and the three remaining slices were filed as issues.
+
+Not checked: the Anthropic API path, and publish mode for the other flows.

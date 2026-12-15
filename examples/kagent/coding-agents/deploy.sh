@@ -15,10 +15,11 @@
 #   SKILL_REGISTRY_USER, SKILL_REGISTRY_PASSWORD   push credentials, if it needs any
 # Agents:
 #   AGENTS                     which agents/<name>.yaml to deploy, separated by spaces;
-#                              default all five, e.g. AGENTS=coding-agent for the one-agent
+#                              default all six, e.g. AGENTS=coding-agent for the one-agent
 #                              shape or AGENTS="coding-review coding-bugfix"
 # Publish mode (optional):
-#   GITHUB_TOKEN               a token that may push branches and open pull requests;
+#   GITHUB_TOKEN               a token that may push branches and open pull requests (and,
+#                              for coding-new-repo, create repositories);
 #                              without it the agents can only read public repositories
 #
 # Needs kubectl (context on the target cluster), jq and python3. No credential is
@@ -32,7 +33,7 @@ NS=kagent
 
 step() { printf '\n== %s\n' "$1"; }
 
-read -r -a agents <<<"${AGENTS:-coding-agent coding-review coding-bugfix coding-implement coding-design}"
+read -r -a agents <<<"${AGENTS:-coding-agent coding-review coding-bugfix coding-implement coding-design coding-new-repo}"
 (( ${#agents[@]} )) || { echo "AGENTS is empty" >&2; exit 1; }
 for agent in "${agents[@]}"; do
   [[ -f "$HERE/agents/$agent.yaml" ]] || { echo "AGENTS: no agents/$agent.yaml" >&2; exit 1; }
@@ -72,18 +73,19 @@ else
 fi
 
 step "Prompts"
-# Every agent's prompt is common.md plus its flow; coding-agent gets all four flows and
+# Every agent's prompt is common.md plus its flow; coding-agent gets every flow and
 # router.md, which picks one.
 # Plain assignments, so a missing part stops the script instead of shortening a prompt.
 part() { cat "$HERE/prompts/common.md"; for p in "$@"; do printf '\n'; cat "$HERE/prompts/$p.md"; done; }
-coder="$(part router review bugfix implement design)"
+coder="$(part router review bugfix implement design new-repo)"
 review="$(part review)"
 bugfix="$(part bugfix)"
 implement="$(part implement)"
 design="$(part design)"
+new_repo="$(part new-repo)"
 kubectl -n "$NS" create configmap coding-agents-prompts \
   --from-literal=coder="$coder" --from-literal=review="$review" --from-literal=bugfix="$bugfix" \
-  --from-literal=implement="$implement" --from-literal=design="$design" \
+  --from-literal=implement="$implement" --from-literal=design="$design" --from-literal=new-repo="$new_repo" \
   --dry-run=client -o yaml | kubectl apply --server-side -f -
 
 step "Skills -> $SKILLS_REGISTRY/$SKILLS_REPOSITORY"
