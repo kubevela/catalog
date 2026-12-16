@@ -1,0 +1,40 @@
+# Trusting workloads of another trust domain.
+#
+# Which trust domains SPIRE federates with is decided when the addon is
+# enabled, because it holds for the whole SPIRE server:
+#
+#   vela addon enable experimental/spire trustDomain=prod.acme.io \
+#     federation.partner.trustDomain=partner.example \
+#     federation.partner.bundleEndpointURL=https://spire.partner.example/bundle \
+#     federation.partner.profile=https_web
+#
+# `gateway` then asks for that domain's bundle: its trust bundle file also
+# holds partner.example's CA certificates, so it accepts their SVIDs. Without
+# that federation the spiffe-id trait has no federatesWith, and this
+# Application is refused.
+#
+# Use a real trust domain and bundle endpoint. With one that does not exist,
+# SPIRE cannot fetch the bundle, so it refuses to issue `gateway` an identity
+# that federates with it, the spiffe-id trait reports an entry failure, and
+# the pod waits in its init container.
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: partner-gateway
+  namespace: default
+spec:
+  components:
+    - name: gateway
+      type: webservice
+      properties:
+        image: nginx:1.27-alpine
+        ports:
+          - port: 80
+      traits:
+        - type: spiffe-id
+          properties:
+            federatesWith:
+              - partner.example
+        - type: spiffe-helper
+          properties:
+            includeFederatedDomains: true
