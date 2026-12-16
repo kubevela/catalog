@@ -21,8 +21,11 @@ By default the agents are read-only. They clone and read, run the repository's t
 and put the whole result in their reply. In publish mode (`GITHUB_TOKEN` set at deploy
 time, and `mode: publish` in the request) they also push a branch and open a draft pull
 request, or post the review as a comment. The agent never sees the token: it sends
-`Authorization: placeholder`, and Substrate's egress gateway puts the real header on the
-request to github.com or api.github.com.
+`Authorization: placeholder` on every request, reads included, and Substrate's egress
+gateway puts the real header on the request to github.com or api.github.com. So with
+`GITHUB_TOKEN` set the agents can also read the private repositories the token can see,
+in either mode. Without it, api.github.com ignores the placeholder, and a clone that fails on it is
+retried without the header: public repositories only.
 
 ## Files
 

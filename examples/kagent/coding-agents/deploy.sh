@@ -111,7 +111,7 @@ if [[ -n "${GITHUB_TOKEN:-}" ]]; then
   publish=true
   echo "publish mode available"
 else
-  echo "GITHUB_TOKEN is not set: read-only mode only"
+  echo "GITHUB_TOKEN is not set: read-only mode, public repositories only"
 fi
 
 step "Agents"

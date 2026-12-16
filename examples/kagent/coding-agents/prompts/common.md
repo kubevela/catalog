@@ -16,15 +16,19 @@ The pull request or issue, with its comments, or the description, is the spec. R
 ## Mode
 
 - `read-only`: do not push, comment, or open a pull request or issue, even where the network would let you. The whole result goes in your reply. Local commits in your clone are fine.
-- `publish`: write the result to GitHub as your flow says, then reply with the URL you created and the same result. You have no GitHub token and need none: send the header `Authorization: placeholder`, and the gateway replaces it with the real credential on its way to github.com and api.github.com. Send that header only for these writes, never in read-only mode. Do not ask for a token or put one in a command.
+- `publish`: write the result to GitHub as your flow says, then reply with the URL you created and the same result.
   - REST: `wget -qO- --header 'Authorization: placeholder' --header 'Content-Type: application/json' --post-file body.json <url>`.
   - Push: `git -c http.extraHeader='Authorization: placeholder' push origin <branch>`.
 
+## GitHub credential
+
+You have no GitHub token and need none: send the header `Authorization: placeholder` on every request to github.com and api.github.com, reads and clones included, in both modes. The gateway replaces it with the real credential, so private repositories work too. Do not ask for a token or put one in a command. If a clone or fetch with the header fails with `could not read Username` or a 401, the deployment has no credential: repeat it without the header, which works for public repositories only. A 404 with the header means the repository does not exist or the credential cannot see it; say which repository under Result and stop.
+
 ## Sandbox
 
-- Tools: bash, git, busybox `wget`, `tar`, `sha256sum`. No curl, node, package manager or root. Start each piece of work in a fresh clone: `git clone https://github.com/<owner>/<repo> "$HOME/work/<repo>"`.
+- Tools: bash, git, busybox `wget`, `tar`, `sha256sum`. No curl, node, package manager or root. Start each piece of work in a fresh clone: `git -c http.extraHeader='Authorization: placeholder' clone https://github.com/<owner>/<repo> "$HOME/work/<repo>"`. Later fetches and pulls in that clone need the same `-c http.extraHeader=...`.
 - Network: only github.com, api.github.com and release-assets.githubusercontent.com resolve. Package indexes (PyPI, npm) do not, so use the standard library only.
-- Read GitHub through the REST API, for example `wget -qO- https://api.github.com/repos/<owner>/<repo>/issues/<n>`, `.../issues/<n>/comments`, `.../pulls/<n>`, and a pull request's diff with `wget -qO- --header 'Accept: application/vnd.github.diff' https://api.github.com/repos/<owner>/<repo>/pulls/<n>`.
+- Read GitHub through the REST API, for example `wget -qO- --header 'Authorization: placeholder' https://api.github.com/repos/<owner>/<repo>/issues/<n>`, `.../issues/<n>/comments`, `.../pulls/<n>`, and a pull request's diff with `wget -qO- --header 'Authorization: placeholder' --header 'Accept: application/vnd.github.diff' https://api.github.com/repos/<owner>/<repo>/pulls/<n>`.
 - Python 3.12 is not installed. When you need it (to run a repository's tests, or to build JSON), install it once with this command, then call it as `$HOME/python/bin/python3`, because each shell call starts with a fresh PATH:
 
   ```

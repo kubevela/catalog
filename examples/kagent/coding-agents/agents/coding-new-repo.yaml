@@ -21,8 +21,9 @@ spec:
       traits:
         - type: kagent-egress
           properties:
-            # GitHub only. Read-only mode needs no credential; creating the repository
-            # needs publish mode, where deploy.sh adds GITHUB_TOKEN (README).
+            # GitHub only. Without a credential, read-only mode sees public owners only;
+            # creating the repository needs publish mode, where deploy.sh adds GITHUB_TOKEN
+            # (README).
             # release-assets.githubusercontent.com serves the static CPython the prompt
             # installs: the claude harness image has no python3.
             destinations:

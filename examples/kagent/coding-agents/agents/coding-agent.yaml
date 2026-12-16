@@ -25,8 +25,9 @@ spec:
       traits:
         - type: kagent-egress
           properties:
-            # GitHub only, and no credential: the agents read public repositories, which
-            # needs none. deploy.sh adds the credential when GITHUB_TOKEN is set (README).
+            # GitHub only, and no credential: the agents read public repositories. deploy.sh
+            # adds the credential when GITHUB_TOKEN is set, for private repositories and
+            # publish mode (README).
             # release-assets.githubusercontent.com serves the static CPython the prompt
             # installs: the claude harness image has no python3.
             destinations:
