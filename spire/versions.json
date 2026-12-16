@@ -1,0 +1,32 @@
+{
+ "name": "spire",
+ "latest": "0.1.0",
+ "description": "SPIFFE identities for workloads, issued by SPIRE, with traits that deliver them to KubeVela components",
+ "experimental": true,
+ "tags": [
+  "SPIFFE",
+  "SPIRE",
+  "Workload Identity",
+  "mTLS",
+  "Zero Trust"
+ ],
+ "logo": "logo.svg",
+ "category": "Security",
+ "versions": [
+  {
+   "version": "0.1.0",
+   "for": [
+    "1.12"
+   ],
+   "deprecated": false,
+   "released": "2026-12-16",
+   "pages": [
+    "",
+    "definitions/spiffe-helper",
+    "definitions/spiffe-workload-api",
+    "parameters",
+    "versions"
+   ]
+  }
+ ]
+}
