@@ -1,0 +1,70 @@
+# Agents that sign in as themselves, next to people who sign in with a group.
+#
+# Each agent is registered in your identity provider as its own application, with
+# a client ID and secret. It trades them for a token (the client credentials flow)
+# and sends the token to the gateway. The README's "How callers sign in" section
+# shows the calls an agent makes.
+#
+# Replace the issuer and jwksUrl with your provider's. Both are in its
+# /.well-known/openid-configuration document, as issuer and jwks_uri.
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: ai-gateway
+spec:
+  components:
+    - name: ai-gateway
+      type: agentgateway/v1alpha1/gateway
+      traits:
+        - type: agentgateway/v1alpha1/sign-in
+          properties:
+            issuer: https://id.example.com/realms/acme
+            jwksUrl: https://id.example.com/realms/acme/protocol/openid-connect/certs
+            audiences: ["ai-gateway"]
+---
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: tools
+spec:
+  components:
+    - name: everything
+      type: webservice
+      properties:
+        image: node:22-alpine
+        cmd: ["npx", "-y", "@modelcontextprotocol/server-everything", "streamableHttp"]
+        ports:
+          - port: 3001
+            expose: true
+      traits:
+        - type: agentgateway/v1alpha1/mcp-route
+          properties:
+            gateway:
+              name: ai-gateway
+            port: 3001
+        # People in the payments group may call, and so may the support-bot agent.
+        # An agent's token has no groups, so it is named by its client ID.
+        - type: agentgateway/v1alpha1/caller-access
+          properties:
+            groups: ["payments"]
+            clients: ["support-bot"]
+---
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: models
+spec:
+  components:
+    - name: openai
+      type: agentgateway/v1alpha1/llm-backend
+      properties:
+        gateway:
+          name: ai-gateway
+        provider: OpenAI
+        apiKeySecret: openai-key
+      traits:
+        # Each agent, and each person's client, gets its own 100 requests a minute.
+        - type: agentgateway/v1alpha1/usage-limit
+          properties:
+            requests: 100
+            perCaller: jwt.azp

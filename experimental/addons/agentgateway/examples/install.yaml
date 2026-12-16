@@ -1,0 +1,15 @@
+# Installs the addon as a component, which also installs its crate of definitions.
+# Needs KubeVela v1.12.0-alpha.3 or later with the EnableAddonComponent and
+# EnableCrateComponent feature gates on, and the Gateway API CRDs.
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: agentgateway
+  namespace: vela-system
+spec:
+  components:
+    - name: agentgateway
+      type: addon
+      properties:
+        registry: experimental
+        version: 0.1.0

@@ -1,0 +1,27 @@
+# One MCP endpoint in front of two MCP servers. Clients see each tool as
+# <server>_<tool>. The rule allows echo on both servers and get-sum on one.
+# It expects the gateway and the `everything` Service of mcp-server.yaml.
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: hub
+spec:
+  components:
+    - name: hub
+      type: agentgateway/v1alpha1/mcp-backend
+      properties:
+        gateway:
+          name: ai-gateway
+        servers:
+          - name: first
+            service: everything
+            port: 3001
+          - name: second
+            service: everything
+            port: 3001
+      traits:
+        - type: agentgateway/v1alpha1/tool-access
+          properties:
+            allow: ["echo"]
+            expressions:
+              - 'mcp.tool.target == "second" && mcp.tool.name == "get-sum"'

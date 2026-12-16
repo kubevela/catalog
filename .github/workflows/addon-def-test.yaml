@@ -1,0 +1,43 @@
+name: Addon definition tests
+on:
+  pull_request:
+    paths:
+      - addons/**
+      - experimental/addons/**
+      - hack/addon-def-test/**
+      - .github/workflows/addon-def-test.yaml
+  push:
+    branches:
+      - master
+    paths:
+      - addons/**
+      - experimental/addons/**
+
+permissions:
+  contents: read
+
+env:
+  # `vela def test` arrived in KubeVela 1.12. The download is checked against the release's published checksum.
+  VELA_VERSION: v1.12.0-alpha.3
+  VELA_SHA256: 08cfbd49cf281a04f1b91123807bd01a711868651c8273bec57d690c1ce076e9
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install the vela CLI
+        run: |
+          curl -fsSL -o vela.tar.gz "https://github.com/kubevela/kubevela/releases/download/${VELA_VERSION}/vela-${VELA_VERSION}-linux-amd64.tar.gz"
+          echo "${VELA_SHA256}  vela.tar.gz" | sha256sum --check
+          mkdir -p "${RUNNER_TEMP}/vela"
+          tar -xzf vela.tar.gz -C "${RUNNER_TEMP}/vela"
+          rm vela.tar.gz
+
+      # Runs the *_test.cue files beside each addon's definitions. They need no cluster.
+      - name: Run definition tests
+        run: hack/addon-def-test/run.sh "${RUNNER_TEMP}/vela/linux-amd64/vela"

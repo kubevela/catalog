@@ -14,3 +14,7 @@ prometheus-server
 # renewed (or the charts are republished to a working registry).
 rollout
 traefik
+
+# Needs KubeVela v1.12 with the EnableAddonComponent and EnableCrateComponent
+# feature gates; this suite runs v1.11.0. Its tests run with `vela def test`.
+agentgateway

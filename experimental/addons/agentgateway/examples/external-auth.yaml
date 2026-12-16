@@ -1,0 +1,76 @@
+# Every request on the gateway is checked by Open Policy Agent. The policy here lets
+# a request through only when it carries the header "x-team: blue"; replace it with
+# your own. OPA is deployed with its Envoy plugin, which the gateway calls over gRPC.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opa-policy
+data:
+  policy.rego: |
+    package envoy.authz
+    import rego.v1
+    default allow := false
+    allow if input.attributes.request.http.headers["x-team"] == "blue"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opa
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: opa
+  template:
+    metadata:
+      labels:
+        app: opa
+    spec:
+      containers:
+        - name: opa
+          image: openpolicyagent/opa:1.23.0-envoy
+          args:
+            - run
+            - --server
+            - --addr=:8181
+            - --set=plugins.envoy_ext_authz_grpc.addr=:9191
+            - --set=plugins.envoy_ext_authz_grpc.path=envoy/authz/allow
+            - --set=decision_logs.console=true
+            - /policy/policy.rego
+          ports:
+            - containerPort: 9191
+          volumeMounts:
+            - name: policy
+              mountPath: /policy
+      volumes:
+        - name: policy
+          configMap:
+            name: opa-policy
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opa
+spec:
+  selector:
+    app: opa
+  ports:
+    - name: grpc
+      port: 9191
+      targetPort: 9191
+      appProtocol: kubernetes.io/h2c
+---
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: ai-gateway
+spec:
+  components:
+    - name: ai-gateway
+      type: agentgateway/v1alpha1/gateway
+      traits:
+        - type: agentgateway/v1alpha1/external-auth
+          properties:
+            service:
+              name: opa
+              port: 9191

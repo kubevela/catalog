@@ -1,0 +1,74 @@
+# Agents that run in the cluster and prove who they are with a certificate from
+# SPIRE, with no token, key or secret. People still sign in with a token on the
+# gateway's main listener.
+#
+# Needs SPIRE and its CSI driver on the cluster. The spiffe-helper trait used by
+# the agent below comes from the spire addon. Replace acme.org with your trust
+# domain, and the issuer and jwksUrl with your identity provider's.
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: ai-gateway
+spec:
+  components:
+    - name: ai-gateway
+      type: agentgateway/v1alpha1/gateway
+      properties:
+        # A second listener, on port 8443, that only accepts callers with a
+        # certificate from SPIRE.
+        spiffe: {}
+      traits:
+        # Tokens are asked for on the main listener only, so workloads with a
+        # certificate need none.
+        - type: agentgateway/v1alpha1/sign-in
+          properties:
+            listener: http
+            issuer: https://id.example.com/realms/acme
+            jwksUrl: https://id.example.com/realms/acme/protocol/openid-connect/certs
+            audiences: ["ai-gateway"]
+---
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: models
+spec:
+  components:
+    - name: openai
+      type: agentgateway/v1alpha1/llm-backend
+      properties:
+        gateway:
+          name: ai-gateway
+        provider: OpenAI
+        apiKeySecret: openai-key
+      traits:
+        # People in the payments group, and the support-bot workload.
+        - type: agentgateway/v1alpha1/caller-access
+          properties:
+            groups: ["payments"]
+            workloads: ["spiffe://acme.org/ns/default/sa/default"]
+        # Each workload gets its own cap.
+        - type: agentgateway/v1alpha1/usage-limit
+          properties:
+            requests: 100
+            perCaller: source.spiffeId
+---
+# An agent. It reads its certificate, key and trust bundle from files that
+# SPIRE keeps renewed, and calls the gateway's SPIFFE listener with them:
+#
+#   curl https://ai-gateway.default:8443/llm/default/openai \
+#     --cacert /var/run/secrets/spiffe/ca.crt \
+#     --cert /var/run/secrets/spiffe/tls.crt \
+#     --key /var/run/secrets/spiffe/tls.key ...
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: support-bot
+spec:
+  components:
+    - name: support-bot
+      type: worker
+      properties:
+        image: curlimages/curl:8.11.1
+        cmd: ["sleep", "infinity"]
+      traits:
+        - type: spiffe-helper
