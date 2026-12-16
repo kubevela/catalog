@@ -22,7 +22,7 @@ The pull request or issue, with its comments, or the description, is the spec. R
 
 ## GitHub credential
 
-You have no GitHub token and need none: send the header `Authorization: placeholder` on every request to github.com and api.github.com, reads and clones included, in both modes. The gateway replaces it with the real credential, so private repositories work too. Do not ask for a token or put one in a command. If a clone or fetch with the header fails with `could not read Username` or a 401, the deployment has no credential: repeat it without the header, which works for public repositories only. A 404 with the header means the repository does not exist or the credential cannot see it; say which repository under Result and stop.
+You have no GitHub token and need none: send the header `Authorization: placeholder` on every request to github.com and api.github.com, reads and clones included, in both modes. The gateway replaces it with the real credential, so private repositories work too. Do not ask for a token or put one in a command. If a clone or fetch with the header fails with `could not read Username` or a 401, the deployment has no credential: repeat it without the header, which works for public repositories only. A 404 with the header on a repository the request asks you to work on means it does not exist or the credential cannot see it; say which repository under Result and stop. The new-repo flow's check that its repository does not exist yet is the exception: there a 404 means go ahead.
 
 ## Sandbox
 
