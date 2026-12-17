@@ -407,6 +407,39 @@ template: {
 		}
 	}
 
+	// remove deletes the objects named, on every cluster the policies place the addon on: a guard's Job and its access
+	// once it has passed. Objects already gone are nothing to remove.
+	if parameter.check == "remove" {
+		_at: {
+			if len(parameter.policies) > 0 {
+				placements: multicluster.#GetPlacementsFromTopologyPolicies & {$params: policies: parameter.policies}
+			}
+		}
+		_placed: [if _at.placements != _|_ if _at.placements.$returns != _|_ for p in _at.placements.$returns.placements {p.cluster}]
+		_clusters: [if len(parameter.policies) == 0 {"local"}, for i, c in _placed if !list.Contains(list.Slice(_placed, 0, i), c) {c}]
+		_removed: {
+			for cl in _clusters for o in parameter.objects {
+				"\(cl)/\(o.kind)/\(o.name)": kube.#Delete & {$params: {
+					// The hub reads as no cluster.
+					cluster: [if cl == "local" {""}, cl][0]
+					value: {
+						apiVersion: o.apiVersion
+						kind:       o.kind
+						metadata: {
+							name: o.name
+							if o.namespace != _|_ {namespace: o.namespace}
+						}
+					}
+				}}
+			}
+		}
+		// kube.#Delete returns only on an error.
+		_left: [for k, d in _removed if d.$returns != _|_ if d.$returns.err != _|_ if d.$returns.err !~ "not found" {"\(k): \(d.$returns.err)"}]
+		if len(_left) > 0 {
+			fail: builtin.#Fail & {$params: message: "removing \(_left[0])"}
+		}
+	}
+
 	// handover, on a switch away from Flux or Argo CD, has the installer being left let go of the charts' releases on
 	// every cluster the policies place the addon on, leaving what they installed running for the new one to take over in
 	// place: Flux's HelmReleases are suspended, so deleting them uninstalls nothing; Argo CD's Applications stop syncing
@@ -747,8 +780,8 @@ template: {
 	}
 
 	parameter: {
-		// +usage=owners, before the charts: refuse a release another installer manages. handover, on a switch of installer: have the one being left let go of the releases, leaving them running. ready, after the charts: wait until they are up. record, before the migrations' pre phase: make its record where it is missing
-		check: "owners" | "handover" | "ready" | "record"
+		// +usage=owners, before the charts: refuse a release another installer manages. handover, on a switch of installer: have the one being left let go of the releases, leaving them running. ready, after the charts: wait until they are up. record, before the migrations' pre phase: make its record where it is missing. remove: delete the objects named, such as a guard's Job and its access once it has passed
+		check: "owners" | "handover" | "ready" | "record" | "remove"
 		// +usage=What installs the charts
 		installWith: "vela" | "flux" | "argo"
 		// +usage=What installed the charts until now, for handover: flux or argo. Leaving vela needs no handover step
@@ -775,5 +808,7 @@ template: {
 		policies: *[] | [...string]
 		// +usage=The migrations' record, a ConfigMap in vela-system, for record
 		record?: string
+		// +usage=The objects to delete on each cluster, for remove
+		objects: *[] | [...{apiVersion: string, kind: string, name: string, namespace?: string}]
 	}
 }
