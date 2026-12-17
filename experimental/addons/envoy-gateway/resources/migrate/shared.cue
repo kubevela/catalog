@@ -43,7 +43,15 @@ _migrate: {
 	// takeover names what an earlier version installed through the fluxcd addon: its version (as the docs name it),
 	// its HelmRelease (<namespace>/<name>) and the Helm release that made. An upgrade from one is refused unless the
 	// addon takes the release over (migration.enabled) or the user did and names it (releaseName).
-	takeover?: {version: string, helmRelease: string, release: string}
+	takeover?: {
+		version:     string
+		helmRelease: string
+		release:     string
+		// mapAPIs are the APIs the release's stored manifest may name that the cluster no longer serves, each with the
+		// one to name instead, for the kinds given. Helm can't upgrade a release whose manifest it can't map, so on an
+		// upgrade from one of from's versions a Job of the pre phase rewrites them, as helm-mapkubeapis does.
+		mapAPIs: *[] | [...{from: string, to: string, kinds: [string, ...string]}]
+	}
 	// deploy names the components the deploy step applies between the phases: _install's (the charts, and the CRDs Job
 	// with its access), and any the addon deploys beside them, such as a GatewayClass. A component left out isn't
 	// applied on an upgrade that runs migrations.
@@ -76,6 +84,10 @@ _migrate: {
 	// takeover patches the record by unification, which a seeded release would conflict with, so on an upgrade from
 	// one of from's versions the record starts empty and the pre phase's Job writes the release.
 	seeded: record && !fromEarlier
+
+	if takeover != _|_ for m in takeover.mapAPIs if m.from == m.to {
+		_refuseMap: "takeover.mapAPIs maps \(m.from) to itself": true & false
+	}
 
 	if takeover != _|_ if fromEarlier if parameter.chartInstall if !parameter.migration.enabled if parameter.releaseName == _|_ {
 		_refuse: "upgrading from \(_install.name) \(takeover.version): its HelmRelease \(takeover.helmRelease) still manages the release \(takeover.release), and the chart would clash with it. Set migration.enabled=true for the addon to take it over, or suspend the HelmRelease yourself and set releaseName=\(takeover.release)": true & false
@@ -152,7 +164,7 @@ _migrate: {
 		outputs: [{name: "\(A)-release", valueFrom: "output.data.release"}]
 	}
 
-	components: [if record {_record}, if run for c in _runner {c}]
+	components: [if record {_record}, if run for c in _runner {c}, if mapping for c in _map.components {c}]
 	_runner: [{
 		name: Access
 		type: "k8s-objects"
@@ -213,11 +225,91 @@ _migrate: {
 		}]
 	}, _pre.component, _post.component]
 
+	// mapping runs the map Job: on an upgrade from one of from's versions that takes over a release with mapAPIs.
+	mapping: run && fromEarlier && takeover != _|_ && len([if takeover != _|_ for m in takeover.mapAPIs {m}]) > 0
+	_map: {
+		if mapping {
+			let HR = strings.SplitN(takeover.helmRelease, "/", 2)
+			let SA = "\(A)-map-apis"
+			let MapAccess = "\(A)-map-apis-access"
+			// One yq update per mapping, each kind it names at the API it names.
+			let Map = strings.Join([for m in takeover.mapAPIs {
+				let Kinds = strings.Join([for k in m.kinds {".kind == \"\(k)\""}], " or ")
+				"(select(.apiVersion == \"\(m.from)\" and (\(Kinds))) | .apiVersion) = \"\(m.to)\""
+			}], " | ")
+			let Spec = {
+				type: "task"
+				dependsOn: [MapAccess]
+				properties: {
+					// Pinned by digest: kubectl, jq, yq, gzip and base64.
+					image:   "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
+					restart: "OnFailure"
+					cmd: ["sh", "-c", #MapScript]
+					env: [
+						{name: "HOME", value: "/tmp"},
+						{name: "HELM_RELEASE", value: takeover.helmRelease},
+						{name: "RELEASE", value: takeover.release},
+						{name: "MAP", value: Map},
+					]
+				}
+				traits: [{type: "service-account", properties: name: SA}, {
+					type: "json-patch"
+					properties: operations: [
+						{op: "add", path: "/spec/backoffLimit", value: 1000},
+						{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}},
+						{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
+							allowPrivilegeEscalation: false
+							readOnlyRootFilesystem:   true
+							capabilities: drop: ["ALL"]
+						}},
+						{op: "add", path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: {}}]},
+						{op: "add", path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
+						// Deleted with no propagation given, a batch/v1 Job leaves its pods; with this it takes them along.
+						{op: "add", path: "/metadata/finalizers", value: ["foregroundDeletion"]},
+					]
+				}]
+			}
+			components: [{
+				name: MapAccess
+				type: "k8s-objects"
+				properties: objects: [{
+					apiVersion: "v1"
+					kind:       "ServiceAccount"
+					metadata: {name: SA, namespace: "vela-system"}
+				}, {
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "ClusterRole"
+					metadata: name: SA
+					rules: [{
+						apiGroups: ["helm.toolkit.fluxcd.io"]
+						resources: ["helmreleases"]
+						resourceNames: [HR[1]]
+						verbs: ["get"]
+					}, {
+						// RBAC can't narrow to a name pattern, so the first #MapRevisions revisions, by name.
+						apiGroups: [""]
+						resources: ["secrets"]
+						resourceNames: [for i, _ in #MapRevisions {"sh.helm.release.v1.\(takeover.release).v\(i+1)"}]
+						verbs: ["get", "patch"]
+					}]
+				}, {
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "ClusterRoleBinding"
+					metadata: name: SA
+					roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: SA}
+					subjects: [{kind: "ServiceAccount", name: SA, namespace: "vela-system"}]
+				}]
+			},
+				// A Job's pod template can't change, so another mapping or release is another Job.
+				Spec & {name: "\(A)-map-apis-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(Spec))), 0, 10))"}]
+		}
+	}
+
 	policies: [if run for p in _runnerPolicies {p}, if record for p in _recordPolicies {p}]
 	_runnerPolicies: [{
 		name: "\(A)-migrate-pre"
 		type: "override"
-		properties: selector: [Access, Entries, if seeded {R}, _pre.name]
+		properties: selector: [Access, Entries, if seeded {R}, _pre.name, if mapping for c in _map.components {c.name}]
 	}, {
 		name: "\(A)-install"
 		type: "override"
@@ -248,6 +340,48 @@ _migrate: {
 	// component's output is missing once it has tried ten times. Unseeded, the record has no release until the pre
 	// phase passes, so the record is made by a step before it and the pre phase leaves it out: a refusing pre phase
 	// then waits on its Job, which keeps retrying. The deploy step applies the record, by then with its release.
+	// #MapRevisions bounds the release revisions the map Job may read: one entry each.
+	#MapRevisions: [for a in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] for b in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] {a*10 + b}]
+	// #MapScript rewrites the release's latest revision: the HelmRelease gives it, and any later one the HelmRelease
+	// hasn't recorded is found by name. Helm's record is a gzipped release, base64 twice over, in the Secret's data.
+	#MapScript: #"""
+		set -eu
+		hr_ns=${HELM_RELEASE%/*}
+		hr=${HELM_RELEASE#*/}
+		kubectl -n "$hr_ns" get helmreleases.helm.toolkit.fluxcd.io "$hr" --ignore-not-found -o json >/tmp/hr.json
+		if [ ! -s /tmp/hr.json ]; then
+			echo "No HelmRelease $HELM_RELEASE: nothing to map"
+			exit 0
+		fi
+		ns=$(jq -r '.spec.storageNamespace // .metadata.namespace' /tmp/hr.json)
+		rev=$(jq -r '.status.lastReleaseRevision // .status.history[0].version // empty' /tmp/hr.json)
+		if [ -z "$rev" ]; then
+			echo "HelmRelease $HELM_RELEASE has installed no revision: nothing to map"
+			exit 0
+		fi
+		while [ "$rev" -lt 100 ] && [ -n "$(kubectl -n "$ns" get secret "sh.helm.release.v1.$RELEASE.v$((rev + 1))" --ignore-not-found -o name)" ]; do
+			rev=$((rev + 1))
+		done
+		if [ "$rev" -gt 100 ]; then
+			echo "Helm release $ns/$RELEASE is at revision $rev, past the 100 this Job may read. Map its APIs yourself (the helm-mapkubeapis plugin does it), then the Job carries on"
+			exit 1
+		fi
+		secret="sh.helm.release.v1.$RELEASE.v$rev"
+		kubectl -n "$ns" get secret "$secret" -o jsonpath='{.data.release}' | base64 -d | base64 -d | gunzip >/tmp/release.json
+		# yq rewrites the manifest's layout, so both sides go through it before they are compared.
+		jq -r .manifest /tmp/release.json | yq '.' >/tmp/manifest.yaml
+		cp /tmp/manifest.yaml /tmp/mapped.yaml
+		yq -i "$MAP" /tmp/mapped.yaml
+		if cmp -s /tmp/manifest.yaml /tmp/mapped.yaml; then
+			echo "Helm release $ns/$RELEASE revision $rev names no API to map"
+			exit 0
+		fi
+		jq --rawfile m /tmp/mapped.yaml '.manifest = $m' /tmp/release.json | gzip -c | base64 | tr -d '\n' | base64 | tr -d '\n' >/tmp/release.b64
+		printf '{"data":{"release":"%s"}}' "$(cat /tmp/release.b64)" >/tmp/patch.json
+		kubectl -n "$ns" patch secret "$secret" --type=merge --patch-file=/tmp/patch.json >/dev/null
+		echo "Helm release $ns/$RELEASE revision $rev: its APIs mapped"
+		"""#
+
 	steps: [if run for s in _install.steps {s}]
 	_steps: [if !seeded {
 		name: "migrate-record"

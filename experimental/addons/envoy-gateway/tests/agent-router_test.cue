@@ -242,17 +242,23 @@ _agentRouterCrate: properties: objects: [{
 			kind: "HelmRelease"
 			metadata: name: "envoy-gateway"
 			spec: values:   _hooked
-		}, {
+		}] @exact()
+	}
+	expect: components: "agent-router": {
+		dependsOn: [=~"^envoy-gateway-crds-[0-9a-f]{10}$", "envoy-gateway"] @exact()
+		properties: objects: [{
 			kind: "HelmRelease"
 			metadata: name: "agent-router"
 			spec: {
-				chart: spec: {chart: "ai-gateway-helm", version: "1.3.0"}
+				chart: spec: {chart: "ai-gateway-helm", version: "1.3.0", sourceRef: name: "envoy-gateway"}
 				dependsOn: [{name: "envoy-gateway", namespace: "vela-system"}]
 				targetNamespace: "envoy-gateway-system"
 				values: controller: mutatingWebhook?: _|_
 			}
 		}] @exact()
 	}
+	// Agent Router goes before Envoy Gateway on disable.
+	expect: application: spec: policies: [{name: "envoy-gateway-gc-order", properties: order: "dependency"}] @contains()
 }
 
 // Argo CD renders charts without Helm's lookup, so the chart would make a new webhook CA and new seeds at every sync.
@@ -260,7 +266,7 @@ _agentRouterCrate: properties: objects: [{
 	addon: ".."
 	parameter: {aiGateway: true, installWith: "argo"}
 	expect: {
-		components: "envoy-gateway": properties: objects: [_, {
+		components: "agent-router": properties: objects: [{
 			kind: "Application"
 			metadata: name: "agent-router"
 			spec: source: helm: values: =~"certManager:\n      enable: true\n" & =~"existingSecret: agent-router-file-id-seed\n" & =~"existingSecret: agent-router-mcp-session-seed\n"
