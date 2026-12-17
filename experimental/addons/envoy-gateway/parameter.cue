@@ -349,7 +349,7 @@ values?: {...}
 		// +ui:label=Your Migrations
 		// +ui:advanced
 		attach?: [...string]
-		// +usage=Image that runs the migrations, such as a mirror's copy of ghcr.io/kubevela/addon-migrate
+		// +usage=Image that runs the migrations and guards, such as a mirror's copy of ghcr.io/kubevela/addon-migrate
 		// +ui:label=Image
 		// +ui:advanced
 		image?: string
