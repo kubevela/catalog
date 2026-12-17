@@ -111,11 +111,12 @@ import "vela/test"
 	expect: error:          =~#"releaseName names one release, and this addon installs 2 charts \(demo-crds, demo\): leave it unset"#
 }
 
-"installs with Flux as one repository and a HelmRelease per chart, each waiting for the one before and keeping its CRDs": test.#AddonRender & {
+"installs with Flux as a component per chart, the repository with the first, each waiting for the one before and keeping its CRDs": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "flux"
-	expect: components: demo: {
-		type: "k8s-objects"
+	expect: components: "demo-crds": {
+		type:       "k8s-objects"
+		dependsOn?: _|_
 		properties: objects: [{
 			kind: "HelmRepository"
 			metadata: {name: "demo", namespace: "vela-system"}
@@ -134,7 +135,12 @@ import "vela/test"
 					patch: =~"helm.sh/resource-policy: keep"
 				}]}]
 			}
-		}, {
+		}] @exact()
+	}
+	expect: components: demo: {
+		type: "k8s-objects"
+		dependsOn: ["demo-crds"] @exact()
+		properties: objects: [{
 			kind: "HelmRelease"
 			metadata: {name: "demo", namespace: "vela-system"}
 			spec: {
@@ -147,27 +153,31 @@ import "vela/test"
 					patch: =~"helm.sh/resource-policy: keep"
 				}]}]
 			}
-		}]
+		}] @exact()
 	}
 }
 
 "keepCRDs false leaves every Flux chart without the keep post-renderer": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "flux", keepCRDs: false}
-	expect: components: demo: properties: objects: [_, {
-		metadata: name:       "demo-crds"
-		spec: postRenderers?: _|_
-	}, {
-		metadata: name:       "demo"
-		spec: postRenderers?: _|_
-	}]
+	expect: components: {
+		"demo-crds": properties: objects: [_, {
+			metadata: name:       "demo-crds"
+			spec: postRenderers?: _|_
+		}]
+		demo: properties: objects: [{
+			metadata: name:       "demo"
+			spec: postRenderers?: _|_
+		}]
+	}
 }
 
 "installs with Argo CD as an Application per chart, each with the finalizer, the next retrying until they exist": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "argo", values: demo: replicaCount: 2}
-	expect: components: demo: {
-		type: "k8s-objects"
+	expect: components: "demo-crds": {
+		type:       "k8s-objects"
+		dependsOn?: _|_
 		properties: objects: [{
 			kind: "Application"
 			metadata: {
@@ -179,7 +189,12 @@ import "vela/test"
 				source: {chart: "demo-crds", targetRevision: "1.2.0", helm: {releaseName: "demo-crds", values: "{}\n"}}
 				syncPolicy: retry?: _|_
 			}
-		}, {
+		}] @exact()
+	}
+	expect: components: demo: {
+		type: "k8s-objects"
+		dependsOn: ["demo-crds"] @exact()
+		properties: objects: [{
 			kind: "Application"
 			metadata: {
 				name: "demo"
@@ -189,7 +204,7 @@ import "vela/test"
 				source: {chart: "demo", helm: {releaseName: "demo", values: "replicaCount: 2\n"}}
 				syncPolicy: retry: {limit: -1, backoff: {duration: "10s", factor: 2, maxDuration: "3m"}}
 			}
-		}]
+		}] @exact()
 	}
 }
 
@@ -197,11 +212,12 @@ import "vela/test"
 "on Argo CD, a chart's ignoreDifferences go on its Application alone, which a sync then respects": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "argo"
-	expect: components: demo: properties: objects: [{
+	expect: components: "demo-crds": properties: objects: [{
 		metadata: name: "demo-crds"
 		spec: ignoreDifferences?: _|_
 		spec: syncPolicy: syncOptions: ["CreateNamespace=true", "ServerSideApply=true"] @exact()
-	}, {
+	}]
+	expect: components: demo: properties: objects: [{
 		metadata: name: "demo"
 		spec: ignoreDifferences: [{
 			group: "admissionregistration.k8s.io"
@@ -223,15 +239,18 @@ import "vela/test"
 "on Argo CD a CRDs chart keeps the finalizer, with keepCRDs or without": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "argo", keepCRDs: false}
-	expect: components: demo: properties: objects: [{
+	expect: components: "demo-crds": properties: objects: [{
 		metadata: {name: "demo-crds", finalizers: ["resources-finalizer.argocd.argoproj.io"]}
-	}, _]
+	}]
 }
 
 "one version range reaches every chart": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "flux", version: "^1.2"}
-	expect: components: demo: properties: objects: [_, {spec: chart: spec: version: "^1.2"}, {spec: chart: spec: version: "^1.2"}]
+	expect: components: {
+		"demo-crds": properties: objects: [_, {spec: chart: spec: version: "^1.2"}]
+		demo: properties: objects: [{spec: chart: spec: version: "^1.2"}]
+	}
 }
 
 "the shared version checks still run once": test.#AddonRender & {
@@ -326,25 +345,31 @@ import "vela/test"
 "Flux keeps an OCI repository and the chart names apart": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "flux", chart: repoURL: "oci://registry.example.com/charts"}
-	expect: components: demo: properties: objects: [{
-		spec: {url: "oci://registry.example.com/charts", type: "oci"}
-	}, {spec: chart: spec: chart: "demo-crds"}, {spec: chart: spec: chart: "demo"}]
+	expect: components: {
+		"demo-crds": properties: objects: [{
+			spec: {url: "oci://registry.example.com/charts", type: "oci"}
+		}, {spec: chart: spec: chart: "demo-crds"}]
+		demo: properties: objects: [{spec: chart: spec: chart: "demo"}]
+	}
 }
 
 "Argo CD reads each OCI chart as one reference, at the chart's root": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "argo", chart: repoURL: "oci://registry.example.com/charts/"}
-	expect: components: demo: properties: objects: [{
-		spec: source: {repoURL: "oci://registry.example.com/charts/demo-crds", path: ".", chart?: _|_, targetRevision: "1.2.0"}
-	}, {spec: source: {repoURL: "oci://registry.example.com/charts/demo", path: ".", chart?: _|_, targetRevision: "1.2.0"}}]
+	expect: components: {
+		"demo-crds": properties: objects: [{
+			spec: source: {repoURL: "oci://registry.example.com/charts/demo-crds", path: ".", chart?: _|_, targetRevision: "1.2.0"}
+		}]
+		demo: properties: objects: [{spec: source: {repoURL: "oci://registry.example.com/charts/demo", path: ".", chart?: _|_, targetRevision: "1.2.0"}}]
+	}
 }
 
 "Argo CD keeps an HTTP repository and the chart name apart": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "argo"
-	expect: components: demo: properties: objects: [{
+	expect: components: "demo-crds": properties: objects: [{
 		spec: source: {repoURL: "https://charts.example.com", chart: "demo-crds", path?: _|_}
-	}, _]
+	}]
 }
 
 "skipCRDs installs that chart without its crds/ with the vela installer, and only that chart": test.#AddonRender & {
@@ -360,25 +385,31 @@ import "vela/test"
 "skipCRDs has Flux skip that chart's CRDs on install and upgrade": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "flux", extra: true}
-	expect: components: demo: properties: objects: [_, {
-		metadata: name: "demo-crds"
-		spec: {install: crds: "CreateReplace", upgrade: crds: "CreateReplace"}
-	}, _, {
-		metadata: name: "demo-extra"
-		spec: {install: crds: "Skip", upgrade: crds: "Skip"}
-	}]
+	expect: components: {
+		"demo-crds": properties: objects: [_, {
+			metadata: name: "demo-crds"
+			spec: {install: crds: "CreateReplace", upgrade: crds: "CreateReplace"}
+		}]
+		"demo-extra": properties: objects: [{
+			metadata: name: "demo-extra"
+			spec: {install: crds: "Skip", upgrade: crds: "Skip"}
+		}]
+	}
 }
 
 "skipCRDs has Argo CD skip that chart's CRDs": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "argo", extra: true}
-	expect: components: demo: properties: objects: [{
-		metadata: name: "demo-crds"
-		spec: source: helm: skipCrds?: _|_
-	}, _, {
-		metadata: name: "demo-extra"
-		spec: source: helm: skipCrds: true
-	}]
+	expect: components: {
+		"demo-crds": properties: objects: [{
+			metadata: name: "demo-crds"
+			spec: source: helm: skipCrds?: _|_
+		}]
+		"demo-extra": properties: objects: [{
+			metadata: name: "demo-extra"
+			spec: source: helm: skipCrds: true
+		}]
+	}
 }
 
 // Both names are pinned: a change to the Job's spec moves both, and they must still differ.
@@ -406,16 +437,17 @@ import "vela/test"
 
 // Leaving vela, the clean-up deletes the new installer's own HelmRepository and HelmReleases by name, and lets go of
 // everything else the helmchart components applied, a chart's own HelmReleases included.
-"switching from vela to flux deletes only the installer's own objects in the component named for a chart": test.#AddonRender & {
+"switching from vela to flux deletes only the installer's own objects in the components named for the charts": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "1.0.0"
 	previousParameters: installWith: "vela"
 	parameter: installWith:          "flux"
 	expect: application: spec: policies: [{
-		name: "demo-let-go"
+		name: "demo-gc-order"
+		properties: order: "dependency"
 		properties: rules: [
-			{@exact(), selector: {componentNames: ["demo"], resourceTypes: ["HelmRepository"], resourceNames: ["demo"]} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
-			{@exact(), selector: {componentNames: ["demo"], resourceTypes: ["HelmRelease"], resourceNames: ["demo-crds", "demo"]} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
+			{@exact(), selector: {componentNames: ["demo-crds", "demo"], resourceTypes: ["HelmRepository"], resourceNames: ["demo"]} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
+			{@exact(), selector: {componentNames: ["demo-crds", "demo"], resourceTypes: ["HelmRelease"], resourceNames: ["demo-crds", "demo"]} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
 			// The vela installer's record of each release, which nothing else reads and would block its next install.
 			{@exact(), selector: {componentNames: ["demo-crds", "demo"], resourceTypes: ["ConfigMap"], resourceNames: ["demo-crds-helm-release", "demo-helm-release"]} @exact(), strategy: "onAppUpdate", propagation: "cascading"},
 			{@exact(), selector: {componentNames: ["demo-crds", "demo"]} @exact(), strategy: "onAppUpdate", propagation: "orphan"},
@@ -435,19 +467,27 @@ import "vela/test"
 "a chart's own version reaches its HelmRelease alone, with Flux": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "flux", extra: true, extraVersion: "0.4.0"}
-	expect: components: demo: properties: objects: [_, {spec: chart: spec: version: "1.2.0"}, {spec: chart: spec: version: "1.2.0"}, {
-		metadata: name: "demo-extra"
-		spec: chart: spec: version: "0.4.0"
-	}]
+	expect: components: {
+		"demo-crds": properties: objects: [_, {spec: chart: spec: version: "1.2.0"}]
+		demo: properties: objects: [{spec: chart: spec: version: "1.2.0"}]
+		"demo-extra": properties: objects: [{
+			metadata: name: "demo-extra"
+			spec: chart: spec: version: "0.4.0"
+		}]
+	}
 }
 
 "a chart's own version reaches its Argo CD Application alone": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "argo", extra: true, extraVersion: "0.4.0"}
-	expect: components: demo: properties: objects: [{spec: source: targetRevision: "1.2.0"}, {spec: source: targetRevision: "1.2.0"}, {
-		metadata: name: "demo-extra"
-		spec: source: targetRevision: "0.4.0"
-	}]
+	expect: components: {
+		"demo-crds": properties: objects: [{spec: source: targetRevision: "1.2.0"}]
+		demo: properties: objects: [{spec: source: targetRevision: "1.2.0"}]
+		"demo-extra": properties: objects: [{
+			metadata: name: "demo-extra"
+			spec: source: targetRevision: "0.4.0"
+		}]
+	}
 }
 
 // The record's release is missing until the pre phase passes, and KubeVela fails a step on a healthy component's missing
@@ -507,53 +547,62 @@ import "vela/test"
 	}
 }
 
-"Flux gets a HelmRepository per repository, the other named for its first chart, and each HelmRelease the one it comes from": test.#AddonRender & {
+"Flux gets a HelmRepository per repository, each in the component of the first chart from it, and each HelmRelease the one it comes from": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "flux", extra: true, extraRepo: "oci://registry.example.com/extra"}
-	expect: components: demo: properties: objects: [{
-		kind: "HelmRepository"
-		metadata: {name: "demo", namespace: "vela-system"}
-		spec: {url: "https://charts.example.com", type?: _|_}
-	}, {
-		kind: "HelmRepository"
-		metadata: {name: "demo-extra", namespace: "vela-system"}
-		spec: {url: "oci://registry.example.com/extra", interval: "1h", type: "oci"}
-	}, {
-		metadata: name: "demo-crds"
-		spec: chart: spec: sourceRef: {kind: "HelmRepository", name: "demo", namespace: "vela-system"}
-	}, {
-		metadata: name: "demo"
-		spec: chart: spec: sourceRef: name: "demo"
-	}, {
-		metadata: name: "demo-extra"
-		spec: chart: spec: {chart: "demo-extra", version: "0.3.1", sourceRef: name: "demo-extra"}
-	}] @exact()
+	expect: components: {
+		"demo-crds": properties: objects: [{
+			kind: "HelmRepository"
+			metadata: {name: "demo", namespace: "vela-system"}
+			spec: {url: "https://charts.example.com", type?: _|_}
+		}, {
+			metadata: name: "demo-crds"
+			spec: chart: spec: sourceRef: {kind: "HelmRepository", name: "demo", namespace: "vela-system"}
+		}] @exact()
+		demo: properties: objects: [{
+			metadata: name: "demo"
+			spec: chart: spec: sourceRef: name: "demo"
+		}] @exact()
+		"demo-extra": properties: objects: [{
+			kind: "HelmRepository"
+			metadata: {name: "demo-extra", namespace: "vela-system"}
+			spec: {url: "oci://registry.example.com/extra", interval: "1h", type: "oci"}
+		}, {
+			metadata: name: "demo-extra"
+			spec: chart: spec: {chart: "demo-extra", version: "0.3.1", sourceRef: name: "demo-extra"}
+		}] @exact()
+	}
 }
 
 "Flux keeps one HelmRepository when a chart names the addon's own repository": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "flux", extra: true, extraRepo: "https://charts.example.com"}
-	expect: components: demo: properties: objects: [{kind: "HelmRepository", metadata: name: "demo"}, {kind: "HelmRelease"}, {kind: "HelmRelease"}, {
-		metadata: name: "demo-extra"
-		spec: chart: spec: sourceRef: name: "demo"
-	}] @exact()
+	expect: components: {
+		"demo-crds": properties: objects: [{kind: "HelmRepository", metadata: name: "demo"}, {kind: "HelmRelease"}] @exact()
+		"demo-extra": properties: objects: [{
+			metadata: name: "demo-extra"
+			spec: chart: spec: sourceRef: name: "demo"
+		}] @exact()
+	}
 }
 
 "Argo CD installs a chart from its own repository": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "argo", extra: true, extraRepo: "https://extra.example.com/charts"}
-	expect: components: demo: properties: objects: [{
-		spec: source: repoURL: "https://charts.example.com"
-	}, {spec: source: repoURL: "https://charts.example.com"}, {
-		metadata: name: "demo-extra"
-		spec: source: {repoURL: "https://extra.example.com/charts", chart: "demo-extra", targetRevision: "0.3.1"}
-	}]
+	expect: components: {
+		"demo-crds": properties: objects: [{spec: source: repoURL: "https://charts.example.com"}]
+		demo: properties: objects: [{spec: source: repoURL: "https://charts.example.com"}]
+		"demo-extra": properties: objects: [{
+			metadata: name: "demo-extra"
+			spec: source: {repoURL: "https://extra.example.com/charts", chart: "demo-extra", targetRevision: "0.3.1"}
+		}]
+	}
 }
 
 "Argo CD reads a chart's own OCI repository as one reference": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "argo", extra: true, extraRepo: "oci://registry.example.com/extra/"}
-	expect: components: demo: properties: objects: [_, _, {
+	expect: components: "demo-extra": properties: objects: [{
 		spec: source: {repoURL: "oci://registry.example.com/extra/demo-extra", path: ".", chart?: _|_}
 	}]
 }
@@ -576,7 +625,7 @@ import "vela/test"
 	previousParameters: installWith: "vela"
 	parameter: {installWith: "flux", extra: true, extraRepo: "https://extra.example.com/charts"}
 	expect: application: spec: policies: [{
-		name: "demo-let-go"
+		name: "demo-gc-order"
 		properties: rules: [
 			{selector: {resourceTypes: ["HelmRepository"], resourceNames: ["demo", "demo-extra"] @exact()}},
 			...,
@@ -584,3 +633,30 @@ import "vela/test"
 	}] @contains()
 }
 
+
+for w in ["flux", "argo"] {
+	"on \(w), a chart waiting for another is uninstalled before it, as on the vela installer": test.#AddonRender & {
+		addon: ".."
+		parameter: {installWith: w, extra: true}
+		expect: {
+			components: {
+				"demo-crds": dependsOn?: _|_
+				demo: dependsOn: ["demo-crds"] @exact()
+				"demo-extra": dependsOn: ["demo"] @exact()
+			}
+			application: spec: policies: [{
+				name: "demo-gc-order"
+				type: "garbage-collect"
+				properties: {order: "dependency"} @exact()
+			}] @contains()
+		}
+	}
+}
+
+for w in ["flux", "argo"] {
+	"on \(w), every chart is a component of its own, named for the chart, in the charts' order": test.#AddonRender & {
+		addon: ".."
+		parameter: {installWith: w, extra: true}
+		expect: application: spec: components: [{name: "demo-crds"}, {name: "demo"}, {name: "demo-extra"}, ...]
+	}
+}

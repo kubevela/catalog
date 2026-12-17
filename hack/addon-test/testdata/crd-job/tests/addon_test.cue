@@ -287,3 +287,22 @@ for w in ["vela", "flux", "argo"] {
 		}
 	}
 }
+
+for w in ["flux", "argo"] {
+	"two charts on \(w): a component per chart, each waiting for the Job, the first for chartsAfter too, the next for the first": test.#AddonRender & {
+		addon: ".."
+		parameter: {owner: true, twoCharts: true, installWith: w}
+		expect: {
+			components: widget: {
+				type: "k8s-objects"
+				dependsOn: [=~"^widget-crds-[0-9a-f]{10}$", "widget-owner"] @exact()
+			}
+			components: "widget-extras": {
+				type: "k8s-objects"
+				dependsOn: [=~"^widget-crds-[0-9a-f]{10}$", "widget"] @exact()
+				properties: objects: [{metadata: name: "widget-extras"}] @exact()
+			}
+			application: spec: policies: [{name: "widget-gc-order", properties: {order: "dependency"} @exact()}] @contains()
+		}
+	}
+}

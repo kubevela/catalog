@@ -22,7 +22,7 @@ _charts: [{name: "demo-crds", source: "demo-crds", release: "demo-crds"}, {name:
 			// The wait reads each Argo CD Application on the clusters the topology places the charts on.
 			properties: {check: "ready", installWith: "argo", namespace: "demo", charts: _charts, policies: ["deploy-demo"]}
 		}] @exact()
-		policies: [{name: "two-charts-components", type: "override", properties: selector: ["demo", "demo-class"]}] @contains()
+		policies: [{name: "two-charts-components", type: "override", properties: selector: ["demo-crds", "demo", "demo-class"]}] @contains()
 	}
 }
 

@@ -18,8 +18,7 @@ import (
 )
 
 _install: {
-	// name is the component's and the Helm release's; with charts, the Flux or Argo CD component's and the
-	// HelmRepository's.
+	// name is the component's and the Helm release's; with charts, the Flux HelmRepository's.
 	name:      string
 	namespace: string
 	chart: {
@@ -148,6 +147,9 @@ _install: {
 		if c.repoURL != _chart.repoURL
 		if !list.Contains([for x in list.Slice(_charts, 0, i) {x.repoURL}], c.repoURL) {name: c.name, url: c.repoURL}]
 	let RepoName = {for r in _repos {(r.url): r.name}}
+	// RepoHolder names the chart whose Flux component applies each HelmRepository: the first chart from it, else the
+	// first chart.
+	let RepoHolder = {for r in _repos {(r.name): [for c in _charts if c.repoURL == r.url {c.name}, for c in _charts {c.name}][0]}}
 
 	// Each comparator of a version or range, as Helm's semver reads it: an operator, then a version whose missing or
 	// x parts count as 0. A pre-release counts as its release.
@@ -344,24 +346,25 @@ _install: {
 		properties: selector: [for c in output.spec.components {c.name}]
 	}
 
-	// _installerObjects are the kinds and names of what the Flux or Argo CD component applies.
+	// _installerObjects are the kinds and names of what the Flux or Argo CD components apply.
 	_installerObjects: [
 		if _with == "flux" {kind: "HelmRepository", names: [for r in _repos {r.name}]},
 		if _with == "flux" {kind: "HelmRelease", names: Names},
 		if _with == "argo" {kind: "Application", names: Names},
 	]
 
-	// Waits is what the Flux or Argo CD component waits for.
-	let Waits = [for n in _crds.first {n}, for n in chartsAfter {n}]
+	// Deps are what each chart's component waits for, on every installer: the CRDs Job, the charts it names in after,
+	// and chartsAfter through them. KubeVela's dependency-ordered clean-up deletes them in the reverse order.
+	let Deps = {for c in _charts {(c.name): [for n in _crds.first {n}, if len(c.after) == 0 for n in chartsAfter {n}, for a in c.after {a}]}}
 
-	// Every installer names the release the same, in the target namespace, so a switch of installer hands the running
-	// release over in place (install-handover).
+	// Each chart is a component of its own, named for the chart, on every installer. Every installer names the release
+	// the same, in the target namespace, so a switch of installer hands the running release over in place
+	// (install-handover).
 	components: [
 		for c in _charts if parameter.chartInstall && _with == "vela" {
 			name: c.name
 			type: "helmchart"
-			let D = [for n in _crds.first {n}, if len(c.after) == 0 for n in chartsAfter {n}, for a in c.after {a}]
-			if len(D) > 0 {dependsOn: D}
+			if len(Deps[c.name]) > 0 {dependsOn: Deps[c.name]}
 			properties: {
 				// helmchart reads an OCI chart as one reference in source, and fetches any repoURL as an index.yaml.
 				if c.repoURL =~ "^oci://" {
@@ -380,11 +383,11 @@ _install: {
 				inputs: [{from: releaseFrom, parameterKey: "release.name"}]
 			}
 		},
-		if parameter.chartInstall && _with == "flux" {
-			name: N
+		for c in _charts if parameter.chartInstall && _with == "flux" {
+			name: c.name
 			type: "k8s-objects"
-			if len(Waits) > 0 {dependsOn: Waits}
-			properties: objects: [for r in _repos {
+			if len(Deps[c.name]) > 0 {dependsOn: Deps[c.name]}
+			properties: objects: [for r in _repos if RepoHolder[r.name] == c.name {
 				apiVersion: "source.toolkit.fluxcd.io/v1"
 				kind:       "HelmRepository"
 				metadata: {name: r.name, namespace: "vela-system"}
@@ -393,7 +396,7 @@ _install: {
 					interval: "1h"
 					if r.url =~ "^oci://" {type: "oci"}
 				}
-			}, for c in _charts {
+			}, {
 				apiVersion: "helm.toolkit.fluxcd.io/v2"
 				kind:       "HelmRelease"
 				metadata: {name: c.name, namespace: "vela-system"}
@@ -432,11 +435,11 @@ _install: {
 				}
 			}]
 		},
-		if parameter.chartInstall && _with == "argo" {
-			name: N
+		for c in _charts if parameter.chartInstall && _with == "argo" {
+			name: c.name
 			type: "k8s-objects"
-			if len(Waits) > 0 {dependsOn: Waits}
-			properties: objects: [for c in _charts {
+			if len(Deps[c.name]) > 0 {dependsOn: Deps[c.name]}
+			properties: objects: [{
 				apiVersion: "argoproj.io/v1alpha1"
 				kind:       "Application"
 				metadata: {
@@ -483,7 +486,8 @@ _install: {
 		if parameter.chartInstall && crdJob != _|_ for c in _crds.components {c},
 	]
 	// A chart that waits for another may hold objects only the other's controller can finalize (an operator's own
-	// custom resources), so the vela installer uninstalls the charts in the reverse of their order. Every installer
+	// custom resources), so every installer uninstalls the charts in the reverse of their order: a HelmRelease or an
+	// Argo CD Application stays, Terminating, until Flux or Argo CD has removed what it installed. Every installer
 	// deletes the components in chartsAfter after the charts.
 	let Ordered = len([for c in _charts if len(c.after) > 0 {c}]) > 0 || len(chartsAfter) > 0
 
@@ -503,19 +507,19 @@ _install: {
 				}
 			}
 		},
-		if parameter.chartInstall && _with != "vela" && (len(chartsAfter) > 0 || LetGo) {
-			name: [if len(chartsAfter) > 0 {"\(N)-gc-order"}, "\(N)-let-go"][0]
+		if parameter.chartInstall && _with != "vela" && (Ordered || LetGo) {
+			name: [if Ordered {"\(N)-gc-order"}, "\(N)-let-go"][0]
 			type: "garbage-collect"
 			properties: {
-				if len(chartsAfter) > 0 {order: "dependency"}
+				if Ordered {order: "dependency"}
 
 				// Leaving vela, the clean-up takes KubeVela's marks off the helmchart components' objects and leaves them
 				// running for the new installer, a chart's own HelmReleases and Applications among them. The rules ahead
 				// of it keep the new installer's own objects deleted as usual, should the addon be disabled before its
-				// next upgrade: their component can have a chart's name, so they are named.
+				// next upgrade: their components have the charts' names, so they are named.
 				if LetGo {
 					rules: [for k in _installerObjects {
-						selector: {componentNames: [N], resourceTypes: [k.kind], resourceNames: k.names}
+						selector: {componentNames: Names, resourceTypes: [k.kind], resourceNames: k.names}
 						strategy:    "onAppUpdate"
 						propagation: "cascading"
 					}, {
