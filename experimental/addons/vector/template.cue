@@ -478,8 +478,7 @@ _handover: {
 	let Spec = {
 		type: "task"
 		dependsOn: [
-			if parameter.installWith == "vela" for n in Joining {"vector-\(n)"},
-			if parameter.installWith != "vela" {"vector"},
+			for n in Joining {"vector-\(n)"},
 			"vector-handover-access",
 		]
 		properties: {

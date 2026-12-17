@@ -273,6 +273,23 @@ _archive: {name: "archive", type: "s3", bucket: "acme-logs", region: "eu-west-1"
 	}
 }
 
+for w in ["flux", "argo"] {
+	"on \(w), the handover waits for the joining namespace's own agent, a component of its own": test.#AddonRender & {
+		addon: ".."
+		parameter: {installWith: w, dedicatedAgents: "team-bank": true}
+		expect: {
+			components: "vector-team-bank": {
+				type: "k8s-objects"
+				properties: objects: [{metadata: name: "vector-team-bank"}] @exact()
+			}
+			application: spec: components: [{
+				name: =~"^vector-handover-[0-9a-f]{10}$"
+				dependsOn: ["vector-team-bank", "vector-handover-access"] @exact()
+			}] @contains()
+		}
+	}
+}
+
 "hands a namespace back to the shared agent, which KubeVela removes the dedicated one after": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "1.0.0"
