@@ -286,7 +286,7 @@ import "vela/test"
 	previousVersion: "0.1.0"
 	expect: application: spec: {
 		components: [{
-			name: =~"^demo-migrate-pre-"
+			name: =~"^migrate-pre-"
 			properties: cmd: [_, _, _, _, _, "-target", "1.2.0", "-repo", "https://charts.example.com", "-chart", "demo", _, _, _, _, _, _]
 		}] @contains()
 	}
@@ -416,14 +416,14 @@ import "vela/test"
 "the pre Job's name hashes its spec, the migrations and the version": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "0.1.0"
-	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, "demo-migrate-pre-cae79be618"]}, ...]
+	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, "migrate-pre-cae79be618"]}, ...]
 }
 
 "a changed migration renames the pre Job, so an upgrade at the same version runs it": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "0.1.0"
 	parameter: fault: "entry"
-	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, "demo-migrate-pre-b94b4a7d27"]}, ...]
+	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, "migrate-pre-b94b4a7d27"]}, ...]
 }
 
 "switching from argo to vela hands each chart's release over, on the clusters the topology places them on": test.#AddonRender & {
@@ -497,10 +497,10 @@ import "vela/test"
 	previousVersion: "0.1.0"
 	expect: application: spec: {
 		components: [{
-			name: =~"^demo-migrate-pre-[0-9a-f]{10}$"
+			name: =~"^migrate-pre-[0-9a-f]{10}$"
 			dependsOn: ["demo-migrate-access", "demo-migrations"] @exact()
 		}] @contains()
-		policies: [{name: "demo-migrate-pre", properties: selector: ["demo-migrate-access", "demo-migrations", =~"^demo-migrate-pre-"] @exact()}] @contains()
+		policies: [{name: "demo-migrate-pre", properties: selector: ["demo-migrate-access", "demo-migrations", =~"^migrate-pre-"] @exact()}] @contains()
 		workflow: steps: [{name: "migrate-record", type: "two-charts-install-check", properties: {check: "record", installWith: "vela", namespace: "demo", charts: [], record: "demo-migrate", policies: ["deploy-demo"]} @exact()}] @contains()
 	}
 }
@@ -511,10 +511,10 @@ import "vela/test"
 	parameter: migration: attach: ["mine"]
 	expect: application: spec: {
 		components: [{
-			name: =~"^demo-migrate-pre-[0-9a-f]{10}$"
+			name: =~"^migrate-pre-[0-9a-f]{10}$"
 			dependsOn: ["demo-migrate-access", "demo-migrations", "demo-migrate"] @exact()
 		}, {name: "demo-migrate", properties: objects: [{data: release: "demo"}]}] @contains()
-		policies: [{name: "demo-migrate-pre", properties: selector: ["demo-migrate-access", "demo-migrations", "demo-migrate", =~"^demo-migrate-pre-"] @exact()}] @contains()
+		policies: [{name: "demo-migrate-pre", properties: selector: ["demo-migrate-access", "demo-migrations", "demo-migrate", =~"^migrate-pre-"] @exact()}] @contains()
 		workflow: steps: [{name: "migrate-record"}] @contains() @not()
 	}
 }

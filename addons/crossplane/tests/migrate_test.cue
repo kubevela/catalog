@@ -105,7 +105,7 @@ _from001: {
 	parameter: {version: "^2", migration: attach: ["team-a"]}
 	expect: application: spec: {
 		components: [{
-			name: =~"^crossplane-migrate-pre-[0-9a-f]{10}$"
+			name: =~"^migrate-pre-[0-9a-f]{10}$"
 			type: "task"
 			properties: {
 				image: "ghcr.io/kubevela/addon-migrate:latest"
@@ -117,7 +117,7 @@ _from001: {
 			}
 			traits: [{type: "service-account", properties: name: "crossplane-migrate"}, {type: "json-patch"}]
 		}, {
-			name: =~"^crossplane-migrate-post-[0-9a-f]{10}$"
+			name: =~"^migrate-post-[0-9a-f]{10}$"
 			properties: cmd: [_, _, _, _, "post", ...]
 		}] @contains()
 	}
@@ -133,7 +133,7 @@ _from001: {
 	}
 	expect: application: spec: {
 		components: [{
-			name: =~"^crossplane-migrate-pre-"
+			name: =~"^migrate-pre-"
 			properties: cmd: [_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, #"{"release":"vela-system-crossplane"}"#]
 		}] @contains()
 	}
@@ -155,7 +155,7 @@ _from001: {
 	}
 	expect: application: spec: {
 		components: [{
-			name: =~"^crossplane-migrate-pre-"
+			name: =~"^migrate-pre-"
 			properties: {
 				image: "registry.example.com/addon-migrate:latest"
 				cmd: [_, _, _, _, _, _, _, _, _, _, _, "-params", #"{"enabled":true,"attach":["team-a"],"takeover-001":false}"#, _, _, _, _]
@@ -182,7 +182,7 @@ _from001: {
 
 "a Job runs as non-root, retrying in its own pod": _from001 & test.#AddonRender & {
 	expect: application: spec: components: [{
-		name: =~"^crossplane-migrate-pre-"
+		name: =~"^migrate-pre-"
 		properties: restart: "OnFailure"
 		traits: [_, {properties: operations: [
 			{path: "/spec/backoffLimit"},

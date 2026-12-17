@@ -138,7 +138,9 @@ _migrate: {
 			}]
 		}
 		// A Job's pod template can't change, so any change to the Job, the addon's migrations or its version is a new Job.
-		name: "\(A)-migrate-\(phase)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal({s: spec, e: entries, v: context.metadata.version}))), 0, 10))"
+		// KubeVela names it addon-<addon>-<component>, and its pods carry that as a label, 63 bytes at most: the
+		// Application's name says which addon, so the component's doesn't.
+		name: "migrate-\(phase)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal({s: spec, e: entries, v: context.metadata.version}))), 0, 10))"
 		let N = name
 		component: spec & {
 			"name": N

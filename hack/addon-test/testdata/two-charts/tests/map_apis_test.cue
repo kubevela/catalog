@@ -37,7 +37,7 @@ _mapping: {
 				] @exact()
 			}] @exact()
 		}] @contains()
-		policies: [{name: "demo-migrate-pre", properties: selector: [_, _, =~"^demo-migrate-pre-", "demo-map-apis-access", =~"^demo-map-apis-[0-9a-f]{10}$"] @exact()}] @contains()
+		policies: [{name: "demo-migrate-pre", properties: selector: [_, _, =~"^migrate-pre-", "demo-map-apis-access", =~"^demo-map-apis-[0-9a-f]{10}$"] @exact()}] @contains()
 	}
 }
 

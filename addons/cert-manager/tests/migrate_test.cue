@@ -142,7 +142,7 @@ _from2x: {
 	parameter: migration: "takeover-2x": false
 	expect: application: spec: {
 		components: [{
-			name: =~"^cert-manager-migrate-pre-"
+			name: =~"^migrate-pre-"
 			properties: cmd: [_, _, _, _, _, _, _, _, _, _, _, "-params", =~#""takeover-2x":false"#, _, _, _, _]
 		}] @contains()
 	}
@@ -152,7 +152,7 @@ _from2x: {
 	parameter: namespace: "certs"
 	expect: application: spec: {
 		components: [{
-			name: =~"^cert-manager-migrate-pre-"
+			name: =~"^migrate-pre-"
 			properties: cmd: [_, _, _, _, _, _, "v1.21.3", _, _, _, _, _, _, "-context", =~#""namespace":"certs""#, _, _]
 		}] @contains()
 	}
@@ -179,7 +179,7 @@ _from2x: {
 		}
 		application: spec: policies: [{
 			name: "cert-manager-migrate-pre"
-			properties: selector: ["cert-manager-migrate-access", "cert-manager-migrations", "cert-manager-migrate", =~"^cert-manager-migrate-pre-"]
+			properties: selector: ["cert-manager-migrate-access", "cert-manager-migrations", "cert-manager-migrate", =~"^migrate-pre-"]
 		}] @contains()
 		application: spec: policies: [{type: =~"^(read-only|apply-once)$"}] @contains() @not()
 	}
