@@ -17,8 +17,10 @@ limitations under the License.
 // migrate runs one phase of an addon's migrations on the cluster it runs in: the guards and migrations from the
 // addon's <addon>-migrations ConfigMap and any attached ones, for the move from the version that runs to the target,
 // as one workflow executed in process. It prints the plan and any refusal, and exits 0 only when the phase succeeded.
+// The guard phase runs only the guards marked for it, on every install, and writes nothing.
 //
 //	migrate -addon crossplane -phase pre -target 2.0.8 [-params '{"enabled": true}'] [-context '{...}'] [-defaults '{"release": "crossplane"}']
+//	migrate -addon node-exporter -phase guard -namespace o11y-system [-context '{...}']
 package main
 
 import (
@@ -40,7 +42,7 @@ func main() {
 	o := migrate.Options{Out: os.Stdout}
 	var phase, params, extra, defaults string
 	flag.StringVar(&o.Addon, "addon", "", "the addon (required)")
-	flag.StringVar(&phase, "phase", "", "pre or post (required)")
+	flag.StringVar(&phase, "phase", "", "pre, post or guard (required)")
 	flag.StringVar(&o.Target, "target", "", "the version being installed, or a range (required)")
 	flag.StringVar(&o.Repo, "repo", "", "the chart repository, to resolve a target that is a range")
 	flag.StringVar(&o.Chart, "chart", "", "the chart, to resolve a target that is a range")
@@ -51,8 +53,9 @@ func main() {
 	flag.DurationVar(&o.Timeout, "timeout", migrate.DefaultTimeout, "give up after this long, retries included")
 	flag.Parse()
 	o.Phase = migrate.Phase(phase)
-	if o.Addon == "" || o.Target == "" || (o.Phase != migrate.PhasePre && o.Phase != migrate.PhasePost) {
-		fmt.Fprintln(os.Stderr, "migrate: -addon, -target and -phase pre|post are required")
+	guard := o.Phase == migrate.PhaseGuard
+	if o.Addon == "" || (o.Target == "" && !guard) || (o.Phase != migrate.PhasePre && o.Phase != migrate.PhasePost && !guard) {
+		fmt.Fprintln(os.Stderr, "migrate: -addon, -phase pre|post|guard and, but for guard, -target are required")
 		os.Exit(2)
 	}
 	if err := json.Unmarshal([]byte(params), &o.Params); err != nil {

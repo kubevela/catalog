@@ -1165,3 +1165,46 @@ _kept: {apiVersion: "v1", kind: "Secret", metadata: namespace: "demo"}
 		resources: [_kept & {metadata: name: "sh.helm.release.v1.demo.v1"}, _kept & {metadata: name: "sh.helm.release.v1.demo-crds.v4"}]
 	}
 }
+
+_remove: _check & {parameter: {check: "remove", installWith: "vela", objects: *[
+	{apiVersion: "v1", kind: "ServiceAccount", name: "two-charts-guard", namespace: "guard-test"},
+	{apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", name: "two-charts-guard"},
+] | [...{...}]}}
+
+"remove deletes the objects named, namespaced and cluster-scoped": test.#WorkflowStepExec & _remove & {
+	resources: [
+		{apiVersion: "v1", kind: "Namespace", metadata: name: "guard-test"},
+		{apiVersion: "v1", kind: "ServiceAccount", metadata: {name: "two-charts-guard", namespace: "guard-test"}},
+		{apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", metadata: name: "two-charts-guard", rules: []},
+	]
+	expect: {
+		phase: "succeeded"
+		checks: {
+			sa: {
+				call: kube.#Read & {$params: value: {apiVersion: "v1", kind: "ServiceAccount", metadata: {name: "two-charts-guard", namespace: "guard-test"}}}
+				returns: err: =~"not found"
+			}
+			role: {
+				call: kube.#Read & {$params: value: {apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", metadata: name: "two-charts-guard"}}
+				returns: err: =~"not found"
+			}
+		}
+	}
+}
+
+"remove passes over objects already gone": test.#WorkflowStepExec & _remove & {
+	expect: phase: "succeeded"
+}
+
+"remove deletes on every cluster the topology places the addon on": test.#WorkflowStepExec & _remove & {
+	parameter: {policies: ["deploy-two-charts"], objects: [{apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", name: "two-charts-guard"}]}
+	mocks: {
+		"vela/multicluster": "#GetPlacementsFromTopologyPolicies": {$returns: placements: [{cluster: "local"}, {cluster: "spoke-eu"}]}
+		"vela/kube": "#Delete": [{$params: cluster: "spoke-eu", $returns: err: "connection refused"}, {$params: cluster: ""}]
+	}
+	expect: {
+		phase:   "failed"
+		message: "removing spoke-eu/ClusterRole/two-charts-guard: connection refused"
+		calls: "vela/kube": "#Delete": [{$params: cluster: ""}, {$params: cluster: "spoke-eu"}] @contains()
+	}
+}

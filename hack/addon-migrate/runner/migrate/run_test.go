@@ -147,10 +147,10 @@ func TestRun(t *testing.T) {
 		r.Equal(map[string]string{"move": "1.20.15>2.0.8"}, cm(t, cli, "touched"))
 	})
 
-	t.Run("a phase other than pre or post is refused before anything runs", func(t *testing.T) {
+	t.Run("a phase other than pre, post or guard is refused before anything runs", func(t *testing.T) {
 		r := require.New(t)
 		cli := setup(t, map[string]string{"move": touch("migration", "pre", "")}, map[string]string{"chartVersion": "1.20.15"})
-		r.EqualError(Run(ctx, cli, options("later", "2.0.8")), `phase "later": want pre or post`)
+		r.EqualError(Run(ctx, cli, options("later", "2.0.8")), `phase "later": want pre, post or guard`)
 		r.Empty(cm(t, cli, "touched"))
 		r.Empty(record(t, cli).Pending)
 	})
@@ -487,4 +487,58 @@ func keys[V any](m map[string]V) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// A guard of the guard phase refusing while ConfigMap vela-system/taken exists.
+const refuseTaken = `kind: guard
+phase: guard
+description: refuses while something takes the place
+template: |
+  import (
+  	"vela/builtin"
+  	"vela/kube"
+  )
+  parameter: {}
+  r: kube.#Read & {$params: value: {apiVersion: "v1", kind: "ConfigMap", metadata: {name: "taken", namespace: "vela-system"}}}
+  if r.$returns != _|_ if r.$returns.err == _|_ {
+  	stop: builtin.#Fail & {$params: message: "\(context.addon): taken, in \(context.namespace)"}
+  }
+`
+
+func TestGuardPhase(t *testing.T) {
+	data := map[string]string{"taken": refuseTaken, "refuse-2": refuseOn2, "move": touch("migration", "pre", "")}
+	guardOptions := func() Options {
+		o := options(PhaseGuard, "")
+		o.Context = map[string]interface{}{"namespace": "o11y-system"}
+		return o
+	}
+
+	t.Run("runs its guards alone, with no record and no target, and writes nothing", func(t *testing.T) {
+		r := require.New(t)
+		cli := fakeClient(migrations("crossplane-migrations", "crossplane", Format, data),
+			&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "touched", Namespace: "vela-system"}})
+		singleton.KubeClient.Set(cli)
+		o := guardOptions()
+		r.NoError(Run(context.Background(), cli, o))
+		r.Equal("crossplane guard: taken\n", o.Out.(*bytes.Buffer).String())
+		r.Empty(cm(t, cli, "touched"))
+		err := cli.Get(context.Background(), client.ObjectKey{Namespace: "vela-system", Name: "crossplane-migrate"}, &corev1.ConfigMap{})
+		r.True(kerrors.IsNotFound(err), "the guard phase wrote a record: %v", err)
+	})
+
+	t.Run("a guard's refusal fails it, with the guard's message", func(t *testing.T) {
+		cli := fakeClient(migrations("crossplane-migrations", "crossplane", Format, data),
+			&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "taken", Namespace: "vela-system"}})
+		singleton.KubeClient.Set(cli)
+		require.EqualError(t, Run(context.Background(), cli, guardOptions()), "taken refused: crossplane: taken, in o11y-system")
+	})
+
+	t.Run("the pre phase leaves the guard phase's guards out", func(t *testing.T) {
+		r := require.New(t)
+		cli := setup(t, data, nil)
+		r.NoError(cli.Create(context.Background(), &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "taken", Namespace: "vela-system"}}))
+		o := options(PhasePre, "1.20.15")
+		r.NoError(Run(context.Background(), cli, o))
+		r.Equal("crossplane pre: none to 1.20.15: refuse-2, move\n", o.Out.(*bytes.Buffer).String())
+	})
 }

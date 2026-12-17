@@ -61,6 +61,9 @@ const (
 	PhasePre Phase = "pre"
 	// PhasePost runs after it.
 	PhasePost Phase = "post"
+	// PhaseGuard runs guards alone, on every install and upgrade, ahead of the others: a check of the cluster rather
+	// than of the move, so it reads no record and takes no from or to.
+	PhaseGuard Phase = "guard"
 )
 
 // Entry is one detect, guard or migration: the key it is stored under, and its fields.
@@ -156,8 +159,15 @@ func parseEntry(name, data string) (Entry, error) {
 		if e.Kind != KindMigration {
 			return e, fmt.Errorf("a %s runs in the pre phase only", e.Kind)
 		}
+	case PhaseGuard:
+		if e.Kind != KindGuard {
+			return e, fmt.Errorf("the guard phase runs guards alone, not a %s", e.Kind)
+		}
+		if len(e.From) > 0 || len(e.To) > 0 {
+			return e, fmt.Errorf("a guard in the guard phase runs on every install, so it takes no from or to")
+		}
 	default:
-		return e, fmt.Errorf("phase is %q; want pre or post", e.Phase)
+		return e, fmt.Errorf("phase is %q; want pre, post or guard", e.Phase)
 	}
 	if e.Kind != KindMigration {
 		if e.After != "" {

@@ -62,6 +62,23 @@ _migrate: {
 		image: parameter.migration.image
 	}
 
+	// guard runs the addon's guard-phase guards (phase: guard) on every install, upgrade and parameter change, on each
+	// cluster it deploys to, ahead of everything else it changes: access are the read-only rules they need, granted
+	// cluster-wide only while they run; context is more context for them. An addon that sets its own deploy steps puts
+	// guardSteps first when the runner doesn't run (when it does, the phases start with them).
+	guard?: {
+		access: [...{
+			apiGroups: [...string]
+			resources: [...string]
+			resourceNames?: [...string]
+			verbs: [...("get" | "list" | "watch")]
+		}]
+		context: {...}
+	}
+	guarding: parameter.chartInstall && guard != _|_
+	// before are more steps for the phases to follow, after the guard's.
+	before: *[] | [...{...}]
+
 	// fromEarlier is whether this render upgrades from one of from's versions.
 	fromEarlier: *false | bool
 	// upgrading is whether it upgrades from any earlier version.
@@ -150,6 +167,95 @@ _migrate: {
 	_pre: #Job & {phase: "pre"}
 	_post: #Job & {phase: "post"}
 
+	// The guard's Job, its account and access; removed by guardSteps once it has passed.
+	let GuardName = "\(A)-guard"
+	let GuardAccess = "\(A)-guard-access"
+	_guard: {
+		if guarding {
+			let Spec = {
+				type: "task"
+				dependsOn: [GuardAccess, Entries]
+				properties: {
+					"image": Image
+					restart: "OnFailure"
+					cmd: ["/migrate", "-addon", A, "-phase", "guard", "-context", json.Marshal({
+						namespace:   _install.namespace
+						installWith: parameter.installWith
+						guard.context
+					})]
+				}
+				traits: [{type: "service-account", properties: name: GuardName}, {
+					type: "json-patch"
+					properties: operations: [
+						// A refusal keeps retrying, so the install carries on by itself once what it named is moved.
+						{op: "add", path: "/spec/backoffLimit", value: 1000},
+						{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, seccompProfile: type: "RuntimeDefault"}},
+						{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
+							allowPrivilegeEscalation: false
+							readOnlyRootFilesystem:   true
+							capabilities: drop: ["ALL"]
+						}},
+						// Deleted with no propagation given, a batch/v1 Job leaves its pods; with this it takes them along.
+						{op: "add", path: "/metadata/finalizers", value: ["foregroundDeletion"]},
+					]
+				}]
+			}
+			job: Spec & {name: "guard-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal({s: Spec, e: entries, v: context.metadata.version}))), 0, 10))"}
+			access: {
+				name: GuardAccess
+				type: "k8s-objects"
+				properties: objects: [
+					{apiVersion: "v1", kind: "ServiceAccount", metadata: {name: GuardName, namespace: "vela-system"}},
+					{
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "Role"
+						metadata: {name: GuardName, namespace: "vela-system"}
+						rules: [{apiGroups: [""], resources: ["configmaps"], resourceNames: [Entries], verbs: ["get"]}]
+					},
+					{
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "RoleBinding"
+						metadata: {name: GuardName, namespace: "vela-system"}
+						roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: GuardName}
+						subjects: [{kind: "ServiceAccount", name: GuardName, namespace: "vela-system"}]
+					},
+					{
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "ClusterRole"
+						metadata: name: GuardName
+						rules: guard.access
+					},
+					{
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "ClusterRoleBinding"
+						metadata: name: GuardName
+						roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: GuardName}
+						subjects: [{kind: "ServiceAccount", name: GuardName, namespace: "vela-system"}]
+					},
+				]
+			}
+			// What the clean-up deletes: the Job and every grant, leaving the entries, which grant nothing.
+			removed: [
+				{apiVersion: "batch/v1", kind: "Job", name: "addon-\(context.metadata.name)-\(job.name)", namespace: "vela-system"},
+				for o in access.properties.objects {
+					apiVersion: o.apiVersion
+					kind:       o.kind
+					name:       o.metadata.name
+					if o.metadata.namespace != _|_ {namespace: o.metadata.namespace}
+				},
+			]
+		}
+	}
+	guardSteps: [if guarding {
+		name: "guard"
+		type: "deploy"
+		properties: policies: [topology, "\(A)-guard"]
+	}, if guarding {
+		name: "guard-clean-up"
+		type: "\(context.metadata.name)-install-check"
+		properties: {check: "remove", installWith: parameter.installWith, namespace: _install.namespace, charts: [], objects: _guard.removed, policies: [topology]}
+	}]
+
 	let Release = [if parameter.releaseName != _|_ {parameter.releaseName}, A][0]
 
 	_record: {
@@ -166,7 +272,14 @@ _migrate: {
 		outputs: [{name: "\(A)-release", valueFrom: "output.data.release"}]
 	}
 
-	components: [if record {_record}, if run for c in _runner {c}, if mapping for c in _map.components {c}]
+	components: [
+		if record {_record},
+		if run || guarding {_entries},
+		if run for c in _runner {c},
+		if mapping for c in _map.components {c},
+		if guarding {_guard.access},
+		if guarding {_guard.job},
+	]
 	_runner: [{
 		name: Access
 		type: "k8s-objects"
@@ -211,7 +324,8 @@ _migrate: {
 				subjects: [{kind: "ServiceAccount", name: R, namespace: "vela-system"}]
 			},
 		] {o}]
-	}, {
+	}, _pre.component, _post.component]
+	_entries: {
 		name: Entries
 		type: "k8s-objects"
 		properties: objects: [{
@@ -225,7 +339,7 @@ _migrate: {
 			}
 			data: entries
 		}]
-	}, _pre.component, _post.component]
+	}
 
 	// mapping runs the map Job: on an upgrade from one of from's versions that takes over a release with mapAPIs.
 	mapping: run && fromEarlier && takeover != _|_ && len([if takeover != _|_ for m in takeover.mapAPIs {m}]) > 0
@@ -307,7 +421,22 @@ _migrate: {
 		}
 	}
 
-	policies: [if run for p in _runnerPolicies {p}, if record for p in _recordPolicies {p}]
+	policies: [
+		if run for p in _runnerPolicies {p},
+		if record for p in _recordPolicies {p},
+		if guarding {name: "\(A)-guard", type: "override", properties: selector: [GuardAccess, Entries, _guard.job.name]},
+		if len(_onceRules) > 0 {
+			// One apply-once policy, as KubeVela reads the first. Applied once, the guard isn't put back between installs
+			// once its clean-up has removed it.
+			name: [if seeded {"\(A)-migrate-record"}, "\(A)-guard-once"][0]
+			type: "apply-once"
+			properties: {enable: true, rules: _onceRules}
+		},
+	]
+	_onceRules: [
+		if seeded {{selector: componentNames: [R], strategy: {path: ["data.release"], affect: "always"}}},
+		if guarding {{selector: componentNames: [GuardAccess, _guard.job.name], strategy: {path: ["*"], affect: "always"}}},
+	]
 	_runnerPolicies: [{
 		name: "\(A)-migrate-pre"
 		type: "override"
@@ -321,14 +450,7 @@ _migrate: {
 		type: "override"
 		properties: selector: [_post.name]
 	}]
-	_recordPolicies: [if seeded {
-		name: "\(A)-migrate-record"
-		type: "apply-once"
-		properties: {
-			enable: true
-			rules: [{selector: componentNames: [R], strategy: {path: ["data.release"], affect: "always"}}]
-		}
-	}, {
+	_recordPolicies: [{
 		// Deleting a Job orphans its pods unless told otherwise. By type, not name: the Job being replaced is an earlier
 		// revision's, under a name this one no longer has.
 		name: "\(A)-migrate-clean-up"
@@ -385,7 +507,7 @@ _migrate: {
 		"""#
 
 	steps: [if run for s in _install.steps {s}]
-	_steps: [if !seeded {
+	_steps: [for s in guardSteps {s}, for s in before {s}, if !seeded {
 		name: "migrate-record"
 		type: "\(context.metadata.name)-install-check"
 		properties: {check: "record", installWith: parameter.installWith, namespace: _install.namespace, charts: [], record: R, policies: [topology]}

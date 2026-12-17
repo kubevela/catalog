@@ -73,8 +73,8 @@ const detectOutput = "version"
 // its WorkflowRuns exist only in this process, and the storage mode is set back as it was once the last Run under way
 // returns.
 func Run(ctx context.Context, cli client.Client, o Options) error {
-	if o.Phase != PhasePre && o.Phase != PhasePost {
-		return fmt.Errorf("phase %q: want pre or post", o.Phase)
+	if o.Phase != PhasePre && o.Phase != PhasePost && o.Phase != PhaseGuard {
+		return fmt.Errorf("phase %q: want pre, post or guard", o.Phase)
 	}
 	if o.Out == nil {
 		o.Out = io.Discard
@@ -85,6 +85,9 @@ func Run(ctx context.Context, cli client.Client, o Options) error {
 	defer keepInMemory()()
 	ctx, cancel := context.WithTimeout(providertypes.WithKubeClient(ctx, cli), o.Timeout)
 	defer cancel()
+	if o.Phase == PhaseGuard {
+		return o.guard(ctx, cli)
+	}
 
 	for k := range o.Defaults {
 		if owned(k) {
@@ -174,6 +177,25 @@ func Run(ctx context.Context, cli client.Client, o Options) error {
 		return err
 	}
 	return writeDefaults(ctx, cli, o.Namespace, recordName, o.Defaults)
+}
+
+// guard runs the guard phase's guards. It reads no record and detects nothing, as it runs on a first install too, and
+// with an account that may only read, it writes nothing either.
+func (o Options) guard(ctx context.Context, cli client.Client) error {
+	entries, err := Load(ctx, cli, o.Namespace, o.Addon, nil)
+	if err != nil {
+		return err
+	}
+	plan, err := Plan(entries, Selection{Phase: PhaseGuard})
+	if err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(o.Out, "%s %s: %s\n", o.Addon, o.Phase, orNone(describe(plan)))
+	if len(plan) == 0 {
+		return nil
+	}
+	_, err = o.execute(ctx, cli, fmt.Sprintf("%s-migrate-%s", o.Addon, o.Phase), plan, nil, "", names(plan))
+	return err
 }
 
 // inMemory counts the Runs under way, as the storage mode is one setting for the whole process.
