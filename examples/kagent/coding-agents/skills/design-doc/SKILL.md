@@ -15,21 +15,25 @@ images. Diagrams are plain text inside `<pre class="diagram">`.
 
 ## Steps
 
-1. **Gather the facts.** Clone the repo and read its README, docs, ADRs, tests and
-   `git log`. Every number carries its date or commit, and every claim says whether it
-   was verified (you ran it or read it in code) or only expected. Done when each figure
-   on the page can be traced to a file, a commit or a command you ran.
+1. **Gather the facts.** Clone the repo (or use the clone you already have) and read
+   its README, docs, ADRs, tests and `git log`. Every number carries its date or
+   commit, and every claim says whether it was verified (you ran it or read it in code)
+   or only expected. Done when each figure on the page can be traced to a file, a
+   commit or a command you ran.
 2. **Choose the tabs.** Overview first and History last, always. Between them, as few
    content tabs as the topic needs: Design and Operations for a single service. Done
    when no tab has fewer than two sections.
 3. **Fill the shell.** Copy `template.html` to `docs/design/<slug>.html` in the clone,
    where `<slug>` is the topic in lower-case words joined by `-`. Replace every
-   `{{...}}`; delete example rows and sections that have nothing to say. A tab is a
+   `{{...}}`; text taken from the repository (names, code, logs, diagrams) is escaped,
+   `&`, `<` and `>` written `&amp;`, `&lt;` and `&gt;`, and `"` as `&quot;` inside an
+   attribute. Delete example rows and sections that have nothing to say. A tab is a
    `<button class="tab" data-tab="x">` plus a `<div class="panel" id="tab-x">`; the
    script reads the tabs from the page, so adding or removing one needs no script
    change. Done when `grep -c '{{' docs/design/<slug>.html` prints 0, each `data-tab`
-   has a matching `id="tab-…"`, and `grep -cE '(src|href)="https?://' ` finds only
-   links the reader clicks (`<a href>`), never a loaded resource.
+   has a matching `id="tab-…"`, and `grep -nE '(src|href)="https?://' docs/design/<slug>.html`
+   lists only links the reader clicks (`<a href>`), never a loaded resource. The
+   template's Content-Security-Policy blocks loaded resources anyway; keep it.
 4. **Hand it over** as the system prompt says for the current mode.
 
 ## What goes where
