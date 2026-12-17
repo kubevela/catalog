@@ -89,6 +89,15 @@ def build(folder: Path) -> tuple[bytes, bytes, bytes]:
     return layer, config, manifest
 
 
+def error_codes(error: urllib.error.HTTPError) -> str:
+    """The codes of an OCI error body, such as DENIED or NAME_UNKNOWN; never the raw body."""
+    try:
+        errors = json.loads(error.read(65536)).get("errors") or []
+        return " ".join(str(e.get("code")) for e in errors if isinstance(e, dict) and re.fullmatch(r"[A-Z_]+", str(e.get("code"))))
+    except (ValueError, AttributeError, OSError):
+        return ""
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     """urllib would repeat the Authorization header on a redirect to any host."""
 
@@ -107,6 +116,8 @@ class Registry:
         self.repository = repository
         password = os.environ.get("SKILL_REGISTRY_PASSWORD")
         user = os.environ.get("SKILL_REGISTRY_USER", "")
+        if password and urllib.parse.urlsplit(self.base).scheme != "https":
+            raise SystemExit(f"refusing to send registry credentials to {self.base}: not https")
         self.basic = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode() if password else None
         self.auth = self.basic
 
@@ -132,7 +143,8 @@ class Registry:
                 if method == "HEAD" and 300 <= e.code < 400:
                     return e  # redirected to blob storage: the blob exists
 
-                raise SystemExit(f"{method} {url}: HTTP {e.code} {e.read()[:200]!r}") from None
+                # Only the OCI error codes: a registry or proxy may echo the request, credential included.
+                raise SystemExit(f"{method} {url}: HTTP {e.code} {error_codes(e)}".rstrip()) from None
         raise SystemExit(f"{method} {url}: still unauthorized after the token exchange")
 
     def token(self, challenge: str) -> str:
@@ -170,8 +182,9 @@ def main() -> None:
         sys.exit(__doc__)
     folder, host, repository = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
     tag = sys.argv[4] if len(sys.argv) == 5 else folder.resolve().name
-    if not (folder / "SKILL.md").is_file():
-        sys.exit(f"{folder} has no SKILL.md")
+    skill_md = folder / "SKILL.md"
+    if not skill_md.is_file() or skill_md.is_symlink():
+        sys.exit(f"{folder} has no SKILL.md (a symlink does not count: the image leaves symlinks out)")
     layer, config, manifest = build(folder)
     registry = Registry(host, repository)
     registry.push_blob(layer)

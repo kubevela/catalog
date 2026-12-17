@@ -9,7 +9,7 @@ Each argument after the agent name is one line of the message. Progress (the tas
 state and each tool the agent calls) goes to stderr, the reply to stdout, so
 `python3 ask.py ... > reply.md` keeps only the reply. KAGENT_URL overrides the
 controller address and AGENT_NAMESPACE the namespace (default kagent). Exits 1 when
-the task does not complete.
+the task does not complete, including when the agent stops to wait for input.
 """
 
 from __future__ import annotations
@@ -17,10 +17,11 @@ from __future__ import annotations
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 import uuid
 
-DONE = ("TASK_STATE_COMPLETED", "TASK_STATE_INPUT_REQUIRED")
+DONE = "TASK_STATE_COMPLETED"
 PART_TYPE_KEYS = ("kagent.dev/a2a/part-type", "kagent_type", "adk_type")
 
 
@@ -73,16 +74,25 @@ def ask(agent: str, text: str) -> int:
     )
     state, status_text, artifacts = None, "", {}
 
-    def merge(artifact: dict, append: bool) -> None:
+    def merge(artifact: dict, append: bool, repeat: bool = False) -> None:
         # The final Task repeats every artifact already streamed: refresh those only.
         key = artifact.get("artifactId") or str(len(artifacts))
-        if key not in artifacts:
+        if not (repeat and key in artifacts):
             for name in tool_calls(artifact.get("parts")):
                 print(f"[tool] {name}", file=sys.stderr)
         artifacts[key] = (artifacts.get(key, "") if append else "") + text_of(artifact.get("parts"))
 
     # A coding task can take many minutes; the stream stays open until it ends.
-    with urllib.request.urlopen(request, timeout=3600) as response:
+    try:
+        response = urllib.request.urlopen(request, timeout=3600)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"{request.full_url}: HTTP {e.code} {e.reason}; is {agent!r} an Agent in namespace {namespace}?")
+    except urllib.error.URLError as e:
+        sys.exit(
+            f"cannot reach {base} ({e.reason}). Port-forward the controller first, "
+            "kubectl -n kagent port-forward svc/kagent-controller 8083:8083, or set KAGENT_URL."
+        )
+    with response:
         for result in events(response):
             task = result.get("task") or {}
             update = result.get("statusUpdate") or result.get("taskStatusUpdate") or {}
@@ -96,11 +106,13 @@ def ask(agent: str, text: str) -> int:
             if update.get("artifact"):
                 merge(update["artifact"], bool(update.get("append")))
             for artifact in task.get("artifacts") or ():
-                merge(artifact, False)
+                merge(artifact, False, repeat=True)
     # kagent emits one artifact per event; the last one with text is the reply.
     reply = next((t for t in reversed(artifacts.values()) if t.strip()), status_text)
     print(reply)
-    if state not in DONE:
+    if state != DONE:
+        if state == "TASK_STATE_INPUT_REQUIRED":
+            print("the agent stopped to wait for input (a question or a tool approval); the task is not done", file=sys.stderr)
         print(f"task ended in {state}: {status_text}", file=sys.stderr)
         return 1
     return 0

@@ -76,7 +76,7 @@ step "Prompts"
 # Every agent's prompt is common.md plus its flow; coding-agent gets every flow and
 # router.md, which picks one.
 # Plain assignments, so a missing part stops the script instead of shortening a prompt.
-part() { cat "$HERE/prompts/common.md"; for p in "$@"; do printf '\n'; cat "$HERE/prompts/$p.md"; done; }
+part() { cat "$HERE/prompts/common.md" || return 1; for p in "$@"; do printf '\n'; cat "$HERE/prompts/$p.md" || return 1; done; }
 coder="$(part router review bugfix implement design new-repo)"
 review="$(part review)"
 bugfix="$(part bugfix)"
