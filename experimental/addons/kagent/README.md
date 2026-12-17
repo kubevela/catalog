@@ -111,7 +111,7 @@ Checked on a cluster on 2026-12-07 (EKS, Kubernetes 1.37, KubeVela 1.12.0-alpha.
 | `defaultProvider` | `openAI` | Default model provider |
 | `openAIModel` | `gpt-5-mini` | Model for the OpenAI provider |
 | `valuesSecret` | `kagent-provider-values` | Secret with extra chart values |
-| `workerImage` | `ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0`, pinned by digest | Worker image for the default `WorkerPool` |
+| `workerImage` | `ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0@sha256:ba3b63e1d307f7dc5e5191d586811c8736bd3f69ec6209f5f4ea061fed5ffeee` | Worker image for the default `WorkerPool` |
 
 ## Disabling deletes the data
 
