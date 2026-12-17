@@ -147,10 +147,10 @@ func TestRun(t *testing.T) {
 		r.Equal(map[string]string{"move": "1.20.15>2.0.8"}, cm(t, cli, "touched"))
 	})
 
-	t.Run("a phase other than pre, post or guard is refused before anything runs", func(t *testing.T) {
+	t.Run("a phase other than pre, post, guard or verify is refused before anything runs", func(t *testing.T) {
 		r := require.New(t)
 		cli := setup(t, map[string]string{"move": touch("migration", "pre", "")}, map[string]string{"chartVersion": "1.20.15"})
-		r.EqualError(Run(ctx, cli, options("later", "2.0.8")), `phase "later": want pre, post or guard`)
+		r.EqualError(Run(ctx, cli, options("later", "2.0.8")), `phase "later": want pre, post, guard or verify`)
 		r.Empty(cm(t, cli, "touched"))
 		r.Empty(record(t, cli).Pending)
 	})
@@ -540,5 +540,73 @@ func TestGuardPhase(t *testing.T) {
 		o := options(PhasePre, "1.20.15")
 		r.NoError(Run(context.Background(), cli, o))
 		r.Equal("crossplane pre: none to 1.20.15: refuse-2, move\n", o.Out.(*bytes.Buffer).String())
+	})
+}
+
+// A guard of the verify phase refusing until ConfigMap vela-system/ready exists, as a check of what the deploy made.
+const refuseUntilReady = `kind: guard
+phase: verify
+description: refuses until the deploy has made what it needs
+template: |
+  import (
+  	"vela/builtin"
+  	"vela/kube"
+  )
+  parameter: {}
+  r: kube.#Read & {$params: value: {apiVersion: "v1", kind: "ConfigMap", metadata: {name: "ready", namespace: "vela-system"}}}
+  if r.$returns != _|_ if r.$returns.err != _|_ {
+  	stop: builtin.#Fail & {$params: message: "\(context.addon): not ready, in \(context.namespace)"}
+  }
+`
+
+func TestVerifyPhase(t *testing.T) {
+	data := map[string]string{"taken": refuseTaken, "ready": refuseUntilReady, "move": touch("migration", "pre", "")}
+	verifyOptions := func() Options {
+		o := options(PhaseVerify, "")
+		o.Context = map[string]interface{}{"namespace": "kubevirt"}
+		return o
+	}
+
+	t.Run("runs its guards alone, after the deploy, with no record and no target, and writes nothing", func(t *testing.T) {
+		r := require.New(t)
+		cli := fakeClient(migrations("crossplane-migrations", "crossplane", Format, data),
+			&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "ready", Namespace: "vela-system"}},
+			&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "touched", Namespace: "vela-system"}})
+		singleton.KubeClient.Set(cli)
+		o := verifyOptions()
+		r.NoError(Run(context.Background(), cli, o))
+		r.Equal("crossplane verify: ready\n", o.Out.(*bytes.Buffer).String())
+		r.Empty(cm(t, cli, "touched"))
+		err := cli.Get(context.Background(), client.ObjectKey{Namespace: "vela-system", Name: "crossplane-migrate"}, &corev1.ConfigMap{})
+		r.True(kerrors.IsNotFound(err), "the verify phase wrote a record: %v", err)
+	})
+
+	t.Run("a verify guard's refusal fails it, with the guard's message", func(t *testing.T) {
+		cli := fakeClient(migrations("crossplane-migrations", "crossplane", Format, data))
+		singleton.KubeClient.Set(cli)
+		require.EqualError(t, Run(context.Background(), cli, verifyOptions()), "ready refused: crossplane: not ready, in kubevirt")
+	})
+
+	t.Run("the guard phase leaves the verify phase's guards out, and the verify phase the guard phase's", func(t *testing.T) {
+		r := require.New(t)
+		cli := fakeClient(migrations("crossplane-migrations", "crossplane", Format, data),
+			&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "taken", Namespace: "vela-system"}},
+			&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "ready", Namespace: "vela-system"}})
+		singleton.KubeClient.Set(cli)
+		o := options(PhaseGuard, "")
+		o.Context = map[string]interface{}{"namespace": "kubevirt"}
+		r.EqualError(Run(context.Background(), cli, o), "taken refused: crossplane: taken, in kubevirt")
+		r.Equal("crossplane guard: taken\n", o.Out.(*bytes.Buffer).String())
+		v := verifyOptions()
+		r.NoError(Run(context.Background(), cli, v))
+		r.Equal("crossplane verify: ready\n", v.Out.(*bytes.Buffer).String())
+	})
+
+	t.Run("the pre phase leaves the verify phase's guards out", func(t *testing.T) {
+		r := require.New(t)
+		cli := setup(t, data, nil)
+		o := options(PhasePre, "1.20.15")
+		r.NoError(Run(context.Background(), cli, o))
+		r.Equal("crossplane pre: none to 1.20.15: move\n", o.Out.(*bytes.Buffer).String())
 	})
 }

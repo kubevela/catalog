@@ -73,8 +73,8 @@ const detectOutput = "version"
 // its WorkflowRuns exist only in this process, and the storage mode is set back as it was once the last Run under way
 // returns.
 func Run(ctx context.Context, cli client.Client, o Options) error {
-	if o.Phase != PhasePre && o.Phase != PhasePost && o.Phase != PhaseGuard {
-		return fmt.Errorf("phase %q: want pre, post or guard", o.Phase)
+	if o.Phase != PhasePre && o.Phase != PhasePost && !o.Phase.checks() {
+		return fmt.Errorf("phase %q: want pre, post, guard or verify", o.Phase)
 	}
 	if o.Out == nil {
 		o.Out = io.Discard
@@ -85,7 +85,7 @@ func Run(ctx context.Context, cli client.Client, o Options) error {
 	defer keepInMemory()()
 	ctx, cancel := context.WithTimeout(providertypes.WithKubeClient(ctx, cli), o.Timeout)
 	defer cancel()
-	if o.Phase == PhaseGuard {
+	if o.Phase.checks() {
 		return o.guard(ctx, cli)
 	}
 
@@ -179,14 +179,14 @@ func Run(ctx context.Context, cli client.Client, o Options) error {
 	return writeDefaults(ctx, cli, o.Namespace, recordName, o.Defaults)
 }
 
-// guard runs the guard phase's guards. It reads no record and detects nothing, as it runs on a first install too, and
-// with an account that may only read, it writes nothing either.
+// guard runs the guards of the guard or verify phase. It reads no record and detects nothing, as it runs on a first
+// install too, and with an account that may only read, it writes nothing either.
 func (o Options) guard(ctx context.Context, cli client.Client) error {
 	entries, err := Load(ctx, cli, o.Namespace, o.Addon, nil)
 	if err != nil {
 		return err
 	}
-	plan, err := Plan(entries, Selection{Phase: PhaseGuard})
+	plan, err := Plan(entries, Selection{Phase: o.Phase})
 	if err != nil {
 		return err
 	}

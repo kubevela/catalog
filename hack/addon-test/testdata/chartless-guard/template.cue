@@ -1,7 +1,7 @@
 package main
 
-// An addon with no chart: an operator from objects of its own, its CRDs from the shared CRDs Job, and a guard that
-// refuses an operator someone else installed, ahead of everything on every install.
+// An addon with no chart: an operator from objects of its own, its CRDs from the shared CRDs Job, a guard that refuses
+// an operator someone else installed, ahead of everything on every install, and a check after the deploy.
 _crdJob: #CRDJob & {
 	name: "gadget"
 	urls: ["https://gadgets.example.com/releases/v2.0.0/crds.yaml"]
@@ -12,9 +12,14 @@ _migrate: {
 	install: {name: "gadget", namespace: "gadget-system", on: parameter.installOperator}
 	topology: "deploy-gadget"
 	access: []
-	guard: {
-		access: [{apiGroups: ["apps"], resources: ["deployments"], resourceNames: ["gadget-operator"], verbs: ["get"]}]
-		context: operator: "gadget-operator"
+	if parameter.guard {
+		guard: {
+			access: [{apiGroups: ["apps"], resources: ["deployments"], resourceNames: ["gadget-operator"], verbs: ["get"]}]
+			context: operator: "gadget-operator"
+		}
+	}
+	if parameter.verify {
+		verify: access: [{apiGroups: [""], resources: ["nodes"], verbs: ["list"]}]
 	}
 }
 
@@ -51,6 +56,6 @@ output: {
 			name: "deploy"
 			type: "deploy"
 			properties: policies: ["deploy-gadget", "gadget-components"]
-		}]
+		}, for s in _migrate.verifySteps {s}]
 	}
 }

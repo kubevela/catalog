@@ -4,7 +4,8 @@
 # An addon opts in with migrations/, holding a pair of files per entry: <name>.yaml (kind: detect, guard or
 # migration; description; phase, from, to, after, replaces where it needs them) and <name>.cue (the step template the
 # runner executes). A guard with phase: guard runs on every install, ahead of the chart, where the addon sets
-# _migrate.guard (shared.cue). For each such addon this writes:
+# _migrate.guard, and one with phase: verify after it, where the addon sets _migrate.verify (shared.cue). For each
+# such addon this writes:
 #
 #   resources/migrate/migrations.cue   the <addon>-migrations ConfigMap's data, one key per entry
 #   resources/migrate/shared.cue       hack/addon-migrate/shared.cue, which runs them before and after the chart
@@ -29,7 +30,7 @@ for arg in "$@"; do
 	--check) check=1 ;;
 	-v) verbose=1 ;;
 	-h | --help)
-		sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -93,8 +94,8 @@ for n in names:
         fail("migrations/%s.yaml: kind is %r; want detect, guard or migration" % (n, meta.get("kind")))
     if not meta.get("description"):
         fail("migrations/%s.yaml: description is required" % n)
-    if meta.get("phase") == "guard" and (meta["kind"] != "guard" or "from" in meta or "to" in meta):
-        fail("migrations/%s.yaml: the guard phase takes a guard with no from or to, as it runs on every install" % n)
+    if meta.get("phase") in ("guard", "verify") and (meta["kind"] != "guard" or "from" in meta or "to" in meta):
+        fail("migrations/%s.yaml: the %s phase takes a guard with no from or to, as it runs on every install" % (n, meta["phase"]))
     tpl = open(c).read().rstrip("\n")
     body = text + "\ntemplate: |\n" + "\n".join(("  " + l) if l else "" for l in tpl.split("\n"))
     if '"""#' in body:
