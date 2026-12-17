@@ -64,13 +64,15 @@ def contains(actual, expected, path="$"):
 
 
 def absent(actual, keys):
-    """keys: dotted paths that must not be present in the object."""
+    """keys: dotted paths that must not be present in the object. A numeric segment indexes a list."""
     for dotted in keys:
         node = actual
         found = True
         for part in dotted.split("."):
             if isinstance(node, dict) and part in node:
                 node = node[part]
+            elif isinstance(node, list) and part.isdigit() and int(part) < len(node):
+                node = node[int(part)]
             else:
                 found = False
                 break

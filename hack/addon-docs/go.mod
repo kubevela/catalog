@@ -4,10 +4,10 @@ go 1.27.1
 
 require (
 	cuelang.org/go v0.14.1
-	github.com/kubevela/pkg v1.11.1-0.20261126171820-6b8007f3ec60
+	github.com/kubevela/pkg v1.12.0
 	// Set by pin-kubevela.sh: KubeVela's newest tag (including pre-releases), and its replace block.
-	github.com/oam-dev/kubevela v1.12.0-alpha.4
-	golang.org/x/image v0.0.0-20190802002840-cff245a6509b
+	github.com/oam-dev/kubevela v1.12.0
+	golang.org/x/image v0.49.0
 	k8s.io/apimachinery v0.37.1
 	sigs.k8s.io/yaml v1.6.0
 )
@@ -126,7 +126,7 @@ require (
 	github.com/kballard/go-shellquote v0.0.0-20180428030007-95032a82bc51 // indirect
 	github.com/kevinburke/ssh_config v1.2.0 // indirect
 	github.com/klauspost/compress v1.20.5 // indirect
-	github.com/kubevela/workflow v0.8.0-alpha.1.0.20261201111329-0800eb52324f // indirect
+	github.com/kubevela/workflow v0.8.0 // indirect
 	github.com/kylelemons/godebug v1.1.0 // indirect
 	github.com/lann/builder v0.0.0-20180802200727-47ae307949d0 // indirect
 	github.com/lann/ps v0.0.0-20150810152359-62de8c46ede0 // indirect
@@ -148,10 +148,10 @@ require (
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/mxk/go-flowrate v0.0.0-20140419014527-cca7078d478f // indirect
 	github.com/nacos-group/nacos-sdk-go/v2 v2.2.2 // indirect
-	github.com/oam-dev/cluster-gateway v1.10.0-alpha.1 // indirect
+	github.com/oam-dev/cluster-gateway v1.10.0 // indirect
 	github.com/oam-dev/cluster-register v1.1.0-alpha.1 // indirect
 	github.com/oam-dev/terraform-config-inspect v0.0.0-20261007155724-d8a4743f5ad5 // indirect
-	github.com/oam-dev/terraform-controller v0.9.1 // indirect
+	github.com/oam-dev/terraform-controller v0.9.2 // indirect
 	github.com/onsi/gomega v1.43.0 // indirect
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
@@ -214,9 +214,9 @@ require (
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/oauth2 v0.37.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	gomodules.xyz/jsonpatch/v2 v2.5.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20260928230214-8a89bd6388cc // indirect
