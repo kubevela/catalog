@@ -162,9 +162,10 @@ template: {
 		// helmchart reads an OCI chart as one reference, and any other through its repository's index.
 		let Repo = [if parameter.repoURL != _|_ {parameter.repoURL}, ""][0]
 		let Rendered = json.Marshal([for c in Charts {
+			let R = [if c.repoURL != _|_ {c.repoURL}, Repo][0]
 			release: c.release
-			if Repo =~ "^oci://" {chart: "\(strings.TrimSuffix(Repo, "/"))/\(c.source)", repo: ""}
-			if Repo !~ "^oci://" {chart: c.source, repo: Repo}
+			if R =~ "^oci://" {chart: "\(strings.TrimSuffix(R, "/"))/\(c.source)", repo: ""}
+			if R !~ "^oci://" {chart: c.source, repo: R}
 			version: [if c.version != _|_ {c.version}, ""][0]
 			crds: [if c.crds != _|_ {c.crds}, true][0]
 		}])
@@ -759,8 +760,10 @@ template: {
 			name:    string
 			source:  string
 			release: string
-			// version, values and crds are what owners renders a chart with, as the install does.
+			// version, values, crds and repoURL are what owners renders a chart with, as the install does.
 			version?: string
+			// repoURL is the chart's own repository, where it isn't the charts' one.
+			repoURL?: string
 			values?: {...}
 			crds?: bool
 		}]
