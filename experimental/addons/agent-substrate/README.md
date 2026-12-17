@@ -10,10 +10,11 @@ In dependency order:
 
 1. Namespaces `ate-system` and `podcertificate-controller-system`.
 2. A bootstrap Job that creates the certificate authorities and signing keys. It only creates Secrets that are missing, so reruns and upgrades keep the existing keys.
-3. The `substrate-crds`, `substrate-podcert`, `substrate-atelet` and `substrate` Helm charts from `oci://ghcr.io/kagent-dev/substrate/helm`.
+3. The `substrate-crds`, `substrate-podcert` and `substrate-atelet` Helm charts from `oci://ghcr.io/kagent-dev/substrate/helm`.
 4. A shared PostgreSQL in `ate-system` (certificate authentication, 500Mi volume) with Substrate's roles and schema.
-5. A NetworkPolicy that lets the API server, and namespaces labelled `ate.dev/database-access=true`, reach the database.
-6. The `workerpool` component definition (see below).
+5. The `substrate` Helm chart, once atelet is running and the database setup Job has completed.
+6. A NetworkPolicy that lets the API server, and namespaces labelled `ate.dev/database-access=true`, reach the database.
+7. The `workerpool` component definition (see below).
 
 ## Enable
 

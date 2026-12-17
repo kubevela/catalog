@@ -23,6 +23,9 @@ template: {
 		if parameter.outputSchema != _|_ && parameter.outputSchemaFrom != _|_ {_fail["outputSchema and outputSchemaFrom cannot both be set"]},
 		if _strict && parameter.outputSchema == _|_ && parameter.outputSchemaFrom == _|_ {_fail["outputSchemaStrict needs outputSchema or outputSchemaFrom"]},
 		if parameter.skills != _|_ for s in parameter.skills if (s.oci != _|_) == (s.git != _|_) {_fail["a skill takes exactly one of oci and git"]},
+		if parameter.skills != _|_ if len(parameter.skills) > 50 {_fail["at most 50 skills"]},
+		if len(_tools) > 50 {_fail["at most 50 mcpServers and subAgents together"]},
+		if parameter.mcpServers != _|_ for m in parameter.mcpServers if m.tools != _|_ if len(m.tools) > 50 {_fail["an mcpServers entry takes at most 50 tools"]},
 	]
 
 	_tools: [

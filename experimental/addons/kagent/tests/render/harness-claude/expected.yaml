@@ -1,3 +1,4 @@
+count: 1
 objects:
   - kind: Harness
     metadata: {name: coder}
@@ -7,4 +8,4 @@ objects:
       substrate:
         workerPoolRef: {name: team-pool}
         snapshotPolicy: {location: "s3://ate-snapshots/coder/"}
-    _absent: [spec.kagent]
+    _absent: [spec.kagent, spec.codex]

@@ -82,10 +82,11 @@ spec:
               - k8s_get_events
               - k8s_get_pod_logs
               - k8s_get_available_api_resources
-              - k8s_check_service_connectivity
-          # Write tools — the agent pauses and waits for a human to approve
-          # each call. Agent Substrate snapshots the sandbox while it waits,
-          # so the worker is free and the approval can come hours later.
+          # Tools that change the cluster — the agent pauses and waits for a
+          # human to approve each call. k8s_check_service_connectivity is here
+          # because it runs a temporary curl pod to make the request. Agent
+          # Substrate snapshots the sandbox while it waits, so the worker is
+          # free and the approval can come hours later.
           - name: kagent-tool-server
             tools:
               - k8s_apply_manifest
@@ -94,4 +95,5 @@ spec:
               - k8s_delete_resource
               - k8s_scale
               - k8s_rollout
+              - k8s_check_service_connectivity
             requireApproval: true

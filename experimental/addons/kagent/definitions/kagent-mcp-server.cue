@@ -37,7 +37,9 @@ template: {
 	_headers:     *parameter.headersFrom | []
 	_checks: [
 		if parameter.tls != _|_ if parameter.url =~ "^http://" {_fail["tls cannot be set for an http:// url"]},
-		if _passthrough && parameter.actorJwt != _|_ {_fail["tokenPassthrough and actorJwt are alternatives; set one"]},
+		// The CRD counts tokenPassthrough when it is set, whatever its value.
+		if parameter.tokenPassthrough != _|_ && parameter.actorJwt != _|_ {_fail["tokenPassthrough and actorJwt are alternatives; set one"]},
+		if len(_headers) > 64 {_fail["at most 64 headersFrom entries"]},
 		if _passthrough || parameter.actorJwt != _|_ for hdr in _headers if hdr.name =~ "(?i)^authorization$" {_fail["an Authorization header cannot be combined with tokenPassthrough or actorJwt"]},
 		for hdr in _headers if len([for f in ["value", "secret", "configMap"] if hdr[f] != _|_ {f}]) != 1 {_fail["a header takes exactly one of value, secret and configMap"]},
 		for hdr in _headers if hdr.secret != _|_ && hdr.name !~ "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$" {_fail["a Secret-backed header needs a valid HTTP header name"]},
@@ -79,6 +81,16 @@ template: {
 		key:  string & !=""
 	})
 
+	// The Kubernetes label selector the CRD's allowedNamespaces.selector takes.
+	#LabelSelector: close({
+		matchLabels?: [string]: string
+		matchExpressions?: [...close({
+			key:      string & !=""
+			operator: "In" | "NotIn" | "Exists" | "DoesNotExist"
+			values?: [...string]
+		})]
+	})
+
 	parameter: close({
 		// +usage=URL of the MCP endpoint. A scheme-less URL is treated as https.
 		url: string & !=""
@@ -113,7 +125,7 @@ template: {
 		// +usage=Namespaces whose Agents may use this server: Same (default), All, or Selector with a selector.
 		allowedNamespaces?: close({
 			from:      "All" | "Same" | "Selector"
-			selector?: {...}
+			selector?: #LabelSelector
 		})
 	})
 }

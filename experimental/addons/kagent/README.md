@@ -2,7 +2,7 @@
 
 Installs [kagent](https://github.com/kagent-dev/kagent), a Kubernetes-native agent platform, with its agents running as [Agent Substrate](../agent-substrate) actors. It depends on the `agent-substrate` addon.
 
-This is an experimental addon. It needs KubeVela v1.12.0-alpha.1 or later.
+This is an experimental addon. It needs KubeVela v1.12.0-alpha.1 or later, and the same Kubernetes as `agent-substrate`: 1.35 or later with the `ClusterTrustBundle`, `ClusterTrustBundleProjection` and `PodCertificateRequest` feature gates and `certificates.k8s.io/v1beta1` enabled.
 
 ## What it installs
 

@@ -6,6 +6,7 @@ spec:
     - name: sre
       type: kagent-agent
       properties:
+        model: {name: sre-model}
         systemPromptFrom: {name: gwcp-prompt, key: system}
         outputSchemaFrom: {name: gwcp-prompt, key: answer.schema.json}
         outputSchemaStrict: true

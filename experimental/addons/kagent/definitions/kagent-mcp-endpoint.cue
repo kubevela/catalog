@@ -43,6 +43,16 @@ template: {
 		}
 	}
 
+	// The Kubernetes label selector the CRD's allowedNamespaces.selector takes.
+	#LabelSelector: close({
+		matchLabels?: [string]: string
+		matchExpressions?: [...close({
+			key:      string & !=""
+			operator: "In" | "NotIn" | "Exists" | "DoesNotExist"
+			values?: [...string]
+		})]
+	})
+
 	parameter: close({
 		// +usage=Service port the MCP server listens on.
 		port: int & >0 & <65536
@@ -57,7 +67,7 @@ template: {
 		// +usage=Namespaces whose Agents may use this server: Same (default), All, or Selector with a selector.
 		allowedNamespaces?: close({
 			from:      "All" | "Same" | "Selector"
-			selector?: {...}
+			selector?: #LabelSelector
 		})
 	})
 }
