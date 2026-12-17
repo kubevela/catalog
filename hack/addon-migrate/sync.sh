@@ -4,7 +4,8 @@
 # An addon opts in with migrations/, holding a pair of files per entry: <name>.yaml (kind: detect, guard or
 # migration; description; phase, from, to, after, replaces where it needs them) and <name>.cue (the step template the
 # runner executes). A guard with phase: guard runs on every install, ahead of the chart, where the addon sets
-# _migrate.guard, and one with phase: verify after it, where the addon sets _migrate.verify (shared.cue). For each
+# _migrate.guard, and one with phase: verify after it, where the addon sets _migrate.verify (shared.cue). An addon
+# with no chart (no resources/install.cue) takes those guards alone, and its parameter only the image. For each
 # such addon this writes:
 #
 #   resources/migrate/migrations.cue   the <addon>-migrations ConfigMap's data, one key per entry
@@ -30,7 +31,7 @@ for arg in "$@"; do
 	--check) check=1 ;;
 	-v) verbose=1 ;;
 	-h | --help)
-		sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -78,6 +79,9 @@ if others:
 if not names:
     fail("migrations/ has no entries")
 
+# An addon with no chart (no resources/install.cue) has no release to migrate: guards alone, run every install.
+chartless = not os.path.exists(os.path.join(addon, "resources", "install.cue"))
+
 entries, params = [], []
 for n in names:
     if not re.match(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", n):
@@ -96,6 +100,9 @@ for n in names:
         fail("migrations/%s.yaml: description is required" % n)
     if meta.get("phase") in ("guard", "verify") and (meta["kind"] != "guard" or "from" in meta or "to" in meta):
         fail("migrations/%s.yaml: the %s phase takes a guard with no from or to, as it runs on every install" % (n, meta["phase"]))
+    if chartless and (meta["kind"] != "guard" or meta.get("phase") not in ("guard", "verify")):
+        fail("migrations/%s.yaml: an addon with no chart runs guards of the guard and verify phases alone, not a %s%s" % (
+            n, meta["kind"], "" if meta["kind"] != "guard" else " of the %s phase" % meta.get("phase", "pre")))
     tpl = open(c).read().rstrip("\n")
     body = text + "\ntemplate: |\n" + "\n".join(("  " + l) if l else "" for l in tpl.split("\n"))
     if '"""#' in body:
@@ -122,6 +129,22 @@ open(os.path.join(out, "migrations.cue"), "w").write(
 
 # attach and image are marked advanced so VelaUX folds only them: in a group of more than five fields with none
 # marked, it folds every optional one.
+# An addon with no chart: only the image its guards run in.
+checks = "\n".join([
+    BEGIN,
+    "\t// +usage=How the addon's checks run: before the install, and after it",
+    "\t// +ui:advanced",
+    "\t// +ui:section=Install",
+    "\t// +ui:label=Checks",
+    "\tmigration: {",
+    "\t\t// +usage=Image that runs the checks, such as a mirror's copy of ghcr.io/kubevela/addon-migrate",
+    "\t\t// +ui:label=Image",
+    "\t\timage?: string",
+    "\t}",
+    "\t// A field after migration, so the end marker below is no field's trailing comment, which joins its help.",
+    "\t_migrationEnd: true",
+    END])
+
 block = "\n".join([
     BEGIN,
     "\t// +usage=What an upgrade does about what an earlier version left behind. Its checks always run; its migrations, which change things, only when enabled",
@@ -150,7 +173,7 @@ pc = open(os.path.join(addon, "parameter.cue")).read().split("\n")
 if pc.count(BEGIN) != 1 or pc.count(END) != 1 or pc.index(BEGIN) > pc.index(END):
     fail("parameter.cue needs exactly one migrations block between the markers:\n%s\n%s" % (BEGIN, END))
 b, e = pc.index(BEGIN), pc.index(END)
-open(os.path.join(out, "parameter.cue"), "w").write("\n".join(pc[:b] + [block] + pc[e + 1:]))
+open(os.path.join(out, "parameter.cue"), "w").write("\n".join(pc[:b] + [checks if chartless else block] + pc[e + 1:]))
 PY
 }
 

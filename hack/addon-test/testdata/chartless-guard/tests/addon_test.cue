@@ -189,3 +189,12 @@ import "vela/test"
 	parameter: installOperator: false
 	expect: components: "gadget-verify-access"?: _|_
 }
+
+"migration.image names a mirror's copy of the runner for both checks": test.#AddonRender & {
+	addon: ".."
+	parameter: migration: image: "registry.example.com/addon-migrate:v1"
+	expect: application: spec: components: [
+		{name: =~"^guard-", properties: image: "registry.example.com/addon-migrate:v1"},
+		{name: =~"^verify-", properties: image: "registry.example.com/addon-migrate:v1"},
+	] @contains()
+}
