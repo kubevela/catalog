@@ -11,6 +11,8 @@ parameter: {
 	// +usage=Install the third chart too
 	// +ui:label=Extra
 	extra: *false | bool
+	// +usage=Feed the demo chart values from a Secret, after the demo-class component
+	fromSecret: *false | bool
 	// +usage=Chart version of the third chart, which has a release line of its own
 	// +ui:label=Extra Version
 	extraVersion: *"0.3.1" | string

@@ -660,3 +660,39 @@ for w in ["flux", "argo"] {
 		expect: application: spec: components: [{name: "demo-crds"}, {name: "demo"}, {name: "demo-extra"}, ...]
 	}
 }
+
+"a chart reads values from a Secret in vela-system, and waits for a component of the addon's, on the vela installer": test.#AddonRender & {
+	addon: ".."
+	parameter: fromSecret: true
+	expect: components: demo: {
+		dependsOn: ["demo-crds", "demo-class"] @exact()
+		properties: valuesFrom: [{kind: "Secret", name: "demo-values", namespace: "vela-system", key: "values.yaml"}]
+	}
+}
+
+"Flux reads a chart's values from a Secret beside its HelmRelease, and its component waits for the addon's": test.#AddonRender & {
+	addon: ".."
+	parameter: {fromSecret: true, installWith: "flux"}
+	expect: components: demo: {
+		dependsOn: ["demo-crds", "demo-class"] @exact()
+		properties: objects: [{
+			metadata: name: "demo"
+			spec: valuesFrom: [{kind: "Secret", name: "demo-values", valuesKey: "values.yaml"}]
+		}]
+	}
+}
+
+"Argo CD waits for the component, and reads no Secret: the addon writes those values itself": test.#AddonRender & {
+	addon: ".."
+	parameter: {fromSecret: true, installWith: "argo"}
+	expect: components: demo: {
+		dependsOn: ["demo-crds", "demo-class"] @exact()
+		properties: objects: [{metadata: name: "demo", spec: source: helm: valuesFrom?: _|_}]
+	}
+}
+
+"a chart reads no Secret unless it says so": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: components: demo: properties: objects: [{spec: valuesFrom?: _|_}]
+}

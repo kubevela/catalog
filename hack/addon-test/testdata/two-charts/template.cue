@@ -25,6 +25,10 @@ _install: {
 		after: ["demo-crds"]
 		health: [{resource: {kind: "Deployment", name: "demo-controller"}, condition: type: "Available"}]
 		values: replicaCount: *parameter.replicas | _
+		if parameter.fromSecret {
+			valuesFrom: ["demo-values"]
+			waitFor: ["demo-class"]
+		}
 		// Fields its controller writes into what the chart applied, which Argo CD leaves alone.
 		ignoreDifferences: [{
 			group: "admissionregistration.k8s.io"
@@ -61,7 +65,8 @@ _class: {
 	name: "demo-class"
 	type: "k8s-objects"
 	properties: objects: [{apiVersion: "demo.example.com/v1", kind: "DemoClass", metadata: name: "demo"}]
-	dependsOn: ["demo"]
+	// With fromSecret the demo chart waits for it instead.
+	if !parameter.fromSecret {dependsOn: ["demo"]}
 }
 
 _migrate: {

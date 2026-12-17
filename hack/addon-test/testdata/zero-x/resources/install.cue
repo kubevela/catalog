@@ -60,6 +60,12 @@ _install: {
 		skipCRDs: *false | bool
 		// health is the vela installer's helmchart healthStatus, so a chart waiting for this one waits for it.
 		health?: [...{...}]
+		// valuesFrom names Secrets in vela-system whose values.yaml key the vela and Flux installers merge under
+		// values:, which win over them. Argo CD reads none, so the addon writes those values into its Application
+		// itself.
+		valuesFrom: *[] | [...string]
+		// waitFor names the addon's own components the chart is installed after, on every installer.
+		waitFor: *[] | [...string]
 		// ignoreDifferences are the fields Argo CD leaves out of its diff and its syncs, as its Application's
 		// spec.ignoreDifferences takes them, with RespectIgnoreDifferences: those a controller writes into what the chart
 		// applied, such as a webhook's caBundle, which would otherwise hold the Application OutOfSync and have each sync
@@ -119,7 +125,7 @@ _install: {
 	// _charts are the charts to install, in order, each with the values and release it gets.
 	_charts: [
 		if charts == _|_ {
-			name: N, source: chart.source, repoURL: _chart.repoURL, version: _chart.version, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, release: R
+			name: N, source: chart.source, repoURL: _chart.repoURL, version: _chart.version, values: _values, after: [], crds: false, skipCRDs: crdJob != _|_, valuesFrom: [], waitFor: [], release: R
 			if chart.ignoreDifferences != _|_ {ignoreDifferences: chart.ignoreDifferences}
 		},
 		if charts != _|_ for c in charts {
@@ -136,6 +142,8 @@ _install: {
 			skipCRDs: c.skipCRDs || crdJob != _|_
 			if c.health != _|_ {health: c.health}
 			if c.ignoreDifferences != _|_ {ignoreDifferences: c.ignoreDifferences}
+			valuesFrom: c.valuesFrom
+			waitFor:    c.waitFor
 			release: [if len(charts) == 1 if parameter.releaseName != _|_ {parameter.releaseName}, c.name][0]
 		},
 	]
@@ -354,8 +362,9 @@ _install: {
 	]
 
 	// Deps are what each chart's component waits for, on every installer: the CRDs Job, the charts it names in after,
-	// and chartsAfter through them. KubeVela's dependency-ordered clean-up deletes them in the reverse order.
-	let Deps = {for c in _charts {(c.name): [for n in _crds.first {n}, if len(c.after) == 0 for n in chartsAfter {n}, for a in c.after {a}]}}
+	// and chartsAfter through them, and its own waitFor. KubeVela's dependency-ordered clean-up deletes them in the
+	// reverse order.
+	let Deps = {for c in _charts {(c.name): [for n in _crds.first {n}, if len(c.after) == 0 for n in chartsAfter {n}, for a in c.after {a}, for w in c.waitFor {w}]}}
 
 	// Each chart is a component of its own, named for the chart, on every installer. Every installer names the release
 	// the same, in the target namespace, so a switch of installer hands the running release over in place
@@ -375,6 +384,7 @@ _install: {
 				}
 				release: {name: c.release, namespace: NS}
 				values: c.values
+				if len(c.valuesFrom) > 0 {valuesFrom: [for n in c.valuesFrom {kind: "Secret", name: n, namespace: "vela-system", key: "values.yaml"}]}
 				if c.health != _|_ {healthStatus: c.health}
 				if c.skipCRDs {options: includeCRDs: false}
 			}
@@ -417,6 +427,7 @@ _install: {
 					install: {createNamespace: true, crds: [if c.skipCRDs {"Skip"}, "CreateReplace"][0]}
 					upgrade: crds: [if c.skipCRDs {"Skip"}, "CreateReplace"][0]
 					values: c.values
+					if len(c.valuesFrom) > 0 {valuesFrom: [for n in c.valuesFrom {kind: "Secret", name: n, valuesKey: "values.yaml"}]}
 					// Helm leaves a resource carrying this policy at uninstall, and deletes a chart's templates/ CRDs
 					// otherwise (it never deletes crds/). The patch touches CustomResourceDefinitions alone.
 					if keepCRDs {
