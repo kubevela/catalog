@@ -1,0 +1,11 @@
+count: 1
+objects:
+  - apiVersion: api.kagent.dev/v1alpha3
+    kind: RemoteMCPServer
+    metadata: {name: gwcp-tools, namespace: kagent}
+    spec:
+      url: http://gwcp-tools.gwcp.svc.cluster.local:8080/mcp
+      description: GWCP platform tools
+      protocol: STREAMABLE_HTTP
+      timeout: 300s
+    _absent: [spec.tokenPassthrough, spec.tls, spec.headersFrom]

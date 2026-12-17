@@ -1,0 +1,12 @@
+count: 1
+objects:
+  - apiVersion: api.kagent.dev/v1alpha3
+    kind: Harness
+    metadata: {name: coder, namespace: kagent}
+    spec:
+      claude: {}
+      env: [{name: LOG_LEVEL, value: debug}]
+      substrate:
+        workerPoolRef: {name: team-pool}
+        snapshotPolicy: {location: "s3://ate-snapshots/coder/"}
+    _absent: [spec.kagent, spec.codex]

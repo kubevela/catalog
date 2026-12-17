@@ -1,0 +1,16 @@
+count: 1
+objects:
+  - apiVersion: api.kagent.dev/v1alpha3
+    kind: Harness
+    metadata: {name: gwcp, namespace: kagent}
+    spec:
+      kagent:
+        compaction:
+          tokenThreshold: 60000
+          eventRetentionSize: 20
+          summarizer: {modelConfigRef: {name: gwcp-haiku}}
+        memory: {modelConfigRef: {name: gwcp-embeddings}, ttlDays: 7}
+      substrate:
+        workerPoolRef: {name: kagent-default}
+        snapshotPolicy: {location: s3://ate-snapshots/gwcp/}
+    _absent: [spec.claude, spec.codex, spec.env]

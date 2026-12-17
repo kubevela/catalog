@@ -1,0 +1,11 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: coding-model
+      type: kagent-model
+      properties:
+        provider: Anthropic
+        model: claude-opus-5-5
+        apiKey: {secret: coding-agents-anthropic}

@@ -1,0 +1,61 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: x
+      type: kagent-agent-template
+      properties:
+        model: {name: m}
+        skills:
+          - {name: s1, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s2, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s3, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s4, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s5, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s6, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s7, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s8, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s9, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s10, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s11, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s12, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s13, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s14, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s15, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s16, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s17, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s18, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s19, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s20, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s21, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s22, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s23, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s24, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s25, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s26, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s27, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s28, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s29, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s30, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s31, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s32, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s33, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s34, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s35, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s36, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s37, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s38, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s39, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s40, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s41, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s42, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s43, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s44, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s45, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s46, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s47, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s48, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s49, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s50, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+          - {name: s51, oci: "r.example/s@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}

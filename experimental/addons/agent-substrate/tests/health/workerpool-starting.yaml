@@ -1,0 +1,12 @@
+definition: workerpool.cue
+output:
+  spec: {replicas: 2}
+  status:
+    replicas: 2
+    readyReplicas: 1
+    sandboxClasses:
+      - name: gvisor
+        conditions:
+          - {type: Resolved, status: "True", reason: Resolved}
+want: false
+message: 1/2 workers ready

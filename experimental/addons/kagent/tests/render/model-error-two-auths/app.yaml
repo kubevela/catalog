@@ -1,0 +1,11 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: m
+      type: kagent-model
+      properties:
+        model: x
+        apiKey: {secret: s, key: k}
+        tokenPassthrough: true

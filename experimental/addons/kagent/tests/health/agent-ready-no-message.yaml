@@ -1,0 +1,9 @@
+definition: kagent-agent.cue
+output:
+  metadata: {generation: 3}
+  status:
+    observedGeneration: 3
+    conditions:
+      - {type: Ready, status: "True"}
+want: true
+message: Ready=True
