@@ -73,7 +73,11 @@ spec:
           Explain what you found, then propose the smallest fix.
           Never guess. When the tools cannot answer, say so.
         mcpServers:
-          # Read-only tools — no approval required.
+          # Read-only tools — no approval required. They return whatever the
+          # tool server's ServiceAccount can read, Secrets included (the
+          # kagent chart binds it to a cluster-admin role by default), and
+          # that output goes to the model provider. Narrow its RBAC through
+          # the chart's kagent-tools.rbac values if that is not acceptable.
           - name: kagent-tool-server
             tools:
               - k8s_get_resources

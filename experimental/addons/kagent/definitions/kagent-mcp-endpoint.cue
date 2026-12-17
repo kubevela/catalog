@@ -8,7 +8,9 @@
 	labels: "definition.oam.dev/provides": "mcp-endpoint"
 	attributes: {
 		podDisruptive:      false
-		appliesToWorkloads: ["deployments.apps", "statefulsets.apps"]
+		// The URL is the Service webservice creates, named after the component; other
+		// component types have no such Service.
+		appliesToWorkloads: ["webservice"]
 		// Healthy once kagent accepted the server, which includes listing its tools.
 		status: healthPolicy: #"""
 			_server: *context.outputs."mcp-endpoint" | {}

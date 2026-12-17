@@ -13,4 +13,4 @@ objects:
             - mcp:
                 server: {kind: RemoteMCPServer, name: shared, namespace: kagent}
             - subAgent: {name: reviewer, description: Reviews answers., templateRef: {name: reviewer}}
-    _absent: [spec.template.inline.tools.0.mcp.server.apiGroup]
+    _absent: [spec.template.inline.tools.0.mcp.server.apiGroup, spec.template.inline.tools.1.mcp.server.apiGroup]

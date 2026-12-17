@@ -49,7 +49,12 @@ upstream_gomod=$(curl -sf "https://raw.githubusercontent.com/$repo/$latest/go.mo
 goversion=$(printf '%s\n' "$upstream_gomod" | sed -n 's/^go //p' | head -1)
 # CI never runs go mod tidy, so a pin left untidied ships without go.sum and breaks every Go job.
 local_go=$(go version | awk '{print $3}' | sed 's/go//')
-# Compare the whole version: go 1.27.0 does not satisfy go 1.27.1.
+# Compare the whole version: go 1.27.0 does not satisfy go 1.27.1. Anything that is not plain
+# digits and dots (a pre-release go, an unparsed directive) stops here rather than passing.
+for v in "$goversion" "$local_go"; do
+  printf '%s\n' "$v" | grep -Eq '^[0-9]+(\.[0-9]+){1,2}$' ||
+    { echo "pin-kubevela.sh: cannot compare go version '$v'" >&2; exit 1; }
+done
 if [ "$(printf '%s\n%s\n' "$goversion" "$local_go" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)" != "$goversion" ]; then
   echo "pin-kubevela.sh: local go $local_go is older than go $goversion required by $latest; install go $goversion+ and rerun" >&2
   exit 1
