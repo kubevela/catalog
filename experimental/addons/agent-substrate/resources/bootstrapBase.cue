@@ -213,10 +213,12 @@ bootstrapBase: {
 						# copy is always rewritten from the live Secret: it outlives the ate-system
 						# namespace, so after a disable and enable it would hold the old keys.
 						# kubectl in a command of its own, as above, so a failed read stops here instead
-						# of overwriting the values Secret with nothing. jq -e fails on a missing key.
+						# of overwriting the values Secret with nothing. A missing or empty key is an
+						# error too: @base64d on null would yield junk, not fail.
 						umask 077
 						kubectl get secret -n "$ATE" kagent-rustfs-credentials -o json > "$OUT/rustfs-credentials.json"
-						jq -e '{rustfs: {accessKey: (.data.AWS_ACCESS_KEY_ID | @base64d), secretKey: (.data.AWS_SECRET_ACCESS_KEY | @base64d)}}' \
+						jq -e 'def key(k): .data[k] | if type == "string" and . != "" then @base64d else error("kagent-rustfs-credentials has no \(k)") end;
+						    {rustfs: {accessKey: key("AWS_ACCESS_KEY_ID"), secretKey: key("AWS_SECRET_ACCESS_KEY")}}' \
 						    "$OUT/rustfs-credentials.json" > "$OUT/rustfs-values.yaml"
 						rm -f "$OUT/rustfs-credentials.json"
 						kubectl create secret generic substrate-rustfs-values -n "$VALUES_NS" --from-file=values.yaml="$OUT/rustfs-values.yaml" \
