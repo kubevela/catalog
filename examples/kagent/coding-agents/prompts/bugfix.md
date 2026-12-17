@@ -8,6 +8,6 @@ Result in `read-only` mode:
 
 1. Root cause: `file:line` and why it is wrong.
 2. The failing test, and the test output before and after the fix.
-3. The change, tests included, as one unified diff from `git diff` against the default branch, in a ```diff fence, so `git apply` works on a fresh clone.
+3. The change, tests included, as one unified diff, in a ```diff fence, so `git apply` works on a fresh clone. Commit every change first, new files included (`git add -A`), then take `git diff origin/<default branch> HEAD`.
 
-In `publish` mode: commit on branch `coder/<issue-number>-<short-slug>`, `git push origin <branch>`, then open a draft pull request, `POST https://api.github.com/repos/<owner>/<repo>/pulls` with `{"title", "head": "<branch>", "base": "<default branch>", "body", "draft": true}`. The body gives the root cause and the tests, and ends with `Fixes #<issue-number>`. The Result section then starts with the pull request's `html_url`.
+In `publish` mode: commit on branch `coder/<issue-number>-<short-slug>`, `git push origin <branch>`, then open a draft pull request, `POST https://api.github.com/repos/<owner>/<repo>/pulls` with `{"title": "<title>", "head": "<branch>", "base": "<default branch>", "body": "<body>", "draft": true}`. The body gives the root cause and the tests, and ends with `Fixes #<issue-number>`. The Result section then starts with the pull request's `html_url`.

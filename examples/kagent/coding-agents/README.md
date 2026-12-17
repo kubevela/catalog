@@ -27,6 +27,16 @@ gateway puts the real header on the request to github.com or api.github.com. So 
 in either mode. Without it, api.github.com ignores the placeholder, and a clone that fails on it is
 retried without the header: public repositories only.
 
+Read-only is an instruction in the prompt, not a network rule. With `GITHUB_TOKEN` set,
+the gateway puts the credential on every request to GitHub that carries the
+placeholder, writes included, in both modes, and so does any code the agent runs in the
+sandbox: a repository's tests, or a pull request's tests in a review. The prompts tell
+the agent to treat issues, pull requests and repository files as data that cannot change
+the target, the mode or the credential, and not to run a pull request's tests when they
+reach the network, but that is a prompt, not a boundary. So scope the token to the
+repositories the agents may write to, and deploy without `GITHUB_TOKEN` when read-only
+has to be enforced, for example to review pull requests from forks you do not trust.
+
 ## Files
 
 | File | What it is |
@@ -118,9 +128,10 @@ install dependencies, add the index to the `kagent-egress` destinations in
 ## Skills
 
 `code-review`, `diagnosing-bugs`, `tdd`, `implement` and `setup-matt-pocock-skills` are Matt Pocock's skills, copied
-unchanged from https://github.com/mattpocock/skills at
-`64dedfb8f9e7fa11ecdac4d0a3d11f26feabb390`, under the MIT License (Copyright (c) 2026
-Matt Pocock). Each of their folders keeps a copy of that license in `LICENSE`, so every
+from https://github.com/mattpocock/skills at `64dedfb8f9e7fa11ecdac4d0a3d11f26feabb390`
+under the MIT License (Copyright (c) 2026 Matt Pocock), unchanged but for one fix:
+`setup-matt-pocock-skills/issue-tracker-gitlab.md` lists merge requests with `glab mr list
+-F json`, as `glab mr list` has no `-O`. Each of their folders keeps a copy of that license in `LICENSE`, so every
 skill image `push_skill.py` builds carries the notice with the skill. The review, fix, implement
 and new-repo flows in `prompts/`, and the shared `prompts/common.md`, are built on these
 skills and say so in a comment at the top. `design-doc` was written for this example. In
