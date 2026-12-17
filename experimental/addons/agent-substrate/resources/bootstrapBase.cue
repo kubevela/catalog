@@ -189,9 +189,13 @@ bootstrapBase: {
 						ensure "$ATE" actor-id-jwt-pool generic pool jwks
 						ensure "$ATE" actor-id-ca-pool tls
 						# The root must be the live pool's, not this run's: a retry after a
-						# partial bootstrap keeps the pool created by the earlier attempt.
-						kubectl get secret -n "$ATE" actor-id-ca-pool -o json | jq -r '.data["tls.crt"] | @base64d' \
-						    > "$OUT/actor-id-ca-certs/ca.crt"
+						# partial bootstrap keeps the pool created by the earlier attempt. kubectl
+						# writes to a file in a command of its own, so set -e stops on its failure
+						# (in a pipeline only jq's status counts), and ensure would keep an empty
+						# ca.crt for good.
+						kubectl get secret -n "$ATE" actor-id-ca-pool -o json > "$OUT/actor-id-ca-pool.json"
+						jq -er '.data["tls.crt"] | @base64d' "$OUT/actor-id-ca-pool.json" > "$OUT/actor-id-ca-certs/ca.crt"
+						grep -q 'BEGIN CERTIFICATE' "$OUT/actor-id-ca-certs/ca.crt" || { echo "actor-id-ca-pool has no tls.crt" >&2; exit 1; }
 						ensure "$ATE" actor-id-ca-certs generic ca.crt
 						ensure "$ATE" egress-mitm-ca-pool tls
 						ensure "$PODCERT" service-dns-ca-pool tls
@@ -208,10 +212,13 @@ bootstrapBase: {
 						# An install that already has kagent-rustfs-credentials keeps its keys. The
 						# copy is always rewritten from the live Secret: it outlives the ate-system
 						# namespace, so after a disable and enable it would hold the old keys.
+						# kubectl in a command of its own, as above, so a failed read stops here instead
+						# of overwriting the values Secret with nothing. jq -e fails on a missing key.
 						umask 077
-						kubectl get secret -n "$ATE" kagent-rustfs-credentials -o json \
-						    | jq '{rustfs: {accessKey: (.data.AWS_ACCESS_KEY_ID | @base64d), secretKey: (.data.AWS_SECRET_ACCESS_KEY | @base64d)}}' \
-						    > "$OUT/rustfs-values.yaml"
+						kubectl get secret -n "$ATE" kagent-rustfs-credentials -o json > "$OUT/rustfs-credentials.json"
+						jq -e '{rustfs: {accessKey: (.data.AWS_ACCESS_KEY_ID | @base64d), secretKey: (.data.AWS_SECRET_ACCESS_KEY | @base64d)}}' \
+						    "$OUT/rustfs-credentials.json" > "$OUT/rustfs-values.yaml"
+						rm -f "$OUT/rustfs-credentials.json"
 						kubectl create secret generic substrate-rustfs-values -n "$VALUES_NS" --from-file=values.yaml="$OUT/rustfs-values.yaml" \
 						    --dry-run=client -o json | kubectl apply -f -
 						rm -f "$OUT/rustfs-values.yaml"

@@ -1,3 +1,4 @@
+count: 1
 objects:
   - kind: ModelConfig
     metadata: {name: gpt}

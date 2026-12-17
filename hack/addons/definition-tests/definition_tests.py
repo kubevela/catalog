@@ -20,6 +20,7 @@ customStatus message. Both are rendered with `vela def render` and evaluated wit
 Run an addon's tests: uv run --no-project --with pyyaml python3 <addon>/tests/run_tests.py [filter]
 """
 
+import atexit
 import json
 import os
 import re
@@ -64,13 +65,15 @@ def contains(actual, expected, path="$"):
 
 
 def absent(actual, keys):
-    """keys: dotted paths that must not be present in the object."""
+    """keys: dotted paths that must not be present in the object. A numeric segment indexes a list."""
     for dotted in keys:
         node = actual
         found = True
         for part in dotted.split("."):
             if isinstance(node, dict) and part in node:
                 node = node[part]
+            elif isinstance(node, list) and part.isdigit() and int(part) < len(node):
+                node = node[int(part)]
             else:
                 found = False
                 break
@@ -139,10 +142,11 @@ def used_types(render_root):
     return used
 
 
-def builtin_definitions(needed):
-    """Directory holding the KubeVela built-in definitions in needed, (kind, name) pairs,
-    as shipped with the installed vela CLI's version. Fetched once, then read from the
-    cache."""
+def builtin_definitions(needed, into):
+    """Copies the KubeVela built-in definitions in needed, (kind, name) pairs, as shipped
+    with the installed vela CLI's version, into the directory into, and returns it. Fetched
+    once into a shared cache; only the needed files are copied, so what one addon's run
+    fetched does not leak into another's."""
     version = vela_cli_version()
     cache = os.path.join(os.path.expanduser("~"), ".cache", "kubevela-definition-tests", version)
     os.makedirs(cache, exist_ok=True)
@@ -160,7 +164,9 @@ def builtin_definitions(needed):
             raise SystemExit(f"fetching built-in {kind} {name} (it is cached after the first run): {e}")
         with open(path, "wb") as f:
             f.write(body)
-    return cache
+    for _, name in needed:
+        shutil.copy(os.path.join(cache, f"{name}.cue"), into)
+    return into
 
 
 def run_render(case_dir, sources):
@@ -246,8 +252,10 @@ def main(addon_dir, also=()):
     render_root = os.path.join(here, "render")
     defined = defined_names(sources)
     builtins = {(kind, name) for kind, name in used_types(render_root) if name not in defined}
+    builtins_dir = tempfile.TemporaryDirectory()
+    atexit.register(builtins_dir.cleanup)
     if builtins:
-        sources.append(builtin_definitions(builtins))
+        sources.append(builtin_definitions(builtins, builtins_dir.name))
     only = sys.argv[1] if len(sys.argv) > 1 else ""
     failures = 0
     total = 0

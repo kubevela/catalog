@@ -1,0 +1,19 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: lead
+      type: kagent-agent-template
+      properties:
+        model: {name: gpt, namespace: models}
+        systemPrompt: You lead.
+        outputSchema: {type: object, required: [answer]}
+        outputSchemaStrict: true
+        mcpServers:
+          - {name: tools, tools: [search], requireApproval: true}
+        subAgents:
+          - {name: reviewer, description: Reviews answers., template: reviewer}
+        skills:
+          - {name: oam, oci: "registry.example/skills@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", path: oam}
+          - {name: docs, git: {url: "https://github.com/example/skills", commit: "0123456789abcdef0123456789abcdef01234567"}}

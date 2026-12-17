@@ -2,7 +2,9 @@
 
 Installs [kagent](https://github.com/kagent-dev/kagent), a Kubernetes-native agent platform, with its agents running as [Agent Substrate](../agent-substrate) actors. It depends on the `agent-substrate` addon.
 
-This is an experimental addon. It needs KubeVela v1.12.0-alpha.1 or later.
+This is an experimental addon. It needs KubeVela v1.12.0-alpha.1 or later; from v1.12.0-alpha.4 the database setup Jobs also hold back the charts that need them (see agent-substrate's Limitations).
+
+Kubernetes has to meet `agent-substrate`'s requirements: 1.35 or later with the `ClusterTrustBundle`, `ClusterTrustBundleProjection` and `PodCertificateRequest` feature gates, and `certificates.k8s.io/v1beta1` enabled before 1.37 (1.37 serves these APIs as `certificates.k8s.io/v1`).
 
 ## What it installs
 
@@ -109,7 +111,7 @@ Checked on a cluster on 2026-12-07 (EKS, Kubernetes 1.37, KubeVela 1.12.0-alpha.
 | `defaultProvider` | `openAI` | Default model provider |
 | `openAIModel` | `gpt-5-mini` | Model for the OpenAI provider |
 | `valuesSecret` | `kagent-provider-values` | Secret with extra chart values |
-| `workerImage` | `ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0` | Worker image for the default `WorkerPool` |
+| `workerImage` | `ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0`, pinned by digest | Worker image for the default `WorkerPool` |
 
 ## Disabling deletes the data
 

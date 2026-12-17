@@ -8,8 +8,9 @@ objects:
       labels:
         kagent.dev/worker-pool-name: team-pool
         kagent.dev/worker-pool-namespace: team-a
-  - kind: Harness
-    metadata: {name: team-harness}
+  - apiVersion: api.kagent.dev/v1alpha3
+    kind: Harness
+    metadata: {name: team-harness, namespace: team-a}
     spec:
       substrate:
         workerPoolRef: {name: team-pool}

@@ -1,0 +1,1 @@
+model is required with the kagent-default harness

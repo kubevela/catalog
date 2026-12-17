@@ -6,3 +6,4 @@ output:
     conditions: [{type: Accepted, status: "True"}]
     discoveredTools: [{name: a}, {name: b}]
 want: true
+message: "Accepted=True tools=2"

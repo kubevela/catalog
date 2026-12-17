@@ -5,6 +5,7 @@ spec:
   components:
     - name: sre
       type: kagent-agent
+      properties: {harness: gwcp}
       traits:
         - type: kagent-egress
           properties:

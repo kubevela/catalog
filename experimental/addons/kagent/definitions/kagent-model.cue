@@ -49,10 +49,12 @@ template: {
 	}
 
 	_fail:  {}
-	_auths: [for f in ["apiKey", "actorJwt"] if parameter[f] != _|_ {f}] + [if *parameter.tokenPassthrough | false {"tokenPassthrough"}]
+	// The CRD counts a field that is set, whatever its value, so tokenPassthrough: false counts too.
+	_auths: [for f in ["apiKey", "actorJwt", "tokenPassthrough"] if parameter[f] != _|_ {f}]
 	_checks: [
 		for p, k in _settingsKey if p != parameter.provider && parameter[k] != _|_ {_fail["\(k) settings need provider \(p)"]},
 		if len(_auths) > 1 {_fail["apiKey, actorJwt and tokenPassthrough are alternatives; set one"]},
+		if parameter.openAI != _|_ if parameter.openAI.maxTokens != _|_ && parameter.openAI.maxCompletionTokens != _|_ {_fail["openAI takes at most one of maxTokens and maxCompletionTokens"]},
 		if *parameter.tokenPassthrough | false if parameter.provider =~ "^(Gemini|GeminiVertexAI|AnthropicVertexAI)$" {_fail["tokenPassthrough is not supported by provider \(parameter.provider)"]},
 		if parameter.allowedNamespaces != _|_ if (parameter.allowedNamespaces.from == "Selector") != (parameter.allowedNamespaces.selector != _|_) {_fail["allowedNamespaces takes a selector exactly when from is Selector"]},
 	]
@@ -83,6 +85,16 @@ template: {
 		}
 	}
 
+	// The Kubernetes label selector the CRD's allowedNamespaces.selector takes.
+	#LabelSelector: close({
+		matchLabels?: [string]: string
+		matchExpressions?: [...close({
+			key:      string & !=""
+			operator: "In" | "NotIn" | "Exists" | "DoesNotExist"
+			values?: [...string]
+		})]
+	})
+
 	parameter: close({
 		// +usage=Model provider, as the ModelConfig CRD names it.
 		provider: *"OpenAI" | "Anthropic" | "AzureOpenAI" | "Ollama" | "Gemini" | "GeminiVertexAI" | "AnthropicVertexAI" | "Bedrock" | "SAPAICore" | "Foundry" | "Mistral"
@@ -111,7 +123,7 @@ template: {
 		// +usage=Namespaces whose Agents and Harnesses may use this model: Same (default), All, or Selector with a selector.
 		allowedNamespaces?: close({
 			from:      "All" | "Same" | "Selector"
-			selector?: {...}
+			selector?: #LabelSelector
 		})
 		// +usage=OpenAI settings. Only with provider OpenAI.
 		openAI?: close({

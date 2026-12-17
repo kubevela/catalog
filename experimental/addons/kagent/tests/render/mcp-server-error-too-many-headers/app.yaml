@@ -1,0 +1,76 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: x
+      type: kagent-mcp-server
+      properties:
+        url: https://tools.example/mcp
+        description: tools
+        headersFrom:
+          - {name: X-H1, value: v}
+          - {name: X-H2, value: v}
+          - {name: X-H3, value: v}
+          - {name: X-H4, value: v}
+          - {name: X-H5, value: v}
+          - {name: X-H6, value: v}
+          - {name: X-H7, value: v}
+          - {name: X-H8, value: v}
+          - {name: X-H9, value: v}
+          - {name: X-H10, value: v}
+          - {name: X-H11, value: v}
+          - {name: X-H12, value: v}
+          - {name: X-H13, value: v}
+          - {name: X-H14, value: v}
+          - {name: X-H15, value: v}
+          - {name: X-H16, value: v}
+          - {name: X-H17, value: v}
+          - {name: X-H18, value: v}
+          - {name: X-H19, value: v}
+          - {name: X-H20, value: v}
+          - {name: X-H21, value: v}
+          - {name: X-H22, value: v}
+          - {name: X-H23, value: v}
+          - {name: X-H24, value: v}
+          - {name: X-H25, value: v}
+          - {name: X-H26, value: v}
+          - {name: X-H27, value: v}
+          - {name: X-H28, value: v}
+          - {name: X-H29, value: v}
+          - {name: X-H30, value: v}
+          - {name: X-H31, value: v}
+          - {name: X-H32, value: v}
+          - {name: X-H33, value: v}
+          - {name: X-H34, value: v}
+          - {name: X-H35, value: v}
+          - {name: X-H36, value: v}
+          - {name: X-H37, value: v}
+          - {name: X-H38, value: v}
+          - {name: X-H39, value: v}
+          - {name: X-H40, value: v}
+          - {name: X-H41, value: v}
+          - {name: X-H42, value: v}
+          - {name: X-H43, value: v}
+          - {name: X-H44, value: v}
+          - {name: X-H45, value: v}
+          - {name: X-H46, value: v}
+          - {name: X-H47, value: v}
+          - {name: X-H48, value: v}
+          - {name: X-H49, value: v}
+          - {name: X-H50, value: v}
+          - {name: X-H51, value: v}
+          - {name: X-H52, value: v}
+          - {name: X-H53, value: v}
+          - {name: X-H54, value: v}
+          - {name: X-H55, value: v}
+          - {name: X-H56, value: v}
+          - {name: X-H57, value: v}
+          - {name: X-H58, value: v}
+          - {name: X-H59, value: v}
+          - {name: X-H60, value: v}
+          - {name: X-H61, value: v}
+          - {name: X-H62, value: v}
+          - {name: X-H63, value: v}
+          - {name: X-H64, value: v}
+          - {name: X-H65, value: v}

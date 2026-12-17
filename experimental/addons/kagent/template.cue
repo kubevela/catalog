@@ -84,10 +84,13 @@ output: {
 		kagentBase,
 		{
 			// Creates kagent's roles, users and schema in the shared database. The SQL
-			// is idempotent. Plain k8s-objects Job: see agent-substrate for why.
+			// is idempotent. Plain k8s-objects Job: see agent-substrate for why. kstatus
+			// keeps the component unhealthy, and the kagent chart waiting, until the Job
+			// has completed (KubeVela v1.12.0-alpha.4+).
 			name: "kagent-db-setup"
 			type: "k8s-objects"
 			dependsOn: ["kagent-base"]
+			properties: kstatus: enabled: true
 			properties: objects: [{
 				apiVersion: "batch/v1"
 				kind:       "Job"
