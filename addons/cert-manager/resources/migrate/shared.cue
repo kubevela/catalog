@@ -8,6 +8,9 @@
 // _migrate.topology, _migrate.access and _migrate.from, lists _migrate.components and _migrate.policies in its
 // Application's, and sets its workflow to _migrate.steps when _migrate.run.
 //
+// An addon with no chart (no _install) sets _migrate.chartless and names itself in _migrate.install. Its guards run as
+// any addon's do; it has no release to migrate, so the runner never renders for it.
+//
 // The runner renders only when context.addon.previousVersion is one of _migrate.from's, or the user attaches
 // migrations. previousVersion is where the last version change came from, so a parameter change after the upgrade
 // renders it again, and the next version change does not.
@@ -20,6 +23,9 @@ import (
 	"strings"
 )
 
+// An addon with no chart has no _install of its own: what reads it below is then never evaluated.
+_install: {...}
+
 // The vela installer reads the release from the record, where a takeover may have named another.
 if _migrate.record {
 	_install: releaseFrom: "\(_install.name)-release"
@@ -31,6 +37,28 @@ if _migrate.run {
 }
 
 _migrate: {
+	// chartless is set by an addon with no chart, which then sets install itself.
+	chartless: *false | bool
+	// install is what the guard and the runner read of the addon's install: the shared chart install's, or for an addon
+	// with no chart, its own.
+	install: {
+		// name names the addon's objects: the release for a chart, the addon itself for one without.
+		name: string
+		// namespace is where the addon installs the tool, passed to every entry as context.namespace.
+		namespace: string
+		// installWith is what installs the tool: vela, flux or argo.
+		installWith: *"vela" | "flux" | "argo"
+		// on is whether the addon installs the tool at all, as against its definitions alone: chartInstall for a chart.
+		on: bool
+	}
+	if !chartless {
+		install: {
+			name:        _install.name
+			namespace:   _install.namespace
+			installWith: parameter.installWith
+			on:          parameter.chartInstall
+		}
+	}
 	// topology is the addon's topology policy, which every phase deploys with.
 	topology: string
 	// access are the cluster-wide RBAC rules the addon's entries need, each with resourceNames.
@@ -55,7 +83,10 @@ _migrate: {
 	// deploy names the components the deploy step applies between the phases: _install's (the charts, and the CRDs Job
 	// with its access), and any the addon deploys beside them, such as a GatewayClass. A component left out isn't
 	// applied on an upgrade that runs migrations.
-	deploy: *[for c in _install.components {c.name}] | [...string]
+	deploy: [...string]
+	if !chartless {
+		deploy: *[for c in _install.components {c.name}] | _
+	}
 	// image runs the migrations.
 	image: *"ghcr.io/kubevela/addon-migrate:latest" | string
 	if parameter.migration.image != _|_ {
@@ -75,7 +106,7 @@ _migrate: {
 		}]
 		context: {...}
 	}
-	guarding: parameter.chartInstall && guard != _|_
+	guarding: install.on && guard != _|_
 	// before are more steps for the phases to follow, after the guard's.
 	before: *[] | [...{...}]
 
@@ -92,11 +123,12 @@ _migrate: {
 			}
 		}
 	}
-	// run renders the runner: on an upgrade from one of from's versions, and whenever the user attaches migrations.
-	run: parameter.chartInstall && (fromEarlier || parameter.migration.attach != _|_)
+	// run renders the runner: on an upgrade from one of from's versions, and whenever the user attaches migrations. An
+	// addon with no chart has no release for it to migrate.
+	run: !chartless && install.on && (fromEarlier || parameter.migration.attach != _|_)
 	// record renders the record on every upgrade, with or without the runner: a release a takeover wrote there stays
 	// the one the chart upgrades.
-	record: parameter.chartInstall && (run || upgrading)
+	record: !chartless && install.on && (run || upgrading)
 	// seeded writes the addon's release into the record, kept by an apply-once rule, wherever no takeover can run. A
 	// takeover patches the record by unification, which a seeded release would conflict with, so on an upgrade from
 	// one of from's versions the record starts empty and the pre phase's Job writes the release.
@@ -106,11 +138,11 @@ _migrate: {
 		_refuseMap: "takeover.mapAPIs maps \(m.from) to itself": true & false
 	}
 
-	if takeover != _|_ if fromEarlier if parameter.chartInstall if !parameter.migration.enabled if parameter.releaseName == _|_ {
-		_refuse: "upgrading from \(_install.name) \(takeover.version): its HelmRelease \(takeover.helmRelease) still manages the release \(takeover.release), and the chart would clash with it. Set migration.enabled=true for the addon to take it over, or suspend the HelmRelease yourself and set releaseName=\(takeover.release)": true & false
+	if takeover != _|_ if fromEarlier if install.on if !parameter.migration.enabled if parameter.releaseName == _|_ {
+		_refuse: "upgrading from \(install.name) \(takeover.version): its HelmRelease \(takeover.helmRelease) still manages the release \(takeover.release), and the chart would clash with it. Set migration.enabled=true for the addon to take it over, or suspend the HelmRelease yourself and set releaseName=\(takeover.release)": true & false
 	}
 
-	let A = _install.name
+	let A = install.name
 	let R = "\(A)-migrate"
 	let Access = "\(A)-migrate-access"
 	let Entries = "\(A)-migrations"
@@ -118,8 +150,8 @@ _migrate: {
 
 	_params: {for k, v in parameter.migration if k != "image" {(k): v}}
 	_context: {
-		namespace:   _install.namespace
-		installWith: parameter.installWith
+		namespace:   install.namespace
+		installWith: install.installWith
 		record: {name: R, namespace: "vela-system"}
 		if parameter.releaseName != _|_ {releaseName: parameter.releaseName}
 	}
@@ -179,8 +211,8 @@ _migrate: {
 					"image": Image
 					restart: "OnFailure"
 					cmd: ["/migrate", "-addon", A, "-phase", "guard", "-context", json.Marshal({
-						namespace:   _install.namespace
-						installWith: parameter.installWith
+						namespace:   install.namespace
+						installWith: install.installWith
 						guard.context
 					})]
 				}
@@ -253,7 +285,7 @@ _migrate: {
 	}, if guarding {
 		name: "guard-clean-up"
 		type: "\(context.metadata.name)-install-check"
-		properties: {check: "remove", installWith: parameter.installWith, namespace: _install.namespace, charts: [], objects: _guard.removed, policies: [topology]}
+		properties: {check: "remove", installWith: install.installWith, namespace: install.namespace, charts: [], objects: _guard.removed, policies: [topology]}
 	}]
 
 	let Release = [if parameter.releaseName != _|_ {parameter.releaseName}, A][0]
@@ -510,7 +542,7 @@ _migrate: {
 	_steps: [for s in guardSteps {s}, for s in before {s}, if !seeded {
 		name: "migrate-record"
 		type: "\(context.metadata.name)-install-check"
-		properties: {check: "record", installWith: parameter.installWith, namespace: _install.namespace, charts: [], record: R, policies: [topology]}
+		properties: {check: "record", installWith: install.installWith, namespace: install.namespace, charts: [], record: R, policies: [topology]}
 	}, {
 		name: "migrate-pre"
 		type: "deploy"

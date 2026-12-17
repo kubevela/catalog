@@ -10,8 +10,10 @@
 # with docs/ gets docs/already-running.md from hack/addon-install/already-running.md,
 # with the release and namespace its _install names filled in.
 #
-# An addon with no chart that applies CRDs with the CRDs Job alone has
-# resources/crd-job.cue and no resources/install.cue: that file alone is synced.
+# An addon with no chart has no resources/install.cue. One that applies CRDs with
+# the CRDs Job alone has resources/crd-job.cue, which is synced; one with
+# migrations/ (its guards) gets definitions/<addon>-install-check.cue, whose remove
+# check clears a guard's Job and access once it has passed.
 #
 #   hack/addon-install/sync.sh            sync every addon that uses it
 #   hack/addon-install/sync.sh --check    change nothing; exit 1 if any addon is out of step
@@ -30,7 +32,7 @@ for arg in "$@"; do
 	--check) check=1 ;;
 	-v) verbose=1 ;;
 	-h | --help)
-		sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -108,18 +110,38 @@ for dir in "$root"/addons/*/ "$root"/experimental/addons/*/ "$root"/hack/addon-t
 	name=${dir%/}
 	name=${name#"$root"/}
 
-	# The CRDs Job alone, for an addon with no chart.
+	# An addon with no chart: the CRDs Job, and the install check its guards' clean-up runs.
 	if [ ! -f "$dir/resources/install.cue" ]; then
-		[ -f "$dir/resources/crd-job.cue" ] || continue
-		if cmp -s "$src/crd-job.cue" "$dir/resources/crd-job.cue"; then
+		[ -f "$dir/resources/crd-job.cue" ] || [ -d "$dir/migrations" ] || continue
+		changed=""
+		check_def=""
+		if [ -f "$dir/resources/crd-job.cue" ]; then
+			cmp -s "$src/crd-job.cue" "$dir/resources/crd-job.cue" || changed="resources/crd-job.cue"
+		fi
+		if [ -d "$dir/migrations" ]; then
+			addon=$(sed -n 's/^name: *//p' "$dir/metadata.yaml" 2>/dev/null | head -1)
+			if [ -z "$addon" ]; then
+				echo "BROKEN $name: metadata.yaml has no name to name its install check after" >&2
+				broken=$((broken + 1))
+				continue
+			fi
+			check_def="definitions/$addon-install-check.cue"
+			sed "s/__ADDON__/$addon/g" "$src/check.cue" >"$tmp/check.cue"
+			cmp -s "$tmp/check.cue" "$dir/$check_def" 2>/dev/null || changed="${changed:+$changed, }$check_def"
+		fi
+		if [ -z "$changed" ]; then
 			same=$((same + 1))
 			[ "$verbose" = 1 ] && echo "ok     $name"
 		elif [ "$check" = 1 ]; then
-			echo "STALE  $name: resources/crd-job.cue"
+			echo "STALE  $name: $changed"
 			stale=$((stale + 1))
 		else
-			cp "$src/crd-job.cue" "$dir/resources/crd-job.cue"
-			echo "synced $name: resources/crd-job.cue"
+			[ ! -f "$dir/resources/crd-job.cue" ] || cp "$src/crd-job.cue" "$dir/resources/crd-job.cue"
+			if [ -n "$check_def" ]; then
+				mkdir -p "$dir/definitions"
+				cp "$tmp/check.cue" "$dir/$check_def"
+			fi
+			echo "synced $name: $changed"
 			synced=$((synced + 1))
 		fi
 		continue
