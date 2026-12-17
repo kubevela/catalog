@@ -1,0 +1,18 @@
+# coding-model on the Anthropic API, used by deploy.sh when ANTHROPIC_API_KEY is set.
+#
+# The Secret coding-agents-anthropic holds ANTHROPIC_API_KEY. No key name under apiKey:
+# the claude harness reads the standard variable name from the whole Secret and refuses
+# a key name.
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: coding-agents-model
+  namespace: kagent
+spec:
+  components:
+    - name: coding-model
+      type: kagent-model
+      properties:
+        provider: Anthropic
+        model: claude-opus-5-5
+        apiKey: {secret: coding-agents-anthropic}

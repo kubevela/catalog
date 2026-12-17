@@ -1,0 +1,1 @@
+memory and compaction are settings of the kagent harness

@@ -1,0 +1,20 @@
+# coding-model on Amazon Bedrock, the default (deploy.sh, README).
+#
+# The Secret coding-agents-bedrock holds AWS_BEARER_TOKEN_BEDROCK, a Bedrock API key.
+# No key name under apiKey: the claude harness reads the standard AWS variable names
+# from the whole Secret and refuses a key name. It also takes no Bedrock setting other
+# than the region, so prompt caching cannot be turned on here.
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: coding-agents-model
+  namespace: kagent
+spec:
+  components:
+    - name: coding-model
+      type: kagent-model
+      properties:
+        provider: Bedrock
+        model: us.anthropic.claude-opus-5-5
+        apiKey: {secret: coding-agents-bedrock}
+        bedrock: {region: us-west-2}

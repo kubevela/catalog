@@ -1,0 +1,8 @@
+definition: kagent-agent.cue
+output:
+  metadata: {generation: 2}
+  status:
+    observedGeneration: 2
+    conditions:
+      - {type: Ready, status: "False", reason: ResolveFailed, message: harness gwcp not found}
+want: false

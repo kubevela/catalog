@@ -1,0 +1,1 @@
+openAI takes at most one of maxTokens and maxCompletionTokens

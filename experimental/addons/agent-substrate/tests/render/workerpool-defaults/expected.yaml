@@ -1,0 +1,10 @@
+count: 1
+objects:
+  - apiVersion: ate.dev/v1
+    kind: WorkerPool
+    metadata: {name: team-pool, namespace: team-a}
+    spec:
+      replicas: 1
+      workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0
+      sandboxClasses: [{name: gvisor}]
+    _absent: [spec.template]

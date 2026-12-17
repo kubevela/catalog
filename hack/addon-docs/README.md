@@ -7,8 +7,8 @@ docs cover. CI runs it after each publish and pushes the result to the `docs-sit
 it builds.
 
 It is a Go module of its own because it reads definitions with KubeVela's own parsers; the catalog's other tooling
-doesn't need KubeVela. It builds on KubeVela's newest release (no alphas, betas or release candidates):
-`pin-kubevela.sh` finds it from kubevela/kubevela's tags and rewrites `go.mod` with it and its replace block. The
+doesn't need KubeVela. It builds on KubeVela's newest tag, alpha, beta and release-candidate pre-releases included (a final release ranks
+above its own pre-releases): `pin-kubevela.sh` finds it from kubevela/kubevela's tags and rewrites `go.mod` with it and its replace block. The
 publish job runs it before every generation; run it here to move the checked-in pin, which the tests use, and
 `pin-kubevela.sh --check` to see whether it is behind.
 

@@ -1,0 +1,15 @@
+count: 2
+objects:
+  - kind: Agent
+    metadata: {name: sre}
+    spec:
+      harnessRef: {name: gwcp}
+      egressPolicyRefs: [{name: sre-egress}]
+  - apiVersion: api.kagent.dev/v1alpha3
+    kind: EgressPolicy
+    metadata: {name: sre-egress, namespace: kagent}
+    spec:
+      destinations:
+        - origin: http://gwcp-tools.gwcp.svc.cluster.local:8080
+        - origin: https://api.github.com
+          authentication: {header: Authorization, prefix: "Bearer ", secretKeyRef: {name: gh, key: token}}

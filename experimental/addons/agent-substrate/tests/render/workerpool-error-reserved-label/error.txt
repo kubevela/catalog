@@ -1,0 +1,1 @@
+pod label and annotation keys in ate.dev are reserved for Substrate

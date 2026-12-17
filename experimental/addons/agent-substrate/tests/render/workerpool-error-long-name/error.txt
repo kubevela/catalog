@@ -1,0 +1,1 @@
+a WorkerPool name is at most 63 characters

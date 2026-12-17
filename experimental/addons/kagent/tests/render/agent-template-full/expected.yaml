@@ -1,0 +1,20 @@
+count: 1
+objects:
+  - apiVersion: api.kagent.dev/v1alpha3
+    kind: AgentTemplate
+    metadata: {name: lead, namespace: kagent}
+    spec:
+      modelConfig: {name: gpt, namespace: models}
+      systemPrompt: You lead.
+      outputSchema: {type: object, required: [answer]}
+      outputSchemaStrict: true
+      tools:
+        - mcp:
+            server: {kind: RemoteMCPServer, name: tools}
+            tools: [search]
+            requireApproval: true
+        - subAgent: {name: reviewer, description: Reviews answers., templateRef: {name: reviewer}}
+      skills:
+        - {name: oam, source: {oci: "registry.example/skills@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", path: oam}}
+        - {name: docs, source: {git: {url: "https://github.com/example/skills", commit: "0123456789abcdef0123456789abcdef01234567"}}}
+    _absent: [spec.tools.0.mcp.server.apiGroup, spec.tools.0.mcp.server.namespace]

@@ -1,0 +1,10 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: sre
+      type: kagent-agent
+      properties:
+        systemPrompt: You help.
+        systemPromptFrom: {name: p, key: k}
