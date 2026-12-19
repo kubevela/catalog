@@ -1,0 +1,7 @@
+name: chartless-guard
+version: 1.0.0
+description: A test fixture for an addon with no chart that installs an operator from its own objects, with a guard on every install
+url: https://gadgets.example.com
+
+system:
+  vela: ">=1.12.0"
