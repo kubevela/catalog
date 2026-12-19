@@ -1,6 +1,6 @@
 name: minio-operator
-version: 1.0.1
-description: MinIO is a high-performance object store, API compatible with the Amazon S3 cloud storage service. This addon installs the MinIO Operator from MinIO's own Helm repository. See https://github.com/minio/operator for the operator and its licence.
+version: 1.0.2
+description: "Deprecated: MinIO is archived upstream, its server image is gone from Docker Hub, and its 2026 CVEs are fixed only commercially. Copy your data out; SeaweedFS and rook-ceph are where to go. See the README."
 icon: "https://min.io/resources/img/logo/MINIO_wordmark.png"
 url: "https://min.io/"
 
