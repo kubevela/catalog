@@ -36,6 +36,11 @@ template: {
 		if _isRayJob if (*context.output.spec.shutdownAfterJobFinishes | false) != true {
 			"Kueue only runs a RayJob that shuts its cluster down when it finishes: set shutdownAfterJobFinishes"
 		},
+		// Kueue suspends a queued workload and lets it go on admission; a definition rendering suspend would write it
+		// back on every state keep. A CronJob's own suspend pauses its schedule, which is the user's.
+		if context.output.spec.jobTemplate == _|_ if context.output.spec.suspend != _|_ {
+			"spec.suspend is Kueue's to set on a queued \(context.output.kind): leave it out"
+		},
 		if _isRayJob if context.output.spec.clusterSelector != _|_ {
 			"Kueue cannot queue a RayJob on an existing RayCluster: give the RayJob its own cluster"
 		},

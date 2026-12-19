@@ -2,7 +2,7 @@ import "strings"
 
 queue: {
 	type:        "component"
-	description: "A Kueue ClusterQueue holding a team's quota, the LocalQueues its namespaces submit to, and the ResourceFlavors it creates."
+	description: "A Kueue ClusterQueue holding a team's quota, the LocalQueues its namespaces submit to, and the ResourceFlavors it creates. Cluster scoped, so only an Application in vela-system can use it."
 	attributes: {
 		workload: {
 			definition: {
@@ -101,6 +101,9 @@ template: {
 		for i, q in _queues if len([for j, p in _queues if j < i && p.namespace == q.namespace && p.name == q.name {p}]) > 0 {
 			"LocalQueue \(q.namespace)/\(q.name) is listed twice"
 		},
+		if parameter.admissionChecks != _|_ for i, c in parameter.admissionChecks if len([for j, d in parameter.admissionChecks if j < i && d == c {d}]) > 0 {
+			"admission check \(c) is listed twice"
+		},
 		if parameter.namespaces == "selector" && parameter.namespaceSelector == _|_ {
 			"namespaces selector needs a namespaceSelector"
 		},
@@ -137,6 +140,9 @@ template: {
 				reclaimWithinCohort: parameter.preemption.reclaimWithinCohort
 			}
 			stopPolicy: parameter.stop
+			if parameter.admissionChecks != _|_ {
+				admissionChecksStrategy: admissionChecks: [for c in parameter.admissionChecks {name: c}]
+			}
 		}
 	}
 
@@ -296,6 +302,10 @@ template: {
 			// +ui:label=Reclaim Within Cohort
 			reclaimWithinCohort: *"Never" | "LowerPriority" | "Any"
 		}
+		// +usage=AdmissionChecks a workload must pass before it runs, such as the one a kueue/v1alpha1/multikueue component makes to send it to a worker cluster
+		// +ui:label=Admission Checks
+		// +ui:advanced
+		admissionChecks?: [...string]
 		// +usage=Pause the queue: Hold admits nothing new, HoldAndDrain also evicts what it admitted. Default: None
 		// +ui:label=Stop
 		// +ui:advanced

@@ -30,7 +30,10 @@ _crateDefs: properties: objects: [{
 	spec: components: [{
 		name: "kueue-v1alpha1-defs"
 		properties: objects: [
+			_crate & {kind: "ComponentDefinition", _name: "local-queue"},
+			_crate & {kind: "ComponentDefinition", _name: "multikueue"},
 			_crate & {kind: "ComponentDefinition", _name: "priority-class"},
+			_crate & {kind: "SourceDefinition", _name: "queue-status"},
 			_crate & {kind: "ComponentDefinition", _name: "queue"},
 			_crate & {kind: "TraitDefinition", _name: "queued"},
 		]

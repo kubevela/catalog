@@ -159,3 +159,30 @@ _carrying: {
 	traits: [{definition: "../crates/kueue/v1alpha1/definitions/queued", parameter: {queue: "training", priorityClass: "high"}}]
 	expect: traits: queued: {healthy: true, message: "Queued through training at priority high", details: {queue: "training", priorityClass: "high"}}
 }
+
+"refuses a Job that renders spec.suspend, which is Kueue's": test.#TraitRender & _trait & {
+	_workload: _job & {spec: suspend: false}
+	parameter: queue: "training"
+	expect: error: =~"spec.suspend is Kueue's to set on a queued Job: leave it out"
+}
+
+"refuses a JobSet that renders spec.suspend": test.#TraitRender & _trait & {
+	_workload: {apiVersion: "jobset.x-k8s.io/v1alpha2", kind: "JobSet", metadata: name: "train", spec: {suspend: false, replicatedJobs: []}}
+	parameter: queue: "training"
+	expect: error: =~"spec.suspend is Kueue's to set on a queued JobSet"
+}
+
+"leaves a CronJob's own suspend, which pauses its schedule": test.#TraitRender & _trait & {
+	_workload: {
+		apiVersion: "batch/v1"
+		kind:       "CronJob"
+		metadata: name: "train"
+		spec: {
+			schedule: "0 2 * * *"
+			suspend:  true
+			jobTemplate: spec: template: spec: containers: [{name: "train"}]
+		}
+	}
+	parameter: queue: "training"
+	expect: output: spec: jobTemplate: metadata: labels: "kueue.x-k8s.io/queue-name": "training"
+}
