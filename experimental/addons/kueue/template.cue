@@ -394,6 +394,13 @@ output: {
 		policies: [
 			for p in _install.policies {p},
 			for p in _migrate.policies {p},
+			// KubeVela merges every garbage-collect policy into one; this one deletes dependents first on disable, so
+			// the in-use guard still stands when the marker goes.
+			if parameter.chartInstall {
+				name: "\(_guardName)-order"
+				type: "garbage-collect"
+				properties: order: "dependency"
+			},
 			{
 				type: "topology"
 				name: _topology

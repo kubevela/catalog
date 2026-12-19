@@ -755,6 +755,23 @@ _inUseBinding: {
 	}
 }
 
+"disabling deletes in dependency order, so the guard outlives the marker": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: policies: [{type: "garbage-collect", properties: order: "dependency"}] @contains()
+}
+
+"disabling deletes in dependency order on Argo CD": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "argo"
+	expect: application: spec: policies: [{type: "garbage-collect", properties: order: "dependency"}] @contains()
+}
+
+"disabling deletes in dependency order on Flux": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: application: spec: policies: [{type: "garbage-collect", properties: order: "dependency"}] @contains()
+}
+
 "the marker follows the namespace": test.#AddonRender & {
 	addon: ".."
 	parameter: namespace: "queues"
