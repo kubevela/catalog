@@ -177,6 +177,7 @@ _fromArgo: {
 }
 
 // The handover leaves the release's objects owned by no Application, which KubeVela won't apply over unless told.
+// The release's record, which only the vela installer reads, is taken over on every vela install.
 for f in ["flux", "argo"] {
 	"switching from \(f) to vela takes over the release's objects, owned by no Application once the handover has run": test.#AddonRender & {
 		addon:           ".."
@@ -184,16 +185,21 @@ for f in ["flux", "argo"] {
 		previousParameters: installWith: f
 		expect: application: spec: {
 			policies: [{name: "zero-take-over", type: "take-over", properties: {
-				rules: [{selector: {componentNames: ["zero"]} @exact()}] @exact()
+				rules: [
+					{selector: {componentNames: ["zero"], resourceTypes: ["ConfigMap"], resourceNames: ["zero-helm-release"]} @exact()},
+					{selector: {componentNames: ["zero"]} @exact()},
+				] @exact()
 			}}] @contains()
 		}
 	}
 }
 
-"a fresh enable on vela takes nothing over": test.#AddonRender & {
+"a fresh enable on vela takes over the release's record alone": test.#AddonRender & {
 	addon: ".."
 	expect: application: spec: {
-		policies: [{type: "take-over"}] @contains() @not()
+		policies: [{type: "take-over", properties: {
+			rules: [{selector: {componentNames: ["zero"], resourceTypes: ["ConfigMap"], resourceNames: ["zero-helm-release"]} @exact()}] @exact()
+		}}] @contains()
 	}
 }
 

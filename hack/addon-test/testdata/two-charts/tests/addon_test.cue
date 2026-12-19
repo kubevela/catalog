@@ -416,14 +416,14 @@ import "vela/test"
 "the pre Job's name hashes its spec, the migrations and the version": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "0.1.0"
-	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, "migrate-pre-cae79be618"]}, ...]
+	expect: application: spec: policies: [{name: "demo-migrate-pre", properties: selector: [_, _, "migrate-pre-cae79be618"]}] @contains()
 }
 
 "a changed migration renames the pre Job, so an upgrade at the same version runs it": test.#AddonRender & {
 	addon:           ".."
 	previousVersion: "0.1.0"
 	parameter: fault: "entry"
-	expect: application: spec: policies: [_, {name: "demo-migrate-pre", properties: selector: [_, _, "migrate-pre-b94b4a7d27"]}, ...]
+	expect: application: spec: policies: [{name: "demo-migrate-pre", properties: selector: [_, _, "migrate-pre-b94b4a7d27"]}] @contains()
 }
 
 "switching from argo to vela hands each chart's release over, on the clusters the topology places them on": test.#AddonRender & {
@@ -728,4 +728,35 @@ for w in ["flux", "argo"] {
 	addon: ".."
 	parameter: {installWith: "flux", chartInstall: false}
 	expect: application: spec: policies: [{type: "read-only"}] @contains() @not()
+}
+
+// The helmchart component's record of each release, <release>-helm-release, can outlive the Application that made it
+// (a disable after a switch away, or a keep rule of the addon's), and KubeVela refuses to apply over an object no
+// Application owns. Nothing but the vela installer reads it, so every vela install takes its own over.
+"every vela install takes over the record of each release it makes, by name": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: policies: [{
+		name: "demo-take-over"
+		type: "take-over"
+		properties: {rules: [{selector: {componentNames: ["demo-crds", "demo"], resourceTypes: ["ConfigMap"], resourceNames: ["demo-crds-helm-release", "demo-helm-release"]} @exact()}] @exact()} @exact()
+	}] @contains()
+}
+
+"a switch to vela takes over the release's objects as well": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "1.0.0"
+	previousParameters: installWith: "argo"
+	expect: application: spec: policies: [{
+		name: "demo-take-over"
+		properties: {rules: [
+			{selector: {componentNames: ["demo-crds", "demo"], resourceTypes: ["ConfigMap"], resourceNames: ["demo-crds-helm-release", "demo-helm-release"]} @exact()},
+			{selector: {componentNames: ["demo-crds", "demo"]} @exact()},
+		] @exact()} @exact()
+	}] @contains()
+}
+
+"off vela nothing is taken over": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: application: spec: policies: [{type: "take-over"}] @contains() @not()
 }

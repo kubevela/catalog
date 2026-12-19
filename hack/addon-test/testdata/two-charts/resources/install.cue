@@ -557,12 +557,17 @@ _install: {
 			type: "read-only"
 			properties: rules: [{selector: {componentNames: Names, resourceTypes: ["CustomResourceDefinition"]}}]
 		},
-		// The handover leaves the release's objects owned by no Application, and KubeVela applies over such an object
-		// only when told to: on a switch to vela, the helmchart components take them over.
-		if parameter.chartInstall && _with == "vela" && Switched && !First {
+		// KubeVela applies over an object no Application owns only when told to. Each helmchart component's record of its
+		// release, <release>-helm-release, is read by nothing else, so a vela install takes it over wherever it was left.
+		// The handover leaves the release's objects owned by no Application too: on a switch to vela, the helmchart
+		// components take them over.
+		if parameter.chartInstall && _with == "vela" {
 			name: "\(N)-take-over"
 			type: "take-over"
-			properties: rules: [{selector: componentNames: Names}]
+			properties: rules: [
+				{selector: {componentNames: Names, resourceTypes: ["ConfigMap"], resourceNames: [for c in _charts {"\(c.release)-helm-release"}]}},
+				if Switched && !First {selector: componentNames: Names},
+			]
 		},
 		if parameter.chartInstall && crdJob != _|_ for p in _crds.policies {p},
 		if parameter.chartInstall && deploySteps == _|_ {_ownComponents},
