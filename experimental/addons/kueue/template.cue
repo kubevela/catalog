@@ -352,55 +352,14 @@ _migrate: {
 // The CRDs every carried minor's chart ships and Kueue serves without its alpha APIs.
 _crdNames: [for n in ["admissionchecks", "clusterqueues", "cohorts", "localqueues", "multikueueclusters", "multikueueconfigs", "provisioningrequestconfigs", "resourceflavors", "topologies", "workloadpriorityclasses", "workloads"] {"\(n).kueue.x-k8s.io"}]
 
-// _inUse refuses the disable while Kueue holds objects only its controller can finalize: an admission policy over
-// deleting the marker ConfigMap, one per kind, with every object of that kind as a parameter, so it fails once per
-// object found and passes when there are none. The kinds are cluster scoped: an admission policy reads its parameters
-// from one namespace, and every admitted Workload belongs to a ClusterQueue. KubeVela deletes the marker first, and
-// nothing it depends on until the marker is gone.
+// _inUse refuses the disable while Kueue holds objects only its controller can finalize (resources/policies.cue).
+// KubeVela deletes the marker first, and nothing it depends on until the marker is gone.
 _guardName: "kueue-in-use"
-_guarded: [
-	{kind: "ClusterQueue", plural: "clusterqueues"},
-	{kind: "ResourceFlavor", plural: "resourceflavors"},
-	{kind: "AdmissionCheck", plural: "admissionchecks"},
-	{kind: "Topology", plural: "topologies"},
-]
-// Why goes inside a CEL string in single quotes, so it holds none itself.
-let Why = "the kueue addon is still needed: only its controller removes the finalizers on Kueue objects, and the Jobs it suspended stay suspended without it. Delete the queues, flavours and admission checks first (their Applications, or kubectl delete), then disable again"
-_inUsePolicies: [for g in _guarded {
-	let N = "\(_guardName)-\(g.plural)"
-	[{
-		apiVersion: "admissionregistration.k8s.io/v1"
-		kind:       "ValidatingAdmissionPolicy"
-		metadata: name: N
-		spec: {
-			failurePolicy: "Fail"
-			paramKind: {apiVersion: "kueue.x-k8s.io/v1beta2", kind: g.kind}
-			matchConstraints: resourceRules: [{
-				apiGroups: [""]
-				apiVersions: ["v1"]
-				resources: ["configmaps"]
-				operations: ["DELETE"]
-				resourceNames: [_guardName]
-			}]
-			validations: [{expression: "false", messageExpression: "'\(g.kind) ' + params.metadata.name + ' exists: \(Why)'"}]
-		}
-	}, {
-		apiVersion: "admissionregistration.k8s.io/v1"
-		kind:       "ValidatingAdmissionPolicyBinding"
-		metadata: name: N
-		spec: {
-			policyName: N
-			validationActions: ["Deny"]
-			paramRef: {selector: {}, parameterNotFoundAction: "Allow"}
-			matchResources: namespaceSelector: matchLabels: "kubernetes.io/metadata.name": parameter.namespace
-		}
-	}]
-}]
 _inUse: [if parameter.chartInstall {
 	name: "\(_guardName)-guard"
 	type: "k8s-objects"
 	dependsOn: [for c in _install.components {c.name}]
-	properties: objects: [for p in _inUsePolicies for o in p {o}]
+	properties: objects: (#InUse & {namespace: parameter.namespace}).objects
 }, if parameter.chartInstall {
 	name: _guardName
 	type: "k8s-objects"
@@ -413,41 +372,11 @@ _inUse: [if parameter.chartInstall {
 	}]
 }]
 
-// A MultiKueueCluster reading a kubeconfig, from a Secret or a path, keeps a long-lived worker credential on the
-// manager; one naming a ClusterProfile gets a credential from an access provider each time it connects. The policy
-// reads every request as v1beta2, converting 0.20's v1beta1.
+// MultiKueue workers only through ClusterProfiles, unless the user allows kubeconfigs (resources/policies.cue).
 _credentialsPolicy: [if parameter.multiKueueCredentials == "clusterProfile" {
 	name: "kueue-multikueue-credentials"
 	type: "k8s-objects"
-	properties: objects: [{
-		apiVersion: "admissionregistration.k8s.io/v1"
-		kind:       "ValidatingAdmissionPolicy"
-		metadata: name: "kueue-multikueue-credentials"
-		spec: {
-			failurePolicy: "Fail"
-			matchConstraints: {
-				matchPolicy: "Equivalent"
-				resourceRules: [{
-					apiGroups: ["kueue.x-k8s.io"]
-					apiVersions: ["v1beta2"]
-					resources: ["multikueueclusters"]
-					operations: ["CREATE", "UPDATE"]
-				}]
-			}
-			validations: [{
-				expression:        "!has(object.spec.clusterSource) || !has(object.spec.clusterSource.kubeConfig)"
-				messageExpression: "'MultiKueueCluster ' + object.metadata.name + ' reads a kubeconfig (locationType ' + (has(object.spec.clusterSource.kubeConfig.locationType) ? object.spec.clusterSource.kubeConfig.locationType : 'Secret') + '), which keeps a long-lived worker credential on the manager: set clusterSource.clusterProfileRef to a ClusterProfile instead, or enable the kueue addon with multiKueueCredentials=any'"
-			}]
-		}
-	}, {
-		apiVersion: "admissionregistration.k8s.io/v1"
-		kind:       "ValidatingAdmissionPolicyBinding"
-		metadata: name: "kueue-multikueue-credentials"
-		spec: {
-			policyName: "kueue-multikueue-credentials"
-			validationActions: ["Deny"]
-		}
-	}]
+	properties: objects: #Credentials.objects
 }]
 
 output: {
