@@ -1,12 +1,16 @@
 // Runs an addon's migrations around its chart, on each cluster it deploys to: guards and migrations before the
 // chart (migrate-pre), and migrations after it (migrate-post), each phase a Job of hack/addon-migrate/runner over
-// the <addon>-migrations ConfigMap, generated from the addon's migrations/.
+// the <addon>-migrations ConfigMap, generated from the addon's migrations/. Guards of the guard and verify phases
+// run on every install, ahead of everything and after the deploy, each in a Job of their own.
 // Synced into addons/<addon>/resources/migrate/shared.cue by hack/addon-migrate/sync.sh: edit hack/addon-migrate/shared.cue.
 //
 // A Job does the work, since what a workflow step writes joins the Application's revision, and an addon can't ship
 // a step definition of its own (the CLI applies its definitions after its Application). The addon's template sets
 // _migrate.topology, _migrate.access and _migrate.from, lists _migrate.components and _migrate.policies in its
 // Application's, and sets its workflow to _migrate.steps when _migrate.run.
+//
+// An addon with no chart (no _install) sets _migrate.chartless and names itself in _migrate.install. Its guards run as
+// any addon's do; it has no release to migrate, so the runner never renders for it.
 //
 // The runner renders only when context.addon.previousVersion is one of _migrate.from's, or the user attaches
 // migrations. previousVersion is where the last version change came from, so a parameter change after the upgrade
@@ -20,6 +24,9 @@ import (
 	"strings"
 )
 
+// An addon with no chart has no _install of its own: what reads it below is then never evaluated.
+_install: {...}
+
 // The vela installer reads the release from the record, where a takeover may have named another.
 if _migrate.record {
 	_install: releaseFrom: "\(_install.name)-release"
@@ -31,6 +38,28 @@ if _migrate.run {
 }
 
 _migrate: {
+	// chartless is set by an addon with no chart, which then sets install itself.
+	chartless: *false | bool
+	// install is what the guard and the runner read of the addon's install: the shared chart install's, or for an addon
+	// with no chart, its own.
+	install: {
+		// name names the addon's objects: the release for a chart, the addon itself for one without.
+		name: string
+		// namespace is where the addon installs the tool, passed to every entry as context.namespace.
+		namespace: string
+		// installWith is what installs the tool: vela, flux or argo.
+		installWith: *"vela" | "flux" | "argo"
+		// on is whether the addon installs the tool at all, as against its definitions alone: chartInstall for a chart.
+		on: bool
+	}
+	if !chartless {
+		install: {
+			name:        _install.name
+			namespace:   _install.namespace
+			installWith: parameter.installWith
+			on:          parameter.chartInstall
+		}
+	}
 	// topology is the addon's topology policy, which every phase deploys with.
 	topology: string
 	// access are the cluster-wide RBAC rules the addon's entries need, each with resourceNames.
@@ -55,7 +84,10 @@ _migrate: {
 	// deploy names the components the deploy step applies between the phases: _install's (the charts, and the CRDs Job
 	// with its access), and any the addon deploys beside them, such as a GatewayClass. A component left out isn't
 	// applied on an upgrade that runs migrations.
-	deploy: *[for c in _install.components {c.name}] | [...string]
+	deploy: [...string]
+	if !chartless {
+		deploy: *[for c in _install.components {c.name}] | _
+	}
 	// image runs the migrations.
 	image: *"ghcr.io/kubevela/addon-migrate:latest" | string
 	if parameter.migration.image != _|_ {
@@ -66,7 +98,14 @@ _migrate: {
 	// cluster it deploys to, ahead of everything else it changes: access are the read-only rules they need, granted
 	// cluster-wide only while they run; context is more context for them. An addon that sets its own deploy steps puts
 	// guardSteps first when the runner doesn't run (when it does, the phases start with them).
-	guard?: {
+	guard?: #Check
+	guarding: install.on && guard != _|_
+	// verify runs the addon's verify-phase guards (phase: verify) the same way, after the deploy: a check of what the
+	// install made, such as nodes a DaemonSet it started has marked. The addon puts verifySteps after its deploy steps,
+	// or in _install.ready.after when it installs a chart.
+	verify?: #Check
+	verifying: install.on && verify != _|_
+	#Check: {
 		access: [...{
 			apiGroups: [...string]
 			resources: [...string]
@@ -75,7 +114,6 @@ _migrate: {
 		}]
 		context: {...}
 	}
-	guarding: parameter.chartInstall && guard != _|_
 	// before are more steps for the phases to follow, after the guard's.
 	before: *[] | [...{...}]
 
@@ -92,11 +130,12 @@ _migrate: {
 			}
 		}
 	}
-	// run renders the runner: on an upgrade from one of from's versions, and whenever the user attaches migrations.
-	run: parameter.chartInstall && (fromEarlier || parameter.migration.attach != _|_)
+	// run renders the runner: on an upgrade from one of from's versions, and whenever the user attaches migrations. An
+	// addon with no chart has no release for it to migrate.
+	run: !chartless && install.on && (fromEarlier || parameter.migration.attach != _|_)
 	// record renders the record on every upgrade, with or without the runner: a release a takeover wrote there stays
 	// the one the chart upgrades.
-	record: parameter.chartInstall && (run || upgrading)
+	record: !chartless && install.on && (run || upgrading)
 	// seeded writes the addon's release into the record, kept by an apply-once rule, wherever no takeover can run. A
 	// takeover patches the record by unification, which a seeded release would conflict with, so on an upgrade from
 	// one of from's versions the record starts empty and the pre phase's Job writes the release.
@@ -106,11 +145,11 @@ _migrate: {
 		_refuseMap: "takeover.mapAPIs maps \(m.from) to itself": true & false
 	}
 
-	if takeover != _|_ if fromEarlier if parameter.chartInstall if !parameter.migration.enabled if parameter.releaseName == _|_ {
-		_refuse: "upgrading from \(_install.name) \(takeover.version): its HelmRelease \(takeover.helmRelease) still manages the release \(takeover.release), and the chart would clash with it. Set migration.enabled=true for the addon to take it over, or suspend the HelmRelease yourself and set releaseName=\(takeover.release)": true & false
+	if takeover != _|_ if fromEarlier if install.on if !parameter.migration.enabled if parameter.releaseName == _|_ {
+		_refuse: "upgrading from \(install.name) \(takeover.version): its HelmRelease \(takeover.helmRelease) still manages the release \(takeover.release), and the chart would clash with it. Set migration.enabled=true for the addon to take it over, or suspend the HelmRelease yourself and set releaseName=\(takeover.release)": true & false
 	}
 
-	let A = _install.name
+	let A = install.name
 	let R = "\(A)-migrate"
 	let Access = "\(A)-migrate-access"
 	let Entries = "\(A)-migrations"
@@ -118,8 +157,8 @@ _migrate: {
 
 	_params: {for k, v in parameter.migration if k != "image" {(k): v}}
 	_context: {
-		namespace:   _install.namespace
-		installWith: parameter.installWith
+		namespace:   install.namespace
+		installWith: install.installWith
 		record: {name: R, namespace: "vela-system"}
 		if parameter.releaseName != _|_ {releaseName: parameter.releaseName}
 	}
@@ -167,94 +206,102 @@ _migrate: {
 	_pre: #Job & {phase: "pre"}
 	_post: #Job & {phase: "post"}
 
-	// The guard's Job, its account and access; removed by guardSteps once it has passed.
-	let GuardName = "\(A)-guard"
-	let GuardAccess = "\(A)-guard-access"
-	_guard: {
-		if guarding {
-			let Spec = {
-				type: "task"
-				dependsOn: [GuardAccess, Entries]
-				properties: {
-					"image": Image
-					restart: "OnFailure"
-					cmd: ["/migrate", "-addon", A, "-phase", "guard", "-context", json.Marshal({
-						namespace:   _install.namespace
-						installWith: parameter.installWith
-						guard.context
-					})]
-				}
-				traits: [{type: "service-account", properties: name: GuardName}, {
-					type: "json-patch"
-					properties: operations: [
-						// A refusal keeps retrying, so the install carries on by itself once what it named is moved.
-						{op: "add", path: "/spec/backoffLimit", value: 1000},
-						{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, seccompProfile: type: "RuntimeDefault"}},
-						{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
-							allowPrivilegeEscalation: false
-							readOnlyRootFilesystem:   true
-							capabilities: drop: ["ALL"]
-						}},
-						// Deleted with no propagation given, a batch/v1 Job leaves its pods; with this it takes them along.
-						{op: "add", path: "/metadata/finalizers", value: ["foregroundDeletion"]},
-					]
-				}]
+	// Each phase's Job, its account and access, from _migrate.guard or _migrate.verify; removed by its clean-up step
+	// once it has passed.
+	_checks: [P=string]: {
+		let Name = "\(A)-\(P)"
+		let CheckAccess = "\(A)-\(P)-access"
+		let Of = _migrate[P]
+		let Spec = {
+			type: "task"
+			dependsOn: [CheckAccess, Entries]
+			properties: {
+				"image": Image
+				restart: "OnFailure"
+				cmd: ["/migrate", "-addon", A, "-phase", P, "-context", json.Marshal({
+					namespace:   install.namespace
+					installWith: install.installWith
+					Of.context
+				})]
 			}
-			job: Spec & {name: "guard-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal({s: Spec, e: entries, v: context.metadata.version}))), 0, 10))"}
-			access: {
-				name: GuardAccess
-				type: "k8s-objects"
-				properties: objects: [
-					{apiVersion: "v1", kind: "ServiceAccount", metadata: {name: GuardName, namespace: "vela-system"}},
-					{
-						apiVersion: "rbac.authorization.k8s.io/v1"
-						kind:       "Role"
-						metadata: {name: GuardName, namespace: "vela-system"}
-						rules: [{apiGroups: [""], resources: ["configmaps"], resourceNames: [Entries], verbs: ["get"]}]
-					},
-					{
-						apiVersion: "rbac.authorization.k8s.io/v1"
-						kind:       "RoleBinding"
-						metadata: {name: GuardName, namespace: "vela-system"}
-						roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: GuardName}
-						subjects: [{kind: "ServiceAccount", name: GuardName, namespace: "vela-system"}]
-					},
-					{
-						apiVersion: "rbac.authorization.k8s.io/v1"
-						kind:       "ClusterRole"
-						metadata: name: GuardName
-						rules: guard.access
-					},
-					{
-						apiVersion: "rbac.authorization.k8s.io/v1"
-						kind:       "ClusterRoleBinding"
-						metadata: name: GuardName
-						roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: GuardName}
-						subjects: [{kind: "ServiceAccount", name: GuardName, namespace: "vela-system"}]
-					},
+			traits: [{type: "service-account", properties: name: Name}, {
+				type: "json-patch"
+				properties: operations: [
+					// A refusal keeps retrying, so the install carries on by itself once what it named is moved.
+					{op: "add", path: "/spec/backoffLimit", value: 1000},
+					{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, seccompProfile: type: "RuntimeDefault"}},
+					{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
+						allowPrivilegeEscalation: false
+						readOnlyRootFilesystem:   true
+						capabilities: drop: ["ALL"]
+					}},
+					// Deleted with no propagation given, a batch/v1 Job leaves its pods; with this it takes them along.
+					{op: "add", path: "/metadata/finalizers", value: ["foregroundDeletion"]},
 				]
-			}
-			// What the clean-up deletes: the Job and every grant, leaving the entries, which grant nothing.
-			removed: [
-				{apiVersion: "batch/v1", kind: "Job", name: "addon-\(context.metadata.name)-\(job.name)", namespace: "vela-system"},
-				for o in access.properties.objects {
-					apiVersion: o.apiVersion
-					kind:       o.kind
-					name:       o.metadata.name
-					if o.metadata.namespace != _|_ {namespace: o.metadata.namespace}
+			}]
+		}
+		job: Spec & {name: "\(P)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal({s: Spec, e: entries, v: context.metadata.version}))), 0, 10))"}
+		access: {
+			name: CheckAccess
+			type: "k8s-objects"
+			properties: objects: [
+				{apiVersion: "v1", kind: "ServiceAccount", metadata: {name: Name, namespace: "vela-system"}},
+				{
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "Role"
+					metadata: {name: Name, namespace: "vela-system"}
+					rules: [{apiGroups: [""], resources: ["configmaps"], resourceNames: [Entries], verbs: ["get"]}]
+				},
+				{
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "RoleBinding"
+					metadata: {name: Name, namespace: "vela-system"}
+					roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: Name}
+					subjects: [{kind: "ServiceAccount", name: Name, namespace: "vela-system"}]
+				},
+				{
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "ClusterRole"
+					metadata: name: Name
+					rules: Of.access
+				},
+				{
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "ClusterRoleBinding"
+					metadata: name: Name
+					roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: Name}
+					subjects: [{kind: "ServiceAccount", name: Name, namespace: "vela-system"}]
 				},
 			]
 		}
+		// What the clean-up deletes: the Job and every grant, leaving the entries, which grant nothing.
+		removed: [
+			{apiVersion: "batch/v1", kind: "Job", name: "addon-\(context.metadata.name)-\(job.name)", namespace: "vela-system"},
+			for o in access.properties.objects {
+				apiVersion: o.apiVersion
+				kind:       o.kind
+				name:       o.metadata.name
+				if o.metadata.namespace != _|_ {namespace: o.metadata.namespace}
+			},
+		]
+		steps: [{
+			name: P
+			type: "deploy"
+			properties: policies: [topology, Name]
+		}, {
+			name: "\(P)-clean-up"
+			type: "\(context.metadata.name)-install-check"
+			properties: {check: "remove", installWith: install.installWith, namespace: install.namespace, charts: [], objects: removed, policies: [topology]}
+		}]
+		policy: {name: Name, type: "override", properties: selector: [CheckAccess, Entries, job.name]}
+		once: {selector: componentNames: [CheckAccess, job.name], strategy: {path: ["*"], affect: "always"}}
 	}
-	guardSteps: [if guarding {
-		name: "guard"
-		type: "deploy"
-		properties: policies: [topology, "\(A)-guard"]
-	}, if guarding {
-		name: "guard-clean-up"
-		type: "\(context.metadata.name)-install-check"
-		properties: {check: "remove", installWith: parameter.installWith, namespace: _install.namespace, charts: [], objects: _guard.removed, policies: [topology]}
-	}]
+	_checks: {
+		if guarding {guard: {}}
+		if verifying {verify: {}}
+	}
+	guardSteps: [if guarding for s in _checks.guard.steps {s}]
+	verifySteps: [if verifying for s in _checks.verify.steps {s}]
 
 	let Release = [if parameter.releaseName != _|_ {parameter.releaseName}, A][0]
 
@@ -274,11 +321,10 @@ _migrate: {
 
 	components: [
 		if record {_record},
-		if run || guarding {_entries},
+		if run || guarding || verifying {_entries},
 		if run for c in _runner {c},
 		if mapping for c in _map.components {c},
-		if guarding {_guard.access},
-		if guarding {_guard.job},
+		for _, c in _checks for o in [c.access, c.job] {o},
 	]
 	_runner: [{
 		name: Access
@@ -424,18 +470,18 @@ _migrate: {
 	policies: [
 		if run for p in _runnerPolicies {p},
 		if record for p in _recordPolicies {p},
-		if guarding {name: "\(A)-guard", type: "override", properties: selector: [GuardAccess, Entries, _guard.job.name]},
+		for _, c in _checks {c.policy},
 		if len(_onceRules) > 0 {
-			// One apply-once policy, as KubeVela reads the first. Applied once, the guard isn't put back between installs
+			// One apply-once policy, as KubeVela reads the first. Applied once, a check isn't put back between installs
 			// once its clean-up has removed it.
-			name: [if seeded {"\(A)-migrate-record"}, "\(A)-guard-once"][0]
+			name: [if seeded {"\(A)-migrate-record"}, if guarding {"\(A)-guard-once"}, "\(A)-verify-once"][0]
 			type: "apply-once"
 			properties: {enable: true, rules: _onceRules}
 		},
 	]
 	_onceRules: [
 		if seeded {{selector: componentNames: [R], strategy: {path: ["data.release"], affect: "always"}}},
-		if guarding {{selector: componentNames: [GuardAccess, _guard.job.name], strategy: {path: ["*"], affect: "always"}}},
+		for _, c in _checks {c.once},
 	]
 	_runnerPolicies: [{
 		name: "\(A)-migrate-pre"
@@ -510,7 +556,7 @@ _migrate: {
 	_steps: [for s in guardSteps {s}, for s in before {s}, if !seeded {
 		name: "migrate-record"
 		type: "\(context.metadata.name)-install-check"
-		properties: {check: "record", installWith: parameter.installWith, namespace: _install.namespace, charts: [], record: R, policies: [topology]}
+		properties: {check: "record", installWith: install.installWith, namespace: install.namespace, charts: [], record: R, policies: [topology]}
 	}, {
 		name: "migrate-pre"
 		type: "deploy"
