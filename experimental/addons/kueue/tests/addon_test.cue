@@ -44,7 +44,7 @@ _crateDefs: properties: objects: [{
 			type: "helmchart"
 			properties: {
 				// One reference: the helmchart component reads a repoURL as an HTTP repository's index.
-				chart: {source: "oci://registry.k8s.io/kueue/charts/kueue", version: "0.20.8", repoURL?: _|_}
+				chart: {source: "oci://registry.k8s.io/kueue/charts/kueue", version: "0.21.2", repoURL?: _|_}
 				release: {name: "kueue", namespace: "kueue-system"}
 				values: {
 					controllerManager: replicas:                1
@@ -208,7 +208,7 @@ _crateDefs: properties: objects: [{
 			spec: {
 				releaseName:     "kueue"
 				targetNamespace: "kueue-system"
-				chart: spec: {chart: "kueue", version: "0.20.8"}
+				chart: spec: {chart: "kueue", version: "0.21.2"}
 				values: controllerManager: replicas: 1
 				// The chart ships its CRDs in templates/, which Helm's uninstall deletes without this.
 				postRenderers: [{kustomize: patches: [{
@@ -239,7 +239,7 @@ _crateDefs: properties: objects: [{
 					repoURL:        "oci://registry.k8s.io/kueue/charts/kueue"
 					path:           "."
 					chart?:         _|_
-					targetRevision: "0.20.8"
+					targetRevision: "0.21.2"
 					helm: {releaseName: "kueue", values: =~"controllerManager:\n  replicas: 1\n"}
 				}
 				destination: namespace: "kueue-system"
@@ -271,7 +271,7 @@ _crateDefs: properties: objects: [{
 "refuses a range across 0.x minors, each of which can break": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "flux", version: ">=0.20.0 <0.22.0"}
-	expect: error: =~"version >=0.20.0 <0.22.0 spans more than one 0.x minor"
+	expect: error: =~#"range ">=0.20.0 <0.22.0" has no single lower bound"#
 }
 
 "refuses a chart older than 0.20.0, the line Kubeflow Trainer 2.4 is tested with": test.#AddonRender & {
@@ -349,6 +349,7 @@ _crateDefs: properties: objects: [{
 		kueueViz: {
 			ingress: enabled: false
 			backend: {
+				auth: mode: "TokenReview"
 				ingress: {enabled: false, host: "localhost:8081", tlsSecretName: ""}
 				env: [{name: "KUEUEVIZ_ALLOWED_ORIGINS", value: "http://localhost:8080"}]
 			}
@@ -375,10 +376,15 @@ _crateDefs: properties: objects: [{
 	expect: error: =~"parameter.integrations"
 }
 
-"manageJobsWithoutQueueName holds every workload without a queue": test.#AddonRender & {
+"enforce labelled holds only workloads that name a queue": test.#AddonRender & {
 	addon: ".."
-	parameter: manageJobsWithoutQueueName: true
-	expect: components: kueue: properties: values: managerConfig: controllerManagerConfigYaml: =~"(^|\n)manageJobsWithoutQueueName: true\n"
+	expect: components: kueue: properties: values: managerConfig: controllerManagerConfigYaml: !~"manageJobsWithoutQueueName" & !~"matchLabels"
+}
+
+"enforce namespaces holds every workload in a labelled namespace, and leaves the others alone": test.#AddonRender & {
+	addon: ".."
+	parameter: enforce: "namespaces"
+	expect: components: kueue: properties: values: managerConfig: controllerManagerConfigYaml: =~"\nmanageJobsWithoutQueueName: true\nmanagedJobsNamespaceSelector:\n  matchLabels:\n    kueue.oam.dev/enforce: \"true\"\n  matchExpressions:\n    - key: kubernetes.io/metadata.name\n      operator: NotIn\n      values:\n        - kube-system\n        - kueue-system\n        - vela-system\n"
 }
 
 "excludeNamespaces adds to the system ones, which always stay": test.#AddonRender & {
@@ -563,4 +569,294 @@ _crateDefs: properties: objects: [{
 	expect: application: spec: {
 		policies: [{type: "resource-update"}] @contains() @not()
 	}
+}
+
+// --- carried minors and the cluster's Kubernetes ---
+
+// The default configuration both charts write, which each carried minor's copy reproduces.
+_chartConfig: """
+	apiVersion: config.kueue.x-k8s.io/v1beta2
+	kind: Configuration
+	health:
+	  healthProbeBindAddress: :8081
+	metrics:
+	  bindAddress: :8443
+	webhook:
+	  port: 9443
+	leaderElection:
+	  leaderElect: true
+	  resourceName: c1f6bfd2.kueue.x-k8s.io
+	controller:
+	  groupKindConcurrency:
+	    Job.batch: 5
+	    Pod: 5
+	    Workload.kueue.x-k8s.io: 10
+	    LocalQueue.kueue.x-k8s.io: 5
+	    Cohort.kueue.x-k8s.io: 1
+	    ClusterQueue.kueue.x-k8s.io: 5
+	    ResourceFlavor.kueue.x-k8s.io: 1
+	clientConnection:
+	  qps: 300
+	  burst: 500
+
+	"""
+
+"0.21.2 writes chart 0.21.2's default configuration": test.#AddonRender & {
+	addon: ".."
+	expect: components: kueue: properties: values: managerConfig: controllerManagerConfigYaml: =~"^\(_chartConfig)managedJobsNamespaceSelector:"
+}
+
+"0.20.11 writes chart 0.20.11's default configuration": test.#AddonRender & {
+	addon: ".."
+	parameter: version: "0.20.11"
+	expect: components: kueue: properties: {
+		chart: version: "0.20.11"
+		values: managerConfig: controllerManagerConfigYaml: =~"^\(_chartConfig)managedJobsNamespaceSelector:"
+	}
+}
+
+"refuses a Kueue minor the addon carries no configuration for": test.#AddonRender & {
+	addon: ".."
+	parameter: version: "0.22.0"
+	expect: error: =~"version 0.22.0 is not a Kueue 0.20 or 0.21 release: this addon carries the manager configuration of those two minors"
+}
+
+"refuses Kubernetes 1.33, which no Kueue release supports": test.#AddonRender & {
+	addon: ".."
+	facts: {vela: "v1.12.0", kubernetes: "v1.33.4"}
+	expect: error: =~"addon kueue needs Kubernetes >=1.34.0; the cluster is v1.33.4"
+}
+
+"refuses Kueue 0.21 on Kubernetes 1.34, naming 0.20.11": test.#AddonRender & {
+	addon: ".."
+	facts: {vela: "v1.12.0", kubernetes: "v1.34.2"}
+	expect: error: =~"Kueue 0.21 needs Kubernetes 1.35 or later, and this cluster runs 1.34: set version=0.20.11"
+}
+
+"takes Kueue 0.20.11 on Kubernetes 1.34": test.#AddonRender & {
+	addon: ".."
+	facts: {vela: "v1.12.0", kubernetes: "v1.34.2"}
+	parameter: version: "0.20.11"
+	expect: components: kueue: properties: chart: version: "0.20.11"
+}
+
+"takes Kueue 0.21 on Kubernetes 1.35": test.#AddonRender & {
+	addon: ".."
+	facts: {vela: "v1.12.0", kubernetes: "v1.35.5"}
+	expect: components: kueue: properties: chart: version: "0.21.2"
+}
+
+"refuses each gate Kueue 0.21 removed": test.#AddonRender & {
+	addon: ".."
+	parameter: featureGates: ManagedJobsNamespaceSelectorAlwaysRespected: true
+	expect: error: =~"featureGates: Kueue 0.21 removed the ManagedJobsNamespaceSelectorAlwaysRespected gate and won't start with it listed: drop it"
+}
+
+"refuses MultiKueueManagerQuotaAutomation on 0.21, even turned off": test.#AddonRender & {
+	addon: ".."
+	parameter: featureGates: MultiKueueManagerQuotaAutomation: false
+	expect: error: =~"removed the MultiKueueManagerQuotaAutomation gate"
+}
+
+"refuses TASReplaceNodeDueToNotReadyOverFixedTime on 0.21": test.#AddonRender & {
+	addon: ".."
+	parameter: featureGates: TASReplaceNodeDueToNotReadyOverFixedTime: true
+	expect: error: =~"removed the TASReplaceNodeDueToNotReadyOverFixedTime gate"
+}
+
+"takes the gates 0.21 removed on 0.20": test.#AddonRender & {
+	addon: ".."
+	parameter: {version: "0.20.11", featureGates: MultiKueueManagerQuotaAutomation: true}
+	expect: components: kueue: properties: values: controllerManager: featureGates: [{name: "MultiKueueManagerQuotaAutomation", enabled: true}]
+}
+
+"takes the DisaggregatedSet integration on 0.21": test.#AddonRender & {
+	addon: ".."
+	parameter: integrations: ["batch/job", "disaggregatedset.x-k8s.io/disaggregatedset"]
+	expect: components: kueue: properties: values: managerConfig: controllerManagerConfigYaml: =~"\n    - disaggregatedset.x-k8s.io/disaggregatedset\n"
+}
+
+"refuses the DisaggregatedSet integration on 0.20": test.#AddonRender & {
+	addon: ".."
+	parameter: {version: "0.20.11", integrations: ["batch/job", "disaggregatedset.x-k8s.io/disaggregatedset"]}
+	expect: error: =~"integrations: disaggregatedset.x-k8s.io/disaggregatedset needs Kueue 0.21, and version is 0.20.11"
+}
+
+"networkPolicy turns on the chart's NetworkPolicies": test.#AddonRender & {
+	addon: ".."
+	parameter: networkPolicy: true
+	expect: components: kueue: properties: values: networkPolicy: enabled: true
+}
+
+"no NetworkPolicies by default": test.#AddonRender & {
+	addon: ".."
+	expect: components: kueue: properties: values: networkPolicy?: _|_
+}
+
+"refuses networkPolicy on 0.20, whose chart has none": test.#AddonRender & {
+	addon: ".."
+	parameter: {version: "0.20.11", networkPolicy: true}
+	expect: error: =~"networkPolicy needs Kueue 0.21, whose chart first ships the NetworkPolicies, and version is 0.20.11"
+}
+
+// --- the in-use guard ---
+
+_inUseVAP: {
+	_kind:   string
+	_plural: string
+	apiVersion: "admissionregistration.k8s.io/v1"
+	kind:       "ValidatingAdmissionPolicy"
+	metadata: name: "kueue-in-use-\(_plural)"
+	spec: {
+		failurePolicy: "Fail"
+		paramKind: {apiVersion: "kueue.x-k8s.io/v1beta2", kind: _kind}
+		matchConstraints: resourceRules: [{apiGroups: [""], apiVersions: ["v1"], resources: ["configmaps"], operations: ["DELETE"], resourceNames: ["kueue-in-use"]}] @exact()
+		validations: [{expression: "false", messageExpression: "'\(_kind) ' + params.metadata.name + ' exists: the kueue addon is still needed: only its controller removes the finalizers on Kueue objects, and the Jobs it suspended stay suspended without it. Delete the queues, flavours and admission checks first (their Applications, or kubectl delete), then disable again'"}] @exact()
+	}
+}
+_inUseBinding: {
+	_plural: string
+	kind: "ValidatingAdmissionPolicyBinding"
+	metadata: name: "kueue-in-use-\(_plural)"
+	spec: {
+		policyName: "kueue-in-use-\(_plural)"
+		validationActions: ["Deny"]
+		paramRef: {selector: {}, parameterNotFoundAction: "Allow"} @exact()
+		matchResources: namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "kueue-system"
+	}
+}
+
+"refuses the disable while any ClusterQueue, ResourceFlavor, AdmissionCheck or Topology exists": test.#AddonRender & {
+	addon: ".."
+	expect: components: "kueue-in-use-guard": {
+		type: "k8s-objects"
+		dependsOn: ["kueue"]
+		properties: objects: [
+			_inUseVAP & {_kind: "ClusterQueue", _plural: "clusterqueues"},
+			_inUseBinding & {_plural: "clusterqueues"},
+			_inUseVAP & {_kind: "ResourceFlavor", _plural: "resourceflavors"},
+			_inUseBinding & {_plural: "resourceflavors"},
+			_inUseVAP & {_kind: "AdmissionCheck", _plural: "admissionchecks"},
+			_inUseBinding & {_plural: "admissionchecks"},
+			_inUseVAP & {_kind: "Topology", _plural: "topologies"},
+			_inUseBinding & {_plural: "topologies"},
+		] @exact()
+	}
+}
+
+"the marker goes first on disable, after its guard": test.#AddonRender & {
+	addon: ".."
+	expect: components: "kueue-in-use": {
+		dependsOn: ["kueue-in-use-guard", "kueue"] @exact()
+		properties: objects: [{kind: "ConfigMap", metadata: {name: "kueue-in-use", namespace: "kueue-system"}}]
+	}
+}
+
+"the marker follows the namespace": test.#AddonRender & {
+	addon: ".."
+	parameter: namespace: "queues"
+	expect: components: {
+		"kueue-in-use": properties: objects: [{metadata: namespace: "queues"}]
+		"kueue-in-use-guard": properties: objects: [_, {spec: matchResources: namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "queues"}, ...]
+	}
+}
+
+"no in-use guard with chartInstall false": test.#AddonRender & {
+	addon: ".."
+	parameter: chartInstall: false
+	expect: components: {
+		"kueue-in-use"?:       _|_
+		"kueue-in-use-guard"?: _|_
+	}
+}
+
+"checks for another Kueue, deploys everything in one step, waits for Kueue, then the crate": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: {
+		workflow: steps: [
+			{name: "install-owners"},
+			{name: "guard"},
+			{name: "guard-clean-up"},
+			{name: "deploy", properties: policies: ["deploy-kueue", "kueue-install"]},
+			{name: "verify"},
+			{name: "verify-clean-up"},
+			{name: "crate-kueue"},
+		] @exact()
+		policies: [{
+			type: "override"
+			name: "kueue-install"
+			properties: selector: ["kueue", "kueue-in-use-guard", "kueue-in-use", "kueue-multikueue-credentials", "kueue-resource-topology"] @exact()
+		}] @contains()
+	}
+}
+
+// --- MultiKueue ---
+
+"refuses kubeconfig workers by default, with an admission policy": test.#AddonRender & {
+	addon: ".."
+	expect: components: "kueue-multikueue-credentials": properties: objects: [{
+		kind: "ValidatingAdmissionPolicy"
+		metadata: name: "kueue-multikueue-credentials"
+		spec: {
+			failurePolicy: "Fail"
+			matchConstraints: {
+				matchPolicy: "Equivalent"
+				resourceRules: [{apiGroups: ["kueue.x-k8s.io"], apiVersions: ["v1beta2"], resources: ["multikueueclusters"], operations: ["CREATE", "UPDATE"]}] @exact()
+			}
+			validations: [{expression: "!has(object.spec.clusterSource) || !has(object.spec.clusterSource.kubeConfig)"}]
+		}
+	}, {
+		kind: "ValidatingAdmissionPolicyBinding"
+		spec: {policyName: "kueue-multikueue-credentials", validationActions: ["Deny"]}
+	}] @exact()
+}
+
+"multiKueueCredentials any leaves workers' credentials to the user": test.#AddonRender & {
+	addon: ".."
+	parameter: multiKueueCredentials: "any"
+	expect: components: "kueue-multikueue-credentials"?: _|_
+}
+
+"multiKueue writes each access provider as an exec plugin Kueue runs": test.#AddonRender & {
+	addon: ".."
+	parameter: multiKueue: accessProviders: [{name: "hub-token", command: "/plugins/token", args: ["--audience", "worker"], env: AUDIENCE: "worker"}]
+	expect: components: kueue: properties: values: managerConfig: controllerManagerConfigYaml: =~"\nmultiKueue:\n  clusterProfile:\n    accessProviders:\n      - name: hub-token\n        execConfig:\n          args:\n            - --audience\n            - worker\n          env:\n            - name: AUDIENCE\n              value: worker\n          apiVersion: client.authentication.k8s.io/v1\n          command: /plugins/token\n          provideClusterInfo: true\n          interactiveMode: Never\n"
+}
+
+"multiKueue's manager image replaces the chart's": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		imageRegistry: "mirror.example.com"
+		multiKueue: {
+			accessProviders: [{name: "hub-token", command: "/plugins/token"}]
+			managerImage: "registry.example.com:5000/kueue/kueue-clusterprofile:v0.21.2"
+		}
+	}
+	expect: components: kueue: properties: values: controllerManager: manager: image: {repository: "registry.example.com:5000/kueue/kueue-clusterprofile", tag: "v0.21.2"} @exact()
+}
+
+"refuses a manager image without a tag": test.#AddonRender & {
+	addon: ".."
+	parameter: multiKueue: {
+		accessProviders: [{name: "hub-token", command: "/plugins/token"}]
+		managerImage: "registry.example.com/kueue/kueue-clusterprofile"
+	}
+	expect: error: =~"kueue-clusterprofile"
+}
+
+"refuses multiKueue without an access provider": test.#AddonRender & {
+	addon: ".."
+	parameter: multiKueue: accessProviders: []
+	expect: error: =~"accessProviders"
+}
+
+"refuses multiKueue on 0.20": test.#AddonRender & {
+	addon: ".."
+	parameter: {version: "0.20.11", multiKueue: accessProviders: [{name: "hub-token", command: "/plugins/token"}]}
+	expect: error: =~"multiKueue needs Kueue 0.21, the first to read ClusterProfile v1alpha2 access providers by default, and version is 0.20.11"
+}
+
+"no MultiKueue configuration by default": test.#AddonRender & {
+	addon: ".."
+	expect: components: kueue: properties: values: managerConfig: controllerManagerConfigYaml: !~"multiKueue"
 }

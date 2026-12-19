@@ -1,0 +1,3 @@
+kind: guard
+phase: verify
+description: Waits until Kueue's controller is available, its CRDs are established, its visibility API is served and its webhook Service has a ready endpoint, then names the first that isn't. It runs after every install, upgrade and parameter change, on each cluster

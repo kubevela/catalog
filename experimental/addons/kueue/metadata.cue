@@ -10,3 +10,11 @@ dependencies: [
 	{name: "fluxcd", version: ">=4.0.0", scenario: "flux"},
 	{name: "argocd", version: ">=1.0.0", scenario: "argo"},
 ]
+
+// Kueue asks for the .0 notes of every minor crossed (removed CRD versions and feature gates hide in a skip), and a
+// 0.21 visibility API can't go back to 0.20's (its APIService sets caBundle, 0.20's insecureSkipTLSVerify). The chart
+// is in an OCI registry, which can't be listed, so the rules compare the two exact versions.
+upgrades: {
+	version: parameter.version
+	defaults: {skipMinor: "deny", major: "deny", downgrade: "deny", patchDowngrade: "deny"}
+}

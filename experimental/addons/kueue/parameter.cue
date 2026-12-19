@@ -1,8 +1,8 @@
 parameter: {
-	// +usage=Kueue chart version, exact, at 0.20.0 or later. The chart is in an OCI registry, which the vela installer pulls by exact version; with installWith flux or argo a range within one minor, such as ~0.20.0, also works, and upgrades Kueue whenever a newer chart in it is published
+	// +usage=Kueue chart version, exact, from 0.20.0: 0.21 needs Kubernetes 1.35 or later, so on 1.34 use 0.20.11. The chart is in an OCI registry, which the vela installer pulls by exact version; with installWith flux or argo a range within one minor, such as ~0.21.0, also works, and upgrades Kueue whenever a newer chart in it is published. Upgrades move one minor at a time and never back
 	// +ui:label=Version
-	// +ui:placeholder=0.20.8
-	version: *"0.20.8" | string
+	// +ui:placeholder=0.21.2
+	version: *"0.21.2" | string
 	// +usage=Namespace to install Kueue into. Kueue never manages workloads in it
 	// +ui:label=Namespace
 	namespace: *"kueue-system" | string
@@ -292,16 +292,18 @@ parameter: {
 	// +ui:label=Image Pull Secrets
 	imagePullSecrets?: [...string]
 
-	// +usage=Job frameworks Kueue manages. Default: the chart's list. A framework whose CRDs are missing is skipped. Listing sparkoperator.k8s.io/sparkapplication turns on its alpha feature gate
+	// +usage=Job frameworks Kueue manages. Default: the chart's list. A framework whose CRDs are missing is skipped. Listing sparkoperator.k8s.io/sparkapplication turns on its alpha feature gate; disaggregatedset.x-k8s.io/disaggregatedset, LeaderWorkerSet's, needs Kueue 0.21
 	// +ui:advanced
 	// +ui:section=Kueue
 	// +ui:label=Integrations
-	integrations: *["batch/job", "kubeflow.org/mpijob", "ray.io/rayjob", "ray.io/rayservice", "ray.io/raycluster", "jobset.x-k8s.io/jobset", "workload.codeflare.dev/appwrapper", "trainer.kubeflow.org/trainjob", "pod", "deployment", "statefulset", "leaderworkerset.x-k8s.io/leaderworkerset"] | [...("batch/job" | "pod" | "deployment" | "statefulset" | "jobset.x-k8s.io/jobset" | "kubeflow.org/mpijob" | "kubeflow.org/paddlejob" | "kubeflow.org/pytorchjob" | "kubeflow.org/tfjob" | "kubeflow.org/xgboostjob" | "kubeflow.org/jaxjob" | "trainer.kubeflow.org/trainjob" | "ray.io/rayjob" | "ray.io/rayservice" | "ray.io/raycluster" | "workload.codeflare.dev/appwrapper" | "leaderworkerset.x-k8s.io/leaderworkerset" | "sparkoperator.k8s.io/sparkapplication")]
-	// +usage=Hold every workload without a queue label in the namespaces Kueue manages, until it is given one
+	integrations: *["batch/job", "kubeflow.org/mpijob", "ray.io/rayjob", "ray.io/rayservice", "ray.io/raycluster", "jobset.x-k8s.io/jobset", "workload.codeflare.dev/appwrapper", "trainer.kubeflow.org/trainjob", "pod", "deployment", "statefulset", "leaderworkerset.x-k8s.io/leaderworkerset"] | [...("batch/job" | "pod" | "deployment" | "statefulset" | "jobset.x-k8s.io/jobset" | "kubeflow.org/mpijob" | "kubeflow.org/paddlejob" | "kubeflow.org/pytorchjob" | "kubeflow.org/tfjob" | "kubeflow.org/xgboostjob" | "kubeflow.org/jaxjob" | "trainer.kubeflow.org/trainjob" | "ray.io/rayjob" | "ray.io/rayservice" | "ray.io/raycluster" | "workload.codeflare.dev/appwrapper" | "leaderworkerset.x-k8s.io/leaderworkerset" | "sparkoperator.k8s.io/sparkapplication" | "disaggregatedset.x-k8s.io/disaggregatedset")]
+	// +usage=Which workloads must wait for a queue. labelled: only those naming a queue, with the kueue/v1alpha1/queued trait or Kueue's queue-name label; the rest run as usual. namespaces: every workload in a namespace labelled kueue.oam.dev/enforce=true waits until it names a queue, and Kueue leaves every other namespace alone
 	// +ui:advanced
 	// +ui:section=Kueue
-	// +ui:label=Manage Workloads Without a Queue
-	manageJobsWithoutQueueName: *false | bool
+	// +ui:label=Enforce
+	// +ui:optionLabel=labelled:Labelled workloads
+	// +ui:optionLabel=namespaces:Every workload in labelled namespaces
+	enforce: *"labelled" | "namespaces"
 	// +usage=Namespaces Kueue leaves alone, beside kube-system, its own and vela-system, which it always does. Its webhooks refuse new pods in a managed namespace while Kueue is down
 	// +ui:advanced
 	// +ui:section=Kueue
@@ -343,15 +345,79 @@ parameter: {
 	// +ui:section=Kueue
 	// +ui:label=Fair Sharing
 	fairSharing: *false | bool
-	// +usage=Kueue feature gates to turn on or off, such as TopologyAwareScheduling: true
+	// +usage=Kueue feature gates to turn on or off, such as TopologyAwareScheduling: true. Kueue 0.21 removed ManagedJobsNamespaceSelectorAlwaysRespected, MultiKueueManagerQuotaAutomation and TASReplaceNodeDueToNotReadyOverFixedTime, which are refused there
 	// +ui:advanced
 	// +ui:section=Kueue
 	// +ui:label=Feature Gates
 	featureGates?: [string]: bool
+	// +usage=Ingress NetworkPolicies for Kueue's pods, from Kueue 0.21. They need a CNI that enforces NetworkPolicy, and on one that doesn't admit the API server's traffic to pods the webhooks stop answering, which refuses new pods in every managed namespace
+	// +ui:advanced
+	// +ui:section=Kueue
+	// +ui:label=Network Policies
+	networkPolicy: *false | bool
+	// +usage=How MultiKueue may reach worker clusters. clusterProfile: only through a ClusterProfile, whose access provider hands Kueue a credential when it connects; an admission policy refuses a MultiKueueCluster reading a kubeconfig from a Secret or a path, a long-lived worker credential on the manager. any: either
+	// +ui:advanced
+	// +ui:section=MultiKueue
+	// +ui:label=Worker Credentials
+	// +ui:optionLabel=clusterProfile:ClusterProfiles only
+	// +ui:optionLabel=any:ClusterProfiles or kubeconfigs
+	multiKueueCredentials: *"clusterProfile" | "any"
+	// +usage=MultiKueue on this cluster as a manager, dispatching to workers through ClusterProfiles, from Kueue 0.21. Kueue runs each access provider as an exec plugin in its own container, so the plugins must be in the manager's image
+	// +ui:advanced
+	// +ui:section=MultiKueue
+	// +ui:label=MultiKueue
+	multiKueue?: {
+		// +usage=Access providers, as the ClusterProfiles' status.accessProviders name them, each with the plugin that gives Kueue a credential for it
+		// +ui:label=Access Providers
+		// +ui:rowKey=name
+		// +ui:itemLabel=name
+		accessProviders: [_, ...] & [...{
+			// +usage=Name of the access provider, as the ClusterProfiles list it
+			// +ui:label=Name
+			// +ui:placeholder=google
+			name: =~"^[a-zA-Z0-9]([-_.a-zA-Z0-9]*[a-zA-Z0-9])?$"
+			// +usage=Path of the plugin in the manager's container
+			// +ui:label=Command
+			// +ui:placeholder=/plugins/gcp-auth-plugin
+			command: =~"^/"
+			// +usage=Arguments to the plugin
+			// +ui:label=Arguments
+			args?: [...string]
+			// +usage=Environment of the plugin. Never a credential: it lands in Kueue's configuration
+			// +ui:label=Environment
+			env?: [string]: string
+		}]
+		// +usage=Kueue manager image with the plugins in it, repository:tag, such as one built FROM registry.k8s.io/kueue/kueue at the chart's version. Default: the chart's image, which has none
+		// +ui:label=Manager Image
+		// +ui:placeholder=registry.example.com/kueue/kueue-clusterprofile:v0.21.2
+		managerImage?: =~"^[^\\s]+:[^:/\\s]+$"
+	}
 	// +usage=Keys of Kueue's manager configuration, merged over what the addon writes
 	// +ui:hidden
 	// +ui:label=Manager Config
 	managerConfig?: {...}
+
+	// --- migrations: generated by hack/addon-migrate/sync.sh from migrations/, do not edit ---
+	// +usage=What an upgrade does about what an earlier version left behind. Its checks always run; its migrations, which change things, only when enabled
+	// +ui:advanced
+	// +ui:section=Upgrade
+	// +ui:label=Migrations
+	migration: {
+		// +usage=Run the migrations an upgrade needs, such as taking over a release an earlier version installed
+		// +ui:label=Run Migrations
+		enabled: *false | bool
+		// +usage=ConfigMaps in vela-system holding migrations of your own, labelled addons.oam.dev/migrations-for: kueue
+		// +ui:label=Your Migrations
+		// +ui:advanced
+		attach?: [...string]
+		// +usage=Image that runs the migrations and guards, such as a mirror's copy of ghcr.io/kubevela/addon-migrate
+		// +ui:label=Image
+		// +ui:advanced
+		image?: string
+	}
+	// A field after migration, so the end marker below is no field's trailing comment, which joins its help.
+	_migrationEnd: true
+	// --- end migrations ---
 
 	// --- shared install parameters: synced from hack/addon-install/parameter.cue, do not edit ---
 // +usage=Install the chart. Set false for the definitions alone, beside a tool you already run another way
