@@ -43,6 +43,10 @@ Disable this addon
 $ vela addon disable minio-operator
 ```
 
+> **Disabling deletes every Tenant, and its data with it.** The operator's chart installs the Tenant CRD with its
+> release, so the disable uninstalls the CRD, and Kubernetes deletes every Tenant on the cluster. Copy your data out
+> and delete your Tenants yourself first, or keep the addon enabled until you have.
+
 ## Use minio-operator
 
 ### Access the Operator Console to interact with tenant.
