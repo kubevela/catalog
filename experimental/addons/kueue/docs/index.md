@@ -148,8 +148,10 @@ spec:
         clusterQueue: ml-team
 ```
 
-The LocalQueue goes in the Application's own namespace, and the ClusterQueue decides whether it admits anything: one
-whose namespaces don't include `ml` leaves the queue inactive, and the component says so with Kueue's reason. A team
+The LocalQueue goes in the Application's own namespace, and the ClusterQueue decides whether it admits anything. Kueue
+still reports a LocalQueue active when its ClusterQueue doesn't admit the namespace: the queue's pending count grows,
+and each workload says why, `Misconfigured: workload namespace doesn't match ClusterQueue selector` (`kubectl get
+workloads -n ml -o yaml`). A team
 reads its queue in its own workflow, or in a status page, with the `kueue/v1alpha1/queue-status` source: whether the
 queue is active, how many workloads wait and run, and each flavour's usage, such as `default-flavor/cpu: 12`.
 
@@ -346,7 +348,8 @@ KubeVela itself, and every addon's install, never waits on Kueue. Add others wit
 | `namespaces` | Every workload in a namespace labelled `kueue.oam.dev/enforce=true`, until it names a queue. Kueue leaves every other namespace alone |
 
 With `namespaces`, a team can't get around its quota by leaving the trait out: the workload is held until it names a
-queue. Label the namespaces you mean:
+queue. Kueue then manages labelled namespaces only, so a workload with the `kueue/v1alpha1/queued` trait in an
+unlabelled namespace isn't queued at all: it runs at once. Label the namespaces you mean:
 
 ```shell
 vela addon enable kueue enforce=namespaces
@@ -424,7 +427,8 @@ unavailable in ClusterQueue`), so a GPU queue lists all three. The two addons wo
 `networkPolicy=true` installs the NetworkPolicies Kueue's chart ships from 0.21, which admit only the traffic Kueue's
 pods need. They need a CNI that enforces NetworkPolicy. On one whose policies don't let the API server reach the
 webhook, Kueue's webhooks stop answering, and every managed namespace refuses new pods, so check a workload is admitted
-right after turning it on. On 0.20 the parameter is refused.
+right after turning it on. The chart's policies name ports, not sources: any pod can still reach the webhook and
+metrics ports, so they close Kueue's other ports rather than fence these. On 0.20 the parameter is refused.
 
 ## Running workloads on other clusters with MultiKueue
 
@@ -471,6 +475,11 @@ What it takes:
 
    Each worker runs Kueue too, with a ClusterQueue and LocalQueue of the same names. The component is healthy once
    every worker is connected (`Active, 1 worker clusters connected`), and says which isn't, with Kueue's reason.
+
+The manager watches, on every worker, each kind its `integrations` list, whether or not the manager itself has that
+kind's CRD. So each worker serves the CRD of every listed framework, and grants the manager's user access to it, or the
+connection fails naming the first it misses, such as `establishing watcher for jobset.x-k8s.io/v1alpha2, Kind=JobSet:
+no matches for kind "JobSet"`. Narrow `integrations` on a manager to what its workers run, `batch/job` for plain Jobs.
 
 `multiKueueCredentials=clusterProfile`, the default, adds an admission policy refusing a MultiKueueCluster that reads a
 kubeconfig, from a Secret or a path:

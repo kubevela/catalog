@@ -31,9 +31,10 @@ spec:
 ```
 
 The component is healthy once Kueue reports the queue active, with `Active, 0 pending, 0 admitted`, and its details
-give each flavour's usage, such as `usage.default-flavor.cpu: 12`. A ClusterQueue that doesn't admit the namespace, or
-doesn't exist, leaves the queue inactive, with Kueue's reason, such as `ClusterQueueDoesNotExist: Can't submit new
-workloads to clusterQueue`.
+give each flavour's usage, such as `usage.default-flavor.cpu: 12`. A ClusterQueue that doesn't exist leaves the queue
+inactive, with Kueue's reason, such as `ClusterQueueDoesNotExist: Can't submit new workloads to clusterQueue`. One that
+doesn't admit the namespace leaves the queue active: its workloads wait, each with Kueue's `Misconfigured: workload
+namespace doesn't match ClusterQueue selector`, and the pending count grows.
 
 ## The namespace's default queue
 

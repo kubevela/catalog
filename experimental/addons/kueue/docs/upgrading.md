@@ -22,8 +22,14 @@ So upgrade in three steps:
 
 1. Enable `version=0.20.11`, the newest 0.20, which stores `v1beta2`.
 2. Run Kueue's [`hack/migrate-to-v1beta2.sh`](https://github.com/kubernetes-sigs/kueue/blob/v0.21.2/hack/migrate-to-v1beta2.sh)
-   (`--help` lists its options), which rewrites every stored object as `v1beta2`. Then drop `v1beta1` from each CRD's
-   `status.storedVersions`, as the script's help says:
+   (`--help` lists its options), which rewrites every stored object as `v1beta2`. It needs bash 4 or later (macOS ships
+   3.2), and on 0.20, which no longer serves `v1beta1`, it reads through `v1beta2`:
+
+   ```shell
+   bash migrate-to-v1beta2.sh --kubectl-get-api-version=v1beta2
+   ```
+
+   Then drop `v1beta1` from each CRD's `status.storedVersions`, as the script's help says:
 
    ```shell
    for c in $(kubectl get crd -o name | grep kueue.x-k8s.io); do

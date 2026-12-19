@@ -5,7 +5,8 @@ placement: after
 ## Reading a team's queue
 
 A source reads a LocalQueue for a workflow step or a status page, in the Application's namespace unless `namespace`
-names another:
+names another. Sources need KubeVela's `EnableCelExpressions` feature gate, and, while `requireCelExpressionOptIn` is on
+(the default), the Application annotated `app.oam.dev/cel-expressions: "true"`:
 
 ```yaml
 sources:
