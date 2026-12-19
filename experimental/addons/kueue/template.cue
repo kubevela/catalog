@@ -90,6 +90,7 @@ _managerImage: [
 _release: [if parameter.releaseName != _|_ {parameter.releaseName}, "kueue"][0]
 
 _install: {
+	crdNames:  _crdNames
 	name:      "kueue"
 	namespace: parameter.namespace
 	chart: {

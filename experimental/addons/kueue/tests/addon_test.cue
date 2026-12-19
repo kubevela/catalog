@@ -773,6 +773,18 @@ _inUseBinding: {
 	}
 }
 
+"names every CRD the chart installs, for the owners check to read by name rather than list them all": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: workflow: steps: [{
+		name: "install-owners"
+		properties: crdNames: [
+			"admissionchecks.kueue.x-k8s.io", "clusterqueues.kueue.x-k8s.io", "cohorts.kueue.x-k8s.io", "localqueues.kueue.x-k8s.io",
+			"multikueueclusters.kueue.x-k8s.io", "multikueueconfigs.kueue.x-k8s.io", "provisioningrequestconfigs.kueue.x-k8s.io",
+			"resourceflavors.kueue.x-k8s.io", "topologies.kueue.x-k8s.io", "workloadpriorityclasses.kueue.x-k8s.io", "workloads.kueue.x-k8s.io",
+		] @exact()
+	}] @contains()
+}
+
 "checks for another Kueue, deploys everything in one step, waits for Kueue, then the crate": test.#AddonRender & {
 	addon: ".."
 	expect: application: spec: {
