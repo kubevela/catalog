@@ -183,10 +183,13 @@ _crateDefs: properties: objects: [{
 	}
 }
 
-"refuses installWith without chartInstall": test.#AddonRender & {
+"installWith is accepted, and installs nothing, with chartInstall false": test.#AddonRender & {
 	addon: ".."
 	parameter: {chartInstall: false, installWith: "flux"}
-	expect: error: =~"installWith has no effect with chartInstall false"
+	expect: {
+		application: _noChart
+		components: "crate-kueue": _crateDefs
+	}
 }
 
 "installWith flux reads the chart from an OCI HelmRepository": test.#AddonRender & {
