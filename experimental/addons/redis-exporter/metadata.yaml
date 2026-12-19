@@ -1,7 +1,7 @@
 name: redis-exporter
-version: 0.0.1
+version: 0.0.2
 appVersion: v1.45.0
-description: Prometheus Redis metrics exporter.
+description: "Deprecated: Prometheus Redis metrics exporter. The coming valkey addon runs its own exporter and replaces this one."
 icon: https://redis.com/wp-content/themes/wpx/assets/images/logo-redis.svg
 url: https://github.com/oliver006/redis_exporter
 

@@ -4,6 +4,18 @@ Redis Operator creates/configures/manages high availability redis with sentinel 
 
 This addon will give you the ability to use `redis-failover` Components in Applications.
 
+> **This addon is deprecated.** Spotahome's redis-operator was archived upstream in 2023 and gets no fixes. It's
+> being replaced by the coming `valkey` addon, which will carry a guide for moving your data across. Until then,
+> two things to know if you run it today:
+>
+> - **Rotate any password you set through `redis-failover`'s `password`.** The definition writes it into a Secret
+>   from the Application itself, so the value sits in the Application, its revisions and its ResourceTracker,
+>   readable by anyone who can read those. A new password set the same way is stored the same way, so treat it as
+>   exposed until you've moved off this addon.
+> - **Don't disable the addon while any RedisFailover holds data.** Disabling it deletes the `RedisFailover` CRD,
+>   which deletes every RedisFailover in the cluster with it, and their volumes too unless
+>   `persistence.keepAfterDeletion` is `true`. Move your data and delete your RedisFailovers first, then disable.
+
 ## Quick Start
 
 In this example, we will :
