@@ -696,3 +696,36 @@ for w in ["flux", "argo"] {
 	parameter: installWith: "flux"
 	expect: components: demo: properties: objects: [{spec: valuesFrom?: _|_}]
 }
+
+// A vela install's keep rule records the charts' CRDs in the root ResourceTracker, which outlives the switch and which
+// KubeVela re-applies from on every reconcile. Off vela, Flux or Argo CD own those CRDs.
+"off vela, KubeVela leaves the CRDs a vela install recorded to the installer that now owns them": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "1.0.0"
+	previousParameters: installWith: "vela"
+	parameter: installWith:          "flux"
+	expect: application: spec: policies: [{
+		name: "demo-installed-crds"
+		type: "read-only"
+		properties: {rules: [{selector: {componentNames: ["demo-crds", "demo"], resourceTypes: ["CustomResourceDefinition"]} @exact()}] @exact()} @exact()
+	}] @contains()
+}
+
+"on argo too, and on every later upgrade, as the root tracker keeps the record": test.#AddonRender & {
+	addon:           ".."
+	previousVersion: "1.0.0"
+	previousParameters: installWith: "argo"
+	parameter: installWith:          "argo"
+	expect: application: spec: policies: [{name: "demo-installed-crds", type: "read-only"}] @contains()
+}
+
+"on vela the charts' CRDs stay KubeVela's to apply": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: policies: [{type: "read-only"}] @contains() @not()
+}
+
+"with chartInstall false nothing is left to own the CRDs, and nothing is held": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "flux", chartInstall: false}
+	expect: application: spec: policies: [{type: "read-only"}] @contains() @not()
+}

@@ -548,6 +548,15 @@ _install: {
 				}
 			}
 		},
+		// The vela installer's keep rule records the charts' CRDs in the root ResourceTracker, which outlives a switch,
+		// and KubeVela re-applies what that tracker records on every reconcile. Off vela the CRDs are Flux's or Argo
+		// CD's, which drop KubeVela's marks, so KubeVela only reads them; its refusal to apply over them otherwise fails
+		// every reconcile, and the Application's status changes with each, until no update to it can land.
+		if parameter.chartInstall && _with != "vela" {
+			name: "\(N)-installed-crds"
+			type: "read-only"
+			properties: rules: [{selector: {componentNames: Names, resourceTypes: ["CustomResourceDefinition"]}}]
+		},
 		// The handover leaves the release's objects owned by no Application, and KubeVela applies over such an object
 		// only when told to: on a switch to vela, the helmchart components take them over.
 		if parameter.chartInstall && _with == "vela" && Switched && !First {
