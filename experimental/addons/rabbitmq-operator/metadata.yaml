@@ -1,6 +1,6 @@
 name: rabbitmq-operator
-version: 1.0.0
-description: This addon adds rabbitmq-operator to the kubevela to be used across the application installed in kubevela.
+version: 1.0.1
+description: Runs RabbitMQ clusters through Bitnami's rabbitmq-cluster-operator chart, with images from bitnamilegacy. Being replaced by rabbitmq-operator 2.0.0; RabbitMQ 3.10 clusters will need a move, see the README.
 icon: "https://avatars.githubusercontent.com/u/71012429?v=4"
 url: "https://www.rabbitmq.com/kubernetes/operator/"
 

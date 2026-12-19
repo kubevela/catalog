@@ -2,6 +2,34 @@
 
 Kubernetes operator to deploy and manage RabbitMQ clusters for more https://www.rabbitmq.com/.
 
+> **This addon is being replaced.** `rabbitmq-operator` 2.0.0 is coming, built on RabbitMQ's own cluster and
+> messaging topology operators rather than Bitnami's chart. It runs RabbitMQ 4.x, and there is no supported in-place
+> jump from 3.10, so a 3.10 cluster made with this addon will need a move (blue/green, with a shovel) when you go to
+> 2.0.0. Plan for that now; the 2.0.0 docs will walk through it.
+
+## Images
+
+Bitnami moved its older images off `docker.io/bitnami` in 2025, so every image this addon used to name returns 404,
+and an operator or broker pod that gets rescheduled sits in `ImagePullBackOff`. From 1.0.1 the addon pulls the same
+tags from `docker.io/bitnamilegacy`:
+
+| Image | Tag |
+| --- | --- |
+| `bitnamilegacy/rabbitmq-cluster-operator` | `2.1.0-scratch-r3` |
+| `bitnamilegacy/rmq-messaging-topology-operator` | `1.10.0-scratch-r1` |
+| `bitnamilegacy/rabbitmq` (default broker) | `3.10.14-debian-11-r1` |
+| `bitnamilegacy/rmq-default-credential-updater` | `1.0.2-scratch-r13` |
+
+Brokers you already have may still name the old image in their spec. Check each one, and point any that do at the
+legacy tag; the pods roll once, on the same version:
+
+```shell
+kubectl get rabbitmqclusters -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,IMAGE:.spec.image
+```
+
+If you set `image` on a `rabbitmq-operator` component yourself, change it there instead, or the Application puts
+the old one back. Bitnami doesn't update the legacy images, so treat them as a bridge to 2.0.0, not a home.
+
 ## Install
 
 Add experimental registry
