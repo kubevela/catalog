@@ -2,7 +2,7 @@ import "strings"
 
 queue: {
 	type:        "component"
-	description: "A Kueue ClusterQueue holding a team's quota, the LocalQueues its namespaces submit to, and the ResourceFlavors it creates. Cluster scoped, so only an Application in vela-system can use it."
+	description: "A Kueue ClusterQueue holding a team's quota, the LocalQueues its namespaces submit to, and the ResourceFlavors it creates."
 	attributes: {
 		workload: {
 			definition: {

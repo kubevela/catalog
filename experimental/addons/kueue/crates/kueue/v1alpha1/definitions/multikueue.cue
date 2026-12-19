@@ -1,6 +1,6 @@
 multikueue: {
 	type:        "component"
-	description: "MultiKueue on the manager cluster: an AdmissionCheck that sends a queue's workloads to worker clusters, each reached through a ClusterProfile in Kueue's namespace. Name the check in a kueue/v1alpha1/queue component's admissionChecks. Cluster scoped, so only an Application in vela-system can use it."
+	description: "MultiKueue on the manager cluster: an AdmissionCheck that sends a queue's workloads to worker clusters, each reached through a ClusterProfile in Kueue's namespace. Name the check in a kueue/v1alpha1/queue component's admissionChecks."
 	attributes: {
 		workload: {
 			definition: {

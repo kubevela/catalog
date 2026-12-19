@@ -328,13 +328,13 @@ _migrate: {
 	from: major: 0
 	access: []
 	// existing-install lists Deployments in every namespace, for a Kueue controller under any name; stored-versions
-	// reads Kueue's CRDs, by name.
+	// reads Kueue's CRDs, and cluster-profiles the ClusterProfile CRD, by name.
 	guard: {
 		access: [
 			{apiGroups: ["apps"], resources: ["deployments"], verbs: ["list"]},
-			{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], resourceNames: _crdNames, verbs: ["get"]},
+			{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], resourceNames: [for n in _crdNames {n}, "clusterprofiles.multicluster.x-k8s.io"], verbs: ["get"]},
 		]
-		context: {release: _release, minor: _config, crds: _crdNames}
+		context: {release: _release, minor: _config, crds: _crdNames, multiKueue: parameter.multiKueue != _|_}
 	}
 	// kueue-ready reads the controller, its CRDs, the visibility APIService and the webhook Service's endpoints, by name.
 	verify: {

@@ -2,7 +2,7 @@ import "strings"
 
 "priority-class": {
 	type:        "component"
-	description: "A Kueue WorkloadPriorityClass, the priority a queued workload takes for queueing and preemption, apart from its pods' priority, optionally kept to the namespaces named. Cluster scoped, so only an Application in vela-system can use it."
+	description: "A Kueue WorkloadPriorityClass, the priority a queued workload takes for queueing and preemption, apart from its pods' priority, optionally kept to the namespaces named."
 	attributes: {
 		workload: {
 			definition: {

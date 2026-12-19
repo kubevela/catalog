@@ -39,7 +39,7 @@ func runKueue(t *testing.T, phase Phase, ctx map[string]interface{}, objs ...cli
 	cli := kueueClusterScoped{fakeClient(append([]client.Object{migrations(OwnName("kueue"), "kueue", Format, addonEntries(t, "kueue"))}, objs...)...)}
 	singleton.KubeClient.Set(cli)
 	out := &bytes.Buffer{}
-	c := map[string]interface{}{"namespace": "kueue-system", "installWith": "vela", "release": "kueue", "minor": "21", "crds": kueueCRDs}
+	c := map[string]interface{}{"namespace": "kueue-system", "installWith": "vela", "release": "kueue", "minor": "21", "crds": kueueCRDs, "multiKueue": false}
 	for k, v := range ctx {
 		c[k] = v
 	}
@@ -131,6 +131,11 @@ func TestKueueExistingInstall(t *testing.T) {
 		_, err := runKueue(t, PhaseGuard, nil, kueueController("other", "other-controller-manager", "example.com/operator:v1", nil, nil))
 		require.NoError(t, err)
 	})
+
+	t.Run("a controller whose image merely mentions kueue is not Kueue", func(t *testing.T) {
+		_, err := runKueue(t, PhaseGuard, nil, kueueController("monitoring", "queue-exporter-controller-manager", "example.com/kueue-exporter:v1", nil, nil))
+		require.NoError(t, err)
+	})
 }
 
 func kueueCRD(name string, conditions []interface{}, stored ...interface{}) *unstructured.Unstructured {
@@ -167,7 +172,7 @@ func TestKueueStoredVersions(t *testing.T) {
 			"Nothing was changed. Run Kueue's hack/migrate-to-v1beta2.sh and drop v1beta1 from each CRD's status.storedVersions, or enable with version=0.20.11 first")
 	})
 
-	t.Run("0.20 still serves v1beta1, so passes", func(t *testing.T) {
+	t.Run("0.20 keeps v1beta1 in its CRDs, so passes", func(t *testing.T) {
 		_, err := runKueue(t, PhaseGuard, map[string]interface{}{"minor": "20"}, kueueCRD("workloads.kueue.x-k8s.io", nil, "v1beta1", "v1beta2"))
 		require.NoError(t, err)
 	})
@@ -248,5 +253,48 @@ func TestKueueReady(t *testing.T) {
 	t.Run("waits for a ready webhook endpoint", func(t *testing.T) {
 		_, err := runKueue(t, PhaseVerify, nil, kueueReadyCluster(true, true, true, false)...)
 		require.ErrorContains(t, err, "Kueue isn't ready: the webhook Service kueue-system/kueue-webhook-service has no ready endpoint yet")
+	})
+}
+
+func kueueClusterProfileCRD(served ...string) *unstructured.Unstructured {
+	u := kueueCRD("clusterprofiles.multicluster.x-k8s.io", kueueEstablished)
+	var vs []interface{}
+	for _, v := range []string{"v1alpha1", "v1alpha2"} {
+		on := false
+		for _, s := range served {
+			on = on || s == v
+		}
+		vs = append(vs, map[string]interface{}{"name": v, "served": on, "storage": v == "v1alpha1"})
+	}
+	_ = unstructured.SetNestedSlice(u.Object, vs, "spec", "versions")
+	return u
+}
+
+// TestKueueClusterProfiles runs the cluster-profiles guard, ahead of every install.
+func TestKueueClusterProfiles(t *testing.T) {
+	mk := map[string]interface{}{"multiKueue": true}
+	const why = "cluster-profiles refused: multiKueue needs the ClusterProfile CRD clusterprofiles.multicluster.x-k8s.io serving v1alpha2 " +
+		"(cluster-inventory-api v0.2.0 or later) before Kueue starts, as Kueue looks for it only then, and "
+	const out = ". Nothing was changed. Install it from your cluster inventory, or kubectl apply cluster-inventory-api's " +
+		"config/crd/bases/multicluster.x-k8s.io_clusterprofiles.yaml, then enable again"
+
+	t.Run("without MultiKueue the CRD isn't needed", func(t *testing.T) {
+		_, err := runKueue(t, PhaseGuard, nil)
+		require.NoError(t, err)
+	})
+
+	t.Run("refuses MultiKueue with no ClusterProfile CRD", func(t *testing.T) {
+		_, err := runKueue(t, PhaseGuard, mk)
+		require.EqualError(t, err, why+"it isn't installed"+out)
+	})
+
+	t.Run("refuses a CRD older than v0.2.0, which doesn't serve v1alpha2", func(t *testing.T) {
+		_, err := runKueue(t, PhaseGuard, mk, kueueClusterProfileCRD("v1alpha1"))
+		require.EqualError(t, err, why+"it serves v1alpha1 only"+out)
+	})
+
+	t.Run("passes once the CRD serves v1alpha2", func(t *testing.T) {
+		_, err := runKueue(t, PhaseGuard, mk, kueueClusterProfileCRD("v1alpha1", "v1alpha2"))
+		require.NoError(t, err)
 	})
 }

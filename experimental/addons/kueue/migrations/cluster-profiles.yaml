@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: With multiKueue set, refuses until the ClusterProfile CRD serves multicluster.x-k8s.io/v1alpha2, as Kueue reads ClusterProfiles at that version and looks for the CRD only when it starts, so a Kueue started without it runs no MultiKueue and never says why. It changes nothing. It runs on every install, upgrade and parameter change, on each cluster, ahead of anything else
