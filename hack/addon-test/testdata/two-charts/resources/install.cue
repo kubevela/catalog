@@ -252,6 +252,29 @@ _install: {
 		_refuseCharts: "\(_chartProblems[0])": true & false
 	}
 
+	// A keep rule holds what it matches in the root ResourceTracker, which KubeVela re-applies from on every reconcile.
+	// The helmchart component tracks its release's Helm Secrets as empty copies, so a kept one that Helm prunes, or
+	// that a switch to Argo CD clears, comes back with no release in it and without the owner label Helm lists by, and
+	// Helm's next install of the release fails on "release: already exists". Its Secrets are Helm's alone: no addon
+	// rule may keep them.
+	_keepProblems: [
+		if parameter.chartInstall && _with == "vela"
+		for p in output.spec.policies if p.type == "garbage-collect" if p.properties != _|_ if p.properties.rules != _|_
+		for r in p.properties.rules if r.strategy != _|_ if r.strategy == "never"
+		let Types = [if r.selector != _|_ if r.selector.componentTypes != _|_ {r.selector.componentTypes}, ["helmchart"]][0]
+		let Kinds = [if r.selector != _|_ if r.selector.resourceTypes != _|_ {r.selector.resourceTypes}, ["Secret"]][0]
+		let Kept = [if r.selector != _|_ if r.selector.resourceNames != _|_ {r.selector.resourceNames}, ["sh.helm.release.v1."]][0]
+		let Components = [if r.selector != _|_ if r.selector.componentNames != _|_ {r.selector.componentNames}, Names][0]
+		if list.Contains(Types, "helmchart") if list.Contains(Kinds, "Secret")
+		if len([for n in Kept if strings.HasPrefix(n, "sh.helm.release.v1.") {n}]) > 0
+		for c in _charts if list.Contains(Components, c.name) {
+			"garbage-collect policy \(p.name) keeps the Helm release Secrets of chart \(c.name) (sh.helm.release.v1.\(c.release).v*): KubeVela then makes again, empty, any that Helm or a switch of installer removes, and Helm can no longer install the release. Name the kinds the rule keeps in resourceTypes, without Secret"
+		},
+	]
+	if len(_keepProblems) > 0 {
+		_refuseKeep: "\(_keepProblems[0])": true & false
+	}
+
 	// _crds is the CRDs Job, its access and its clean-up, when crdJob is set, from resources/crd-job.cue.
 	_crds: {
 		if crdJob != _|_ {

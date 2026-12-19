@@ -105,6 +105,19 @@ output: {
 			type: "topology"
 			name: "deploy-demo"
 			properties: clusters: ["local"]
+		}, if _keep != _|_ {
+			type: "garbage-collect"
+			name: "demo-keep"
+			properties: rules: [_keep, {selector: {componentNames: ["demo-class"]}, strategy: "never"}]
 		}]
 	}
+}
+
+// A keep rule of the addon's own, as parameter.fault picks it: one that would hold the demo chart's Helm release
+// records, and one that keeps only the chart's ConfigMaps.
+_keep: {
+	if parameter.fault == "keepChart" {selector: componentNames: ["demo"], strategy: "never"}
+	if parameter.fault == "keepSecrets" {selector: resourceTypes: ["Secret"], strategy: "never"}
+	if parameter.fault == "keepRecord" {selector: {componentNames: ["demo"], resourceTypes: ["Secret"], resourceNames: ["sh.helm.release.v1.demo.v1"]}, strategy: "never"}
+	if parameter.fault == "" {selector: {componentNames: ["demo"], resourceTypes: ["ConfigMap"]}, strategy: "never"}
 }

@@ -760,3 +760,26 @@ for w in ["flux", "argo"] {
 	parameter: installWith: "flux"
 	expect: application: spec: policies: [{type: "take-over"}] @contains() @not()
 }
+
+// A keep rule holds what it matches in the root ResourceTracker, which KubeVela re-applies from. The helmchart component
+// records each release's Helm Secrets there as empty copies, so once Helm, or a switch to Argo CD, removes a revision's
+// Secret, KubeVela makes it again with no release in it and no owner label Helm lists by, and Helm's next install of the
+// release fails on "release: already exists".
+for f in ["keepChart", "keepSecrets", "keepRecord"] {
+	"refuses a keep rule of the addon's that would hold a chart's Helm release Secrets (\(f))": test.#AddonRender & {
+		addon: ".."
+		parameter: fault: f
+		expect: error:    =~"garbage-collect policy demo-keep keeps the Helm release Secrets of chart demo"
+	}
+}
+
+"a keep rule of the addon's that leaves the release Secrets out is no obstacle, nor one on another component": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: policies: [{name: "demo-keep"}] @contains()
+}
+
+"off vela no chart makes Helm release Secrets for a keep rule to hold": test.#AddonRender & {
+	addon: ".."
+	parameter: {fault: "keepChart", installWith: "flux"}
+	expect: application: spec: policies: [{name: "demo-keep"}] @contains()
+}
