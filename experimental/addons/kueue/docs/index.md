@@ -25,14 +25,25 @@ vela addon registry add experimental --type helm --endpoint=https://kubevela.git
 vela addon enable kueue
 ```
 
-This installs Kueue `0.20.8` from `oci://registry.k8s.io/kueue/charts` into `kueue-system`, on every cluster, or the
-ones `clusters` names. Check it is running:
+This installs Kueue `0.21.2` from `oci://registry.k8s.io/kueue/charts` into `kueue-system`, on every cluster, or the
+ones `clusters` names. Before it installs anything, the addon checks the cluster: it refuses a Kueue it can't take over
+(see [Already running Kueue](#already-running-kueue)), and Kueue 0.21 over CRDs that still store `v1beta1` (see
+[Upgrading Kueue](/addons/catalog/kueue/upgrading)). After the chart, it waits until the controller is available, the
+CRDs are established, the visibility API answers and the webhook has a ready endpoint, so a workload applied next isn't
+refused by a webhook still starting. Check it is running:
 
 ```shell
 vela status addon-kueue -n vela-system
 ```
 
-The addon needs KubeVela 1.12 or later, and Kubernetes 1.34 or later, the oldest Kueue 0.20 supports.
+The addon needs KubeVela 1.12 or later, and Kubernetes 1.34 or later, the oldest Kueue 0.20 supports. Kueue 0.21 needs
+Kubernetes 1.35: on 1.34 the addon refuses it and names the version to use instead.
+
+| Kubernetes | Kueue |
+| --- | --- |
+| 1.33 or earlier | Refused: `addon kueue needs Kubernetes >=1.34.0` |
+| 1.34 | `version=0.20.11` |
+| 1.35 or later | `0.21.2`, the default, or `0.20.11` |
 
 ### Parameters
 
@@ -40,26 +51,30 @@ Every parameter, with its default, is on the addon's [Parameters](/addons/catalo
 
 A parameter left unset sends nothing to the chart, so the chart's own default applies. Kueue's own settings live in
 its manager configuration, which the chart takes as one YAML string. The addon writes that configuration from the
-[chart's default](https://github.com/kubernetes-sigs/kueue/blob/v0.20.8/charts/kueue/values.yaml) and its parameters;
+chart's default for the minor installed, [0.20](https://github.com/kubernetes-sigs/kueue/blob/v0.20.11/charts/kueue/values.yaml)
+or [0.21](https://github.com/kubernetes-sigs/kueue/blob/v0.21.2/charts/kueue/templates/manager/_config.tpl), and its
+parameters;
 the hidden `managerConfig` parameter merges keys of the
 [configuration reference](https://kueue.sigs.k8s.io/docs/reference/kueue-config.v1beta2/) over it, one key at a time.
 For a chart setting with no parameter, the hidden `values` parameter passes the
-[chart values](https://github.com/kubernetes-sigs/kueue/blob/v0.20.8/charts/kueue/README.md) as they are, and overrides
+[chart values](https://github.com/kubernetes-sigs/kueue/blob/v0.21.2/charts/kueue/README.md) as they are, and overrides
 what the parameters set; `values.managerConfig.controllerManagerConfigYaml` replaces the whole configuration. Nothing
 checks them, so use them at your own risk.
 
 ### Chart version
 
-`version` takes an exact chart version, `0.20.8` by default, at `0.20.0` or later. The chart is in an OCI registry,
+`version` takes an exact chart version, `0.21.2` by default, from `0.20.0` up to the 0.21 line: the addon carries the
+manager configuration of those two minors, and refuses a later one, which comes with a later addon. The chart is in an OCI registry,
 which the `vela` installer pulls by exact version only, so a range is refused there. With `installWith=flux` or `argo`
 a range within one minor works too:
 
 ```shell
-vela addon enable kueue installWith=flux 'version=~0.20.0'
+vela addon enable kueue installWith=flux 'version=~0.21.0'
 ```
 
 A range takes the newest chart in it each time the addon's Application reconciles, so Kueue upgrades in place when a
-new chart is published, without an addon upgrade. That is why the default is an exact version.
+new chart is published, without an addon upgrade. That is why the default is an exact version. Moving between minors,
+and why 0.21 can't go back to 0.20, is in [Upgrading Kueue](/addons/catalog/kueue/upgrading).
 
 ### Installing with Flux or Argo CD
 
@@ -112,6 +127,31 @@ waits until running work finishes. The component is healthy once Kueue reports t
 active, with a message such as `Active, 3 pending, 2 admitted`. Its details give each flavour's usage against its
 quota, such as `usage.default-flavor.cpu: 6/16`. The counts are read when the Application reconciles, so they can trail
 Kueue's own by a few minutes; `kubectl get clusterqueue ml-team` is always current.
+
+### A team's own queue
+
+`localQueues` puts a queue's LocalQueues in the team namespaces from the platform Application. A team can instead make
+its own, in its own Application, with the `kueue/v1alpha1/local-queue` component, naming a ClusterQueue the platform
+made:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: training-queue
+  namespace: ml
+spec:
+  components:
+    - name: training
+      type: kueue/v1alpha1/local-queue
+      properties:
+        clusterQueue: ml-team
+```
+
+The LocalQueue goes in the Application's own namespace, and the ClusterQueue decides whether it admits anything: one
+whose namespaces don't include `ml` leaves the queue inactive, and the component says so with Kueue's reason. A team
+reads its queue in its own workflow, or in a status page, with the `kueue/v1alpha1/queue-status` source: whether the
+queue is active, how many workloads wait and run, and each flavour's usage, such as `default-flavor/cpu: 12`.
 
 ### Flavours
 
@@ -230,6 +270,19 @@ queue's `preemption` allows. It is Kueue's own priority, apart from the pods' Pr
 A workload naming a class that does not exist is never admitted: a Job stays suspended, with the event
 `WorkloadPriorityClassNotFound`.
 
+Kueue takes any class a workload names, so a team could name one meant for another, and preempt its work.
+`namespaces` keeps a class to the namespaces it names: an admission policy then refuses its label on a workload
+anywhere else, Jobs, Deployments, pods and every other kind Kueue queues, with
+`priority class interactive is for research, not this namespace`.
+
+```yaml
+    - name: interactive
+      type: kueue/v1alpha1/priority-class
+      properties:
+        value: 1000
+        namespaces: [research]
+```
+
 `maxExecutionTime` caps how long, in seconds, a Job may run once admitted, before Kueue evicts it.
 
 ## While a workload waits
@@ -285,9 +338,21 @@ Kueue manages every namespace except `kube-system`, its own, and `vela-system`, 
 KubeVela itself, and every addon's install, never waits on Kueue. Add others with `excludeNamespaces`. Run
 `replicas=2 highAvailability=true` where an outage of Kueue would hurt.
 
-In a managed namespace, a workload with no queue label is left alone, unless `manageJobsWithoutQueueName` is set, which
-holds it until it is given one. A LocalQueue named `default` is different: Kueue gives every workload in its namespace
-without a queue label that queue. The `kueue/v1alpha1/queue` component makes you say so, with `defaultQueue: true` beside the
+`enforce` decides which workloads must wait for a queue:
+
+| `enforce` | Which workloads wait |
+| --- | --- |
+| `labelled`, the default | Only those naming a queue, with the `kueue/v1alpha1/queued` trait or Kueue's `kueue.x-k8s.io/queue-name` label. The rest run as usual |
+| `namespaces` | Every workload in a namespace labelled `kueue.oam.dev/enforce=true`, until it names a queue. Kueue leaves every other namespace alone |
+
+With `namespaces`, a team can't get around its quota by leaving the trait out: the workload is held until it names a
+queue. Label the namespaces you mean:
+
+```shell
+vela addon enable kueue enforce=namespaces
+kubectl label namespace ml kueue.oam.dev/enforce=true
+``` A LocalQueue named `default` is different: Kueue gives every workload in its namespace
+without a queue label that queue. The `kueue/v1alpha1/queue` and `kueue/v1alpha1/local-queue` components make you say so, with `defaultQueue: true` beside the
 name, since it queues every KubeVela component in that namespace.
 
 ## Sharing GPUs fairly with HAMi
@@ -354,6 +419,69 @@ The job counts `16384` against `nvidia.com/total-gpumem`; one that would take th
 one to finish. A workload asking for a resource its queue does not cover is never admitted (`resource nvidia.com/gpumem
 unavailable in ClusterQueue`), so a GPU queue lists all three. The two addons work apart too: neither depends on the other.
 
+## Network policies
+
+`networkPolicy=true` installs the NetworkPolicies Kueue's chart ships from 0.21, which admit only the traffic Kueue's
+pods need. They need a CNI that enforces NetworkPolicy. On one whose policies don't let the API server reach the
+webhook, Kueue's webhooks stop answering, and every managed namespace refuses new pods, so check a workload is admitted
+right after turning it on. On 0.20 the parameter is refused.
+
+## Running workloads on other clusters with MultiKueue
+
+[MultiKueue](https://kueue.sigs.k8s.io/docs/concepts/multikueue/) makes this cluster a manager: a queue's workloads
+wait here, and each runs on a worker cluster whose own Kueue admits it. The addon sets it up for workers reached
+through [ClusterProfiles](https://github.com/kubernetes-sigs/cluster-inventory-api) only, from Kueue 0.21, so no worker
+kubeconfig or long-lived token sits on the manager: each time Kueue connects, an access provider hands it a credential.
+
+What it takes:
+
+1. **A cluster inventory** that writes a ClusterProfile per worker into `kueue-system`, with the worker's server under
+   `status.accessProviders`: a cloud's fleet (GKE's, for one) or [Open Cluster Management](https://open-cluster-management.io/docs/scenarios/clusterprofile-access-providers/).
+   Its ClusterProfile CRD must be installed before the addon, serving `v1alpha2` (cluster-inventory-api v0.2.0 or
+   later): Kueue looks for it only when it starts, so the addon refuses `multiKueue` until it is there.
+2. **The access provider's plugin, in the manager's image.** Kueue runs each provider as an exec plugin inside its own
+   container, and the chart mounts nothing extra, so build an image from `registry.k8s.io/kueue/kueue` with the plugin
+   added, and name it in `multiKueue.managerImage`.
+3. **The addon, with the providers:**
+
+   ```yaml
+   multiKueue:
+     managerImage: registry.example.com/kueue-with-gke-plugin:v0.21.2
+     accessProviders:
+       - name: google
+         command: /usr/local/bin/gke-gcloud-auth-plugin
+   ```
+
+   `name` matches the provider the ClusterProfiles list. Kueue gets the worker's server and CA from the ClusterProfile,
+   and the plugin may never prompt.
+4. **A `kueue/v1alpha1/multikueue` component** naming the workers, and a queue that sends its workloads through it:
+
+   ```yaml
+       - name: workers
+         type: kueue/v1alpha1/multikueue
+         properties:
+           clusters:
+             - name: worker-1
+       - name: ml-team
+         type: kueue/v1alpha1/queue
+         properties:
+           # quota as above
+           admissionChecks: [workers]
+   ```
+
+   Each worker runs Kueue too, with a ClusterQueue and LocalQueue of the same names. The component is healthy once
+   every worker is connected (`Active, 1 worker clusters connected`), and says which isn't, with Kueue's reason.
+
+`multiKueueCredentials=clusterProfile`, the default, adds an admission policy refusing a MultiKueueCluster that reads a
+kubeconfig, from a Secret or a path:
+
+```
+MultiKueueCluster worker-1 reads a kubeconfig (locationType Secret), which keeps a long-lived worker credential on the manager: set clusterSource.clusterProfileRef to a ClusterProfile instead, or enable the kueue addon with multiKueueCredentials=any
+```
+
+`multiKueueCredentials=any` lifts it, for a worker with no inventory behind it; the `kueue/v1alpha1/multikueue`
+component still takes ClusterProfiles only.
+
 ## Already running Kueue
 
 If you installed Kueue with Helm already, as the release `kueue` in `kueue-system`, the defaults adopt it in place. A
@@ -361,6 +489,13 @@ release by another name is taken over with `releaseName`:
 
 ```shell
 vela addon enable kueue releaseName=my-kueue
+```
+
+Any other Kueue controller, from Kueue's manifests, another release, or the `kueue` release in another namespace, is
+refused before anything is installed, naming it:
+
+```
+this cluster already runs a Kueue controller that the kueue addon can't take over: Deployment kueue-system/kueue-controller-manager (no Helm release). Nothing was changed. Enable the addon with chartInstall=false to use it with the crate's definitions, or remove it first
 ```
 
 To keep running Kueue another way and use the definitions only, enable the addon with `chartInstall=false`.
@@ -378,8 +513,10 @@ kubectl port-forward -n kueue-system svc/kueue-kueueviz-frontend 8080:8080 &
 kubectl port-forward -n kueue-system svc/kueue-kueueviz-backend 8081:8080
 ```
 
-then open `http://localhost:8080`. KueueViz has no sign-in of its own: anyone who can reach it sees every queue and
-workload.
+then open `http://localhost:8080`. The page shows every namespace's queues and workloads, so the addon sets KueueViz's
+backend to `TokenReview`: it asks for a bearer token and checks it with the API server, so only someone who already has
+a token for the cluster gets in. `values.kueueViz.backend.auth.mode=Disabled` turns that off, for a page nobody else can
+reach.
 
 ## Known limitations
 
@@ -389,6 +526,11 @@ workload.
   have no certificate and every managed namespace refuses new pods.
 - **The `kueue/v1alpha1/queued` trait cannot say whether its workload is admitted.** A trait's status sees only what
   the trait creates, so the waiting shows on the component, as in [While a workload waits](#while-a-workload-waits).
+- **The disable guard covers Kueue's cluster-scoped objects only.** An admission policy reads its parameters from one
+  namespace, so it can't see LocalQueues or Workloads across every namespace. Every admitted Workload belongs to a
+  ClusterQueue, which it does see.
+- **MultiKueue workers need a ClusterProfile inventory.** The addon doesn't install the ClusterProfile CRD or write
+  ClusterProfiles; the inventory does.
 - **VelaUX cannot add these definitions to an application yet.** It lists them by their installed names, such as
   `kueue-v1alpha1-queue`, and writes that name as the type, which KubeVela refuses for a crate's definition. Write the
   Application in YAML, with the full `kueue/v1alpha1/queue` type, until VelaUX knows crates.
@@ -397,6 +539,14 @@ workload.
 
 ```shell
 vela addon disable kueue
+```
+
+While a ClusterQueue, ResourceFlavor, AdmissionCheck or Topology exists, the disable is refused: only Kueue's controller
+removes the finalizers on its objects, and the Jobs it suspended stay suspended without it. The refusal names the first
+it found:
+
+```
+ClusterQueue ml-team exists: the kueue addon is still needed: only its controller removes the finalizers on Kueue objects, and the Jobs it suspended stay suspended without it. Delete the queues, flavours and admission checks first (their Applications, or kubectl delete), then disable again
 ```
 
 With the `vela` or `flux` installer and `keepCRDs` on, the default, Kueue's CRDs stay, and with them every ClusterQueue,
