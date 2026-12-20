@@ -1,0 +1,14 @@
+name: vector
+version: 1.0.0
+description: Collect every pod's logs with Vector, and let each team send its own to the platform's sinks or to sinks of its own, through its Applications.
+icon: https://avatars.githubusercontent.com/u/16866914?v=4
+url: https://vector.dev
+
+tags:
+  - Non-CNCF
+  - Observability
+
+system:
+  vela: ">=1.12.0"
+  # ValidatingAdmissionPolicy is GA from 1.30.
+  kubernetes: ">=1.30.0"

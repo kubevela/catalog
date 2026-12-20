@@ -1,0 +1,3 @@
+kind: guard
+phase: verify
+description: Refuses until a node runs what the operator schedules there, after the deploy
