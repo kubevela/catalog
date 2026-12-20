@@ -1,6 +1,7 @@
 // The shared install's check step, synced in as definitions/two-charts-install-check.cue. This file sorts first:
 // vela def test's render cases leak the kinds they output into client-go's global scheme.
 import (
+	"strings"
 	"vela/kube"
 	"vela/test"
 )
@@ -861,15 +862,17 @@ _handoverJob: =~"^two-charts-handover-[0-9a-f]{10}$"
 	}]}]
 }
 
-// The Job as the cluster has it, and whether its Role is still there.
+// The Job as the cluster has it, and whether its Roles and ClusterRole are still there.
 #Finished: {
 	_job: {...}
 	_role:    *true | bool
 	_cluster: *"" | string
 	out: [
 		{$params: {cluster: _cluster, value: kind: "Job"}, $returns: value: {kind: "Job", status: _job}},
-		if _role {{$params: {cluster: _cluster, value: kind: "Role"}, $returns: value: {kind: "Role"}}},
-		if !_role {{$params: {cluster: _cluster, value: kind: "Role"}, $returns: err: "roles.rbac.authorization.k8s.io \"two-charts-handover\" not found"}},
+		for k in ["Role", "ClusterRole"] {
+			if _role {{$params: {cluster: _cluster, value: kind: k}, $returns: value: {kind: k}}}
+			if !_role {{$params: {cluster: _cluster, value: kind: k}, $returns: err: "\(strings.ToLower(k))s.rbac.authorization.k8s.io \"two-charts-handover\" not found"}}
+		},
 	]
 }
 
@@ -915,8 +918,8 @@ _handoverJob: =~"^two-charts-handover-[0-9a-f]{10}$"
 	}
 }
 
-// An Argo CD Application of the addon's, listing what it applied: a Deployment, a ClusterRole, a custom resource, the
-// namespace Argo CD made and a hook.
+// An Argo CD Application of the addon's, listing what it applied: a Deployment, a ClusterRole, a custom resource, a
+// Service, a CRD, two RoleBindings, the namespace Argo CD made and a hook.
 #Listing: {
 	_name: string
 	out: {
@@ -929,6 +932,9 @@ _handoverJob: =~"^two-charts-handover-[0-9a-f]{10}$"
 				{group: "rbac.authorization.k8s.io", version: "v1", kind: "ClusterRole", name: "demo"},
 				{group: "example.com", version: "v1alpha1", kind: "Widget", namespace: "demo", name: "w"},
 				{version: "v1", kind: "Service", namespace: "demo", name: "demo"},
+				{group: "apiextensions.k8s.io", version: "v1", kind: "CustomResourceDefinition", name: "widgets.example.com"},
+				{group: "rbac.authorization.k8s.io", version: "v1", kind: "RoleBinding", namespace: "demo", name: "demo"},
+				{group: "rbac.authorization.k8s.io", version: "v1", kind: "RoleBinding", namespace: "demo", name: "demo-local"},
 				{version: "v1", kind: "Namespace", name: "demo"},
 				{group: "batch", version: "v1", kind: "Job", namespace: "demo", name: "demo-pre-install", hook: true},
 			]
@@ -942,24 +948,145 @@ _marks: {
 	annotations: {"meta.helm.sh/release-name": "demo", "meta.helm.sh/release-namespace": "demo", "app.oam.dev/last-applied-configuration": "-"} @exact()
 }
 
-"from argo to vela, the controller gives what each Application applied Helm's marks once the Job has let it go": test.#WorkflowStepExec & _handover & {
+"from argo to vela, the controller patches nothing: the Job has marked all of it": test.#WorkflowStepExec & _handover & {
+	parameter: from: "argo"
+	mocks: "vela/kube": "#Read": [
+		for r in (#Finished & {_job: succeeded: 1, _role: false}).out {r},
+		(#Listing & {_name: "demo"}).out,
+		{$params: value: {kind: "Application", metadata: name: "demo-crds"}, $returns: err: "applications.argoproj.io \"demo-crds\" not found"},
+	]
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": {"#Patch"?: _|_, "#Apply"?: _|_}
+	}
+}
+
+// What the marking Job may touch, cluster wide and by name: get and patch on what it marks, per group. Argo CD
+// reports kinds, not resources, so any resource of a group by that name; roles and bindings by their own resource,
+// with escalate on the roles and bind on the roles the bindings name, which relabelling them needs.
+#MarkRule: {
+	@exact()
+	apiGroups: [string & !="*" & !="rbac.authorization.k8s.io"]
+	resources: ["*"]
+	resourceNames: [_, ...(string & !="*")]
+	verbs: ["get", "patch"]
+}
+#RBACRule: {
+	@exact()
+	apiGroups: ["rbac.authorization.k8s.io"]
+	resources: ["roles" | "clusterroles" | "rolebindings" | "clusterrolebindings"]
+	resourceNames: [_, ...(string & !="*")]
+	verbs: ["get", "patch", "escalate"] | ["get", "patch"] | ["bind"]
+}
+
+// The bindings as the cluster has them: demo binds a ClusterRole, demo-local a Role in its namespace.
+_bindings: [
+	{$params: value: {kind: "RoleBinding", metadata: {name: "demo", namespace: "demo"}}, $returns: value: {kind: "RoleBinding", roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: "demo-view"}}},
+	{$params: value: {kind: "RoleBinding", metadata: {name: "demo-local", namespace: "demo"}}, $returns: value: {kind: "RoleBinding", roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: "demo-local"}}},
+]
+
+"from argo to vela, the handover Job marks what each Application applied, roles and bindings too, by name, and the controller patches nothing": test.#WorkflowStepExec & _handover & {
 	parameter: from: "argo"
 	mocks: "vela/kube": {
 		"#Read": [
-			for r in (#Finished & {_job: succeeded: 1, _role: false}).out {r},
 			(#Listing & {_name: "demo"}).out,
 			{$params: value: {kind: "Application", metadata: name: "demo-crds"}, $returns: err: "applications.argoproj.io \"demo-crds\" not found"},
+			for b in _bindings {b},
 		]
-		"#Patch": [{$returns: result: {}}]
+		"#Apply": [{$returns: value: {}}]
 	}
 	expect: {
-		phase: "succeeded"
+		phase:   "running"
+		message: "handing the charts over from argo, leaving what they installed running"
 		calls: "vela/kube": {
-			"#Patch": [
-				{$params: {cluster: "", value: {apiVersion: "apps/v1", kind: "Deployment", metadata: {name: "demo", namespace: "demo"} @exact()} @exact(), patch: metadata: _marks}},
-				{$params: {cluster: "", value: {apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", metadata: {name: "demo"} @exact()} @exact(), patch: metadata: _marks}},
-				{$params: {cluster: "", value: {apiVersion: "example.com/v1alpha1", kind: "Widget", metadata: {name: "w", namespace: "demo"} @exact()} @exact(), patch: metadata: _marks}},
-				{$params: {cluster: "", value: {apiVersion: "v1", kind: "Service", metadata: {name: "demo", namespace: "demo"} @exact()} @exact(), patch: metadata: _marks}},
+			"#Patch"?: _|_
+			"#Apply": [
+				{$params: {cluster: "", value: {kind: "ServiceAccount", metadata: {name: "two-charts-handover", namespace: "vela-system"}}}},
+				{$params: {cluster: "", value: {
+					kind: "Role"
+					metadata: {name: "two-charts-handover", namespace: "argocd"} @exact()
+					rules: [{apiGroups: ["argoproj.io"], resources: ["applications"], resourceNames: ["demo-crds", "demo"], verbs: ["get", "patch"]}] @exact()
+				}}},
+				{$params: {cluster: "", value: {
+					kind: "ClusterRole"
+					metadata: {name: "two-charts-handover"} @exact()
+					rules: [
+						#MarkRule & {apiGroups: ["apps"], resourceNames: ["demo"]},
+						#MarkRule & {apiGroups: ["example.com"], resourceNames: ["w"]},
+						#MarkRule & {apiGroups: [""], resourceNames: ["demo"]},
+						#MarkRule & {apiGroups: ["apiextensions.k8s.io"], resourceNames: ["widgets.example.com"]},
+						#RBACRule & {resources: ["clusterroles"], resourceNames: ["demo"], verbs: ["get", "patch", "escalate"]},
+						#RBACRule & {resources: ["rolebindings"], resourceNames: ["demo", "demo-local"], verbs: ["get", "patch"]},
+						#RBACRule & {resources: ["roles"], resourceNames: ["demo-local"], verbs: ["bind"]},
+						#RBACRule & {resources: ["clusterroles"], resourceNames: ["demo-view"], verbs: ["bind"]},
+					] @exact()
+				}}},
+				{$params: {cluster: "", value: {kind: "RoleBinding", metadata: {name: "two-charts-handover", namespace: "argocd"}}}},
+				{$params: {cluster: "", value: {
+					kind: "ClusterRoleBinding"
+					metadata: {name: "two-charts-handover"} @exact()
+					roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: "two-charts-handover"} @exact()
+					subjects: [{@exact(), kind: "ServiceAccount", name: "two-charts-handover", namespace: "vela-system"}] @exact()
+				}}},
+				{$params: {cluster: "", value: {kind: "Job", metadata: {name: _handoverJob, namespace: "vela-system"}, spec: template: spec: {
+					serviceAccountName: "two-charts-handover"
+					containers: [{
+						command: ["sh", "-c", =~#"(?s)argo\)\n.*finalizers.*kubectl -n argocd get "\$app" "\$name" -o json.*kubectl patch -f "\$object" --type=merge -p "\$patch" -o name"#]
+						env: [{name: "FROM", value: "argo"}, {name: "NAMES", value: "demo-crds demo"}, {name: "HOME", value: "/tmp"}, {name: "NAMESPACE", value: "demo"}, {name: "RELEASES", value: "demo-crds=demo-crds demo=demo"}] @exact()
+						volumeMounts: [{name: "tmp", mountPath: "/tmp"}] @exact()
+					}]
+					volumes: [{name: "tmp", emptyDir: {}}] @exact()
+				}}}},
+			] @exact()
+		}
+	}
+}
+
+"handover fails on a binding it can't read before anything lets go, as the Job's bind access names its role": test.#WorkflowStepExec & _handover & {
+	parameter: from: "argo"
+	mocks: "vela/kube": "#Read": [
+		(#Listing & {_name: "demo"}).out,
+		{$params: value: {kind: "Application", metadata: name: "demo-crds"}, $returns: err: "applications.argoproj.io \"demo-crds\" not found"},
+		{$params: value: kind: "RoleBinding", $returns: err: "rolebindings.rbac.authorization.k8s.io is forbidden"},
+	]
+	expect: {
+		phase:   "failed"
+		message: "reading RoleBinding demo/demo to give the handover Job bind on its role: rolebindings.rbac.authorization.k8s.io is forbidden"
+		calls: "vela/kube": {"#Apply"?: _|_, "#Patch"?: _|_}
+	}
+}
+
+"the marking Job's script prints no object it reads, only names, and keeps a last-applied record an object has": test.#WorkflowStepExec & _handover & {
+	parameter: from: "argo"
+	mocks: "vela/kube": {
+		"#Read": [(#Listing & {_name: "demo"}).out, {$params: value: kind: "Application", $returns: err: "applications.argoproj.io \"demo-crds\" not found"}]
+		"#Apply": [{$returns: value: {}}]
+	}
+	expect: calls: "vela/kube": "#Apply": [_, _, _, _, _, {$params: value: spec: template: spec: containers: [{
+		command: [_, _, =~#"(?s)kubectl get -f "\$object" --ignore-not-found -o name.*if index \. "app\.oam\.dev/last-applied-configuration".*"meta\.helm\.sh/release-name": \$release, "meta\.helm\.sh/release-namespace": \$namespace"# & =~#"-o json > /tmp/app\.json 2>/dev/null"# & !~#"(?s)for pair in \$RELEASES.*(-o (yaml|jsonpath)|-o json\n|-o json$|cat |echo "\$|set -x)"#]
+	}]}]
+}
+
+"once the marking Job has finished, every Role, ClusterRole and binding it had goes": test.#WorkflowStepExec & _handover & {
+	parameter: from: "argo"
+	mocks: "vela/kube": {
+		"#Read": [
+			for r in (#Finished & {_job: succeeded: 1}).out {r},
+			(#Listing & {_name: "demo"}).out,
+			{$params: value: kind: "Application", $returns: err: "applications.argoproj.io \"demo-crds\" not found"},
+		]
+	}
+	expect: {
+		phase:   "running"
+		message: "removing the handover Job's access, in argocd"
+		calls: "vela/kube": {
+			"#Patch"?: _|_
+			"#Delete": [
+				{$params: value: {kind: "RoleBinding", metadata: {name: "two-charts-handover", namespace: "argocd"}}},
+				{$params: value: {kind: "ClusterRoleBinding", metadata: name: "two-charts-handover"}},
+				{$params: value: {kind: "Role", metadata: {name: "two-charts-handover", namespace: "argocd"}}},
+				{$params: value: {kind: "ClusterRole", metadata: name: "two-charts-handover"}},
+				{$params: value: {kind: "ServiceAccount", metadata: {name: "two-charts-handover", namespace: "vela-system"}}},
 			] @exact()
 		}
 	}
@@ -998,15 +1125,31 @@ _marks: {
 	}
 }
 
-"handover fails on an Application it can't read, rather than leave it unmarked": test.#WorkflowStepExec & _handover & {
+"the step waits until every role the marking Job had reads as gone, its ClusterRole too": test.#WorkflowStepExec & _handover & {
 	parameter: from: "argo"
-	mocks: "vela/kube": "#Read": [
-		for r in (#Finished & {_job: succeeded: 1, _role: false}).out {r},
-		{$params: value: kind: "Application", $returns: err: "applications.argoproj.io is forbidden"},
-	]
+	mocks: "vela/kube": {
+		"#Read": [
+			{$params: value: kind: "Job", $returns: value: {kind: "Job", status: succeeded: 1}},
+			{$params: value: kind: "Role", $returns: err: "roles.rbac.authorization.k8s.io \"two-charts-handover\" not found"},
+			{$params: value: kind: "ClusterRole", metadata: name: "two-charts-handover", $returns: value: kind: "ClusterRole"},
+			(#Listing & {_name: "demo"}).out,
+			{$params: value: kind: "Application", $returns: err: "applications.argoproj.io \"demo-crds\" not found"},
+		]
+	}
+	expect: {
+		phase:   "running"
+		message: "removing the handover Job's access, in argocd"
+		calls: "vela/kube": "#Delete": [_, ...]
+	}
+}
+
+"handover fails on an Application it can't read before anything lets go, rather than leave it unmarked": test.#WorkflowStepExec & _handover & {
+	parameter: from: "argo"
+	mocks: "vela/kube": "#Read": [{$params: value: kind: "Application", $returns: err: "applications.argoproj.io is forbidden"}]
 	expect: {
 		phase:   "failed"
 		message: =~"^reading Argo CD Application argocd/demo-crds to mark what it applied for Helm: applications.argoproj.io is forbidden$"
+		calls: "vela/kube": {"#Apply"?: _|_, "#Patch"?: _|_}
 	}
 }
 

@@ -447,11 +447,11 @@ template: {
 	// recorded as the addon's and kept with it. Its account may get and patch the addon's own HelmReleases or
 	// Applications alone, by name, and only while it runs.
 	//
-	// On a switch to vela, the step then gives what each Application applied Helm's marks for its release, so the
-	// helmchart component's Helm install adopts it. The controller marks them, as a Job couldn't relabel a role or a
-	// binding without escalate or bind; they are recorded as the addon's, as the helmchart component makes them anyway.
-	// Flux 2.5 and later take over what Argo CD applied themselves. Leaving vela needs no step: a garbage-collect rule
-	// has KubeVela's clean-up let the helmchart components' objects go (install.cue).
+	// On a switch to vela, what each Application applied then gets Helm's marks for its release, so the helmchart
+	// component's Helm install adopts it. The Job marks it, with access to those objects alone, by name, so none of them
+	// passes through the controller's memory: a chart's CRDs can run to megabytes, and its roles to dozens. Flux 2.5
+	// and later take over what Argo CD applied themselves. Leaving vela needs no step: a garbage-collect rule has KubeVela's clean-up let the
+	// helmchart components' objects go (install.cue).
 	if parameter.check == "handover" {
 		_at: {
 			if len(parameter.policies) > 0 {
@@ -470,23 +470,7 @@ template: {
 			{namespace: "argocd", group: "argoproj.io", resource: "applications"},
 		][0]
 
-		// One Job per run of the step, as a Job's pod template can't change.
-		let Session = [if context.stepSessionID != _|_ {context.stepSessionID}, ""][0]
-		let Job = "\(Name)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(Session+From+parameter.installWith+NS+json.Marshal(Names))), 0, 10))"
 		let Account = {apiVersion: "v1", kind: "ServiceAccount", metadata: {name: Name, namespace: "vela-system"}}
-		let Role = {
-			apiVersion: "rbac.authorization.k8s.io/v1"
-			kind:       "Role"
-			metadata: {name: Name, namespace: Held.namespace}
-			rules: [{apiGroups: [Held.group], resources: [Held.resource], resourceNames: Names, verbs: ["get", "patch"]}]
-		}
-		let Binding = {
-			apiVersion: "rbac.authorization.k8s.io/v1"
-			kind:       "RoleBinding"
-			metadata: {name: Name, namespace: Held.namespace}
-			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: Name}
-			subjects: [{kind: "ServiceAccount", name: Name, namespace: "vela-system"}]
-		}
 		let Marking = From == "argo" && parameter.installWith == "vela"
 
 		// Flux takes over what Argo CD applied from 2.5 on, the first to adopt objects with no Helm ownership; its
@@ -522,6 +506,105 @@ template: {
 			for cl in _clusters {
 				let At = [if cl == "local" {""}, cl][0]
 				"\(cl)": {
+					// On a switch to vela, each Application, read before anything lets go: the Job's access names what
+					// it applied.
+					apps: {
+						if Marking for c in Charts {
+							"\(c.name)": kube.#Read & {$params: {cluster: At, value: {apiVersion: "argoproj.io/v1alpha1", kind: "Application", metadata: {name: c.name, namespace: "argocd"}}}}
+						}
+					}
+					_unread: [for c, a in apps if a.$returns != _|_ if a.$returns.err != _|_ if a.$returns.err !~ "not found" {
+						"reading Argo CD Application argocd/\(c) to mark what it applied for Helm: \(a.$returns.err)"
+					}]
+					let AppsRead = len([for a in apps if a.$returns == _|_ {a}]) == 0 && len(_unread) == 0
+
+					// What each Application applied, but the namespace Argo CD made for it and its hooks, which are no
+					// release's. The step reads names alone, in one pass: it runs again on every call it makes, and the
+					// Job reads each Application itself for the rest.
+					let Applied = [for c in Charts if apps[c.name] != _|_
+						let A = [if apps[c.name].$returns != _|_ {apps[c.name].$returns}, {}][0]
+						if A.err == _|_ if A.value != _|_ if A.value.status != _|_ if A.value.status.resources != _|_
+						for r in A.value.status.resources
+						if r.kind != "Namespace" if r.hook == _|_ || (r.hook & false) != _|_ {
+						group: [if r.group != _|_ {r.group}, ""][0]
+						version: r.version
+						kind:    r.kind
+						name:    r.name
+						if r.namespace != _|_ {namespace: r.namespace}
+					}]
+					// Names by group, and by kind for roles and bindings.
+					let RBAC = "rbac.authorization.k8s.io"
+					let Grouped = Applied
+					let Groups = {for r in Grouped if r.group != RBAC {"\(r.group)": r.group}}
+
+					// Each binding it applied, read for its role: relabelling a binding needs bind on that role.
+					bindings: {
+						for r in Applied if r.group == RBAC if r.kind == "RoleBinding" || r.kind == "ClusterRoleBinding" {
+							"\(r.kind) \([if r.namespace != _|_ {r.namespace}, ""][0]) \(r.name)": kube.#Read & {$params: {cluster: At, value: {
+								apiVersion: "\(RBAC)/\(r.version)"
+								kind:       r.kind
+								metadata: {
+									name: r.name
+									if r.namespace != _|_ {namespace: r.namespace}
+								}
+							}}}
+						}
+					}
+					_unboundRead: [for b in bindings if b.$returns != _|_ if b.$returns.err != _|_ if b.$returns.err !~ "not found" {
+						let M = b.$params.value.metadata
+						"reading \(b.$params.value.kind) \([if M.namespace != _|_ {"\(M.namespace)/"}, ""][0])\(M.name) to give the handover Job bind on its role: \(b.$returns.err)"
+					}]
+					let Binds = [for b in bindings if b.$returns != _|_ if b.$returns.err == _|_ if b.$returns.value != _|_ if b.$returns.value.roleRef != _|_ {b.$returns.value.roleRef}]
+					let Stamping = len(Applied) > 0
+					let Read = AppsRead && len([for b in bindings if b.$returns == _|_ {b}]) == 0 && len(_unboundRead) == 0
+
+					// Its access: in the namespace the installer keeps its objects in, the addon's own HelmReleases or
+					// Applications; on a switch to vela, cluster wide, what it marks, by name, for each group. Argo CD
+					// reports kinds, not resources, so a rule names any resource of its group. Roles and bindings have
+					// rules of their own resource: the API server refuses a change to a role from anyone without
+					// escalate on it, and to a binding from anyone without bind on the role it names.
+					let Kinds = [
+						{kind: "Role", resource: "roles", verbs: ["get", "patch", "escalate"]},
+						{kind: "ClusterRole", resource: "clusterroles", verbs: ["get", "patch", "escalate"]},
+						{kind: "RoleBinding", resource: "rolebindings", verbs: ["get", "patch"]},
+						{kind: "ClusterRoleBinding", resource: "clusterrolebindings", verbs: ["get", "patch"]},
+					]
+					let Roles = [{
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "Role"
+						metadata: {name: Name, namespace: Held.namespace}
+						rules: [{apiGroups: [Held.group], resources: [Held.resource], resourceNames: Names, verbs: ["get", "patch"]}]
+					}, if Stamping {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "ClusterRole"
+						metadata: name: Name
+						rules: [
+							for _, g in Groups {
+								apiGroups: [g]
+								resources: ["*"]
+								resourceNames: [for r in Grouped if r.group == g {r.name}]
+								verbs: ["get", "patch"]
+							},
+							for k in Kinds
+							let In = [for r in Grouped if r.group == RBAC if r.kind == k.kind {r.name}]
+							if len(In) > 0 {apiGroups: [RBAC], resources: [k.resource], resourceNames: In, verbs: k.verbs},
+							for k in Kinds
+							let In = [for r in Binds if r.kind == k.kind {r.name}]
+							if len(In) > 0 {apiGroups: [RBAC], resources: [k.resource], resourceNames: In, verbs: ["bind"]},
+						]
+					}]
+					let Bindings = [for r in Roles {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       [if r.kind == "Role" {"RoleBinding"}, "ClusterRoleBinding"][0]
+						metadata:   r.metadata
+						roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: r.kind, name: Name}
+						subjects: [{kind: "ServiceAccount", name: Name, namespace: "vela-system"}]
+					}]
+
+					// One Job per run of the step, as a Job's pod template can't change.
+					let Session = [if context.stepSessionID != _|_ {context.stepSessionID}, ""][0]
+					let Job = "\(Name)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(Session+From+parameter.installWith+NS+json.Marshal(Names))), 0, 10))"
+
 					// The Job as it stands, missing until this run of the step has made it.
 					job: kube.#Read & {$params: {cluster: At, value: {apiVersion: "batch/v1", kind: "Job", metadata: {name: Job, namespace: "vela-system"}}}}
 					let J = [if job.$returns != _|_ {job.$returns}, {}][0]
@@ -531,21 +614,22 @@ template: {
 					let Failed = [if Status.conditions != _|_ for c in Status.conditions if c.type == "Failed" if c.status == "True" {
 						[if c.message != _|_ {c.message}, if c.reason != _|_ {c.reason}, "failed"][0]
 					}]
+					_job:       Job
 					_jobFailed: Failed
 					let Finished = Succeeded || len(Failed) > 0
 					_finished: Finished
 
-					// While it runs, the Job's account and its access, then the Job.
+					// While it runs, the Job's account and its access, what it marks, then the Job.
 					setup: {
-						if FluxReady if Missing || (J.value != _|_ && !Finished) {
+						if FluxReady if Read if Missing || (J.value != _|_ && !Finished) {
 							account: kube.#Apply & {$params: {cluster: At, value: Account}}
 							if setup.account.$returns != _|_ {
-								role: kube.#Apply & {$params: {cluster: At, value: Role}}
+								roles: {for i, r in Roles {"\(i)": kube.#Apply & {$params: {cluster: At, value: r}}}}
 							}
-							if setup.role != _|_ if setup.role.$returns != _|_ {
-								binding: kube.#Apply & {$params: {cluster: At, value: Binding}}
+							if setup.roles != _|_ if len([for r in setup.roles if r.$returns == _|_ {r}]) == 0 {
+								bindings: {for i, b in Bindings {"\(i)": kube.#Apply & {$params: {cluster: At, value: b}}}}
 							}
-							if setup.binding != _|_ if setup.binding.$returns != _|_ {
+							if setup.bindings != _|_ if len([for b in setup.bindings if b.$returns == _|_ {b}]) == 0 {
 								run: kube.#Apply & {$params: {cluster: At, value: {
 									apiVersion: "batch/v1"
 									kind:       "Job"
@@ -558,10 +642,16 @@ template: {
 											securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}
 											containers: [{
 												name: "handover"
-												// Pinned by digest: kubectl.
+												// Pinned by digest: kubectl and jq.
 												image: "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
-												command: ["sh", "-c", #Handover]
-												env: [{name: "FROM", value: From}, {name: "NAMES", value: strings.Join(Names, " ")}, {name: "HOME", value: "/tmp"}]
+												command: ["sh", "-c", strings.Join([#Handover, if Stamping {#Mark}], "\n")]
+												env: [
+													{name: "FROM", value: From},
+													{name: "NAMES", value: strings.Join(Names, " ")},
+													{name: "HOME", value: "/tmp"},
+													if Stamping {{name: "NAMESPACE", value: NS}},
+													if Stamping {{name: "RELEASES", value: strings.Join([for c in Charts {"\(c.name)=\(c.release)"}], " ")}},
+												]
 												securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}
 												volumeMounts: [{name: "tmp", mountPath: "/tmp"}]
 											}]
@@ -573,66 +663,27 @@ template: {
 						}
 					}
 
-					// Once it has finished, its access goes; the step goes on once the Role reads as gone.
+					// Once it has finished, its access goes; the step goes on once every role reads as gone.
 					granted: {
-						if Finished {
-							role: kube.#Read & {$params: {cluster: At, value: {apiVersion: Role.apiVersion, kind: "Role", metadata: Role.metadata}}}
+						if Finished for i, r in Roles {
+							"\(i)": kube.#Read & {$params: {cluster: At, value: {apiVersion: r.apiVersion, kind: r.kind, metadata: r.metadata}}}
 						}
 					}
-					let G = [if granted.role != _|_ if granted.role.$returns != _|_ {granted.role.$returns}, {}][0]
-					_revoked: [if G.err != _|_ if G.err =~ "not found" {true}, false][0]
+					let Gone = [for g in granted if g.$returns != _|_ if g.$returns.err != _|_ if g.$returns.err =~ "not found" {g}]
+					let Left = [for g in granted if g.$returns != _|_ if g.$returns.err == _|_ if g.$returns.value != _|_ {g}]
+					_revoked: len(Gone) == len(Roles)
 					revoke: {
-						if G.value != _|_ if G.err == _|_ {
-							binding: kube.#Delete & {$params: {cluster: At, value: {apiVersion: Binding.apiVersion, kind: "RoleBinding", metadata: Binding.metadata}}}
-							role: kube.#Delete & {$params: {cluster: At, value: {apiVersion: Role.apiVersion, kind: "Role", metadata: Role.metadata}}}
+						if len(Left) > 0 {
+							for i, b in Bindings {
+								"binding-\(i)": kube.#Delete & {$params: {cluster: At, value: {apiVersion: b.apiVersion, kind: b.kind, metadata: b.metadata}}}
+							}
+							for i, r in Roles {
+								"role-\(i)": kube.#Delete & {$params: {cluster: At, value: {apiVersion: r.apiVersion, kind: r.kind, metadata: r.metadata}}}
+							}
 							account: kube.#Delete & {$params: {cluster: At, value: Account}}
 						}
 					}
 					_unrevoked: [for d in revoke if d.$returns != _|_ if d.$returns.err != _|_ if d.$returns.err !~ "not found" {d.$returns.err}]
-
-					// On a switch to vela, Helm's marks on what each Application applied, but the namespace Argo CD made
-					// for it and its hooks, which are no release's.
-					apps: {
-						if Marking && Succeeded for c in Charts {
-							"\(c.name)": kube.#Read & {$params: {cluster: At, value: {apiVersion: "argoproj.io/v1alpha1", kind: "Application", metadata: {name: c.name, namespace: "argocd"}}}}
-						}
-					}
-					marks: {
-						for c in Charts if apps[c.name] != _|_
-						let A = [if apps[c.name].$returns != _|_ {apps[c.name].$returns}, {}][0]
-						if A.err == _|_ if A.value != _|_ if A.value.status != _|_ if A.value.status.resources != _|_
-						for r in A.value.status.resources
-						if r.kind != "Namespace" if ![if r.hook != _|_ {r.hook}, false][0]
-						let Group = [if r.group != _|_ {r.group}, ""][0]
-						let Namespace = [if r.namespace != _|_ {r.namespace}, ""][0]
-						let Version = [if Group == "" {r.version}, "\(Group)/\(r.version)"][0] {
-							"\(c.name) \(Version) \(r.kind) \(Namespace) \(r.name)": kube.#Patch & {$params: {
-								cluster: At
-								value: {
-									apiVersion: Version
-									kind:       r.kind
-									metadata: {
-										name: r.name
-										if Namespace != "" {namespace: Namespace}
-									}
-								}
-								patch: metadata: {
-									labels: {"app.kubernetes.io/managed-by": "Helm", "app.oam.dev/component": c.name}
-									// No last-applied record of the live object, which the helmchart component would then
-									// read as its own; one the object already has stays.
-									annotations: {"meta.helm.sh/release-name": c.release, "meta.helm.sh/release-namespace": NS, "app.oam.dev/last-applied-configuration": *"-" | string}
-								}
-							}}
-						}
-					}
-					_unread: [for c, a in apps if a.$returns != _|_ if a.$returns.err != _|_ if a.$returns.err !~ "not found" {
-						"reading Argo CD Application argocd/\(c) to mark what it applied for Helm: \(a.$returns.err)"
-					}]
-					_marked: [
-						if !Marking {true},
-						if len(apps) > 0 if len([for a in apps if a.$returns == _|_ {a}]) == 0 if len([for m in marks if m.$returns == _|_ {m}]) == 0 {true},
-						false,
-					][0]
 				}
 			}
 		}
@@ -641,11 +692,11 @@ template: {
 			let What = "handing the charts over from \(From)\([if len(_clusters) > 1 || cl != "local" {" on cluster \(cl)"}, ""][0])"
 			[
 				if len(H._unread) > 0 {{phase: "failed", message: H._unread[0]}},
+				if len(H._unboundRead) > 0 {{phase: "failed", message: H._unboundRead[0]}},
 				if len(H._unrevoked) > 0 {{phase: "failed", message: "removing the handover Job's access, in \(Held.namespace): \(H._unrevoked[0])"}},
 				if !H._finished {{phase: "waiting", message: "\(What), leaving what they installed running"}},
 				if !H._revoked {{phase: "waiting", message: "removing the handover Job's access, in \(Held.namespace)"}},
-				if len(H._jobFailed) > 0 {{phase: "failed", message: "\(What) failed, in Job vela-system/\(Job): \(H._jobFailed[0])"}},
-				if !H._marked {{phase: "waiting", message: "marking what Argo CD applied for Helm"}},
+				if len(H._jobFailed) > 0 {{phase: "failed", message: "\(What) failed, in Job vela-system/\(H._job): \(H._jobFailed[0])"}},
 				{phase: "ready", message: ""},
 			][0]
 		}]
@@ -683,6 +734,35 @@ template: {
 				kubectl -n argocd patch "$app" "$name" --type=merge -p '{"metadata":{"finalizers":null}}'
 				;;
 			esac
+		done
+		"""
+
+	// #Mark follows #Handover in the Job on a switch from Argo CD to vela: it gives what each Application in $RELEASES
+	// (<application>=<release>) applied Helm's marks for its release, the component that takes it, and, where the
+	// object has no last-applied record, one of "-", which the helmchart component reads as none of its own. It
+	// leaves the namespace Argo CD made and its hooks, and an object gone since. It prints names alone, never an
+	// object.
+	#Mark: """
+		app=applications.argoproj.io
+		object=/tmp/object.json
+		for pair in $RELEASES; do
+			name=${pair%%=*}
+			release=${pair#*=}
+			kubectl -n argocd get "$app" "$name" -o json > /tmp/app.json 2>/dev/null || continue
+			jq -c '.status.resources // [] | .[] | select(.kind != "Namespace" and (.hook // false) == false)
+				| {apiVersion: (if (.group // "") == "" then .version else .group + "/" + .version end), kind: .kind,
+					metadata: ({name: .name} + (if .namespace then {namespace: .namespace} else {} end))}' /tmp/app.json > /tmp/objects
+			while read -r line; do
+				printf '%s' "$line" > "$object"
+				[ -n "$(kubectl get -f "$object" --ignore-not-found -o name)" ] || continue
+				recorded=$(kubectl get -f "$object" -o go-template='{{with .metadata.annotations}}{{if index . "app.oam.dev/last-applied-configuration"}}yes{{end}}{{end}}')
+				patch=$(jq -cn --arg release "$release" --arg namespace "$NAMESPACE" --arg component "$name" --arg recorded "$recorded" '{metadata: {
+					labels: {"app.kubernetes.io/managed-by": "Helm", "app.oam.dev/component": $component},
+					annotations: ({"meta.helm.sh/release-name": $release, "meta.helm.sh/release-namespace": $namespace}
+						+ (if $recorded == "" then {"app.oam.dev/last-applied-configuration": "-"} else {} end))
+				}}')
+				kubectl patch -f "$object" --type=merge -p "$patch" -o name
+			done < /tmp/objects
 		done
 		"""
 
