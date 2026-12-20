@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses to install the gadget operator where one this addon didn't install already runs

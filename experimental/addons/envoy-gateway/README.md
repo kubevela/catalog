@@ -1,55 +1,45 @@
-# envoy-gateway
+# Envoy Gateway (experimental)
 
-Envoy Gateway is an open source project for managing Envoy Proxy as a standalone or Kubernetes-based application gateway.
+Installs [Envoy Gateway](https://gateway.envoyproxy.io), Envoy as an implementation of the Kubernetes Gateway API, from
+the project's `gateway-helm` OCI chart, after a Job applies the release's CRDs, into
+`envoy-gateway-system`, on every cluster, or the ones `clusters` names. It creates the `envoy-gateway` GatewayClass, which Gateways name to be run by it.
+The Gateway API's CRDs, and the definitions for Gateways and routes (`gateway-api/v1alpha1/gateway`,
+`gateway-api/v1alpha1/http-route` and the rest), come from the gateway-api addon, which this one depends on.
 
-## Installation
-
-Wait for Envoy Gateway to become available:
+It's in the catalog's experimental registry, which the first line adds.
 
 ```shell
-kubectl wait --timeout=5m -n envoy-gateway-system deployment/envoy-gateway --for=condition=Available
+vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
+vela addon enable envoy-gateway                    # Envoy Gateway 1.10.0, enabling gateway-api first
+vela addon enable envoy-gateway installWith=flux   # through a Flux HelmRelease; needs the fluxcd addon 4.0.0 or later
+vela addon enable envoy-gateway aiGateway=true     # with Agent Router 1.3.0, formerly Envoy AI Gateway
 ```
 
-Install the GatewayClass, Gateway, HTTPRoute and example app:
+| Definition | Type | What it is |
+| --- | --- | --- |
+| `agent-router/v1alpha1/backend` | Component | With `aiGateway`: a model provider for Agent Router, its credentials read from a Secret by name |
+| `agent-router/v1alpha1/ai-route` | Component | With `aiGateway`: one OpenAI-compatible endpoint, each model sent to its backends by weight and priority |
+| `agent-router/v1alpha1/mcp-route` | Component | With `aiGateway`: one MCP endpoint for the tools of several MCP servers |
+
+The definitions are the `v1alpha1` API line of the `agent-router` crate, so an Application names each in full, as
+`type: agent-router/v1alpha1/ai-route`.
+
+This replaces the experimental envoy-gateway 0.1.0, which applied Envoy Gateway 0.2's manifests as raw resources.
+An upgrade from 0.1.0 takes its install over in place with `migration.enabled=true`, keeping every Gateway and route,
+gateway-api taking over the Gateway API CRDs: see Upgrading from v0.1.0 in `docs/upgrading.md`.
+
+Needs KubeVela 1.12 or later and Kubernetes 1.34 or later. `version` is an exact Envoy Gateway version, at `1.4.0` or
+later. Envoy Gateway's CRDs come from that release on GitHub, applied by a Job before the chart on every install and
+upgrade, so each cluster needs to reach GitHub releases, or a mirror named in `crdsURL`. Disabling the addon leaves the
+CRDs.
+
+`aiGateway=true` adds [Agent Router](https://theagentrouter.ai), formerly Envoy AI Gateway: its controller chart, its
+CRDs in the same Job, Envoy Gateway configured for it, and the `agent-router` crate's definitions. Provider keys come
+from Secrets by name, made by hand or with the `agent-router-credentials` config template; no definition takes one. See
+`docs/agent-router.md`.
+
+## Tests
 
 ```shell
-kubectl apply -f https://github.com/envoyproxy/gateway/releases/download/latest/quickstart.yaml
-```
-
-## Testing the Configuration
-
-Get the name of the Envoy service created the by the example Gateway:
-
-```shell
-export ENVOY_SERVICE=$(kubectl get svc -n envoy-gateway-system --selector=gateway.envoyproxy.io/owning-gateway-namespace=default,gateway.envoyproxy.io/owning-gateway-name=eg -o jsonpath='{.items[0].metadata.name}')
-```
-
-Port forward to the Envoy service:
-
-```shell
-kubectl -n envoy-gateway-system port-forward service/${ENVOY_SERVICE} 8888:8080 &
-```
-
-Curl the example app through Envoy proxy:
-
-```shell
-curl --verbose --header "Host: www.example.com" http://localhost:8888/get
-```
-
-### External LoadBalancer Support
-
-You can also test the same functionality by sending traffic to the External IP. To get the external IP of the
-Envoy service, run:
-
-```shell
-export GATEWAY_HOST=$(kubectl get svc/${ENVOY_SERVICE} -n envoy-gateway-system -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-```
-
-In certain environments, the load balancer may be exposed using a hostname, instead of an IP address. If so, replace
-`ip` in the above command with `hostname`.
-
-Curl the example app through Envoy proxy:
-
-```shell
-curl --verbose --header "Host: www.example.com" http://$GATEWAY_HOST:8080/get
+vela def test experimental/addons/envoy-gateway/tests
 ```
