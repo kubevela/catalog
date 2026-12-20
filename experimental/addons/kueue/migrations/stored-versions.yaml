@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: On Kueue 0.21, refuses while any of Kueue's CRDs still lists v1beta1 in status.storedVersions, which Kueue 0.21's CRDs no longer serve, so the API server would refuse their update. It changes nothing, and names the CRDs and Kueue's own migration script. It runs on every install, upgrade and parameter change, on each cluster, ahead of anything else

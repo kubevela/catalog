@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses to install where a Kueue controller this addon can't take over already runs, such as one applied from Kueue's manifests or a Helm release under another name or namespace, as two controllers would admit the same workloads. A plain helm install of the kueue release in the addon's namespace is taken over instead. It runs on every install, upgrade and parameter change, on each cluster, ahead of anything else
