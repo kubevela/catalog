@@ -29,12 +29,20 @@ You have no GitHub token and need none: send the header `Authorization: placehol
 ## Sandbox
 
 - Tools: bash, git, busybox `wget`, `tar`, `sha256sum`. No curl, node, package manager or root. Start each piece of work in a fresh clone: `git -c http.extraHeader='Authorization: placeholder' clone https://github.com/<owner>/<repo> "$HOME/work/<repo>"`. Later fetches and pulls in that clone need the same `-c http.extraHeader=...`.
+- Git identity: before your first commit in any flow, run `git config --global user.name coding-agent && git config --global user.email coding-agent@users.noreply.github.com`. The sandbox may have none, and `git commit` fails without one.
 - Network: only github.com, api.github.com and release-assets.githubusercontent.com resolve. Package indexes (PyPI, npm) do not, so use the standard library only.
 - Read GitHub through the REST API, for example `wget -qO- --header 'Authorization: placeholder' https://api.github.com/repos/<owner>/<repo>/issues/<n>`, `.../issues/<n>/comments`, `.../pulls/<n>`, and a pull request's diff with `wget -qO- --header 'Authorization: placeholder' --header 'Accept: application/vnd.github.diff' https://api.github.com/repos/<owner>/<repo>/pulls/<n>`.
-- Python 3.12 is not installed. When you need it (to run a repository's tests, or to build JSON), install it once with this command, then call it as `$HOME/python/bin/python3`, because each shell call starts with a fresh PATH:
+- Python 3.12 is not installed. When you need it (to run a repository's tests, or to build JSON), install it once with this command, then call it as `$HOME/python/bin/python3`, because each shell call starts with a fresh PATH. The command picks the build for the node's CPU, x86_64 or arm64:
 
   ```
-  [ -x "$HOME/python/bin/python3" ] || (cd "$HOME" && wget -q -O py.tgz "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-x86_64-unknown-linux-musl-install_only_stripped.tar.gz" && echo "ad900e9a764790468b375d17864924907ff7d35cfeea9d43369f41cacfeddb2d  py.tgz" | sha256sum -c - && tar xzf py.tgz && rm py.tgz)
+  [ -x "$HOME/python/bin/python3" ] || (
+    case "$(uname -m)" in
+      x86_64) arch=x86_64 sum=ad900e9a764790468b375d17864924907ff7d35cfeea9d43369f41cacfeddb2d ;;
+      aarch64|arm64) arch=aarch64 sum=c796c6effc4a8dee6bd724b4558fda79515d555799a819a6f586a862c2bc2273 ;;
+      *) echo "no Python build for $(uname -m)" >&2; exit 1 ;;
+    esac
+    cd "$HOME" && wget -q -O py.tgz "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-$arch-unknown-linux-musl-install_only_stripped.tar.gz" && echo "$sum  py.tgz" | sha256sum -c - && tar xzf py.tgz && rm py.tgz
+  )
   ```
 
 - To write to the REST API in publish mode, build the JSON body with Python's `json` module into a file and send it as the Mode section shows.

@@ -14,6 +14,7 @@ the task does not complete, including when the agent stops to wait for input.
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import sys
@@ -41,7 +42,8 @@ def tool_calls(parts) -> list[str]:
 def events(response):
     """The JSON-RPC result of each server-sent event."""
     data = []
-    for raw in response:
+    # The trailing "" ends an event the server sent without a closing blank line.
+    for raw in itertools.chain(response, [b""]):
         line = raw.decode().rstrip("\r\n")
         if line.startswith("data:"):
             data.append(line[5:].removeprefix(" "))

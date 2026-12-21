@@ -112,6 +112,9 @@ if [[ -n "${GITHUB_TOKEN:-}" ]]; then
   echo "publish mode available"
 else
   echo "GITHUB_TOKEN is not set: read-only mode, public repositories only"
+  if kubectl -n "$NS" get secret coding-agents-github >/dev/null 2>&1; then
+    echo "Secret coding-agents-github from an earlier run stays: Agents not deployed now may use it (README, Deploy)"
+  fi
 fi
 
 step "Agents"

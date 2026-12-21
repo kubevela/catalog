@@ -86,7 +86,10 @@ write to, with contents, issues and pull requests read and write. For `coding-ne
 the token also needs administration read and write on the owner the repositories go
 under (a fine-grained token scoped to one organization's repositories is enough). `deploy.sh` stores it in Secret
 `coding-agents-github` and adds it to the GitHub destinations of each Agent's
-EgressPolicy.
+EgressPolicy. A later run without `GITHUB_TOKEN` takes the credential off the Agents it
+deploys but keeps the Secret, because Agents it does not deploy may still use it. To
+remove the credential, run `deploy.sh` without `GITHUB_TOKEN` for every agent, then
+`kubectl -n kagent delete secret coding-agents-github`.
 
 The ModelConfig sets no key name under `apiKey`. The `claude` harness reads the
 provider's standard variable (`AWS_BEARER_TOKEN_BEDROCK`, `ANTHROPIC_API_KEY`) from the
@@ -120,7 +123,8 @@ The agents have bash, git, busybox `wget` and `tar`. They have no curl, node, pa
 manager or root. Their EgressPolicy lets them reach github.com, api.github.com and
 release-assets.githubusercontent.com, and nothing else besides the model. That is
 enough to clone, read the REST API, and install a static CPython 3.12 the first time a
-flow needs Python (the command and its checksum are in `prompts/common.md`). Package
+flow needs Python (the command and the checksums of its x86_64 and arm64 builds are in
+`prompts/common.md`). Package
 indexes do not resolve, so they run tests with the standard library only. To let them
 install dependencies, add the index to the `kagent-egress` destinations in
 `agents/<name>.yaml` and change the Sandbox section of `prompts/common.md`.
@@ -142,12 +146,12 @@ to them.
 
 On 2026-12-07 on EKS (Kubernetes 1.37, KubeVela 1.12.0-alpha.3, both addons 0.3.0, kagent
 1.0.1), with Bedrock and the skills in a private ECR repository: `deploy.sh` brought all
-five Agents to Ready, and `coding-review` reviewed https://github.com/kubevela/catalog/pull/856
+five Agents (before `coding-new-repo` was added) to Ready, and `coding-review` reviewed https://github.com/kubevela/catalog/pull/856
 in read-only mode in about two minutes. It loaded the `code-review` skill, ran `make
 check-addon-semver`, and checked the change against the issue the pull request fixes.
 
 On 2026-12-09 on the same cluster, after splitting the agents into one Application each:
-`deploy.sh` brought the runtime and all five Agents to Ready, and `coding-review` reviewed
+`deploy.sh` brought the runtime and all five Agents (still without `coding-new-repo`) to Ready, and `coding-review` reviewed
 the same pull request again. Deleting the `coding-design` Application left the Harness
 and the other four Agents Ready, and `AGENTS=coding-design ./deploy.sh` brought it back
 without touching them.

@@ -166,14 +166,17 @@ class Registry:
 
     def push_blob(self, blob: bytes) -> None:
         digest = sha256(blob)
-        if self.request("HEAD", f"/v2/{self.repository}/blobs/{digest}"):
+        head = self.request("HEAD", f"/v2/{self.repository}/blobs/{digest}")
+        if head:
+            head.close()
             return
-        location = self.request("POST", f"/v2/{self.repository}/blobs/uploads/", b"").headers["Location"]
+        with self.request("POST", f"/v2/{self.repository}/blobs/uploads/", b"") as response:
+            location = response.headers["Location"]
         separator = "&" if "?" in location else "?"
-        self.request("PUT", f"{location}{separator}digest={digest}", blob, "application/octet-stream")
+        self.request("PUT", f"{location}{separator}digest={digest}", blob, "application/octet-stream").close()
 
     def push_manifest(self, manifest: bytes, tag: str) -> str:
-        self.request("PUT", f"/v2/{self.repository}/manifests/{tag}", manifest, MANIFEST_TYPE)
+        self.request("PUT", f"/v2/{self.repository}/manifests/{tag}", manifest, MANIFEST_TYPE).close()
         return sha256(manifest)
 
 
