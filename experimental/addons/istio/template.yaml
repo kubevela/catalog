@@ -10,8 +10,10 @@ spec:
         type: apply-component
         properties:
           component: ns-istio-system
-      - name: apply-resources
-        type: apply-remaining
+      - name: apply-istio
+        type: apply-component
+        properties:
+          component: istio
   components:
     - name: ns-istio-system
       type: k8s-objects

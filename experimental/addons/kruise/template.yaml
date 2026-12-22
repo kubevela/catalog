@@ -4,10 +4,6 @@ metadata:
   name: kruise
   namespace: vela-system
 spec:
-  workflow:
-    steps:
-      - name: apply-resources
-        type: apply-application
   components:
     - name: kruise
       type: helm
