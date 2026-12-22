@@ -101,13 +101,13 @@ uv run --no-project --with pyyaml python3 tests/run_tests.py [filter]
 
 Checked on a cluster on 2026-12-07 (EKS, Kubernetes 1.37, KubeVela 1.12.0-alpha.3, both addons 0.3.0). One Application in `kagent` with all eight definitions reached `running`. Every component's health message matched its `customStatus`: WorkerPool `1/1 workers ready`, ModelConfig `Accepted=True ResolvedRefs=True`, Agent `Ready=True ActorTemplate golden snapshot is ready` (with a `kagent-egress` EgressPolicy), and a `webservice` with `kagent-mcp-endpoint` whose RemoteMCPServer was Accepted with 126 tools discovered. For three error cases (two auth methods, two prompts, memory on a claude harness), the raw CR was also rejected by the CRD's CEL on `kubectl apply --dry-run=server`. For the harness case CEL gives a different message, about setting exactly one of `kagent`, `codex`, `claude` and `byo`. No model call was made; the model key was a placeholder.
 
-Checked again on 2026-12-22 on kind (Kubernetes 1.37.0, KubeVela 1.12.0), after an upgrade from kagent 1.0.1 to this version's defaults, kagent 1.1.0 on Substrate 1.1.0. The addon reached `running`. Every render case passed `vela dry-run` against the cluster, which goes through KubeVela's admission webhook. The objects of every case that should render were accepted by `kubectl apply --dry-run=server` against the 1.1.0 CRDs, except `model-whole-secret`: for a provider other than Bedrock or SAPAICore, the ModelConfig CRD (1.0.1 and 1.1.0 alike) requires `apiKeySecretKey` with `apiKeySecret`. A ModelConfig with an `allowedNamespaces` selector reached `Accepted=True ResolvedRefs=True`, and a `webservice` with `kagent-mcp-endpoint` created its RemoteMCPServer.
+Checked again on 2026-12-22 on kind (Kubernetes 1.37.0, KubeVela 1.12.0), after an upgrade from kagent 1.0.1 to this version's defaults, kagent 1.1.0 on Substrate 1.1.0. The addon reached `running`. Every render case passed `vela dry-run` against the cluster, which goes through KubeVela's admission webhook. The objects of every case that should render were accepted by `kubectl apply --dry-run=server` against the 1.1.0 CRDs, after `kagent-model` learned the CRD's rule that only Bedrock and SAPAICore take an `apiKey` without a key. A ModelConfig with an `allowedNamespaces` selector reached `Accepted=True ResolvedRefs=True`, and a `webservice` with `kagent-mcp-endpoint` created its RemoteMCPServer.
 
 ## Parameters
 
 | Name | Default | Description |
 | --- | --- | --- |
-| `chartRepo`, `chartVersion` | kagent charts, `1.1.0` | Chart source |
+| `chartRepo`, `chartVersion` | kagent charts, `1.1.0` | Chart source. The definitions need kagent 1.1: `kagent-egress` writes the EgressPolicy `rules` field, which 1.0 does not have |
 | `defaultProvider` | `openAI` | Default model provider |
 | `openAIModel` | `gpt-5-mini` | Model for the OpenAI provider |
 | `valuesSecret` | `kagent-provider-values` | Secret with extra chart values |

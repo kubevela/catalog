@@ -54,6 +54,7 @@ template: {
 	_checks: [
 		for p, k in _settingsKey if p != parameter.provider && parameter[k] != _|_ {_fail["\(k) settings need provider \(p)"]},
 		if len(_auths) > 1 {_fail["apiKey, actorJwt and tokenPassthrough are alternatives; set one"]},
+		if parameter.apiKey != _|_ if parameter.apiKey.key == _|_ if parameter.provider != "Bedrock" && parameter.provider != "SAPAICore" {_fail["apiKey needs a key for provider \(parameter.provider); only Bedrock and SAPAICore read the whole Secret"]},
 		if parameter.openAI != _|_ if parameter.openAI.maxTokens != _|_ && parameter.openAI.maxCompletionTokens != _|_ {_fail["openAI takes at most one of maxTokens and maxCompletionTokens"]},
 		if *parameter.tokenPassthrough | false if parameter.provider =~ "^(Gemini|GeminiVertexAI|AnthropicVertexAI)$" {_fail["tokenPassthrough is not supported by provider \(parameter.provider)"]},
 		if parameter.allowedNamespaces != _|_ if (parameter.allowedNamespaces.from == "Selector") != (parameter.allowedNamespaces.selector != _|_) {_fail["allowedNamespaces takes a selector exactly when from is Selector"]},
@@ -105,7 +106,7 @@ template: {
 		model: string & !=""
 		// +usage=Stream responses from the model.
 		stream: *true | bool
-		// +usage=Secret in this namespace and the key in it that holds the API key. Bedrock and SAPAICore can do without one. Leave out key for the claude and codex harnesses: they read the provider's standard variables (ANTHROPIC_API_KEY, AWS_BEARER_TOKEN_BEDROCK) from the whole Secret and refuse a key name.
+		// +usage=Secret in this namespace and the key in it that holds the API key. Only Bedrock and SAPAICore can leave out key; the ModelConfig CRD requires it for every other provider. With the claude harness on Bedrock, leave it out: the harness reads AWS_BEARER_TOKEN_BEDROCK from the whole Secret and refuses a key name.
 		apiKey?: close({
 			secret: string & !=""
 			key?:   string & !=""

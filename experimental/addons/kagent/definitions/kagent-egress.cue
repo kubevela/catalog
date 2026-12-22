@@ -1,7 +1,9 @@
 // Lets a kagent Agent's runtime reach outside origins (api.kagent.dev/v1alpha3
 // EgressPolicy, checked against the kagent 1.1.0 CRD). Writes an EgressPolicy named
 // <component>-egress and adds it to the Agent's egressPolicyRefs. A credential is
-// injected at egress from a Secret; the agent never sees it.
+// injected at egress from a Secret; the agent never sees it. Uses the destinations'
+// rules, so it needs kagent 1.1 or later; the authentication field it replaces is
+// deprecated there.
 "kagent-egress": {
 	type:        "trait"
 	description: "Lets a kagent agent reach the given origins, optionally with a header whose value Substrate injects from a Secret."
@@ -31,11 +33,11 @@ template: {
 		spec: destinations: [for d in parameter.destinations {
 			origin: d.origin
 			if d.secret != _|_ {
-				authentication: {
+				rules: [{
 					header: *d.header | "Authorization"
 					if d.prefix != _|_ {prefix: d.prefix}
 					secretKeyRef: d.secret
-				}
+				}]
 			}
 		}]
 	}
