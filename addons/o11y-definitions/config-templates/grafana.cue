@@ -9,22 +9,24 @@ metadata: {
 template: {
 	outputs: {
 		"grafana": {
-			apiVersion: "o11y.prism.oam.dev/v1alpha1"
-			kind:       "Grafana"
+			apiVersion: "v1"
+			kind:       "Secret"
 			metadata: {
-				name: context.name
+				// prism only reads registrations named grafana.<instance>.
+				name: "grafana.\(context.name)"
+				annotations: {
+					"o11y.oam.dev/grafana-endpoint": parameter.endpoint
+				}
 			}
-			spec: {
-				endpoint: parameter.endpoint
+			type: "Opaque"
+			stringData: {
 				if parameter.auth != _|_ {
-					access: {
-						if parameter.auth.username != _|_ && parameter.auth.password != _|_ {
-							username: parameter.auth.username
-							password: parameter.auth.password
-						}
-						if parameter.auth.token != _|_ {
-							token: parameter.auth.token
-						}
+					if parameter.auth.username != _|_ && parameter.auth.password != _|_ {
+						username: parameter.auth.username
+						password: parameter.auth.password
+					}
+					if parameter.auth.token != _|_ {
+						token: parameter.auth.token
 					}
 				}
 			}
