@@ -34,11 +34,10 @@ cat > "$tmp/bin/kubectl" <<'STUB'
 #!/bin/bash
 echo "kubectl $*" >> "$STUB_LOG"
 case "$*" in
-    *"get configmap coredns"*) printf '%s\n' '.:53 {' '    errors' '    ready' '    kubernetes cluster.local {' '    }' '}' ;;
-    *"create configmap coredns --from-file=Corefile="*)
-        a="$*"; f="${a#*--from-file=Corefile=}"; cat "${f%% *}" ;;
+    "-n kube-system get configmap coredns -o jsonpath={.data.Corefile}") printf '%s\n' '.:53 {' '    errors' '    ready' '    kubernetes cluster.local {' '    }' '}' ;;
+    "-n kube-system create configmap coredns --from-file=Corefile=/dev/stdin --dry-run=client -o yaml") cat ;;
     *"replace -f -"*) cat > "$STUB_COREFILE" ;;
-    *"rollout "*) ;;
+    "-n kube-system rollout restart deployment/coredns"|"-n kube-system rollout status deployment/coredns --timeout=120s") ;;
     *"api-resources"*)
         printf '%s\n' 'NAME APIVERSION NAMESPACED KIND' \
             'clustertrustbundles certificates.k8s.io/v1 false ClusterTrustBundle' \
@@ -78,7 +77,7 @@ grep -q 'kind create cluster --name substrate --config kind-config.yaml' "$tmp/l
 printf '%s\n' '    ready' '    template IN AAAA . {' '       rcode NOERROR' '    }' '    kubernetes cluster.local {' > "$tmp/expected.corefile"
 grep -A4 '^    ready$' "$tmp/corefile" | diff -u "$tmp/expected.corefile" - || fail "CoreDNS does not answer AAAA locally"
 grep -q 'rollout restart deployment/coredns' "$tmp/log" || fail "CoreDNS not restarted"
-[ -e "$tmp/kind/coredns.Corefile" ] && fail "coredns.Corefile left behind"
+grep -q 'rollout status deployment/coredns' "$tmp/log" || fail "CoreDNS rollout not awaited"
 grep -q 'docker exec substrate-control-plane sysctl -w net.ipv4.conf.all.proxy_arp=1' "$tmp/log" || fail "proxy ARP"
 
 : > "$tmp/log"
