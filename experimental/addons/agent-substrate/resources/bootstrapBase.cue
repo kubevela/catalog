@@ -168,6 +168,9 @@ bootstrapBase: {
 						ATE=ate-system
 						PODCERT=podcertificate-controller-system
 						VALUES_NS=vela-system
+						# $OUT holds every private key gen-pools.sh made. Empty it on exit, so the
+						# finished pod's volume keeps none of them.
+						trap 'find "$OUT" -mindepth 1 -delete' EXIT
 
 						# ensure <namespace> <name> <type> <key>...   (each key is a file in $OUT/<name>)
 						ensure() {
@@ -195,8 +198,6 @@ bootstrapBase: {
 						# ca.crt for good.
 						kubectl get secret -n "$ATE" actor-id-ca-pool -o json > "$OUT/actor-id-ca-pool.json"
 						jq -er '.data["tls.crt"] | @base64d' "$OUT/actor-id-ca-pool.json" > "$OUT/actor-id-ca-certs/ca.crt"
-						# The copy holds the CA private key too: drop it once ca.crt is out.
-						rm -f "$OUT/actor-id-ca-pool.json"
 						grep -q 'BEGIN CERTIFICATE' "$OUT/actor-id-ca-certs/ca.crt" || { echo "actor-id-ca-pool has no tls.crt" >&2; exit 1; }
 						ensure "$ATE" actor-id-ca-certs generic ca.crt
 						ensure "$ATE" egress-mitm-ca-pool tls
@@ -222,10 +223,8 @@ bootstrapBase: {
 						jq -e 'def key(k): .data[k] | if type == "string" and . != "" then @base64d else error("kagent-rustfs-credentials has no \(k)") end;
 						    {rustfs: {accessKey: key("AWS_ACCESS_KEY_ID"), secretKey: key("AWS_SECRET_ACCESS_KEY")}}' \
 						    "$OUT/rustfs-credentials.json" > "$OUT/rustfs-values.yaml"
-						rm -f "$OUT/rustfs-credentials.json"
 						kubectl create secret generic substrate-rustfs-values -n "$VALUES_NS" --from-file=values.yaml="$OUT/rustfs-values.yaml" \
 						    --dry-run=client -o json | kubectl apply -f -
-						rm -f "$OUT/rustfs-values.yaml"
 
 						# ate-api-authentication: trust the cluster's service account issuer.
 						if ! kubectl get configmap -n "$ATE" ate-api-authentication >/dev/null 2>&1; then

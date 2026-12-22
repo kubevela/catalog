@@ -84,7 +84,7 @@ Each writes one kagent `api.kagent.dev/v1alpha3` object, except `kagent-worker`,
 | `kagent-mcp-server` | component | RemoteMCPServer reachable by URL | `Accepted=True` (tools listed) |
 | `kagent-harness` | component | Harness (`kagent`, `claude` or `codex`; no bring-your-own image) | always (no status) |
 | `kagent-egress` | trait on `kagent-agent` | EgressPolicy `<component>-egress`, added to the Agent's `egressPolicyRefs` | always (no status) |
-| `kagent-mcp-endpoint` | trait on `webservice` | RemoteMCPServer for the component's own Service | `Accepted=True` |
+| `kagent-mcp-endpoint` | trait on `webservice` (the webhook admits any Deployment component, but the URL needs a Service named after the component) | RemoteMCPServer for the component's own Service | `Accepted=True` |
 | `kagent-worker` | trait on agent-substrate's `workerpool` | the labels kagent selects workers by, on the WorkerPool | the pool's own health |
 
 An Agent's Harness, AgentTemplates and EgressPolicies, and the Harness's WorkerPool, must be in the Agent's namespace, because kagent resolves those references only there. A ModelConfig or RemoteMCPServer in another namespace works only when its `allowedNamespaces` admits the Agent's namespace. The chart creates its Harnesses, WorkerPool and default ModelConfig only in `kagent`. So an Application in another namespace brings its own `kagent-harness`, a `workerpool` (agent-substrate 0.3.0 or later) with the `kagent-worker` trait, and a `kagent-model`. Without the trait the pool's workers start, but kagent places no agent on them.
