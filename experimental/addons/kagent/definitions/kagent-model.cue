@@ -57,6 +57,8 @@ template: {
 		if parameter.openAI != _|_ if parameter.openAI.maxTokens != _|_ && parameter.openAI.maxCompletionTokens != _|_ {_fail["openAI takes at most one of maxTokens and maxCompletionTokens"]},
 		if *parameter.tokenPassthrough | false if parameter.provider =~ "^(Gemini|GeminiVertexAI|AnthropicVertexAI)$" {_fail["tokenPassthrough is not supported by provider \(parameter.provider)"]},
 		if parameter.allowedNamespaces != _|_ if (parameter.allowedNamespaces.from == "Selector") != (parameter.allowedNamespaces.selector != _|_) {_fail["allowedNamespaces takes a selector exactly when from is Selector"]},
+		if parameter.allowedNamespaces != _|_ if parameter.allowedNamespaces.selector != _|_ if parameter.allowedNamespaces.selector.matchExpressions != _|_ for e in parameter.allowedNamespaces.selector.matchExpressions if e.operator =~ "^(In|NotIn)$" && len(*e.values | []) == 0 {_fail["selector operator \(e.operator) needs values"]},
+		if parameter.allowedNamespaces != _|_ if parameter.allowedNamespaces.selector != _|_ if parameter.allowedNamespaces.selector.matchExpressions != _|_ for e in parameter.allowedNamespaces.selector.matchExpressions if e.operator =~ "^(Exists|DoesNotExist)$" && len(*e.values | []) > 0 {_fail["selector operator \(e.operator) takes no values"]},
 	]
 
 	output: {
@@ -91,6 +93,7 @@ template: {
 		matchExpressions?: [...close({
 			key:      string & !=""
 			operator: "In" | "NotIn" | "Exists" | "DoesNotExist"
+			// +usage=Required for In and NotIn; left out for Exists and DoesNotExist.
 			values?: [...string]
 		})]
 	})

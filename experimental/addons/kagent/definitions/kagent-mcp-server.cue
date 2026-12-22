@@ -45,6 +45,8 @@ template: {
 		for hdr in _headers if hdr.secret != _|_ && hdr.name !~ "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$" {_fail["a Secret-backed header needs a valid HTTP header name"]},
 		for hdr in _headers if hdr.secret != _|_ && hdr.name =~ "(?i)^(host|connection|content-length|transfer-encoding|te|trailer|upgrade|keep-alive|proxy-authorization|proxy-authenticate|cookie)$" {_fail["header \(hdr.name) cannot carry a Secret value"]},
 		if parameter.allowedNamespaces != _|_ if (parameter.allowedNamespaces.from == "Selector") != (parameter.allowedNamespaces.selector != _|_) {_fail["allowedNamespaces takes a selector exactly when from is Selector"]},
+		if parameter.allowedNamespaces != _|_ if parameter.allowedNamespaces.selector != _|_ if parameter.allowedNamespaces.selector.matchExpressions != _|_ for e in parameter.allowedNamespaces.selector.matchExpressions if e.operator =~ "^(In|NotIn)$" && len(*e.values | []) == 0 {_fail["selector operator \(e.operator) needs values"]},
+		if parameter.allowedNamespaces != _|_ if parameter.allowedNamespaces.selector != _|_ if parameter.allowedNamespaces.selector.matchExpressions != _|_ for e in parameter.allowedNamespaces.selector.matchExpressions if e.operator =~ "^(Exists|DoesNotExist)$" && len(*e.values | []) > 0 {_fail["selector operator \(e.operator) takes no values"]},
 	]
 
 	output: {
@@ -87,6 +89,7 @@ template: {
 		matchExpressions?: [...close({
 			key:      string & !=""
 			operator: "In" | "NotIn" | "Exists" | "DoesNotExist"
+			// +usage=Required for In and NotIn; left out for Exists and DoesNotExist.
 			values?: [...string]
 		})]
 	})

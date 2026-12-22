@@ -16,7 +16,10 @@ check=false
 
 # SemVer order: each tag gets a sort key of major, minor, patch, stage (alpha 0, beta 1, rc 2,
 # final 3) and pre-release number, so v1.12.0 ranks above v1.12.0-alpha.4. sort -V would not.
-latest=$(git ls-remote --tags --refs https://github.com/kubevela/kubevela.git 'v*' |
+# A failed ls-remote stops here, so it is not reported as "no release tags found" below.
+tags=$(git ls-remote --tags --refs https://github.com/kubevela/kubevela.git 'v*') ||
+  { echo "pin-kubevela.sh: git ls-remote on kubevela/kubevela failed" >&2; exit 1; }
+latest=$(printf '%s\n' "$tags" |
   sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$' |
   awk '{ split(substr($0, 2), p, /[.-]/); stage = 3; n = 0
          if (p[4] == "alpha") stage = 0; else if (p[4] == "beta") stage = 1; else if (p[4] == "rc") stage = 2
