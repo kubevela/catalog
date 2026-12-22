@@ -125,15 +125,17 @@ export KUBECONFIG="$PWD/substrate.kubeconfig"
 # 10-second admission webhook.
 echo "Answering AAAA queries locally in CoreDNS..."
 corefile="$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}')"
-printf '%s\n' "$corefile" | sed '/^    ready$/a\
+corefile="$(printf '%s\n' "$corefile" | sed '/^    ready$/a\
     template IN AAAA . {\
        rcode NOERROR\
     }
-' > coredns.Corefile
-grep -q 'template IN AAAA' coredns.Corefile || { echo "✗ CoreDNS Corefile has no 'ready' line to patch after" >&2; exit 1; }
-kubectl -n kube-system create configmap coredns --from-file=Corefile=coredns.Corefile \
+')"
+case "$corefile" in
+    *"template IN AAAA"*) ;;
+    *) echo "✗ CoreDNS Corefile has no 'ready' line to patch after" >&2; exit 1 ;;
+esac
+printf '%s\n' "$corefile" | kubectl -n kube-system create configmap coredns --from-file=Corefile=/dev/stdin \
     --dry-run=client -o yaml | kubectl replace -f -
-rm -f coredns.Corefile
 kubectl -n kube-system rollout restart deployment/coredns
 kubectl -n kube-system rollout status deployment/coredns --timeout=120s
 
