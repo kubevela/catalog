@@ -118,6 +118,14 @@ output: {
 				controller: substrateClientCertificate: enabled: true
 				database: postgres: clientCertificate: enabled: true
 				harnesses: enabled: true
+				// The chart's default startup probe gives the UI about 4 s. kagent 1.1.0's UI
+				// took 8 s on a kind node, and the kubelet restarted it before it listened.
+				ui: startupProbe: {
+					httpGet: {path: "/health", port: "http"}
+					periodSeconds:    2
+					failureThreshold: 60
+					timeoutSeconds:   2
+				}
 				providers: {
 					default: parameter.defaultProvider
 					openAI: {

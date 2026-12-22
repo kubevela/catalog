@@ -1,4 +1,4 @@
-// A kagent RemoteMCPServer (api.kagent.dev/v1alpha3, checked against the kagent 1.0.1
+// A kagent RemoteMCPServer (api.kagent.dev/v1alpha3, checked against the kagent 1.1.0
 // CRD): an MCP server reachable by URL, whose tools Agents can call. An Agent in another
 // namespace can use it only when allowedNamespaces admits that namespace.
 "kagent-mcp-server": {

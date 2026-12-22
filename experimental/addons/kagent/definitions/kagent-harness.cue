@@ -1,4 +1,4 @@
-// A kagent Harness (api.kagent.dev/v1alpha3, checked against the kagent 1.0.1 CRD): the
+// A kagent Harness (api.kagent.dev/v1alpha3, checked against the kagent 1.1.0 CRD): the
 // runtime that runs the agents of its namespace as Substrate actors. Agents name their
 // Harness, and a Harness names its WorkerPool, only within one namespace, so every
 // namespace with agents needs one of each. The WorkerPool comes from agent-substrate's

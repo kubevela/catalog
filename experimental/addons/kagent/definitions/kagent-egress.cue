@@ -1,5 +1,5 @@
 // Lets a kagent Agent's runtime reach outside origins (api.kagent.dev/v1alpha3
-// EgressPolicy, checked against the kagent 1.0.1 CRD). Writes an EgressPolicy named
+// EgressPolicy, checked against the kagent 1.1.0 CRD). Writes an EgressPolicy named
 // <component>-egress and adds it to the Agent's egressPolicyRefs. A credential is
 // injected at egress from a Secret; the agent never sees it.
 "kagent-egress": {

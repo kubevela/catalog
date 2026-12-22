@@ -28,7 +28,7 @@ vela addon enable experimental/agent-substrate
 | Name | Default | Description |
 | --- | --- | --- |
 | `chartRepo` | `oci://ghcr.io/kagent-dev/substrate/helm` | Chart repository |
-| `chartVersion` | `1.0.0` | Version of the four charts |
+| `chartVersion` | `1.1.0` | Version of the four charts |
 | `bootstrapOwners` | kagent controller, `ate-client` | Principals that own the install |
 | `ingressAllowedSPIFFEIDs` | kagent controller | Identities allowed to send traffic to actors |
 | `credentialNamespaces` | `kagent` | Namespaces the credential provider may read Secrets from |
@@ -55,14 +55,14 @@ if they are missing.
 
 ## The workerpool component
 
-The addon installs one component definition, `workerpool`. It writes one `ate.dev/v1` WorkerPool, with parameters checked against the substrate 1.0.0 CRD. Agents can only use a pool in their own namespace, so every namespace with agents needs one.
+The addon installs one component definition, `workerpool`. It writes one `ate.dev/v1` WorkerPool, with parameters checked against the substrate 1.1.0 CRD. Agents can only use a pool in their own namespace, so every namespace with agents needs one.
 
 | Parameter | Default | Becomes |
 | --- | --- | --- |
 | `replicas` | `1` | `spec.replicas` |
 | `sandboxClass` | `gvisor` (or `microvm`) | the one `spec.sandboxClasses` entry; cannot change after creation |
 | `sandboxConfig` | unset: the class's default SandboxConfig | `configRef.name` |
-| `workerImage` | `ghcr.io/kagent-dev/substrate/ateworker-<sandboxClass>:v1.0.0` | `spec.workerImage`. Set it when `chartVersion` is not `1.0.0` |
+| `workerImage` | `ghcr.io/kagent-dev/substrate/ateworker-<sandboxClass>:v1.1.0` | `spec.workerImage`. Set it when `chartVersion` is not `1.1.0` |
 | `podLabels`, `podAnnotations`, `resources`, `nodeSelector`, `tolerations`, `nodeAffinity`, `priorityClassName` | unset | `spec.template` |
 | `serviceAccount` | unset: Substrate creates and uses `ateworker` | `spec.template.serviceAccountName` (must exist) |
 
@@ -79,6 +79,8 @@ uv run --no-project --with pyyaml python3 tests/run_tests.py [filter]
 Render cases in `tests/render/` go through `vela dry-run --offline`; health cases in `tests/health/` evaluate the health policy with `cue`. The runner is [`hack/addons/definition-tests/definition_tests.py`](../../../hack/addons/definition-tests/definition_tests.py). They prove the template and its checks; the CRD's admission rules and the controller are not exercised.
 
 Checked on a cluster on 2026-12-07 (EKS, Kubernetes 1.37, KubeVela 1.12.0-alpha.3): the addon reached `running` with every `ate-system` pod up, and a `workerpool` component with the kagent addon's `kagent-worker` trait became Resolved and Ready, with health message `1/1 workers ready`.
+
+Checked again on 2026-12-22 on kind (Kubernetes 1.37.0, KubeVela 1.12.0), after an upgrade from Substrate 1.0.0 to 1.1.0: the addon reached `running` with every `ate-system` pod up. The Substrate CRDs did not change between the two versions. The rendered WorkerPools of every passing render case were accepted by `kubectl apply --dry-run=server`.
 
 ## Disabling deletes the data
 

@@ -1,4 +1,4 @@
-// A kagent Agent (api.kagent.dev/v1alpha3, checked against the kagent 1.0.1 CRD).
+// A kagent Agent (api.kagent.dev/v1alpha3, checked against the kagent 1.1.0 CRD).
 // The Harness, AgentTemplate and EgressPolicy it names have to be in the Agent's own
 // namespace; a ModelConfig or RemoteMCPServer elsewhere has to admit this namespace in
 // its allowedNamespaces.

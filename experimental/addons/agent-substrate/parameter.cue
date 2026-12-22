@@ -2,7 +2,7 @@ parameter: {
 	// +usage=OCI repository that hosts the Substrate Helm charts.
 	chartRepo: *"oci://ghcr.io/kagent-dev/substrate/helm" | string
 	// +usage=Version of the Substrate charts (substrate-crds, substrate-podcert, substrate-atelet, substrate).
-	chartVersion: *"1.0.0" | string
+	chartVersion: *"1.1.0" | string
 	// +usage=Principals that own the install and may create atespaces. The kagent controller needs this.
 	bootstrapOwners: *["spiffe://cluster.local/ns/kagent/sa/kagent-controller", "system:serviceaccount:ate-system:ate-client"] | [...string]
 	// +usage=SPIFFE IDs allowed to send traffic to actors through the router.

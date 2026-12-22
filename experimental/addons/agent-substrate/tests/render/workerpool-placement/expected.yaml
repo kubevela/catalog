@@ -4,7 +4,7 @@ objects:
     metadata: {name: gpu-pool}
     spec:
       replicas: 3
-      workerImage: ghcr.io/kagent-dev/substrate/ateworker-microvm:v1.0.0
+      workerImage: ghcr.io/kagent-dev/substrate/ateworker-microvm:v1.1.0
       sandboxClasses: [{name: microvm, configRef: {name: microvm-2026-11}}]
       template:
         resources:
