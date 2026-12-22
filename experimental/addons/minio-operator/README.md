@@ -2,6 +2,23 @@
 
 MinIO is a Kubernetes-native high performance object store with an S3-compatible API. The MinIO Kubernetes Operator supports deploying MinIO Tenants onto private and public cloud infrastructures ("Hybrid" Cloud).
 
+> **This addon is deprecated, and won't be replaced.** MinIO archived both `minio/minio` and `minio/operator` in
+> 2026. The last community release is RELEASE.2025-10-15, and the 2026 CVEs are fixed only in MinIO's commercial
+> AIStor. The `minio/minio` server image is gone from Docker Hub too, so a Tenant pod that restarts on another node
+> can't pull its image.
+>
+> **Copy your data out now, while your Tenants still run.** `rclone copy` (or `mc mirror`) from each bucket to the
+> new store does the job, then point your clients at the new endpoint and keys. Don't restart or reschedule a Tenant
+> before that unless you've mirrored its image somewhere you control.
+>
+> Where to go (both addons are on their way to the experimental registry):
+>
+> - **SeaweedFS** (the `seaweedfs` addon): a light S3-compatible store, the closest swap for most MinIO setups.
+> - **Rook Ceph** (the `rook-ceph` addon): object storage through the Ceph Object Gateway, for when you want block
+>   and file storage from the same cluster too.
+>
+> The addon keeps working as it is, so nothing you run today moves under you.
+
 ## Install
 
 Add experimental registry
@@ -25,6 +42,10 @@ Disable this addon
 ```shell
 $ vela addon disable minio-operator
 ```
+
+> **Disabling deletes every Tenant, and can take its data with it.** The operator's chart installs the Tenant CRD with
+> its release, so the disable uninstalls the CRD, and Kubernetes deletes every Tenant on the cluster. Copy your data
+> out and delete your Tenants yourself first, or keep the addon enabled until you have.
 
 ## Use minio-operator
 

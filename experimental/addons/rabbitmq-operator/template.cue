@@ -22,6 +22,13 @@ output: {
 					url: "https://charts.bitnami.com/bitnami"
 					chart: "rabbitmq-cluster-operator"
 					version: "3.2.2"
+					// The chart's image tags are served only from docker.io/bitnamilegacy now.
+					values: {
+						rabbitmqImage: repository:          "bitnamilegacy/rabbitmq"
+						credentialUpdaterImage: repository: "bitnamilegacy/rmq-default-credential-updater"
+						clusterOperator: image: repository:     "bitnamilegacy/rabbitmq-cluster-operator"
+						msgTopologyOperator: image: repository: "bitnamilegacy/rmq-messaging-topology-operator"
+					}
 				}
 			},
 		]

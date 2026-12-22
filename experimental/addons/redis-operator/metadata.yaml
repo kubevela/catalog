@@ -1,8 +1,8 @@
 name: redis-operator
-description: Redis Operator creates/configures/manages high availability redis with sentinel automatic failover atop Kubernetes.
+description: "Deprecated: Spotahome's operator is archived upstream, and the coming valkey addon replaces this one. Rotate any password set through redis-failover, and never disable this addon while RedisFailovers hold data, since that deletes them and, by default, their volumes. See the README."
 tags:
 - redis
-version: 0.0.1
+version: 0.0.2
 url: https://github.com/spotahome/redis-operator
 
 system:

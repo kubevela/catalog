@@ -1,6 +1,10 @@
 # Redis Exporter
 
 Prometheus Redis metrics exporter.
+
+> **This addon is deprecated.** It goes with the old `redis-operator` addon, which is deprecated too, and is being
+> replaced by the coming `valkey` addon. That one runs the operator's own exporter beside each server, so you won't
+> need a separate exporter addon. This one keeps working as it is in the meantime.
 > Supports Redis 2.x, 3.x, 4.x, 5.x, 6.x, and 7.x
 
 ## Installation
