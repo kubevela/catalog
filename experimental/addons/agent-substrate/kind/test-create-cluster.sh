@@ -32,13 +32,23 @@ STUB
 printf '#!/bin/bash\necho "docker $*" >> "$STUB_LOG"\n' > "$tmp/bin/docker"
 cat > "$tmp/bin/kubectl" <<'STUB'
 #!/bin/bash
-printf '%s\n' 'NAME APIVERSION NAMESPACED KIND' \
-    'clustertrustbundles certificates.k8s.io/v1 false ClusterTrustBundle' \
-    'podcertificaterequests certificates.k8s.io/v1 true PodCertificateRequest'
+echo "kubectl $*" >> "$STUB_LOG"
+case "$*" in
+    *"get configmap coredns"*) printf '%s\n' '.:53 {' '    errors' '    ready' '    kubernetes cluster.local {' '    }' '}' ;;
+    *"create configmap coredns --from-file=Corefile="*)
+        a="$*"; f="${a#*--from-file=Corefile=}"; cat "${f%% *}" ;;
+    *"replace -f -"*) cat > "$STUB_COREFILE" ;;
+    *"rollout "*) ;;
+    *"api-resources"*)
+        printf '%s\n' 'NAME APIVERSION NAMESPACED KIND' \
+            'clustertrustbundles certificates.k8s.io/v1 false ClusterTrustBundle' \
+            'podcertificaterequests certificates.k8s.io/v1 true PodCertificateRequest' ;;
+    *) echo "unexpected: kubectl $*" >&2; exit 1 ;;
+esac
 STUB
 chmod +x "$tmp/bin/"*
 touch "$tmp/registry-ca.crt"
-export PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log"
+export PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log" STUB_COREFILE="$tmp/corefile"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
@@ -65,6 +75,10 @@ grep -q 'image: kindest/node:v1.37.0' "$tmp/kind/kind-config.yaml" || fail "node
 grep -q 'ipFamily: ipv4' "$tmp/kind/kind-config.yaml" || fail "ipFamily missing"
 grep -q 'featureGates' "$tmp/kind/kind-config.yaml" && fail "feature gates are not needed on 1.37"
 grep -q 'kind create cluster --name substrate --config kind-config.yaml' "$tmp/log" || fail "cluster not created"
+printf '%s\n' '    ready' '    template IN AAAA . {' '       rcode NOERROR' '    }' '    kubernetes cluster.local {' > "$tmp/expected.corefile"
+grep -A4 '^    ready$' "$tmp/corefile" | diff -u "$tmp/expected.corefile" - || fail "CoreDNS does not answer AAAA locally"
+grep -q 'rollout restart deployment/coredns' "$tmp/log" || fail "CoreDNS not restarted"
+[ -e "$tmp/kind/coredns.Corefile" ] && fail "coredns.Corefile left behind"
 grep -q 'docker exec substrate-control-plane sysctl -w net.ipv4.conf.all.proxy_arp=1' "$tmp/log" || fail "proxy ARP"
 
 : > "$tmp/log"

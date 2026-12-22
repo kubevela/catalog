@@ -119,6 +119,24 @@ sed -e "s#server: https://[^:]*:$port#server: https://host.docker.internal:$port
     substrate.kubeconfig > substrate.container.kubeconfig
 export KUBECONFIG="$PWD/substrate.kubeconfig"
 
+# The cluster is IPv4 only, so CoreDNS answers AAAA queries empty instead of
+# forwarding them. Some Docker VMs (Rancher Desktop) take 8 s per AAAA lookup, and
+# Go waits for both families, so every chart fetch would outlast vela-core's
+# 10-second admission webhook.
+echo "Answering AAAA queries locally in CoreDNS..."
+corefile="$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}')"
+printf '%s\n' "$corefile" | sed '/^    ready$/a\
+    template IN AAAA . {\
+       rcode NOERROR\
+    }
+' > coredns.Corefile
+grep -q 'template IN AAAA' coredns.Corefile || { echo "✗ CoreDNS Corefile has no 'ready' line to patch after" >&2; exit 1; }
+kubectl -n kube-system create configmap coredns --from-file=Corefile=coredns.Corefile \
+    --dry-run=client -o yaml | kubectl replace -f -
+rm -f coredns.Corefile
+kubectl -n kube-system rollout restart deployment/coredns
+kubectl -n kube-system rollout status deployment/coredns --timeout=120s
+
 echo "Checking the certificates APIs..."
 # Read the list first: grep -q in a pipeline can close it early, and under
 # pipefail kubectl's SIGPIPE would fail the check.
