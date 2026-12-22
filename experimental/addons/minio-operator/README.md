@@ -7,7 +7,7 @@ MinIO is a Kubernetes-native high performance object store with an S3-compatible
 > AIStor. The `minio/minio` server image is gone from Docker Hub too, so a Tenant pod that restarts on another node
 > can't pull its image.
 >
-> **Copy your data out now, while your Tenants still run.** `rclone sync` (or `mc mirror`) from each bucket to the
+> **Copy your data out now, while your Tenants still run.** `rclone copy` (or `mc mirror`) from each bucket to the
 > new store does the job, then point your clients at the new endpoint and keys. Don't restart or reschedule a Tenant
 > before that unless you've mirrored its image somewhere you control.
 >
@@ -43,9 +43,9 @@ Disable this addon
 $ vela addon disable minio-operator
 ```
 
-> **Disabling deletes every Tenant, and its data with it.** The operator's chart installs the Tenant CRD with its
-> release, so the disable uninstalls the CRD, and Kubernetes deletes every Tenant on the cluster. Copy your data out
-> and delete your Tenants yourself first, or keep the addon enabled until you have.
+> **Disabling deletes every Tenant, and can take its data with it.** The operator's chart installs the Tenant CRD with
+> its release, so the disable uninstalls the CRD, and Kubernetes deletes every Tenant on the cluster. Copy your data
+> out and delete your Tenants yourself first, or keep the addon enabled until you have.
 
 ## Use minio-operator
 
