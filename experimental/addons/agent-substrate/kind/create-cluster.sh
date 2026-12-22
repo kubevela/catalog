@@ -20,6 +20,10 @@
 #   substrate.container.kubeconfig  for a dev container (host.docker.internal)
 # Tear down with ./delete-cluster.sh.
 set -euo pipefail
+# Resolve a relative CA bundle against the caller's directory, before the cd.
+if [ -n "${REGISTRY_CA_BUNDLE:-}" ] && [ -f "$REGISTRY_CA_BUNDLE" ]; then
+    REGISTRY_CA_BUNDLE="$(cd "$(dirname "$REGISTRY_CA_BUNDLE")" && pwd)/$(basename "$REGISTRY_CA_BUNDLE")"
+fi
 cd "$(dirname "$0")"
 
 CLUSTER="${KIND_CLUSTER_NAME:-substrate}"
@@ -50,7 +54,7 @@ for tool in "${tools[@]}"; do
     command -v "$tool" >/dev/null || { echo "✗ $tool not found on PATH" >&2; exit 1; }
 done
 if [ "$cluster_only" = false ]; then
-    cli="$("$VELA_BIN" version 2>/dev/null | sed -n 's/^CLI Version: *//p')"
+    cli="$("$VELA_BIN" version 2>/dev/null | sed -n 's/^CLI Version: *v\{0,1\}//p')"
     [ "$cli" = "$VELA_VERSION" ] || {
         echo "✗ $VELA_BIN is version '${cli:-unknown}', not $VELA_VERSION (set VELA_BIN)" >&2
         exit 1
@@ -116,8 +120,11 @@ sed -e "s#server: https://[^:]*:$port#server: https://host.docker.internal:$port
 export KUBECONFIG="$PWD/substrate.kubeconfig"
 
 echo "Checking the certificates APIs..."
+# Read the list first: grep -q in a pipeline can close it early, and under
+# pipefail kubectl's SIGPIPE would fail the check.
+cert_apis="$(kubectl api-resources --api-group=certificates.k8s.io)"
 for r in podcertificaterequests clustertrustbundles; do
-    kubectl api-resources --api-group=certificates.k8s.io | grep -q "^$r .*certificates.k8s.io/v1 " || {
+    printf '%s\n' "$cert_apis" | grep -q "^$r .*certificates.k8s.io/v1 " || {
         echo "✗ the cluster does not serve $r at certificates.k8s.io/v1; use a Kubernetes 1.37 node image" >&2
         exit 1
     }

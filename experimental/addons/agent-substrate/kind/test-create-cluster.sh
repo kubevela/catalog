@@ -15,6 +15,7 @@ echo "kind $*" >> "$STUB_LOG"
 case "$*" in
     "get clusters") [ -n "${STUB_EXISTING:-}" ] && echo "$STUB_EXISTING"; exit 0 ;;
     "get nodes "*) echo substrate-control-plane ;;
+    "create cluster "*|"delete cluster "*) ;;
     "get kubeconfig "*)
         cat <<'YAML'
 apiVersion: v1
@@ -25,6 +26,7 @@ clusters:
   name: kind-substrate
 YAML
         ;;
+    *) echo "unexpected: kind $*" >&2; exit 1 ;;
 esac
 STUB
 printf '#!/bin/bash\necho "docker $*" >> "$STUB_LOG"\n' > "$tmp/bin/docker"
@@ -55,9 +57,14 @@ clusters:
 YAML
 diff -u "$tmp/expected.container.kubeconfig" "$tmp/kind/substrate.container.kubeconfig"
 grep -q "hostPath: $tmp/registry-ca.crt" "$tmp/kind/kind-config.yaml" || fail "CA mount missing"
+
+# A relative CA path is resolved against the caller's directory.
+(cd "$tmp" && REGISTRY_CA_BUNDLE=registry-ca.crt bash kind/create-cluster.sh --cluster-only >/dev/null)
+grep -q "hostPath: $tmp/registry-ca.crt" "$tmp/kind/kind-config.yaml" || fail "relative CA path not resolved"
 grep -q 'image: kindest/node:v1.37.0' "$tmp/kind/kind-config.yaml" || fail "node image missing"
 grep -q 'ipFamily: ipv4' "$tmp/kind/kind-config.yaml" || fail "ipFamily missing"
 grep -q 'featureGates' "$tmp/kind/kind-config.yaml" && fail "feature gates are not needed on 1.37"
+grep -q 'kind create cluster --name substrate --config kind-config.yaml' "$tmp/log" || fail "cluster not created"
 grep -q 'docker exec substrate-control-plane sysctl -w net.ipv4.conf.all.proxy_arp=1' "$tmp/log" || fail "proxy ARP"
 
 : > "$tmp/log"
