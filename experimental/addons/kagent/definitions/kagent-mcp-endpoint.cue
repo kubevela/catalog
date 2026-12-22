@@ -1,5 +1,5 @@
 // Registers a component's own Service as a kagent RemoteMCPServer
-// (api.kagent.dev/v1alpha3, checked against the kagent 1.0.1 CRD), so an MCP server
+// (api.kagent.dev/v1alpha3, checked against the kagent 1.1.0 CRD), so an MCP server
 // deployed with KubeVela becomes a tool server for agents. The URL is the component's
 // Service, which webservice names after the component.
 "kagent-mcp-endpoint": {

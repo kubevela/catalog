@@ -5,6 +5,6 @@ objects:
     metadata: {name: team-pool, namespace: team-a}
     spec:
       replicas: 1
-      workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0
+      workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.1.0
       sandboxClasses: [{name: gvisor}]
     _absent: [spec.template]

@@ -1,4 +1,4 @@
-// A kagent ModelConfig (api.kagent.dev/v1alpha3, checked against the kagent 1.0.1 CRD):
+// A kagent ModelConfig (api.kagent.dev/v1alpha3, checked against the kagent 1.1.0 CRD):
 // one model on one provider. An Agent or Harness in another namespace can use it only
 // when allowedNamespaces admits that namespace.
 "kagent-model": {

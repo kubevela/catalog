@@ -1,4 +1,4 @@
-// A kagent AgentTemplate (api.kagent.dev/v1alpha3, checked against the kagent 1.0.1 CRD):
+// A kagent AgentTemplate (api.kagent.dev/v1alpha3, checked against the kagent 1.1.0 CRD):
 // a prompt, model and tool set that Agents in the same namespace reuse, as their own
 // template or as a subagent. Its parameters are the kagent-agent component's inline ones; keep
 // the two in step.

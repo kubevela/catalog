@@ -1,4 +1,4 @@
-// A Substrate WorkerPool (ate.dev/v1, checked against the substrate 1.0.0 CRD and
+// A Substrate WorkerPool (ate.dev/v1, checked against the substrate 1.1.0 CRD and
 // controller): a Deployment of worker pods in this namespace that run sandboxed actors.
 // A pool runs one sandbox class. Agents of a namespace can only use a pool in that
 // namespace, so every namespace with agents needs one.
@@ -32,7 +32,7 @@
 }
 
 template: {
-	_image:   *parameter.workerImage | "ghcr.io/kagent-dev/substrate/ateworker-\(parameter.sandboxClass):v1.0.0"
+	_image:   *parameter.workerImage | "ghcr.io/kagent-dev/substrate/ateworker-\(parameter.sandboxClass):v1.1.0"
 	_other:   [if parameter.sandboxClass == "gvisor" {"microvm"}, "gvisor"][0]
 	_podKeys: [for k, _ in *parameter.podLabels | {} {k}] + [for k, _ in *parameter.podAnnotations | {} {k}]
 	_fail:    {}
@@ -82,7 +82,7 @@ template: {
 		sandboxClass: *"gvisor" | "microvm"
 		// +usage=Cluster SandboxConfig to use. Omitted: the newest SandboxConfig of the class annotated sandboxconfig.ate.dev/is-class-default.
 		sandboxConfig?: string & !=""
-		// +usage=Worker image. Defaults to ghcr.io/kagent-dev/substrate/ateworker-<sandboxClass>:v1.0.0, the Substrate version this addon installs by default. Set it for a mirror, or when chartVersion is changed.
+		// +usage=Worker image. Defaults to ghcr.io/kagent-dev/substrate/ateworker-<sandboxClass>:v1.1.0, the Substrate version this addon installs by default. Set it for a mirror, or when chartVersion is changed.
 		workerImage?: string & !=""
 		// +usage=Labels on the worker Deployment and pods, not on the WorkerPool. Keys in ate.dev are reserved.
 		podLabels?: [string]: string & =~"^(([A-Za-z0-9][-A-Za-z0-9_.]{0,61})?[A-Za-z0-9])?$"
