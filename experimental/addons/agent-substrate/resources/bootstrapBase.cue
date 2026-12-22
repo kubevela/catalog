@@ -195,6 +195,8 @@ bootstrapBase: {
 						# ca.crt for good.
 						kubectl get secret -n "$ATE" actor-id-ca-pool -o json > "$OUT/actor-id-ca-pool.json"
 						jq -er '.data["tls.crt"] | @base64d' "$OUT/actor-id-ca-pool.json" > "$OUT/actor-id-ca-certs/ca.crt"
+						# The copy holds the CA private key too: drop it once ca.crt is out.
+						rm -f "$OUT/actor-id-ca-pool.json"
 						grep -q 'BEGIN CERTIFICATE' "$OUT/actor-id-ca-certs/ca.crt" || { echo "actor-id-ca-pool has no tls.crt" >&2; exit 1; }
 						ensure "$ATE" actor-id-ca-certs generic ca.crt
 						ensure "$ATE" egress-mitm-ca-pool tls

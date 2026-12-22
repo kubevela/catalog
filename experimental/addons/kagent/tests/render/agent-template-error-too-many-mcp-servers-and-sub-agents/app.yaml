@@ -1,0 +1,62 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: x
+      type: kagent-agent-template
+      properties:
+        model: {name: m}
+        mcpServers:
+          - {name: s1}
+          - {name: s2}
+          - {name: s3}
+          - {name: s4}
+          - {name: s5}
+          - {name: s6}
+          - {name: s7}
+          - {name: s8}
+          - {name: s9}
+          - {name: s10}
+          - {name: s11}
+          - {name: s12}
+          - {name: s13}
+          - {name: s14}
+          - {name: s15}
+          - {name: s16}
+          - {name: s17}
+          - {name: s18}
+          - {name: s19}
+          - {name: s20}
+          - {name: s21}
+          - {name: s22}
+          - {name: s23}
+          - {name: s24}
+          - {name: s25}
+          - {name: s26}
+        subAgents:
+          - {name: a1, description: d, template: t}
+          - {name: a2, description: d, template: t}
+          - {name: a3, description: d, template: t}
+          - {name: a4, description: d, template: t}
+          - {name: a5, description: d, template: t}
+          - {name: a6, description: d, template: t}
+          - {name: a7, description: d, template: t}
+          - {name: a8, description: d, template: t}
+          - {name: a9, description: d, template: t}
+          - {name: a10, description: d, template: t}
+          - {name: a11, description: d, template: t}
+          - {name: a12, description: d, template: t}
+          - {name: a13, description: d, template: t}
+          - {name: a14, description: d, template: t}
+          - {name: a15, description: d, template: t}
+          - {name: a16, description: d, template: t}
+          - {name: a17, description: d, template: t}
+          - {name: a18, description: d, template: t}
+          - {name: a19, description: d, template: t}
+          - {name: a20, description: d, template: t}
+          - {name: a21, description: d, template: t}
+          - {name: a22, description: d, template: t}
+          - {name: a23, description: d, template: t}
+          - {name: a24, description: d, template: t}
+          - {name: a25, description: d, template: t}

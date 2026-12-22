@@ -1,0 +1,11 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: x
+      type: kagent-mcp-server
+      properties:
+        url: https://mcp.example/mcp
+        description: x
+        allowedNamespaces: {from: Selector, selector: {matchExpressions: [{key: team, operator: Equals}]}}
