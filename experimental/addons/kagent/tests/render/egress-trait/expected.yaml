@@ -12,4 +12,4 @@ objects:
       destinations:
         - origin: http://gwcp-tools.gwcp.svc.cluster.local:8080
         - origin: https://api.github.com
-          authentication: {header: Authorization, prefix: "Bearer ", secretKeyRef: {name: gh, key: token}}
+          rules: [{header: Authorization, prefix: "Bearer ", secretKeyRef: {name: gh, key: token}}]
