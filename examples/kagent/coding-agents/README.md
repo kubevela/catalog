@@ -52,7 +52,8 @@ has to be enforced, for example to review pull requests from forks you do not tr
 
 ## Requirements
 
-- KubeVela with the `agent-substrate` and `kagent` addons, 0.3.0 or later. Everything goes
+- KubeVela with the `agent-substrate` and `kagent` addons, 0.3.0 or later, on kagent 1.1
+  (the `kagent-egress` trait writes EgressPolicy `rules`). Everything goes
   in the `kagent` namespace, where the kagent chart creates the `kagent-default` WorkerPool.
 - A model: a Bedrock API key (`AWS_BEARER_TOKEN_BEDROCK`) for a region that serves
   `us.anthropic.claude-opus-5-5`, or an Anthropic API key.
@@ -91,10 +92,11 @@ deploys but keeps the Secret, because Agents it does not deploy may still use it
 remove the credential, run `deploy.sh` without `GITHUB_TOKEN` for every agent, then
 `kubectl -n kagent delete secret coding-agents-github`.
 
-The ModelConfig sets no key name under `apiKey`. The `claude` harness reads the
-provider's standard variable (`AWS_BEARER_TOKEN_BEDROCK`, `ANTHROPIC_API_KEY`) from the
-whole Secret and refuses a key name. On Bedrock it takes no setting other than the
-region, so prompt caching stays off.
+On Bedrock the ModelConfig sets no key name under `apiKey`: the `claude` harness reads
+`AWS_BEARER_TOKEN_BEDROCK` from the whole Secret and refuses a key name. It takes no
+Bedrock setting other than the region, so prompt caching stays off. On the Anthropic API
+the ModelConfig names the key, `ANTHROPIC_API_KEY`, because the CRD requires a key name
+for every provider but Bedrock and SAPAICore.
 
 ## Use
 

@@ -1,8 +1,7 @@
 # coding-model on the Anthropic API, used by deploy.sh when ANTHROPIC_API_KEY is set.
 #
-# The Secret coding-agents-anthropic holds ANTHROPIC_API_KEY. No key name under apiKey:
-# the claude harness reads the standard variable name from the whole Secret and refuses
-# a key name.
+# The Secret coding-agents-anthropic holds ANTHROPIC_API_KEY, named under apiKey: the
+# ModelConfig CRD requires a key name for every provider but Bedrock and SAPAICore.
 apiVersion: core.oam.dev/v1beta1
 kind: Application
 metadata:
@@ -15,4 +14,4 @@ spec:
       properties:
         provider: Anthropic
         model: claude-opus-5-5
-        apiKey: {secret: coding-agents-anthropic}
+        apiKey: {secret: coding-agents-anthropic, key: ANTHROPIC_API_KEY}
