@@ -123,8 +123,10 @@ class Registry:
 
     def request(self, method: str, url: str, body: bytes | None = None, content_type: str | None = None):
         url = urllib.parse.urljoin(self.base, url)
-        # An upload Location may point at another host (blob storage); it gets no credential.
-        same_host = urllib.parse.urlsplit(url).netloc == urllib.parse.urlsplit(self.base).netloc
+        # An upload Location may point at another host (blob storage), or at http:// on the
+        # registry's own host; neither gets the credential.
+        target, base = urllib.parse.urlsplit(url), urllib.parse.urlsplit(self.base)
+        same_host = (target.scheme, target.netloc) == (base.scheme, base.netloc)
         for attempt in range(2):
             req = urllib.request.Request(url, data=body, method=method)
             if content_type:

@@ -19,6 +19,7 @@ import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -37,6 +38,12 @@ def tool_calls(parts) -> list[str]:
         if "function_call" in kinds and isinstance(part.get("data"), dict):
             calls.append(str(part["data"].get("name")))
     return calls
+
+
+def shown(url: str) -> str:
+    """The URL without user:password@, for error messages."""
+    parts = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit(parts._replace(netloc=parts.netloc.rpartition("@")[2]))
 
 
 def events(response):
@@ -88,10 +95,10 @@ def ask(agent: str, text: str) -> int:
     try:
         response = urllib.request.urlopen(request, timeout=3600)
     except urllib.error.HTTPError as e:
-        sys.exit(f"{request.full_url}: HTTP {e.code} {e.reason}; is {agent!r} an Agent in namespace {namespace}?")
+        sys.exit(f"{shown(request.full_url)}: HTTP {e.code} {e.reason}; is {agent!r} an Agent in namespace {namespace}?")
     except urllib.error.URLError as e:
         sys.exit(
-            f"cannot reach {base} ({e.reason}). Port-forward the controller first, "
+            f"cannot reach {shown(base)} ({e.reason}). Port-forward the controller first, "
             "kubectl -n kagent port-forward svc/kagent-controller 8083:8083, or set KAGENT_URL."
         )
     with response:
