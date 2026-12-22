@@ -8,9 +8,10 @@
 	labels: "definition.oam.dev/provides": "mcp-endpoint"
 	attributes: {
 		podDisruptive:      false
-		// The URL is the Service webservice creates, named after the component; other
-		// component types have no such Service.
-		appliesToWorkloads: ["webservice"]
+		// The URL is the Service webservice creates, named after the component. KubeVela's
+		// admission webhook matches the workload, not the component type, so this names
+		// webservice's workload; a "webservice" entry makes the webhook refuse every use.
+		appliesToWorkloads: ["deployments.apps"]
 		// Healthy once kagent accepted the server, which includes listing its tools.
 		status: healthPolicy: #"""
 			_server: *context.outputs."mcp-endpoint" | {}
