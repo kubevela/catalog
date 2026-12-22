@@ -23,6 +23,18 @@ vela addon registry add experimental --type helm --endpoint=https://kubevela.git
 vela addon enable experimental/agent-substrate
 ```
 
+### On kind
+
+[`kind/create-cluster.sh`](kind/create-cluster.sh) makes a local cluster that runs this addon and kagent from this checkout. It creates a kind cluster named `substrate` (Kubernetes 1.37, IPv4 only, proxy ARP on the nodes for gVisor networking), installs KubeVela core 1.12.0 with Helm, then enables `agent-substrate` and `kagent` from their directories. It needs docker, kind, kubectl, helm and a vela 1.12.0 CLI (`VELA_BIN`).
+
+```shell
+experimental/addons/agent-substrate/kind/create-cluster.sh            # cluster, KubeVela, both addons
+experimental/addons/agent-substrate/kind/create-cluster.sh --cluster-only
+experimental/addons/agent-substrate/kind/delete-cluster.sh
+```
+
+It refuses to touch an existing cluster with the same name unless you pass `--recreate`. `--zscaler` mounts a proxy CA into the nodes. It writes `substrate.kubeconfig`, and `substrate.container.kubeconfig` for a dev container that reaches the host through `host.docker.internal`. `kind/test-create-cluster.sh` checks the generated files against stubbed tools.
+
 ## Parameters
 
 | Name | Default | Description |
