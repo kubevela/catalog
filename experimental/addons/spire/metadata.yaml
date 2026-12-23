@@ -1,5 +1,5 @@
 name: spire
-version: 0.1.0
+version: 0.1.1
 description: SPIFFE identities for workloads, issued by SPIRE, with traits that deliver them to KubeVela components
 icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/spire/icon/color/spire-icon-color.svg
 url: https://github.com/spiffe/spire
