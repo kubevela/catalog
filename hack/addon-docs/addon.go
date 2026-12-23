@@ -34,7 +34,8 @@ type Metadata struct {
 	URL          string   `json:"url"`
 	Tags         []string `json:"tags"`
 	Dependencies []struct {
-		Name string `json:"name"`
+		Name    string `json:"name"`
+		Version string `json:"version"`
 	} `json:"dependencies"`
 	System struct {
 		Vela       string `json:"vela"`
@@ -64,14 +65,15 @@ type Field struct {
 	Children  []*Field
 }
 
-// Definition is one file in an addon's definitions/ or conditional/.
+// Definition is one file in an addon's definitions/, conditional/ or a crate line's definitions/.
 type Definition struct {
 	File string // its name without .cue
 	Name string
-	// When is the CUE expression over the addon's parameters it is installed under, from the file's "// +if <expr>"
-	// line; "" when it always is.
+	// When is the CUE expression over the addon's parameters it is installed under, from its metadata.cue scenario or
+	// the file's "// +if <expr>" line; "" when it always is.
 	When string
-	// Label names the condition for readers ("Crossplane 2"), from the file's "// +if-label=<text>" line.
+	// Label names the condition for readers ("Crossplane 2"), from its scenario's label or the file's
+	// "// +if-label=<text>" line.
 	Label string
 	// Text states the condition for readers ("version >= 2.0.0, < 3.0.0"), from the file's "// +if-text=<text>" line.
 	Text string
@@ -85,6 +87,24 @@ type Definition struct {
 	Description string
 	Fields      []*Field
 	Err         error // why it doesn't load; its page says so
+	// Crate and APIVersion are a crate-backed definition's crate and API line (KEP-2.20), from its attributes; "" for
+	// any other definition.
+	Crate      string
+	APIVersion string
+}
+
+// Type is what an Application names the definition by: its name, or for a crate-backed definition, stored as
+// <crate>-<apiVersion>-<name>, <crate>/<apiVersion>/<name> (KEP-2.20's Form 3).
+func (d Definition) Type() string {
+	if d.Crate == "" {
+		return d.Name
+	}
+	return d.Crate + "/" + d.APIVersion + "/" + d.ShortName()
+}
+
+// ShortName is a crate-backed definition's name within its crate and API line.
+func (d Definition) ShortName() string {
+	return strings.TrimPrefix(d.Name, d.Crate+"-"+d.APIVersion+"-")
 }
 
 // Addon is an addon's files as the pages need them, read from its directory at one version.
@@ -98,6 +118,21 @@ type Addon struct {
 	Docs        map[string]string // docs/*.md by file name
 	// DefinitionDocs is docs/definitions/<name>.md, by definition name: extra prose for that definition's page.
 	DefinitionDocs map[string]string
+	// Conditions is metadata.cue: what installs in which scenario, and how upgrades may move. Nil without one.
+	Conditions *Conditions
+	// Lines are the API lines of the crates the addon ships under crates/, as KubeVela reads them.
+	Lines []CrateLine
+	// Migrations are the steps an upgrade runs, from migrations/.
+	Migrations []Migration
+}
+
+// CrateLine is one API line of a crate the addon ships, and what it needs wherever it installs.
+type CrateLine struct {
+	Crate, APIVersion string
+	Vela, Kubernetes  string
+	FeatureGates      []string
+	// Enabled is the line's enabled in its _version.cue when it is an expression, as written; Placement its placement.
+	Enabled, Placement string
 }
 
 // LoadAddon reads the addon in dir. A parameter.cue that doesn't compile is an error; a definition that doesn't
@@ -132,6 +167,9 @@ func LoadAddon(dir string) (*Addon, error) {
 	if err := noVariants(dir); err != nil {
 		return nil, err
 	}
+	if a.Conditions, err = readConditions(dir, a.Meta.Name); err != nil {
+		return nil, err
+	}
 	for _, f := range append(defs, conditional...) {
 		if strings.HasSuffix(f, "_test.cue") {
 			continue
@@ -158,6 +196,16 @@ func LoadAddon(dir string) (*Addon, error) {
 		}
 		a.Definitions = append(a.Definitions, d)
 	}
+	if err := a.readCrates(dir); err != nil {
+		return nil, err
+	}
+	if c := a.Conditions; c != nil {
+		for i, d := range a.Definitions {
+			if s := c.scenario(c.definitionScenario(d)); s != nil && d.When == "" {
+				a.Definitions[i].When, a.Definitions[i].Label = s.When, s.Label
+			}
+		}
+	}
 
 	extra, _ := filepath.Glob(filepath.Join(dir, "docs", "definitions", "*.md"))
 	for _, f := range extra {
@@ -180,6 +228,9 @@ func LoadAddon(dir string) (*Addon, error) {
 	for _, f := range docs {
 		b, _ := os.ReadFile(f) // #nosec G304
 		a.Docs[filepath.Base(f)] = string(b)
+	}
+	if a.Migrations, err = readMigrations(dir); err != nil {
+		return nil, err
 	}
 	return a, nil
 }
@@ -225,16 +276,18 @@ func ifTag(src []byte) string {
 	return ""
 }
 
-// meta is a definition label or annotation, written either way a definition's CUE may: as the key itself, or under
-// KubeVela's custom.definition.oam.dev/ prefix.
+// meta is a definition label or annotation, written any way a definition's CUE may: as the key itself, or under
+// KubeVela's custom.definition.oam.dev/ or definition.oam.dev/ prefix.
 func meta(m map[string]string, key string) string {
-	if v, ok := m[key]; ok {
-		return v
+	for _, k := range []string{key, "custom.definition.oam.dev/" + key, "definition.oam.dev/" + key} {
+		if v, ok := m[k]; ok {
+			return v
+		}
 	}
-	return m["custom.definition.oam.dev/"+key]
+	return ""
 }
 
-var metaLine = regexp.MustCompile(`"(?:custom\.definition\.oam\.dev/)?(deprecated|ui-hidden|definition\.oam\.dev/example-url)"\s*:\s*"([^"]*)"`)
+var metaLine = regexp.MustCompile(`"(?:custom\.definition\.oam\.dev/|definition\.oam\.dev/)?(deprecated|ui-hidden|definition\.oam\.dev/example-url)"\s*:\s*"([^"]*)"`)
 
 // metadataLines checks the definition metadata the docs show: deprecated and ui-hidden are "true" or "false", and an
 // example-url is https, since the page links to it.
@@ -374,8 +427,20 @@ func loadDefinition(path string) (Definition, error) {
 	if err := def.FromCUEString(string(src), nil); err != nil {
 		return Definition{}, err
 	}
+	d, err := definitionOf(def.Unstructured)
+	if err != nil {
+		return Definition{}, err
+	}
+	d.File = strings.TrimSuffix(filepath.Base(path), ".cue")
+	// KubeVela refuses a crate without its apiVersion, and a definition keyed by its full name.
+	d.Crate, _, _ = unstructured.NestedString(def.Object, "spec", "crate")
+	d.APIVersion, _, _ = unstructured.NestedString(def.Object, "spec", "apiVersion")
+	return d, nil
+}
+
+// definitionOf is a definition object as its page shows it: its name, kind, metadata and parameters.
+func definitionOf(def unstructured.Unstructured) (Definition, error) {
 	d := Definition{
-		File:        strings.TrimSuffix(filepath.Base(path), ".cue"),
 		Name:        def.GetName(),
 		Kind:        defKinds[def.GetKind()],
 		Description: def.GetAnnotations()["definition.oam.dev/description"],

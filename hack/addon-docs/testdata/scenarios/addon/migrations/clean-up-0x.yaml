@@ -1,0 +1,5 @@
+kind: migration
+phase: post
+description: Deletes 0.x's ServiceAccount and roles
+from: {major: 0, minor: ">=1"}
+to: {major: 1}

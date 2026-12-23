@@ -145,22 +145,27 @@ func Releases(repo, name string) ([]*Release, error) {
 	}
 	var rels []*Release
 	for _, r := range byVersion {
+		// A tag can hold a verified and an experimental addon of one name: the release is the one with its version,
+		// or else the first there.
+		var m *Metadata
 		for _, p := range []string{"addons/" + name, "experimental/addons/" + name} {
-			if ls, _ := git(repo, "ls-tree", r.Tag, p); strings.TrimSpace(ls) != "" {
-				r.Path = p
+			meta, err := git(repo, "show", r.Tag+":"+p+"/metadata.yaml")
+			if err != nil {
+				continue
+			}
+			pm, err := readMetadata([]byte(meta))
+			if err != nil {
+				return nil, fmt.Errorf("%s: %s: %w", r.Tag, p, err)
+			}
+			if m == nil || strings.TrimPrefix(pm.Version, "v") == r.Version {
+				r.Path, m = p, &pm
+			}
+			if strings.TrimPrefix(pm.Version, "v") == r.Version {
 				break
 			}
 		}
-		if r.Path == "" {
+		if m == nil {
 			return nil, fmt.Errorf("%s: %s holds no addons/%s or experimental/addons/%s", name, r.Tag, name, name)
-		}
-		meta, err := git(repo, "show", r.Tag+":"+r.Path+"/metadata.yaml")
-		if err != nil {
-			return nil, err
-		}
-		m, err := readMetadata([]byte(meta))
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", r.Tag, err)
 		}
 		r.Vela = m.System.Vela
 		rels = append(rels, r)

@@ -14,16 +14,51 @@ import (
 
 // Page is what one version of an addon is rendered with, besides its files.
 type Page struct {
-	Name     string
-	Release  *Release   // the version rendered
-	History  []*Release // every release, newest first; the latest renders the versions page from it
-	Latest   bool
+	Name    string
+	Release *Release   // the version rendered
+	History []*Release // every release, newest first; the landing release renders the versions page from it
+	Latest  bool       // it is the release the addon's own pages show, its landing release
+
 	Config   Config
 	Logo     string // the logo's file name beside the pages, if any
 	Category string
 }
 
-func (p Page) experimental() bool { return strings.HasPrefix(p.Release.Path, "experimental/") }
+func (p Page) experimental() bool { return p.Release.experimental() }
+
+func (r *Release) experimental() bool { return strings.HasPrefix(r.Path, "experimental/") }
+
+// landing is the release the addon's own pages show: its newest verified release with pages, as vela addon enable
+// installs from the default registry, or its newest release when it has no verified one.
+func landing(history []*Release) *Release {
+	var first *Release
+	for _, r := range history {
+		if !r.Included {
+			continue
+		}
+		if !r.experimental() {
+			return r
+		}
+		if first == nil {
+			first = r
+		}
+	}
+	return first
+}
+
+// newerExperimental is the newest experimental release ahead of the one the addon's pages land on, or nil.
+func (p Page) newerExperimental() *Release {
+	land := landing(p.History)
+	for _, r := range p.History {
+		if r == land {
+			return nil
+		}
+		if r.Included && r.experimental() {
+			return r
+		}
+	}
+	return nil
+}
 
 // offSidebar: older versions and experimental addons aren't in the sidebar, so their pages name the one they show.
 func (p Page) offSidebar() bool { return !p.Latest || p.experimental() }
@@ -69,6 +104,13 @@ func Render(a *Addon, p Page) (map[string]string, error) {
 	gs, err := guides(a, p)
 	if err != nil {
 		return nil, err
+	}
+	if a.hasUpgradingPage() {
+		out["upgrading.md"] = upgradingPage(a, p)
+	}
+	all := a.APILines()
+	for _, l := range all {
+		out[l.page()] = apiLinePage(a, l, all)
 	}
 	for name, body := range gs {
 		if _, taken := out[name]; taken || name == "versions.md" {
@@ -119,6 +161,10 @@ func overview(a *Addon, p Page) string {
 	if p.experimental() {
 		b.add(experimentalNote)
 	}
+	if n := p.newerExperimental(); n != nil && p.Latest {
+		b.add(fmt.Sprintf(":::info\n%s %s is in the experimental registry: [its pages](/addons/catalog/%s/%s/).\n:::\n",
+			p.Name, n.Version, p.Name, n.Version))
+	}
 	if intro := strings.TrimRight(m.Description, "."); intro != "" {
 		b.add(esc(capitalise(intro)) + ".\n")
 	}
@@ -165,19 +211,25 @@ func overview(a *Addon, p Page) string {
 			if b := statusBadges(d); b != "" {
 				desc += " " + b
 			}
-			row := fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Name, pageName(g), kind, desc)
+			row := fmt.Sprintf("| [`%s`](./definitions/%s) | %s | %s |", d.Type(), pageName(g), kind, desc)
 			if conditional {
 				row += " " + groupWhen(g) + " |"
 			}
 			b.add(row)
 		}
 	}
+	b.add(apiLinesSection(a)...)
+	b.add(scenariosSection(a)...)
+	b.add(upgradingSection(a)...)
 	b.add("", "## More\n")
 	if a.HasParams {
 		b.add("- [Parameters](./parameters): everything `vela addon enable` takes.")
 	}
 	for _, g := range guideLinks(a) {
 		b.add(g)
+	}
+	if a.hasUpgradingPage() {
+		b.add("- [Upgrading](./upgrading): moving from an earlier version, and what an upgrade runs.")
 	}
 	n := len(p.History)
 	b.add(fmt.Sprintf("- [Versions](/addons/catalog/%s/versions): %d release%s of the addon and what each needs.",
@@ -288,7 +340,7 @@ func groupWhen(g []Definition) string {
 // between them, with the addon's docs/definitions/<name>.md before the parameters or after them.
 func definitionPage(a *Addon, p Page, g []Definition) string {
 	d := g[0]
-	b := lines{"---\ntitle: " + d.Name + "\n---\n", "<!-- Generated from the definition. -->\n"}
+	b := lines{"---\ntitle: " + d.Type() + "\n---\n", "<!-- Generated from the definition. -->\n"}
 	before, after := extraDocs(a.DefinitionDocs[d.Name], p)
 	// Every page reads in one order: what it is and where it's from, when it's installed, then its description; a page
 	// with a section per condition gives the last two in each section.
@@ -302,6 +354,7 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 		if d.Description != "" {
 			b.add(esc(d.Description) + "\n")
 		}
+		b.add(crateUsage(d)...)
 		b.add(before...)
 		b.add(definitionBody(p, d, "##")...)
 		b.add(after...)
@@ -309,6 +362,7 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 	}
 	b.add(fmt.Sprintf("**Type:** %s. **From:** the [%s](/addons/catalog/%s/) addon. The addon installs one of these, "+
 		"depending on how it is enabled.\n", d.Kind, a.Meta.Name, p.Name))
+	b.add(crateUsage(d)...)
 	b.add(before...)
 	for _, v := range g {
 		heading := "With " + strings.Join(pills(v.When), ", ")
@@ -323,6 +377,29 @@ func definitionPage(a *Addon, p Page, g []Definition) string {
 	}
 	b.add(after...)
 	return b.String()
+}
+
+// crateUsage tells a crate-backed definition's readers to name it in full, as KubeVela refuses its short and its
+// stored name, with where the type goes in an Application.
+func crateUsage(d Definition) []string {
+	if d.Crate == "" || d.Err != nil {
+		return nil
+	}
+	var example string
+	switch d.Kind {
+	case "trait":
+		example = "traits:\n  - type: " + d.Type()
+	case "policy":
+		example = "policies:\n  - name: " + d.ShortName() + "\n    type: " + d.Type()
+	case "workflow-step":
+		example = "workflow:\n  steps:\n    - name: " + d.ShortName() + "\n      type: " + d.Type()
+	default:
+		example = "components:\n  - name: " + d.ShortName() + "\n    type: " + d.Type()
+	}
+	return []string{fmt.Sprintf("**Use it as** `%s`: a member of the [`%s/%s`](../api/%s-%s.md) API line of the `%s` crate. Write the full type in an "+
+		"Application; KubeVela refuses a bare `%s`, and the installed name `%s`. See "+
+		"[Type rules](/docs/next/platform-engineers/crate/crate-install#type-rules).\n", d.Type(), d.Crate, d.APIVersion, d.Crate, d.APIVersion, d.Crate,
+		d.ShortName(), d.Name), "```yaml\n" + example + "\n```\n"}
 }
 
 // installedFor says when a conditional definition is installed: its pills, then the condition, in its +if-text or as
@@ -506,7 +583,7 @@ func guides(a *Addon, p Page) (map[string]string, error) {
 		}
 	}
 	for name, src := range a.Docs {
-		if name == "_intro.md" {
+		if name == "_intro.md" || name == "upgrading.md" {
 			continue
 		}
 		page := name
@@ -542,7 +619,7 @@ func guideLinks(a *Addon) []string {
 	sort.Strings(names)
 	for _, n := range names {
 		switch n {
-		case "_intro.md":
+		case "_intro.md", "upgrading.md":
 		case "index.md":
 			out = append(out, "- [Guide](./guide): how to use the addon.")
 		default:
@@ -630,16 +707,20 @@ func absolute(md string, p Page) string {
 func versionsPage(p Page) string {
 	b := lines{"---\ntitle: Versions\nsidebar_position: 30\n---\n", "<!-- Generated from the release/<addon>/<version> tags. -->\n",
 		"Every release of the addon, newest first.\n", "| Addon | For KubeVela | Released | Source |", "| --- | --- | --- | --- |"}
-	for i, r := range p.History {
+	land := landing(p.History)
+	for _, r := range p.History {
 		v := r.Version
 		switch {
-		case i == 0:
+		case r == land:
 			v = fmt.Sprintf("[%s](/addons/catalog/%s/)", r.Version, p.Name)
 		case r.Included:
 			v = fmt.Sprintf("[%s](/addons/catalog/%s/%s/)", r.Version, p.Name, r.Version)
 		}
 		if r.Deprecated && r.Included {
 			v += " (deprecated)"
+		}
+		if r.experimental() {
+			v += " (experimental)"
 		}
 		var ms []string
 		for _, m := range r.Minors {
@@ -668,11 +749,12 @@ func withPicker(s string, p Page, key string) string {
 // VersionsJSON is versions.json, which the site's catalog page, sidebar and version picker read.
 func VersionsJSON(a *Addon, p Page, pages map[string][]string) ([]byte, error) {
 	type ver struct {
-		Version    string   `json:"version"`
-		For        []string `json:"for"`
-		Deprecated bool     `json:"deprecated"`
-		Released   string   `json:"released"`
-		Pages      []string `json:"pages"`
+		Version      string   `json:"version"`
+		For          []string `json:"for"`
+		Deprecated   bool     `json:"deprecated"`
+		Experimental bool     `json:"experimental"`
+		Released     string   `json:"released"`
+		Pages        []string `json:"pages"`
 	}
 	data := struct {
 		Name         string   `json:"name"`
@@ -694,7 +776,7 @@ func VersionsJSON(a *Addon, p Page, pages map[string][]string) ([]byte, error) {
 			if ms == nil {
 				ms = []string{}
 			}
-			data.Versions = append(data.Versions, ver{r.Version, ms, r.Deprecated, r.Date, pages[r.Version]})
+			data.Versions = append(data.Versions, ver{r.Version, ms, r.Deprecated, r.experimental(), r.Date, pages[r.Version]})
 		}
 	}
 	return json.MarshalIndent(data, "", " ")

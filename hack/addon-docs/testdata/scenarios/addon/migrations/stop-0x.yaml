@@ -1,0 +1,3 @@
+kind: migration
+description: Deletes 0.x's controller, which would reconcile beside the chart's
+from: {major: 0}

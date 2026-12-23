@@ -1,0 +1,4 @@
+kind: migration
+description: Stamps Helm's ownership on 0.x's CRDs, so the chart adopts them in place
+from: {major: 0}
+after: stop-0x
