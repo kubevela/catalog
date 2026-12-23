@@ -9,6 +9,7 @@ the cluster, not on the agent's wording, except that diagnose looks for the imag
 reply.
 
 Env: KUBE_CONTEXT (kind-substrate), so the tests never follow your current context.
+     KAGENT_TOKEN, the bearer token to send when kagent has sign-in on.
 """
 
 from __future__ import annotations
@@ -68,15 +69,28 @@ class Chat:
             "A2A-Version": "1.0", "A2A-Extensions": HITL, "Content-Type": "application/json",
             "Accept": "text/event-stream", "X-User-Id": "sre-agent-test",
         })
+        if os.environ.get("KAGENT_TOKEN"):
+            request.add_header("Authorization", f"Bearer {os.environ['KAGENT_TOKEN']}")
         self.task = {}
+        deadline = time.monotonic() + TIMEOUT
+        while self.stream(request) == "retry":
+            check(time.monotonic() < deadline, f"the agent was not available within {TIMEOUT}s")
+            time.sleep(1)
+        check(bool(self.task), "the stream ended without a task")
+        return self
+
+    def stream(self, request: urllib.request.Request) -> str:
+        """Read one reply. "retry" when kagent did not take the message, for example
+        because it is still saving the sandbox that paused for approval."""
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             for line in response:
                 if line.startswith(b"data:"):
                     event = json.loads(line[5:])
+                    if "KAGENT_SEND_NOT_ACCEPTED" in json.dumps(event.get("error")):
+                        return "retry"
                     check("error" not in event, f"A2A error: {event.get('error')}")
                     self.task = (event.get("result") or {}).get("task") or self.task
-        check(bool(self.task), "the stream ended without a task")
-        return self
+        return "done"
 
     def answer(self, approved: bool, reason: str = "") -> "Chat":
         approvals = [{"id": t["id"], "approved": approved, **({"rejection_reason": reason} if reason else {})}
