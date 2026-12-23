@@ -13,6 +13,8 @@
 #   SKILLS_REGISTRY, SKILLS_REPOSITORY   where push_skill.py pushes the skill images;
 #                              the cluster's nodes have to be able to pull from there
 #   SKILL_REGISTRY_USER, SKILL_REGISTRY_PASSWORD   push credentials, if it needs any
+#   SKILLS_PUSH_REGISTRY       the same registry as this machine reaches it, if not as
+#                              SKILLS_REGISTRY, e.g. http://127.0.0.1:5001 for a port-forward
 # Agents:
 #   AGENTS                     which agents/<name>.yaml to deploy, separated by spaces;
 #                              default all six, e.g. AGENTS=coding-agent for the one-agent
@@ -94,7 +96,7 @@ step "Skills -> $SKILLS_REGISTRY/$SKILLS_REPOSITORY"
 digests='{}'
 for dir in "$HERE"/skills/*/; do
   skill="$(basename "$dir")"
-  digest="$(python3 "$HERE/push_skill.py" "$dir" "$SKILLS_REGISTRY" "$SKILLS_REPOSITORY" "$skill")"
+  digest="$(python3 "$HERE/push_skill.py" "$dir" "${SKILLS_PUSH_REGISTRY:-$SKILLS_REGISTRY}" "$SKILLS_REPOSITORY" "$skill")"
   echo "$skill $digest"
   digests="$(jq -c --arg s "$skill" --arg d "$digest" '.[$s] = $d' <<<"$digests")"
 done
