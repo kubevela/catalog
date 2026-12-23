@@ -346,7 +346,7 @@ func crateUsage(d Definition) []string {
 	}
 	return []string{fmt.Sprintf("**Use it as** `%s`: the `%s` API line of the `%s` crate. Write the full type in an "+
 		"Application; KubeVela refuses a bare `%s`, and the installed name `%s`. See "+
-		"[Type rules](/docs/next/platform-engineers/crate/crate-install#type-rules).\n", d.Type(), d.APIVersion, d.Crate,
+		"[Use the definitions](/docs/next/platform-engineers/crate/crate-install#use-the-definitions).\n", d.Type(), d.APIVersion, d.Crate,
 		d.ShortName(), d.Name), "```yaml\n" + example + "\n```\n"}
 }
 
