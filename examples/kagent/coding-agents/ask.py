@@ -9,7 +9,8 @@ Each argument after the agent name is one line of the message. Progress (the tas
 state and each tool the agent calls) goes to stderr, the reply to stdout, so
 `python3 ask.py ... > reply.md` keeps only the reply. KAGENT_URL overrides the
 controller address and AGENT_NAMESPACE the namespace (default kagent). When kagent has
-sign-in on, KAGENT_TOKEN is the bearer token to send. Exits 1 when the task does not
+sign-in on, KAGENT_TOKEN is the bearer token to send; it goes only to KAGENT_URL itself, over
+HTTPS or to this machine. Exits 1 when the task does not
 complete, including when the agent stops to wait for input.
 """
 
@@ -45,6 +46,18 @@ def shown(url: str) -> str:
     """The URL without user:password@, for error messages."""
     parts = urllib.parse.urlsplit(url)
     return urllib.parse.urlunsplit(parts._replace(netloc=parts.netloc.rpartition("@")[2]))
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would carry the bearer token to whatever host it names."""
+
+    def redirect_request(self, *args):
+        return None
+
+
+def takes_token(url: str) -> bool:
+    parts = urllib.parse.urlsplit(url)
+    return parts.scheme == "https" or parts.hostname in ("localhost", "127.0.0.1", "::1")
 
 
 def events(response):
@@ -83,6 +96,8 @@ def ask(agent: str, text: str) -> int:
         },
     )
     if os.environ.get("KAGENT_TOKEN"):
+        if not takes_token(base):
+            sys.exit(f"KAGENT_TOKEN is not sent over plain HTTP to {shown(base)}: use https, or a port-forward on localhost")
         request.add_header("Authorization", f"Bearer {os.environ['KAGENT_TOKEN']}")
     state, status_text, artifacts = None, "", {}
 
@@ -96,7 +111,7 @@ def ask(agent: str, text: str) -> int:
 
     # A coding task can take many minutes; the stream stays open until it ends.
     try:
-        response = urllib.request.urlopen(request, timeout=3600)
+        response = urllib.request.build_opener(NoRedirect).open(request, timeout=3600)
     except urllib.error.HTTPError as e:
         sys.exit(f"{shown(request.full_url)}: HTTP {e.code} {e.reason}; is {agent!r} an Agent in namespace {namespace}?")
     except urllib.error.URLError as e:

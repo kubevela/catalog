@@ -110,6 +110,9 @@ python3 ask.py coding-agent  'mode: publish'   'request: https://github.com/<own
 python3 ask.py coding-new-repo 'mode: publish' 'org: <owner>' 'description: a CLI that converts CSV to JSON'
 ```
 
+If kagent has sign-in on, set `KAGENT_TOKEN` to a bearer token it accepts. `KAGENT_URL`
+must then be HTTPS or on localhost, as with the port-forward above.
+
 Each argument after the agent name is one line of the request (`prompts/common.md`, "The
 request"). Progress goes to stderr and the reply to stdout. Every reply ends with a
 `## Decisions` section (what the agent decided where a skill would have asked) and a
