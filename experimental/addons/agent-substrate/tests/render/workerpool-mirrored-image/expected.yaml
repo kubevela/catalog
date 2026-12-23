@@ -1,0 +1,6 @@
+count: 1
+objects:
+  - kind: WorkerPool
+    metadata: {name: team-pool}
+    spec:
+      workerImage: 123.dkr.ecr.us-west-2.amazonaws.com/mirror/ateworker-gvisor:v1.0.0

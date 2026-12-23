@@ -1,0 +1,11 @@
+count: 1
+objects:
+  - apiVersion: api.kagent.dev/v1alpha3
+    kind: ModelConfig
+    metadata: {name: coding-model, namespace: kagent}
+    spec:
+      provider: Bedrock
+      model: us.anthropic.claude-opus-5-5
+      apiKeySecret: coding-agents-bedrock
+      stream: true
+    _absent: [spec.apiKeySecretKey]

@@ -1,0 +1,1 @@
+at most 50 mcpServers and subAgents together

@@ -1,0 +1,11 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: helper
+      type: kagent-agent
+      properties:
+        description: Answers questions.
+        model: {name: gpt}
+        systemPrompt: You help.

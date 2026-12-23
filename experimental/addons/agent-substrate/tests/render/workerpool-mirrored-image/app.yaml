@@ -1,0 +1,9 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: team-a}
+spec:
+  components:
+    - name: team-pool
+      type: workerpool
+      properties:
+        workerImage: 123.dkr.ecr.us-west-2.amazonaws.com/mirror/ateworker-gvisor:v1.0.0
