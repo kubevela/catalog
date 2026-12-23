@@ -47,6 +47,12 @@ another name and `definition.oam.dev/example-url` (https only) links an example.
 `ui-hidden` that isn't `"true"` or `"false"`, and an `example-url` that isn't https. Its pages show the label (or, without one, the condition, `major=2`) as a pill
 and state the condition as written; a name under more than one condition gets one page with a section each.
 
+A crate-backed definition (KEP-2.20) sets `crate` and `apiVersion` in its attributes and is stored as
+`<crate>-<apiVersion>-<name>`, its file named the same: `kueue-v1alpha1-queued.cue`. Its page and its row in the
+overview name it as Applications must, `kueue/v1alpha1/queued`, and say so; the page and its
+`docs/definitions/<file>.md` keep the stored name. The pinned KubeVela predates crates, so the two attributes are read
+here and taken out before KubeVela parses the definition.
+
 An addon's `docs/_intro.md` joins its overview; `docs/index.md` is its guide; any other `docs/*.md` is a page of its
 own; a docs page can't share a name with a generated one (`parameters.md`, `versions.md`). Links in `docs/` should be
 absolute site paths (`/docs/...`, `/addons/...`); they're published as written.
