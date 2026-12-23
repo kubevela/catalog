@@ -13,7 +13,7 @@
 #   --all   test every addon that has tests, whatever changed
 #   -v      print each addon's full output, and the addons skipped
 #
-# VELA names the vela binary (default: vela on PATH), 1.12.0-alpha.3 or later.
+# VELA names the vela binary (default: vela on PATH), 1.12.0 or later.
 # Exit: 0 when every test passes, 1 when any fails, 2 on a usage or tool error.
 set -euo pipefail
 
@@ -44,11 +44,11 @@ if [ "$all" = 0 ] && [ -z "$paths" ] && [ ! -t 0 ]; then
 fi
 
 if ! command -v "$vela" >/dev/null 2>&1; then
-	echo "def-test: $vela not found; install the vela CLI (1.12.0-alpha.3 or later) or set VELA" >&2
+	echo "def-test: $vela not found; install the vela CLI (1.12.0 or later) or set VELA" >&2
 	exit 2
 fi
 if ! "$vela" def test --help >/dev/null 2>&1; then
-	echo "def-test: $vela has no 'def test'; it needs 1.12.0-alpha.3 or later" >&2
+	echo "def-test: $vela has no 'def test'; it needs 1.12.0 or later" >&2
 	exit 2
 fi
 
