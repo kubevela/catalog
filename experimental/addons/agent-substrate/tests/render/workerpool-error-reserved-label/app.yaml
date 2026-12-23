@@ -1,0 +1,9 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: team-a}
+spec:
+  components:
+    - name: team-pool
+      type: workerpool
+      properties:
+        podLabels: {sandbox.ate.dev/kind: x}

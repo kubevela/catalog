@@ -1,0 +1,13 @@
+count: 1
+objects:
+  - kind: ModelConfig
+    metadata: {name: x, namespace: kagent}
+    spec:
+      allowedNamespaces:
+        from: Selector
+        selector:
+          matchLabels: {tier: agents}
+          matchExpressions:
+            - {key: team, operator: In, values: [a, b]}
+            - {key: shared, operator: Exists}
+            - {key: legacy, operator: DoesNotExist, values: []}

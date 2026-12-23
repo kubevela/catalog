@@ -1,0 +1,9 @@
+definition: kagent-mcp-server.cue
+output:
+  metadata: {generation: 2}
+  status:
+    observedGeneration: 2
+    conditions: [{type: Accepted, status: "True"}]
+    discoveredTools: [{name: a}, {name: b}]
+want: true
+message: "Accepted=True tools=2"

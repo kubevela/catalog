@@ -1,0 +1,26 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: team-a}
+spec:
+  components:
+    - name: team-pool
+      type: workerpool
+      properties:
+        tolerations:
+          - {key: k0, operator: Exists}
+          - {key: k1, operator: Exists}
+          - {key: k2, operator: Exists}
+          - {key: k3, operator: Exists}
+          - {key: k4, operator: Exists}
+          - {key: k5, operator: Exists}
+          - {key: k6, operator: Exists}
+          - {key: k7, operator: Exists}
+          - {key: k8, operator: Exists}
+          - {key: k9, operator: Exists}
+          - {key: k10, operator: Exists}
+          - {key: k11, operator: Exists}
+          - {key: k12, operator: Exists}
+          - {key: k13, operator: Exists}
+          - {key: k14, operator: Exists}
+          - {key: k15, operator: Exists}
+          - {key: k16, operator: Exists}

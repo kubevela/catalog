@@ -1,0 +1,12 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: reviewer
+      type: kagent-agent-template
+      properties:
+        description: Reviews answers.
+        model: {name: gwcp-haiku}
+        systemPrompt: Check the answer against the sources.
+        mcpServers: [{name: gwcp-tools, tools: [repo_read]}]

@@ -1,0 +1,1 @@
+a skill takes exactly one of oci and git

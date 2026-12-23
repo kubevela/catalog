@@ -1,0 +1,12 @@
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata: {name: t, namespace: kagent}
+spec:
+  components:
+    - name: gwcp-model
+      type: kagent-model
+      properties:
+        provider: Bedrock
+        model: us.anthropic.claude-opus-5-5
+        apiKey: {secret: gwcp-bedrock, key: AWS_BEARER_TOKEN_BEDROCK}
+        bedrock: {region: us-west-2, promptCaching: true}

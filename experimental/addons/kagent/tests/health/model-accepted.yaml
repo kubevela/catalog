@@ -1,0 +1,9 @@
+definition: kagent-model.cue
+output:
+  metadata: {generation: 1}
+  status:
+    observedGeneration: 1
+    conditions:
+      - {type: Accepted, status: "True"}
+      - {type: ResolvedRefs, status: "True"}
+want: true
