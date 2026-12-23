@@ -85,8 +85,12 @@ if out="$(ANTHROPIC_API_KEY=$'one\ntwo' bash "$kind_dir/load-samples.sh" 2>&1)";
 [ ! -s "$tmp/log" ] || fail "kubectl ran after a bad setting"
 
 # A relative SAMPLES_DIR is resolved against the caller's directory.
-(cd "$tmp/examples" && SAMPLES_DIR=kagent bash "$kind_dir/load-samples.sh" >/dev/null) || fail "relative SAMPLES_DIR"
-grep -qF "kubectl apply -f $samples/one.yaml " "$tmp/log" || fail "relative SAMPLES_DIR not resolved"
+mkdir -p "$tmp/elsewhere/mine"
+touch "$tmp/elsewhere/mine/three.yaml"
+: > "$tmp/log"
+(cd "$tmp/elsewhere" && SAMPLES_DIR=mine bash "$kind_dir/load-samples.sh" >/dev/null) || fail "relative SAMPLES_DIR"
+grep -qF "kubectl apply -f $tmp/elsewhere/mine/three.yaml " "$tmp/log" || fail "relative SAMPLES_DIR not resolved"
+grep -qF "$samples/" "$tmp/log" && fail "the default samples were loaded although SAMPLES_DIR is set"
 
 # One bad sample fails the run but does not stop the others.
 : > "$tmp/log"
