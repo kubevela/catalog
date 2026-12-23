@@ -8,8 +8,9 @@ Standard library only. Port-forward the kagent controller first:
 Each argument after the agent name is one line of the message. Progress (the task
 state and each tool the agent calls) goes to stderr, the reply to stdout, so
 `python3 ask.py ... > reply.md` keeps only the reply. KAGENT_URL overrides the
-controller address and AGENT_NAMESPACE the namespace (default kagent). Exits 1 when
-the task does not complete, including when the agent stops to wait for input.
+controller address and AGENT_NAMESPACE the namespace (default kagent). When kagent has
+sign-in on, KAGENT_TOKEN is the bearer token to send. Exits 1 when the task does not
+complete, including when the agent stops to wait for input.
 """
 
 from __future__ import annotations
@@ -81,6 +82,8 @@ def ask(agent: str, text: str) -> int:
             "X-User-Id": "ask.py",
         },
     )
+    if os.environ.get("KAGENT_TOKEN"):
+        request.add_header("Authorization", f"Bearer {os.environ['KAGENT_TOKEN']}")
     state, status_text, artifacts = None, "", {}
 
     def merge(artifact: dict, append: bool, repeat: bool = False) -> None:
