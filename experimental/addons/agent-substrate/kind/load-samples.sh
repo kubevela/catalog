@@ -14,9 +14,14 @@
 #   SKILLS_REGISTRY, SKILLS_REPOSITORY, SKILL_REGISTRY_USER, SKILL_REGISTRY_PASSWORD
 #                       passed to each deploy.sh; set the first two together
 #   SAMPLES_DIR         load the samples of another checkout (examples/kagent here)
-# GITHUB_TOKEN is withheld from deploy.sh, so that a token in your shell does not give
+# GITHUB_TOKEN and GH_TOKEN are withheld from deploy.sh, so that a token in your shell does not give
 # the agents write access to GitHub. Run deploy.sh yourself for that.
 set -euo pipefail
+# Resolve SAMPLES_DIR against the caller's directory, before the cd.
+if [ -n "${SAMPLES_DIR:-}" ]; then
+    [ -d "$SAMPLES_DIR" ] || { echo "✗ SAMPLES_DIR $SAMPLES_DIR is not a directory" >&2; exit 1; }
+    SAMPLES_DIR="$(cd "$SAMPLES_DIR" && pwd)"
+fi
 cd "$(dirname "$0")"
 root="$(cd ../../../.. && pwd)"
 samples="${SAMPLES_DIR:-$root/examples/kagent}"
@@ -34,6 +39,10 @@ if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
     echo "- Sample agents skipped: set ANTHROPIC_API_KEY, or put it in $root/.env, then run $PWD/load-samples.sh"
     exit 0
 fi
+# kubectl would print the rest of a key with a line break in it as an invalid entry.
+case "$ANTHROPIC_API_KEY" in
+    *[[:space:]]*) echo "✗ ANTHROPIC_API_KEY contains white space" >&2; exit 1 ;;
+esac
 export ANTHROPIC_API_KEY
 
 # Through stdin, so the key is never on a command line. Server-side, so it is not
@@ -49,10 +58,6 @@ for file in "$samples"/*.yaml; do
     [ -f "$file" ] || continue
     echo "Loading sample $(basename "$file")..."
     if kubectl apply -f "$file"; then applied+=("$file"); else failed="$failed $(basename "$file")"; fi
-done
-for file in ${applied[@]+"${applied[@]}"}; do
-    kubectl wait -f "$file" --for=jsonpath='{.status.status}'=running --timeout=300s ||
-        failed="$failed $(basename "$file")"
 done
 
 # atelet pulls over plain HTTP only from a private IP address, so the images are named by
@@ -86,7 +91,13 @@ for script in "$samples"/*/deploy.sh; do
     name="$(basename "$(dirname "$script")")"
     [ -n "${SKILLS_REGISTRY:-}" ] || start_registry
     echo "Loading sample $name..."
-    env -u GITHUB_TOKEN bash "$script" || failed="$failed $name"
+    env -u GITHUB_TOKEN -u GH_TOKEN bash "$script" || failed="$failed $name"
+done
+
+# After the deploy scripts, in case a manifest uses an image one of them pushes.
+for file in ${applied[@]+"${applied[@]}"}; do
+    kubectl wait -f "$file" --for=jsonpath='{.status.status}'=running --timeout=300s ||
+        failed="$failed $(basename "$file")"
 done
 
 if [ -n "$failed" ]; then

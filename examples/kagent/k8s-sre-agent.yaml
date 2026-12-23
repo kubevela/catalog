@@ -35,7 +35,7 @@
 #   # Ask: "Scale the kagent-ui deployment to 5 replicas."  → reject the tool call
 #
 # Or run the automated tests, which do the same in throwaway namespaces:
-#   python3 examples/kagent/test_k8s_sre_agent.py
+#   KUBE_CONTEXT="$(kubectl config current-context)" python3 examples/kagent/test_k8s_sre_agent.py
 #
 # Clean up
 # --------

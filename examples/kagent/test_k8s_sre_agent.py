@@ -1,6 +1,6 @@
 """End-to-end tests for k8s-sre-agent.yaml: ask the deployed agent, check the cluster.
 
-    python3 examples/kagent/test_k8s_sre_agent.py [case ...]
+    KUBE_CONTEXT=<context> python3 examples/kagent/test_k8s_sre_agent.py [case ...]
 
 Needs kubectl, and the agent Ready in namespace kagent. Every run calls the model. Only
 the Python standard library is used. Each case gets its own namespace, removed at the
@@ -113,7 +113,7 @@ class Chat:
         check(bool(self.pending()), "the approval request names no tool")
         for tool in self.pending():
             check(tool["name"] in tools, f"asked to run {tool['name']}, expected one of {sorted(tools)}")
-            check(namespace in json.dumps(tool["args"]), f"{tool['name']} is not for {namespace}: {tool['args']}")
+            check(tool["args"].get("namespace") == namespace, f"{tool['name']} is not for {namespace}: {tool['args']}")
 
 
 def deployment(ns: str) -> dict:
