@@ -55,9 +55,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def takes_token(url: str) -> bool:
-    parts = urllib.parse.urlsplit(url)
-    return parts.scheme == "https" or parts.hostname in ("localhost", "127.0.0.1", "::1")
+def is_local(url: str) -> bool:
+    return urllib.parse.urlsplit(url).hostname in ("localhost", "127.0.0.1", "::1")
 
 
 def events(response):
@@ -96,7 +95,7 @@ def ask(agent: str, text: str) -> int:
         },
     )
     if os.environ.get("KAGENT_TOKEN"):
-        if not takes_token(base):
+        if not (is_local(base) or urllib.parse.urlsplit(base).scheme == "https"):
             sys.exit(f"KAGENT_TOKEN is not sent over plain HTTP to {shown(base)}: use https, or a port-forward on localhost")
         request.add_header("Authorization", f"Bearer {os.environ['KAGENT_TOKEN']}")
     state, status_text, artifacts = None, "", {}
@@ -111,7 +110,9 @@ def ask(agent: str, text: str) -> int:
 
     # A coding task can take many minutes; the stream stays open until it ends.
     try:
-        response = urllib.request.build_opener(NoRedirect).open(request, timeout=3600)
+        # A port-forward needs no proxy, and one from the environment would see the token.
+        handlers = [NoRedirect, *([urllib.request.ProxyHandler({})] if is_local(base) else [])]
+        response = urllib.request.build_opener(*handlers).open(request, timeout=3600)
     except urllib.error.HTTPError as e:
         sys.exit(f"{shown(request.full_url)}: HTTP {e.code} {e.reason}; is {agent!r} an Agent in namespace {namespace}?")
     except urllib.error.URLError as e:
