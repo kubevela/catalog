@@ -38,3 +38,4 @@ test/e2e-test/addon/testdata/
 
 # API keys
 .ant.key
+.env

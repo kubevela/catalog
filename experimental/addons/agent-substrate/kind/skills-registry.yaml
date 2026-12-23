@@ -1,0 +1,57 @@
+# The registry load-samples.sh pushes skill images to when SKILLS_REGISTRY is not set.
+# No TLS and no credentials: for a local cluster only.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: skills-registry
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: registry
+  namespace: skills-registry
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registry
+  namespace: skills-registry
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: registry}
+  template:
+    metadata:
+      labels: {app: registry}
+    spec:
+      containers:
+        - name: registry
+          image: registry:2.8.3
+          ports:
+            - containerPort: 5000
+          readinessProbe:
+            httpGet: {path: /v2/, port: 5000}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/registry}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: registry}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: registry
+  namespace: skills-registry
+spec:
+  selector: {app: registry}
+  ports:
+    - port: 5000

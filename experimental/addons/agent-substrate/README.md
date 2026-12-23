@@ -25,15 +25,18 @@ vela addon enable experimental/agent-substrate
 
 ### On kind
 
-[`kind/create-cluster.sh`](kind/create-cluster.sh) makes a local cluster that runs this addon and kagent from this checkout. It creates a kind cluster named `substrate` (Kubernetes 1.37, IPv4 only, proxy ARP on the nodes for gVisor networking, and CoreDNS answering AAAA queries empty so a slow IPv6 resolver cannot time out vela-core's webhook), installs KubeVela core 1.12.0 with Helm, then enables `agent-substrate` and `kagent` from their directories. It needs docker, kind and kubectl, plus helm and a vela 1.12.0 CLI (`VELA_BIN`) unless you pass `--cluster-only`.
+[`kind/create-cluster.sh`](kind/create-cluster.sh) makes a local cluster that runs this addon and kagent from this checkout. It creates a kind cluster named `substrate` (Kubernetes 1.37, IPv4 only, proxy ARP on the nodes for gVisor networking, and CoreDNS answering AAAA queries empty so a slow IPv6 resolver cannot time out vela-core's webhook), installs KubeVela core 1.12.0 with Helm, then enables `agent-substrate` and `kagent` from their directories, and loads the sample agents. It needs docker, kind and kubectl, plus helm and a vela 1.12.0 CLI (`VELA_BIN`) unless you pass `--cluster-only`.
 
 ```shell
-experimental/addons/agent-substrate/kind/create-cluster.sh            # cluster, KubeVela, both addons
+experimental/addons/agent-substrate/kind/create-cluster.sh            # cluster, KubeVela, both addons, sample agents
 experimental/addons/agent-substrate/kind/create-cluster.sh --cluster-only
+experimental/addons/agent-substrate/kind/load-samples.sh              # the sample agents again, on the running cluster
 experimental/addons/agent-substrate/kind/delete-cluster.sh
 ```
 
-It refuses to touch an existing cluster with the same name unless you pass `--recreate`. `--zscaler` mounts a proxy CA into the nodes. It writes `substrate.kubeconfig`, and `substrate.container.kubeconfig` for a dev container that reaches the host through `host.docker.internal`. `kind/test-create-cluster.sh` checks the generated files against stubbed tools. On 2026-12-22 the full run took 10 minutes on Rancher Desktop (4 CPU, 8 GB), with both addons enabled on the first try.
+The sample agents are the ones in `examples/kagent`. They need `ANTHROPIC_API_KEY`, from the environment or from a `.env` file at the catalog root (gitignored); without it they are skipped and the cluster still comes up. The key is stored in Secret `kagent/kagent-anthropic`. A sample with its own `deploy.sh` pushes its skill images to `SKILLS_REGISTRY` and `SKILLS_REPOSITORY`, or, when they are not set, to a registry `load-samples.sh` runs in the cluster (`kind/skills-registry.yaml`: no TLS, no credentials, local use only).
+
+It refuses to touch an existing cluster with the same name unless you pass `--recreate`. `--zscaler` mounts a proxy CA into the nodes. It writes `substrate.kubeconfig`, and `substrate.container.kubeconfig` for a dev container that reaches the host through `host.docker.internal`. `kind/test-create-cluster.sh` and `kind/test-load-samples.sh` check the scripts against stubbed tools. On 2026-12-22 the full run took 10 minutes on Rancher Desktop (4 CPU, 8 GB), with both addons enabled on the first try.
 
 ## Parameters
 

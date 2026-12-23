@@ -4,6 +4,8 @@
 #   1. kind cluster (Kubernetes 1.37, IPv4 only, proxy ARP on the nodes)
 #   2. KubeVela core from the kubevela/vela-core Helm chart
 #   3. vela addon enable of ../ (agent-substrate), then ../../kagent
+#   4. the sample agents in examples/kagent (load-samples.sh), if ANTHROPIC_API_KEY is
+#      set or in .env at the catalog root
 #
 # Usage: ./create-cluster.sh [--zscaler] [--cluster-only] [--recreate]
 #   --zscaler       mount REGISTRY_CA_BUNDLE, or ~/zscaler/zscaler_root.crt, into every
@@ -198,3 +200,5 @@ cat <<MSG
   Check:      vela addon list | grep -E 'agent-substrate|kagent'
   The kagent README says where the model API key goes.
 MSG
+
+./load-samples.sh
