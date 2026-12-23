@@ -73,16 +73,16 @@ class Chat:
             request.add_header("Authorization", f"Bearer {os.environ['KAGENT_TOKEN']}")
         self.task = {}
         deadline = time.monotonic() + TIMEOUT
-        while self.stream(request) == "retry":
-            check(time.monotonic() < deadline, f"the agent was not available within {TIMEOUT}s")
+        while self.stream(request, deadline - time.monotonic()) == "retry":
             time.sleep(1)
+            check(time.monotonic() < deadline, f"the agent was not available within {TIMEOUT}s")
         check(bool(self.task), "the stream ended without a task")
         return self
 
-    def stream(self, request: urllib.request.Request) -> str:
+    def stream(self, request: urllib.request.Request, timeout: float) -> str:
         """Read one reply. "retry" when kagent did not take the message, for example
         because it is still saving the sandbox that paused for approval."""
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             for line in response:
                 if line.startswith(b"data:"):
                     event = json.loads(line[5:])
