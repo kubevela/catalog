@@ -860,9 +860,7 @@ _partner: {
 "a namespace has to be a name Kubernetes accepts": test.#AddonRender & {
 	addon: ".."
 	parameter: serverNamespace: "identity/team"
-	// CUE reports a value that fits neither the default nor the pattern as
-	// an empty disjunction, where the namespace is first used.
-	expect: error: =~"empty disjunction"
+	expect: error: =~"serverNamespace: .*out of bound"
 }
 
 // A server pod that could not start is not replaced by its StatefulSet once
@@ -1048,8 +1046,7 @@ _partner: {
 "the login Secret has to be named": test.#AddonRender & {
 	addon: ".."
 	parameter: chartRepositorySecret: ""
-	// Reported where the name is used.
-	expect: error: =~"secretRef.name: invalid value"
+	expect: error: =~"chartRepositorySecret: invalid value"
 }
 
 "without labels or patches the charts are installed as they render": test.#AddonRender & {
