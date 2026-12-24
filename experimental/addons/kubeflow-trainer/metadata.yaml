@@ -1,0 +1,12 @@
+name: kubeflow-trainer
+version: 1.0.0
+description: Kubeflow Trainer runs distributed training and fine-tuning on Kubernetes, from runtimes a platform team publishes to TrainJobs that name one, with the dataset and model fetched first.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kubeflow/icon/color/kubeflow-icon.svg
+url: https://github.com/kubeflow/trainer
+
+tags:
+  - Graduated
+  - Distributed Training
+
+system:
+  vela: ">=1.12.0"
