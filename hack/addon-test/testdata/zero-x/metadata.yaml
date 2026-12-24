@@ -1,0 +1,7 @@
+name: zero-x
+version: 1.0.0
+description: A test fixture for the shared chart install's version checks on a 0.x chart, where each minor can break
+url: https://charts.example.com
+
+system:
+  vela: ">=1.12.0"
