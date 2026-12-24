@@ -1,0 +1,12 @@
+name: gitea
+version: 1.0.0
+description: Gitea is a self-hosted Git service, for repositories that stay on your own clusters, with an API the addon's workflow steps use to make repositories, webhooks and deploy keys.
+icon: https://gitea.com/assets/img/logo.svg
+url: https://about.gitea.com
+
+tags:
+  - Non-CNCF
+  - Continuous Integration & Delivery
+
+system:
+  vela: ">=1.12.0"
