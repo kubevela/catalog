@@ -1,0 +1,14 @@
+name: kaito
+version: 1.0.0
+description: KAITO serves and fine-tunes large language models on Kubernetes, finding or provisioning the GPU nodes each model needs.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kaito/icon/color/kaito-icon.svg
+url: https://github.com/kaito-project/kaito
+
+tags:
+  - Sandbox
+  - Framework
+
+system:
+  vela: ">=1.12.0"
+  # The oldest Kubernetes KAITO supports, as upstream supports every release Kubernetes itself does.
+  kubernetes: ">=1.35.0"
