@@ -1,0 +1,7 @@
+name: secret-source
+version: 1.0.0
+description: A test fixture for the shared secret source, which has External Secrets keep the Secrets an addon's chart reads
+url: https://widgets.example.com
+
+system:
+  vela: ">=1.12.0"

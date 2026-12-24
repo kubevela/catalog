@@ -1,0 +1,4 @@
+# Addons whose docs/definitions/ examples no test renders yet, exempt from check.sh's examples check until they are.
+# One addon name per line; check.sh fails an addon listed here once its examples are all tested, so remove it then.
+kaito
+kserve
