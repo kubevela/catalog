@@ -1,143 +1,71 @@
 # keda
 
-keda addon is based on the [`KEDA`](keda.sh) project, a Kubernetes-based Event Driven Autoscaling component. It provides event driven scale for any container running in Kubernetes.
+[KEDA](https://keda.sh) scales Kubernetes workloads on the events behind them: CPU and memory, a Prometheus query, a
+queue or stream's backlog, a metrics API, Datadog, cron windows and 70 more scalers, down to zero where the triggers
+allow. This addon installs it with its Helm chart and gives application teams these definitions:
 
-## Install
+| Definition | Type | What it does |
+| --- | --- | --- |
+| `keda/v1alpha1/autoscaler` | trait | A ScaledObject for the component's Deployment or StatefulSet: typed triggers, cron schedules, pause |
+| `keda/v1alpha1/scaled-job` | component | Jobs started for each unit of work waiting, through a ScaledJob |
+| `keda/v1alpha1/trigger-auth` | component | A TriggerAuthentication or ClusterTriggerAuthentication, from a `keda-credentials` Config and more |
+| `keda/v1alpha1/pause-autoscaling` | workflow step | Pauses or resumes autoscaling for a stretch of a workflow |
+| `keda/v1alpha1/http-autoscaler` | trait, with `httpAddon=true` | Scales on HTTP traffic through the KEDA HTTP add-on, down to zero and back |
+| `keda-auto-scaler` | trait | The 2.x trait, as it was, hidden in VelaUX's picker |
+| `keda-credentials` | config template | Scaler credentials as a Secret keyed by the names KEDA reads |
 
-```
+The crate's definitions are the `v1alpha1` API line of the `keda` crate, so an Application names them in full, as
+`type: keda/v1alpha1/autoscaler`.
+
+Needs KubeVela 1.12 or later. On 1.11, enable the previous version: `vela addon enable keda --version 2.8.3`.
+
+## Enable
+
+```shell
 vela addon enable keda
 ```
 
-## Use it in application
+This installs chart `2.21.1` from `https://kedacore.github.io/charts` into `keda`, on every cluster. KEDA 2.21 needs
+Kubernetes 1.34 or later; on 1.33, pin KEDA 2.20 with `version=2.20.2`. Pass `clusters` to choose, and the addon's
+parameters for the rest:
 
-1. Define cron hpa with the [cron trigger](https://keda.sh/docs/2.8/scalers/cron/).
+```shell
+vela addon enable keda clusters='{local,edge-1}' replicas=2 highAvailability=true httpAddon=true
+```
+
+`installWith=flux` or `installWith=argo` hands the chart to Flux or Argo CD instead, with the fluxcd or argocd addon.
+
+Upgrading from 2.x, which installed KEDA 2.8 into `kube-system` through the fluxcd addon, keeps it there:
+
+```shell
+vela addon upgrade keda namespace=kube-system migration.enabled=true
+```
+
+## Use it
 
 ```yaml
 apiVersion: core.oam.dev/v1beta1
 kind: Application
 metadata:
-  name: scaler-eg-app
+  name: shop
+  namespace: shop
 spec:
   components:
-    - name: hello-world-scaler
+    - name: web
       type: webservice
       properties:
-        image: oamdev/hello-world
-        ports:
-         - port: 8000
-           expose: true        
+        image: ghcr.io/example/shop-web:1.8
+        cpu: "0.5"
       traits:
-        # This Trait used for initializing the replica
-        - type: scaler
+        - type: keda/v1alpha1/autoscaler
           properties:
-            replicas: 1
-        - type: keda-auto-scaler
-          properties:
+            minReplicas: 2
+            maxReplicas: 20
             triggers:
-            - type: cron
-              metadata:
-                timezone: Asia/Hong_Kong  # The acceptable values would be a value from the IANA Time Zone Database.
-                start: 00 * * * *       # Every hour on the 30th minute
-                end: 10 * * * *         # Every hour on the 45th minute
-                desiredReplicas: "3"
-
-  policies:
-    - name: apply-once
-      type: apply-once
-      properties:
-        enable: true
-        rules:
-        - strategy:
-            path: ["spec.replicas"]
-          selector:
-            resourceTypes: ["Deployment"]
+              - name: cpu
+                type: cpu
+                value: 70
 ```
 
-2. Define [CPU based Trigger](https://keda.sh/docs/2.8/scalers/cpu/)
-
-
-You must follow the prerequisite of this tigger:
-
-KEDA uses standard `cpu` and `memory` metrics from the Kubernetes Metrics Server, which is not installed by default on certain Kubernetes deployments such as EKS on AWS. Additionally, the resources section of the relevant Kubernetes Pods must include limits (at a minimum).
-
-```yaml
-apiVersion: core.oam.dev/v1beta1
-kind: Application
-metadata:
-  name: scaler-eg-app
-spec:
-  components:
-    - name: frontend
-      type: webservice
-      properties:
-        image: oamdev/testapp:v1
-        cmd: ["node", "server.js"]
-        cpu: "0.1"
-        ports:
-          - port: 8080
-            expose: true
-      traits:
-        # This Trait used for initializing the replica
-        - type: scaler
-          properties:
-            replicas: 1
-        - type: gateway
-          properties:
-            class: traefik
-            classInSpec: true
-            domain: test.my.domain
-            http:
-              "/": 8080
-        - type: keda-auto-scaler
-          properties:
-            minReplicaCount: 1
-            maxReplicaCount: 10
-            cooldownPeriod: 10
-            pollingInterval: 10
-            triggers:
-            - type: cpu
-              metricType: Utilization
-              metadata:
-                value: "80"
-  policies:
-    - name: apply-once
-      type: apply-once
-      properties:
-        enable: true
-        rules:
-        - strategy:
-            path: ["spec.replicas"]
-          selector:
-            resourceTypes: ["Deployment"]
-```
-
-Expose the service entrypoint of the application
-
-  ```
-  $ vela status scaler-eg-app --endpoint
-    Please access scaler-eg-app from the following endpoints:
-    +---------+-----------+--------------------------+------------------------------+-------+
-    | CLUSTER | COMPONENT | REF(KIND/NAMESPACE/NAME) |           ENDPOINT           | INNER |
-    +---------+-----------+--------------------------+------------------------------+-------+
-    | local   | frontend  | Service/default/frontend | http://frontend.default:8080 | true  |
-    | local   | frontend  | Ingress/default/frontend | http://test.my.domain        | false |
-    +---------+-----------+--------------------------+------------------------------+-------+
-  ```
-
-Please configure the `/etc/hosts` for ingress:
-
-```
-ab -n 300000 -c 200  http://test.my.domain/
-```
-
-Use the following command to check the replica change:
-
-```
-kubectl get deploy frontend -w
-```
-**video demo**
-
-<video src="https://user-images.githubusercontent.com/30918851/205060056-65135b93-cdea-4b34-95b1-57a72c65ee02.mp4"></video>
-
-
-The triggers and their spec align with [the official docs](https://keda.sh/docs/2.8/scalers/).
+See the [addon's docs](https://kubevela.io/addons/catalog/keda/) for the triggers, credentials, schedules, the HTTP
+add-on and the upgrade from 2.x.

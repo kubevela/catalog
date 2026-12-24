@@ -1,0 +1,97 @@
+# The label and help of each trigger field more than one trigger type has. VelaUX draws a field once for every type
+# sharing its name and shape, with one type's help, so each reads right for all of them. The sync gives the generated
+# fields these, and fails when a hand-typed one in triggers.cue differs, or a name two types share is missing here.
+
+activationLagThreshold:
+  label: Activation Lag Threshold
+  usage: Lag (Kafka) or pending messages (NATS JetStream) above which the workload scales up from zero
+activationTargetValue:
+  label: Activation Target Value
+  usage: "The value above which the workload scales up from zero: for DynamoDB, the items the query matches"
+activationValue:
+  label: Activation Value
+  usage: "The value above which the workload scales up from zero: pods for kubernetes-workload, tasks for Cloud Tasks"
+awsRegion:
+  label: AWS Region
+  usage: The AWS region
+blobDelimiter:
+  label: Delimiter
+  usage: "The folder delimiter in blob or object names: Azure Blob's defaults to /, and GCP Storage counts only objects up to it after the prefix, as a folder"
+blobPrefix:
+  label: Prefix
+  usage: Count only blobs or objects whose names start with this
+clientId:
+  label: Client ID
+  usage: A service principal's client ID. Leave empty with workload identity; its secret comes through authentication
+consumerGroup:
+  label: Consumer Group
+  usage: "The consumer group: whose lag counts for Kafka; whose pending entries count for Redis Streams, which scales on the stream's length when it's empty; whose checkpoints count for Event Hubs, $Default unless set"
+databaseId:
+  label: Database ID
+  usage: "The database: for Cosmos DB, the one holding the monitored container"
+endpoint:
+  label: Endpoint
+  usage: "The service's endpoint: a Data Explorer cluster's URI, or a Cosmos DB account's, with workload identity or a service principal (leave it empty when authentication gives a connection string)"
+identityOwner:
+  label: Identity Owner
+  usage: Whose AWS identity reads it, the workload's pods or KEDA's operator, when the trigger-auth's podIdentity leaves it open
+ignoreNullValues:
+  label: Ignore Null Values
+  usage: "Read an empty result, or no data, as a value rather than an error: 0, or CloudWatch's minMetricValue. On by default, off for Application Insights"
+lagThreshold:
+  label: Lag Threshold
+  usage: Lag (Kafka) or pending messages (NATS JetStream) per replica to scale on
+metricAggregationType:
+  label: Aggregation Type
+  usage: "How the metric's points are combined: avg, sum, min, max or count for Application Insights; Average, Total, Minimum, Maximum or Count for Azure Monitor"
+metricFilter:
+  label: Metric Filter
+  usage: A filter on the metric's dimensions, in OData for Application Insights
+metricName:
+  label: Metric Name
+  usage: "The metric: for datadog, the DatadogMetric; for CloudWatch, leave it empty when giving expression"
+metricNamespace:
+  label: Metric Namespace
+  usage: "The metric's namespace: for datadog, the DatadogMetric's; for Azure Monitor, a custom metric's"
+namespace:
+  label: Namespace
+  usage: "A namespace: a tenant's, for a multi-tenant Prometheus such as Thanos; the Service Bus namespace, with pod identity (leave it empty when authentication gives a connection string); or the CloudWatch metric's, with metricName and the dimensions (leave it empty when giving expression)"
+projectId:
+  label: Project ID
+  usage: The GCP project
+query:
+  label: Query
+  usage: "The query: PromQL returning one number for prometheus; a Datadog metrics query read through Datadog's API for datadog; Kusto returning one number in its first column for Data Explorer, or one row, the value first and an optional threshold second, for Log Analytics; SQL returning one INT64 in its first column for Spanner"
+queueName:
+  label: Queue Name
+  usage: The queue. For Service Bus, give this or topicName and subscriptionName
+scaleOnInFlight:
+  label: Scale On In-Flight
+  usage: "Count work in progress too, not only what's waiting: messages being processed for SQS, running jobs for Azure Pipelines"
+shardCount:
+  label: Shard Count
+  usage: Shards per replica
+subscriptionName:
+  label: Subscription Name
+  usage: "The subscription: for Pub/Sub, or give topicName; for Service Bus, the topic's"
+tableName:
+  label: Table Name
+  usage: The DynamoDB table
+targetValue:
+  label: Target Value
+  usage: "The value per replica to scale on: for DynamoDB, the items the query matches"
+tenantId:
+  label: Tenant ID
+  usage: "The Microsoft Entra tenant: for Data Explorer and Log Analytics, only with a service principal, so leave it empty with workload identity"
+threshold:
+  label: Threshold
+  usage: The value per replica to scale on, from the query
+topicName:
+  label: Topic Name
+  usage: "The topic: for Pub/Sub, when there's no subscription to name"
+unsafeSsl:
+  label: Unsafe SSL
+  usage: Skip checking the server's certificate
+value:
+  label: Value
+  usage: "The value per replica to scale on: messages, or messages a second, for RabbitMQ (20 by default); messages, or seconds, for Pub/Sub (10); pods for kubernetes-workload; tasks waiting for Cloud Tasks (100)"
