@@ -1,0 +1,2 @@
+kind: guard
+description: Refuses while the 1.0.0 addon's HelmRelease is there, since its Dapr 1.6 holds the cluster-wide objects the chart installs and Dapr can't be upgraded thirteen minors at once. Disabling 1.0.0 and enabling this version reinstalls Dapr, keeping its CRDs and every Component

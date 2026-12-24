@@ -1,0 +1,2 @@
+kind: detect
+description: The Dapr version the 1.0.0 addon's HelmRelease installed, while it is there

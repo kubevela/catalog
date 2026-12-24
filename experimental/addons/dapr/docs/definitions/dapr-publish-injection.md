@@ -1,0 +1,1 @@
+`dapr-publish-injection` gives the component's pods a Dapr sidecar, its app id the component's name, as it did in addon 1.0.0. New work is better on [`dapr/v1alpha1/sidecar`](/addons/catalog/dapr/definitions/dapr-v1alpha1-sidecar), which sets the app's port, protocol, Configuration and the sidecar's settings.
