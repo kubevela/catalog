@@ -1,0 +1,12 @@
+name: fluxcd
+version: 4.0.0
+description: Flux keeps a cluster in step with Git repositories, OCI artifacts and Helm charts, and installs the charts other addons ship when they are set to install with Flux.
+icon: https://raw.githubusercontent.com/cncf/artwork/master/projects/flux/icon/color/flux-icon-color.svg
+url: https://fluxcd.io
+
+tags:
+  - Graduated
+  - Continuous Integration & Delivery
+
+system:
+  vela: ">=1.12.0"

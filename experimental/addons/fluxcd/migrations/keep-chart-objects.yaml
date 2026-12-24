@@ -1,0 +1,4 @@
+kind: migration
+description: Marks each object the flux2 chart installed helm.sh/resource-policy keep, so moving the release to the operator's chart deletes none of them before the FluxInstance takes them over in place
+from: {major: 2}
+to: {major: 0}

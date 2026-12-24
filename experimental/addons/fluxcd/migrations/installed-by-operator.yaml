@@ -1,0 +1,4 @@
+kind: guard
+description: Refuses a switch back to the flux2 chart when FluxInstance flux isn't the addon's, or Flux's controllers are missing, naming each problem
+from: {major: 0}
+to: {major: 2}

@@ -1,0 +1,4 @@
+kind: migration
+phase: post
+description: Deletes 3.x's ServiceAccounts, ClusterRoles and bindings, and its source controller Service, none holding state. Leaves the CRDs and the namespace
+from: {major: 3}

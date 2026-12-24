@@ -1,0 +1,5 @@
+kind: migration
+phase: post
+description: Once the FluxInstance is Ready, removes the keep marks keep-chart-objects set from the objects it took over, and deletes the chart's objects it installs under other names, such as the cluster-reconciler binding
+from: {major: 2}
+to: {major: 0}

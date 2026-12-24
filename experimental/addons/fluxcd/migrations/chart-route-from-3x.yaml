@@ -1,0 +1,4 @@
+kind: guard
+description: Refuses an upgrade from 3.x straight onto the Flux Operator, as the takeover of 3.x's objects runs on the chart route only
+from: {major: 3}
+to: {major: 0}
