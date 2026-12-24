@@ -1,20 +1,14 @@
 name: argocd
-version: 0.1.0
-description: "Declarative continuous deployment for Kubernetes."
-icon: "https://argo-cd.readthedocs.io/en/stable/assets/logo.png"
-url: "https://github.com/argoproj/argo-cd"
+version: 1.0.0
+description: Argo CD syncs applications from Git repositories, Helm charts and OCI artifacts into the cluster, and installs the charts other addons ship when they are set to install with Argo CD.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/argo/icon/color/argo-icon-color.svg
+url: https://github.com/argoproj/argo-helm
 
 tags:
-  - argocd
-  - gitops
-  - v2.3.3
-  - helm_support
+  - Graduated
+  - Continuous Integration & Delivery
 
-deployTo:
-  control_plane: true
-  runtime_cluster: true
-
-needNamespace:
-  - argocd
-
-invisible: false
+system:
+  vela: ">=1.12.0"
+  # The oldest Kubernetes the pinned Argo CD release is tested on.
+  kubernetes: ">=1.34.0"
