@@ -1,63 +1,33 @@
+# datadog
 
-# Datadog Trait
+Workflow steps and sources that call Datadog's API, and a trait that tags a workload for the Datadog Agent. Nothing
+runs in the cluster: the addon installs definitions, as the `v1alpha1` line of the `datadog` crate, and the
+`datadog-credentials` config template.
 
-Sets up the annotations and environment variables to assist a webservice 
-component to have correct collection of logs and apm stats by a datadog agent
-installed on the host nodes.
+| Definition | Kind | Does |
+| --- | --- | --- |
+| `datadog/v1alpha1/deployment` | workflow step | Records the Application's rollout as a DORA deployment, once per workflow run |
+| `datadog/v1alpha1/monitor-gate` | workflow step | Waits for monitors to pass, checks them once, or soaks and fails if one triggers |
+| `datadog/v1alpha1/slo-gate` | workflow step | Fails while an SLO is breached or low on error budget |
+| `datadog/v1alpha1/mute` | workflow step | Mutes monitors with a downtime that ends by itself |
+| `datadog/v1alpha1/unmute` | workflow step | Ends a downtime `mute` made |
+| `datadog/v1alpha1/synthetics` | workflow step | Triggers Synthetic tests and waits for their results |
+| `datadog/v1alpha1/ip-ranges` | source | The IP ranges Datadog publishes for a site |
+| `datadog/v1alpha1/catalog-entity` | source | An entity from the Software Catalog: owner, tier, lifecycle, tags |
+| `datadog/v1alpha1/service` | trait | Unified service tagging and the agent's sockets for a workload |
 
-The Datadog agent must already be install on the cluster nodes.
+The `datadog` trait from 0.0.6 stays installed, so Applications that use it keep rendering.
 
-The expectation is that the datadog volume is `/var/run/datadog` on the host,
-and will be mounted as `/var/run/datadog` in the container, though this can
-be changed (not recommended).
+## Install
 
-## Simple use case example
+Needs KubeVela 1.12 or later.
 
-```yaml
-apiVersion: core.oam.dev/v1beta1
-kind: Application
-metadata:
-  name: myapp
-spec:
-  components:
-  - name: myapp
-    type: webservice
-    properties:
-      image: me/myapp:1.0.15
-    traits:
-      - type: datadog
-        properties:
-          serviceName: "myService"
-          env:         "prod"
-          version:     "1.0.15"
+```shell
+vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
+vela addon enable datadog
+vela config create datadog -t datadog-credentials -n <namespace> site=datadoghq.com apiKey=<API key> appKey=<application key>
 ```
 
-## Comprehensive use case example
-
-```yaml
-apiVersion: core.oam.dev/v1beta1
-kind: Application
-metadata:
-  name: myapp
-spec:
-  components:
-  - name: myapp
-    type: webservice
-    properties:
-      image: me/myapp:1.0.17
-    traits:
-      - type: datadog
-        properties:
-          serviceName:                     "myService"
-          env:                             "dev"
-          version:                         "1.0.17"
-          source:                          "csharp"
-          hostMountPath:                   "/var/run/custom-datadog"
-          mountPath:                       "/usr/var/run/datadog"
-          volumeName:                      "customdatadog"
-          autoDependencyMap:               true
-          autoDependencies:                "http-client,sql-server,firestore"
-          logDirectSubmissionIntegrations: "Serilog"
-     
-          
-```
+The keys go to a Secret in the Application's namespace and only ever into a request's headers, never into a step's
+message, outputs or the Application's status. See the [guide](https://kubevela.io/addons/catalog/datadog/guide) for
+the scopes each definition needs, and each definition's page for an example.

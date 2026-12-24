@@ -1,11 +1,12 @@
 name: datadog
-version: 0.0.6
-system:
-  vela: ">=v1.9.0"
-description: Sets up the annotations and environment variables to assist a webservice or cron-task component to have correct collection of logs and apm stats by a datadog agent installed on the host nodes.
-url: 
+version: 1.0.0
+description: Workflow steps and sources that call Datadog's API, for DORA deployments, monitor and SLO gates, downtimes around a deploy, Synthetic tests on demand, Software Catalog entities and Datadog's IP ranges, plus a trait that tags a workload for the Datadog agent.
+icon: https://static.datadoghq.com/static/images/logos/_datadog_avatar.svg
+url: https://www.datadoghq.com
 
 tags:
-  - alpha
-  - datadog
+  - Non-CNCF
+  - Observability
 
+system:
+  vela: ">=1.12.0"
