@@ -1,31 +1,47 @@
 "volcano-queue": {
-        alias: ""
-        annotations: {}
-        attributes: workload: type: "autodetects.core.oam.dev"
-        description: "volcano queue component"
-        labels: {}
-        type: "component"
+	alias: ""
+	annotations: {}
+	attributes: {
+		workload: {
+			definition: {
+				apiVersion: "scheduling.volcano.sh/v1beta1"
+				kind:       "Queue"
+			}
+			type: "queues.scheduling.volcano.sh"
+		}
+		// As released, it reports no health; the message says what Volcano reports of the queue.
+		status: customStatus: #"""
+			_s: *context.output.status | {}
+			message: [
+				if _s.state == _|_ {"Waiting for Volcano"},
+				"\(_s.state): \(*_s.running | 0) running, \(*_s.inqueue | 0) inqueue, \(*_s.pending | 0) pending",
+			][0]
+			"""#
+	}
+	description: "A Volcano Queue from Volcano's own fields, as in addon 1.0.0. New work is better on volcano/v1alpha1/queue, which types its resources and reports health."
+	labels: {}
+	type: "component"
 }
 
 template: {
-        output: {
-                kind:       "Queue"
-                apiVersion: "scheduling.volcano.sh/v1beta1"
-                metadata: {
-                        name:      context.name
-                }
-                spec: {
-                    reclaimable:        parameter.reclaimable
-                    weight:             parameter.weight
-                    capability:         parameter.capability
-                }
-        }
-        parameter: {
-                //+usage=weight indicates the relative weight of a queue in cluster resource division. The resource allocated to the queue equals (weight/total-weight) x total-resource. total-weight is the total weight of all queues. total-resource is the total number of cluster resources. weight is a soft constraint.
-                weight: *null | int
-                //+usage=reclaimable specifies whether to allow other queues to reclaim extra resources occupied by a queue when the queue uses more resources than allocated.
-                reclaimable: *null | bool
-                //+usage=capability indicates the upper limit of resources the queue can use. It is a hard constraint.
-                capability: *null | {...}
-        }
+	output: {
+		kind:       "Queue"
+		apiVersion: "scheduling.volcano.sh/v1beta1"
+		metadata: {
+			name: context.name
+		}
+		spec: {
+			reclaimable: parameter.reclaimable
+			weight:      parameter.weight
+			capability:  parameter.capability
+		}
+	}
+	parameter: {
+		// +usage=Share of the cluster against other queues' weights. A soft constraint
+		weight: *null | int
+		// +usage=Let other queues reclaim what this queue uses beyond its share
+		reclaimable: *null | bool
+		// +usage=Most the queue may use, as a resource list. A hard constraint
+		capability: *null | {...}
+	}
 }
